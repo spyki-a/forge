@@ -20,10 +20,14 @@ const { useEditor } = await import('../../src/renderer/src/store')
 const { NOTICE_STAYS_MS, Notices } = await import('../../src/renderer/src/components/Notices')
 
 beforeEach(() => {
+  vi.stubGlobal('window', { forge: { onCutoutProgress: () => () => undefined } })
   vi.useFakeTimers()
   useEditor.setState(useEditor.getInitialState())
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 const say = (text: string, tone: 'info' | 'error'): void => useEditor.getState().notify(text, tone)
 const mount = (): Mounted => mountTree(createElement(Notices))

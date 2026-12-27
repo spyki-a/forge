@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { cutoutProgressLine, isUncut } from '@shared/cutoutCalls'
 import type { PrintLook } from '@shared/cutout'
-import { FIRST_LOOK, printedFrom } from '@shared/edit/print'
+import { FIRST_LOOK, isNotMade, printedFrom } from '@shared/edit/print'
 import { DOT_SIZES } from '@shared/render/dots'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import { stepStarts, writeInStep } from '../oneStep'
@@ -31,14 +31,15 @@ export function PrintPanel({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
   const running = useEditor((s) => s.printing[clip.id])
   const because = useEditor((s) => s.printedWhole[clip.id])
   const photoHere = useEditor((s) => printedFrom(s.project, asset) !== null)
+  const notMade = useEditor((s) => isNotMade(s.project, asset))
   const print = asset.cutout
   const look: PrintLook = running?.look ?? print?.look ?? FIRST_LOOK
   const cut = running ? running.cut : print !== undefined && print.cut !== 'whole'
   const dots = Boolean(print) || Boolean(running)
-  // Its outline was left on another computer, and it is printed whole until it is cut again.
-  const standsWhole = print !== undefined && isUncut(asset.path)
+  // It is not here, or its outline was left on another computer and it is printed whole until it is cut again.
+  const again = notMade || (print !== undefined && isUncut(asset.path))
   const cutAgain = (): void => {
-    if (standsWhole) void makeCutOutsAgain()
+    if (again) void makeCutOutsAgain()
     // Unless the photo was put back while the finder came.
     else if (useEditor.getState().printedWhole[clip.id]) void setPrintedDots(clip.id, cut ? {} : { cut: true })
   }
@@ -85,7 +86,7 @@ export function PrintPanel({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
             <input type="checkbox" checked={cut} onChange={(e) => void setPrintedDots(clip.id, { cut: e.target.checked })} />
             Cut out the person or thing
           </label>
-          {!running && (because !== undefined || standsWhole) && <WhyWhole because={because} left={cut} cutAgain={cutAgain} />}
+          {!running && (because !== undefined || again) && <WhyWhole because={because} left={cut || notMade} cutAgain={cutAgain} />}
         </>
       )}
       {running?.slow && (

@@ -136,8 +136,8 @@ export function createPrinting(store: {
           }
           cut = found.cut
           because = found.cut === 'whole' ? found.because : null
-          // It is cut out already, and only a colour or a dot was changed: left as it is, never put back to the whole photo.
-          if (because !== null && because !== 'none' && asset.cutout && asset.cutout.cut !== 'whole') {
+          // It is cut out already, and only a colour or a dot was changed: left as it is, never put back to the whole photo. One that is not here at all is better whole than missing.
+          if (because !== null && because !== 'none' && asset.cutout && asset.cutout.cut !== 'whole' && !asset.offline) {
             set({ printedWhole: { ...get().printedWhole, [clipId]: because } })
             // Make them again has asked for no change that could be lost, and is answered where it was pressed.
             if (run.changes) get().notify(CUT_NOT_HERE, 'info')

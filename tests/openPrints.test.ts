@@ -6,7 +6,7 @@ import { basename, dirname, join } from 'node:path'
 import sharp from 'sharp'
 import { FILES_CHANNELS } from '@shared/appFiles'
 import type { Cutout } from '@shared/cutout'
-import { isUncut } from '@shared/cutoutCalls'
+import { CUTOUT_CHANNELS, MOST_PICTURES, isUncut, madeWithNoPress, type CutoutProgress } from '@shared/cutoutCalls'
 import { serializeProject } from '@shared/project'
 import { offlineAssets } from '@shared/project/relink'
 import { DEFAULT_COLOR, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -18,7 +18,7 @@ import { DEFAULT_COLOR, emptyProject, type Clip, type MediaAsset, type Project }
  * tests/cutouts.test.ts.
  */
 
-const electron = vi.hoisted(() => ({ userData: '', handlers: new Map<string, (event: unknown, payload?: unknown) => unknown>(), picked: null as string[] | null }))
+const electron = vi.hoisted(() => ({ userData: '', told: [] as { channel: string; update: CutoutProgress }[], onTold: null as ((update: CutoutProgress) => void) | null, handlers: new Map<string, (event: unknown, payload?: unknown) => unknown>(), picked: null as string[] | null }))
 vi.mock('electron', () => ({
   app: {
     isPackaged: false,
@@ -47,6 +47,8 @@ beforeEach(async () => {
   vi.resetModules()
   electron.handlers.clear()
   electron.picked = null
+  electron.told = []
+  electron.onTold = null
   const here = join(root, String(made++))
   electron.userData = join(here, 'forge')
   wedding = join(here, 'wedding')
@@ -55,7 +57,10 @@ beforeEach(async () => {
   photo = join(wedding, 'Bride 5.30pm.png')
   writeFileSync(photo, await drawn(`<rect width="600" height="800" fill="#2040b0"/><g fill="#b03020">${MAN}</g>`))
   const { registerIpc } = await import('../src/main/ipc')
-  registerIpc(() => ({ webContents: { send: () => undefined } }) as never)
+  registerIpc(() => ({ webContents: { send: (channel: string, update: CutoutProgress) => {
+    electron.told.push({ channel, update })
+    electron.onTold?.(update)
+  } } }) as never)
 })
 const call = async (channel: string, payload?: unknown): Promise<unknown> => electron.handlers.get(channel)!({}, payload)
 
@@ -144,6 +149,49 @@ describe('a project opened where its prints are not', () => {
     await call(FILES_CHANNELS.clear)
     expect(existsSync(the(p, 'whole').path)).toBe(true)
     expect(existsSync(other)).toBe(false)
+  })
+
+  /** So many prints of the photo, each its own look, small enough that hundreds are made in a second. */
+  const many = (count: number): MediaAsset[] =>
+    Array.from({ length: count }, (_, i) => ({ ...print(`p${i}`, '0123456789abcdef-1274.png', { look: { ...cutout().look, dot: 0.01 + i * 1e-5 } }), width: 8, height: 8 }))
+  const files = (): string[] => (existsSync(join(electron.userData, 'prints')) ? readdirSync(join(electron.userData, 'prints')) : [])
+
+  it.each(['project:open', 'project:recover'] as const)('makes only what a clip shows: the others are marked as not here, and wait until they are placed (%s)', async (channel) => {
+    const all = many(5)
+    const p = await opened({ ...project(...all), clips: project(...all.slice(0, 2)).clips }, channel)
+    expect(files()).toHaveLength(2)
+    expect(all.map(({ id }) => the(p, id).offline)).toEqual([undefined, undefined, true, true, true])
+    // A clip shows none of the three, so nothing is refused for them.
+    expect(offlineAssets(p)).toEqual([])
+  })
+
+  it('makes no more than one press may ask for, whatever a file lists', async () => {
+    const p = await opened(project(...many(MOST_PICTURES + 3)))
+    expect(files()).toHaveLength(MOST_PICTURES)
+    expect(p.assets.filter((a) => a.offline).map((a) => a.id)).toEqual(['p200', 'p201', 'p202'])
+  })
+
+  it('says after a second which of how many it is at, and its Stop opens the project without the rest', async () => {
+    let now = 1_000_000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 400))
+    electron.onTold = (update) => {
+      if (update.of > 0) void call(CUTOUT_CHANNELS.cancel, { id: update.id })
+    }
+    const p = await opened(project(...many(9)))
+    clock.mockRestore()
+    const { id, at } = electron.told[0].update
+    expect(madeWithNoPress(id)).toBe(true)
+    expect(at).toBeGreaterThan(1)
+    // The one it was at is made, the line goes, and the rest are not made.
+    expect(electron.told).toEqual([{ id, stage: 'print', at, of: 9 }, { id, stage: 'print', at: 0, of: 0 }].map((update) => ({ channel: CUTOUT_CHANNELS.progress, update })))
+    expect([files().length, p.assets.filter((a) => a.offline).length]).toEqual([at, 9 - at])
+    // Opened again, nothing of the Stop is left.
+    expect((await opened(p)).assets.some((a) => a.offline)).toBe(false)
+  })
+
+  it('says nothing when it is soon over', async () => {
+    await opened(project(...many(3)))
+    expect(electron.told).toEqual([])
   })
 
   it('is missing when its photo is, and only when it is not here itself', async () => {

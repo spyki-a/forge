@@ -9,6 +9,8 @@ import { marksUnplayable, NO_PREVIEW, unplayableKey } from '../previewPlayable'
 import { DRAG_MIME, readDragPayload, setDragPayload } from '../dragPayload'
 import type { DragPayload } from '@shared/dragPayload'
 import { CutOutsBar } from './CutOuts'
+import { NOT_MADE } from '@shared/cutoutCalls'
+import { isNotMade, printedFrom } from '@shared/edit/print'
 import { BigButton } from './ui/Tile'
 import { NEEDS_SPEECH_MODEL, SPEECH_MODEL_BUSY, STOP_SPEECH_MODEL, speechModelLabel } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
@@ -59,6 +61,15 @@ export function poolPayload(asset: MediaAsset): DragPayload {
 export function Thumbnail({ asset }: { asset: MediaAsset }): ReactNode {
   const marked = useEditor((s) => s.unplayable[unplayableKey(asset)] === true)
   const markUnplayable = useEditor((s) => s.markUnplayable)
+  const notMade = useEditor((s) => isNotMade(s.project, asset))
+  if (notMade) {
+    return (
+      <div className="flex size-full flex-col items-center justify-center gap-1 bg-ink-800">
+        <ImageIcon size={18} className="text-ink-500" />
+        <span className="text-[9px] font-medium uppercase tracking-wide text-ink-500">{NOT_MADE}</span>
+      </div>
+    )
+  }
   /*
    * A file that is not there says so, rather than showing a broken thumbnail.
    *
@@ -339,7 +350,7 @@ export function PoolMenu({
           onClick={run(() => void store().transcribeAsset(asset.id))}
         />
       )}
-      {asset.offline && (
+      {asset.offline && !isNotMade(project, asset) && (
         <MenuItem
           label="Relink…"
           data={['pool-menu-item', 'relink']}
@@ -532,8 +543,8 @@ export function MediaPool(): ReactNode {
   useEffect(() => {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
-  // A printed picture whose photo is missing too is no file to find: it comes back with the photo.
-  const offline = project.assets.filter((a) => a.offline && !(a.cutout && project.assets.some((p) => p.offline && p.id === a.cutout?.of)))
+  // A printed picture is no file to find while the project knows its photo: it is made from that.
+  const offline = project.assets.filter((a) => a.offline && !(a.cutout && printedFrom(project, a)))
   // Files kept in the app's own folder: the bar says where to copy them from, or that a split makes its halves again.
   const ours = offline.filter((a) => madeInAppFolder(a.source ?? a.path))
   const halves = ours.flatMap((a) => a.half ?? [])

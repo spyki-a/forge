@@ -254,6 +254,7 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPrinting, type PrintingState } from './printing'
+import { isNotMade } from '@shared/edit/print'
 import { bakeText, bakeTextSequence } from './textCanvas'
 import { bakePaperSequence, paperDuration } from './paperCanvas'
 import { bakeCarouselSequence } from './carouselCanvas'
@@ -4691,8 +4692,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       crop: asset.kind === 'audio' || sticker ? undefined : solveCrop(asset, aspect)
     }
 
-    get().update((p) => ({ ...p, clips: [...p.clips, clip] }))
+    const step = {}
+    inOneStep(step, () => get().update((p) => ({ ...p, clips: [...p.clips, clip] })))
     get().revealClip(clip.id)
+    printPlaced(clip.id, step)
   },
 
   addMusicNote: null,
@@ -7450,7 +7453,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     // A Library sticker lands as the Library lands it: small, whole, a clip sticker muted (Round 10, 10.11).
     const sticker = isLibrarySticker(asset)
 
-    get().update((p) => {
+    const step = {}
+    inOneStep(step, () => get().update((p) => {
       /*
        * Dropped ONTO a moment, so the time stays and the track climbs.
        *
@@ -7476,8 +7480,9 @@ export const useEditor = create<EditorState>((set, get) => ({
           }
         ]
       }
-    })
+    }))
     get().revealClip(clipId)
+    printPlaced(clipId, step)
   },
 
   sendToBack: (clipId) => {
@@ -9174,8 +9179,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
     try {
+      // The prints a clip shows are made with their photo; the others when they are placed.
+      const shown = new Set(project.clips.map((c) => c.assetId))
       const found = await window.forge.relinkAssets(
-        missing.map((a) => ({ id: a.id, path: a.path, size: a.size, ...(a.source ? { source: a.source } : {}), ...(a.cutout ? { width: a.width, height: a.height, cutout: a.cutout } : {}) })),
+        missing.map((a) => ({ id: a.id, path: a.path, size: a.size, ...(a.source ? { source: a.source } : {}), ...(a.cutout && shown.has(a.id) ? { width: a.width, height: a.height, cutout: a.cutout } : {}) })),
         assetId,
         Math.min(project.settings.width, project.settings.height)
       )
@@ -10625,6 +10632,14 @@ function takeAssetOut(assetId: string): void {
       ? s
       : { selectedClipIds, selectedClipId }
   })
+}
+
+/** A printed picture that was not made when its project opened (edit/print.ts isNotMade) is made now that a clip shows it, in the undo step that placed it. */
+function printPlaced(clipId: string, step: object): void {
+  const { project, setPrintedDots } = editor()
+  const clip = project.clips.find((c) => c.id === clipId)
+  const asset = project.assets.find((a) => a.id === clip?.assetId)
+  if (asset && isNotMade(project, asset)) inOneStep(step, () => void setPrintedDots(clipId, {}))
 }
 
 /**

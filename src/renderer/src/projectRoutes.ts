@@ -1,7 +1,8 @@
 import type { LeaveAnswer } from '@shared/leaveWords'
 import type { NewProjectChoice } from '@shared/project/newProject'
-import { CUTS_LEFT_BEHIND } from '@shared/cutoutCalls'
+import { CUTS_LEFT_BEHIND, PRINTS_LEFT } from '@shared/cutoutCalls'
 import { standIns } from '@shared/edit/print'
+import { offlineAssets } from '@shared/project/relink'
 import { flatDepthNote } from '@shared/project/flatDepth'
 
 /*
@@ -97,6 +98,13 @@ export async function saveOpenProject(deps: SaveDeps, forceDialog = false): Prom
   return 'changed'
 }
 
+/** What was not made as the project had it: said once, and the button is in the Upload tile. */
+function sayPrints(deps: ProjectRouteDeps, project: OpenedFile['project']): void {
+  const again = new Set(standIns(project).map((c) => c.assetId))
+  if (again.size === 0) return
+  deps.notify(offlineAssets(project).some((a) => again.has(a.id)) ? PRINTS_LEFT : CUTS_LEFT_BEHIND)
+}
+
 /** How the project in the window was left: kept as it was ('stay'), or free to replace. */
 export type Left = 'clean' | 'saved' | 'discarded' | 'stay'
 
@@ -165,7 +173,7 @@ export function makeProjectRoutes(deps: ProjectRouteDeps): ProjectRoutes {
         // Depth layers left on the other computer: said once, after the load, on Open only (Recover drops no bake).
         const note = flatDepthNote(opened.flatDepth, opened.behindLost)
         if (note) deps.notify(note)
-        if (standIns(opened.project).length > 0) deps.notify(CUTS_LEFT_BEHIND)
+        sayPrints(deps, opened.project)
         return opened
       }),
 
@@ -182,6 +190,7 @@ export function makeProjectRoutes(deps: ProjectRouteDeps): ProjectRoutes {
         if (!opened) return false
         if ((await leaveCurrent(deps)) === 'stay') return false
         deps.load(opened, { unsaved: true })
+        sayPrints(deps, opened.project)
         return true
       })
   }

@@ -29,6 +29,8 @@ import { ExportStopped, newExportId, type PrepControl } from '@shared/render/exp
 import { liveBakers } from '../exportBakers'
 import { takeGraphicBakeNotes } from '../graphicCanvas'
 import { baseNameOf, offlineAssets } from '@shared/project/relink'
+import { MAKE_THEM_AGAIN } from '@shared/cutoutCalls'
+import { isNotMade } from '@shared/edit/print'
 import { BigButton } from './ui/Tile'
 import { REFRAME_PRESET, reframeJobLabel } from '@shared/reframe/job'
 import { HELPER_PRESET, helperJobKind, helperJobLabel } from '@shared/sidecar/install'
@@ -149,7 +151,7 @@ export function ExportStrip(): ReactNode {
       notify(
         `Cannot export — ${missing.length} file${missing.length === 1 ? ' is' : 's are'} missing: ` +
           `${missing.slice(0, 3).map((a) => a.name).join(', ')}` +
-          `${missing.length > 3 ? '…' : ''}. Use Relink in Upload.`
+          `${missing.length > 3 ? '…' : ''}. ${missing.every((a) => isNotMade(current, a)) ? `Press ${MAKE_THEM_AGAIN}` : 'Use Relink'} in Upload.`
       )
       return
     }

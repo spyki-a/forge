@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
-import { CUTS_LEFT_BEHIND, CUTTING_FAILED, CUT_NOT_HERE, MAKE_THEM_AGAIN, NEEDS_THE_FINDER, NOTHING_FOUND, PRINTING_FAILED, WITHOUT_IT_WHOLE, type CutoutProgress, type FindRequest, type FoundPicture, type PrintRequest, type PrintedPicture, type WholeBecause } from '@shared/cutoutCalls'
+import { CUTS_LEFT_BEHIND, CUTTING_FAILED, CUT_NOT_HERE, MAKE_THEM_AGAIN, NEEDS_THE_FINDER, NOTHING_FOUND, NOT_MADE, NO_PRESS, PRINTING_FAILED, PRINTS_LEFT, WITHOUT_IT_WHOLE, ofTheProjectLine, type CutoutProgress, type FindRequest, type FoundPicture, type PrintRequest, type PrintedPicture, type WholeBecause } from '@shared/cutoutCalls'
 import { wholePicture } from '@shared/cutoutFacts'
 import { PLAIN_FILE_GONE } from '@shared/errorText'
 import { FIRST_LOOK } from '@shared/edit/print'
@@ -35,7 +35,8 @@ vi.mock('../../src/renderer/src/captionBake', () => ({ bakeCaptions: async () =>
 const { useEditor } = await import('../../src/renderer/src/store')
 const { PrintPanel } = await import('../../src/renderer/src/components/PrintPanel')
 const { Inspector } = await import('../../src/renderer/src/components/Inspector')
-const { MediaPool } = await import('../../src/renderer/src/components/MediaPool')
+const { MediaPool, PoolMenu } = await import('../../src/renderer/src/components/MediaPool')
+const { Notices } = await import('../../src/renderer/src/components/Notices')
 const { makeProjectRoutes } = await import('../../src/renderer/src/projectRoutes')
 const { stepStarts, writeInStep } = await import('../../src/renderer/src/oneStep')
 
@@ -578,20 +579,106 @@ describe('cut-outs left on another computer', () => {
   it('are said once when the project opens, and not of a project that has all of its own', async () => {
     openLeftBehind()
     const left = state().project
+    // Its Stop was pressed while they were made: that is another sentence.
+    const unmade = { ...left, assets: left.assets.map((a) => (a.id === 'bb' ? { ...a, offline: true } : a)) }
     const said: string[] = []
     const routes = (project: Project): ReturnType<typeof makeProjectRoutes> =>
       makeProjectRoutes({
         current: () => ({ dirty: false, recording: false, projectId: null }),
         openProject: async () => ({ project, path: '/Users/x/edit.forge', decisions: [] }),
+        recoverProject: async () => ({ project, path: null, decisions: [] }),
         load: () => undefined,
         rememberRecent: () => undefined,
         notify: (text: string) => said.push(text)
       } as unknown as Parameters<typeof makeProjectRoutes>[0])
     await routes(left).openFromFile()
-    expect(said).toEqual([CUTS_LEFT_BEHIND])
+    await routes(unmade).openFromFile()
+    await routes(unmade).recover('/autosave/x.forge.json')
+    expect(said).toEqual([CUTS_LEFT_BEHIND, PRINTS_LEFT, PRINTS_LEFT])
     open()
     await routes(state().project).openFromFile()
-    expect(said).toHaveLength(1)
+    expect(said).toHaveLength(3)
+  })
+})
+
+describe('a print that was not made when its project opened', () => {
+  /** On a clip, or in Upload alone. */
+  const openNotMade = (on: 'clip' | 'upload'): void => {
+    open(on === 'clip' ? [clip({ assetId: 'aa' })] : [clip()])
+    useEditor.setState((s) => ({ project: { ...s.project, assets: [photo, standIn('aa', { offline: true, path: '/Users/x/prints/0123456789abcdef-1274.png' })] } }))
+  }
+  const menu = (id: string): string[] => {
+    const m = mountTree(createElement(PoolMenu, { target: { assetId: id, x: 1, y: 1 }, why: null }))
+    return m.all().filter((el) => el.type === 'button').map((el) => wordsOf(el))
+  }
+
+  it('is no file to look for in Upload: its tile says when it is made', () => {
+    openNotMade('upload')
+    const pool = mountTree(createElement(MediaPool))
+    const said = pool.all().filter((el) => el.type === 'span').map((el) => wordsOf(el))
+    expect(said).toContain(NOT_MADE)
+    expect(said.join()).not.toMatch(/missing|Offline/)
+    expect(menu('aa')).not.toContain('Relink…')
+    expect(bar()).toBeNull()
+    // With its photo missing as well, the photo is the file to find, and brings it.
+    useEditor.setState((s) => ({ project: { ...s.project, assets: s.project.assets.map((a) => ({ ...a, offline: true })) } }))
+    expect(menu('aa')).toContain('Relink…')
+  })
+
+  it.each<[string, () => void]>([
+    ['Add to timeline', () => state().addAssetToTimeline('aa')],
+    ['a drag onto a track', () => state().placePoolAsset('aa', 'v1', 200)]
+  ])('is made when it is placed, by %s, in that same undo step', async (_how, place) => {
+    openNotMade('upload')
+    place()
+    await flush()
+    const [, placed] = state().project.clips
+    expect(shown(placed.id)).toMatchObject({ cutout: standIn('aa').cutout })
+    expect(shown(placed.id).offline).toBeUndefined()
+    expect(state().project.assets.map((a) => a.id)).toEqual(['photo', placed.assetId])
+    expect(steps()).toBe(1)
+    state().undo()
+    expect(state().project.clips.map((c) => c.id)).toEqual(['c'])
+  })
+
+  it('has the bar and the panel’s press on a clip, and is printed whole rather than not at all', async () => {
+    openNotMade('clip')
+    expect(bar()!.words).toContain(CUT_NOT_HERE)
+    expect(words()).toContain(CUT_NOT_HERE)
+    main.found = whole('finder')
+    const { m } = bar()!
+    fire(m, button(m, MAKE_THEM_AGAIN), 'onClick', { detail: 1 })
+    await flush()
+    expect(shown().cutout?.cut).toBe('whole')
+    expect(shown().offline).toBeUndefined()
+    expect(bar()).toBeNull()
+    expect(state().printedWhole).toEqual({ c: 'finder' })
+  })
+
+  it('a photo that is found brings only the prints its clips show', async () => {
+    open([clip({ assetId: 'aa' })])
+    useEditor.setState((s) => ({ project: { ...s.project, assets: [{ ...photo, offline: true }, standIn('aa', { offline: true }), standIn('bb', { offline: true })] } }))
+    const asked: Record<string, unknown>[][] = []
+    Object.assign(window.forge, { relinkAssets: async (assets: Record<string, unknown>[]) => (asked.push(assets), {}) })
+    await state().relinkMedia()
+    expect(asked[0].map((a) => [a.id, a.cutout !== undefined])).toEqual([['photo', false], ['aa', true], ['bb', false]])
+  })
+
+  it('while a project makes its own, the window’s foot says which one it is at, with a Stop', () => {
+    const foot = mountTree(createElement(Notices))
+    const said = (): string[] => {
+      foot.render()
+      return foot.all().filter((el) => el.type === 'span').map((el) => wordsOf(el))
+    }
+    // A press’s own is said on its panel.
+    main.say({ id: 'dots-1', stage: 'print', at: 1, of: 3 })
+    expect(said()).toEqual([])
+    main.say({ id: `${NO_PRESS}1`, stage: 'print', at: 3, of: 12 })
+    expect(said()).toEqual([ofTheProjectLine({ at: 3, of: 12 })])
+    fire(foot, button(foot, 'Stop'), 'onClick', { detail: 1 })
+    expect(main.cancelled).toEqual([{ id: `${NO_PRESS}1` }])
+    main.say({ id: `${NO_PRESS}1`, stage: 'print', at: 0, of: 0 })
+    expect(said()).toEqual([])
   })
 })
 

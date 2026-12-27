@@ -42,10 +42,18 @@ export function printedFrom(project: Pick<Project, 'assets'>, asset: MediaAsset)
   return cutout ? (project.assets.find((a) => a.id === cutout.of) ?? null) : asset
 }
 
-/** The clips whose cut-out stands whole, because its outline was left on another computer (cutoutCalls.ts `isUncut`). */
+/**
+ * A print that is not on this computer though its photo is: nothing to look
+ * for, but to make. Opening a project makes those its clips show, and leaves
+ * the others (main/openPrints.ts).
+ */
+export const isNotMade = (project: Pick<Project, 'assets'>, asset: MediaAsset): boolean =>
+  asset.offline === true && asset.cutout !== undefined && project.assets.some((a) => a.id === asset.cutout?.of && !a.offline)
+
+/** The clips whose print is to be made again: not made here yet, or a cut-out that stands whole because its outline was left on another computer (cutoutCalls.ts `isUncut`). */
 export function standIns(project: Pick<Project, 'assets' | 'clips'>): Clip[] {
-  const uncut = new Set(project.assets.filter((a) => a.cutout && isUncut(a.path)).map((a) => a.id))
-  return uncut.size === 0 ? [] : project.clips.filter((c) => uncut.has(c.assetId))
+  const again = new Set(project.assets.filter((a) => a.cutout && (isUncut(a.path) || isNotMade(project, a))).map((a) => a.id))
+  return again.size === 0 ? [] : project.clips.filter((c) => again.has(c.assetId))
 }
 
 /** How large the whole picture stands on the canvas in this clip, what its crop leaves out included. */

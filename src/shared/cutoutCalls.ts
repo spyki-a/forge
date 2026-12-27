@@ -86,6 +86,14 @@ export interface CutoutProgress {
   waiting?: boolean
 }
 
+/**
+ * Prints made with no press of the window's: a project's, when it opens or its
+ * photo is found (src/main/openPrints.ts). Their progress carries an id that
+ * begins with this, `of` 0 when they are done; it can be stopped like any other.
+ */
+export const NO_PRESS = 'again:'
+export const madeWithNoPress = (id: string): boolean => id.startsWith(NO_PRESS)
+
 /* -------------------------------------------------------- the files' names */
 
 /**
@@ -121,6 +129,10 @@ export const MAKE_THEM_AGAIN = 'Make them again'
 export const makingAgain = (left: number): string => `Making them again… ${left} left`
 /** Said once when such a project opens. The button is in the Upload tile. */
 export const CUTS_LEFT_BEHIND = 'The cut-outs are not on this computer, so their pictures are printed whole. Upload has a button that makes them again.'
+/** Said once when a project opens without all of its printed pictures: its Stop was pressed, or there are more than MOST_PICTURES. */
+export const PRINTS_LEFT = 'Not every printed picture was made. Upload has a button that makes the rest.'
+/** On the Upload tile of a printed picture that no clip shows and that is not here (edit/print.ts isNotMade). */
+export const NOT_MADE = 'Made when used'
 export const PRINTING_FAILED = 'The dots could not be printed. Try again.'
 
 /** "Finding the person or thing in photo 2 of 4", "Printing 3 of 12". */
@@ -129,6 +141,9 @@ export function cutoutProgressLine({ stage, at, of, waiting }: Omit<CutoutProgre
   if (waiting) return 'Waiting for the last picture to finish…'
   return of > 1 ? `Finding the person or thing in photo ${at} of ${of}` : 'Finding the person or thing…'
 }
+
+/** At the window's foot while a project's own are made (NO_PRESS). */
+export const ofTheProjectLine = ({ at, of }: Pick<CutoutProgress, 'at' | 'of'>): string => `Printing the pictures of this project, ${at} of ${of}`
 
 /* ------------------------------------------------------- what is let in */
 
@@ -159,8 +174,8 @@ export function printOf(value: unknown): Pick<Cutout, 'cut' | 'box' | 'look'> | 
   return { cut, box: { x, y, width, height }, look: checked }
 }
 
-/** More than any press asks for: thirty posters of three pictures. */
-const MOST_PICTURES = 200
+/** More than any press asks for: thirty posters of three pictures. And no more than this many prints are made for a project with nobody pressing. */
+export const MOST_PICTURES = 200
 
 /*
  * No refusal repeats what was sent: it would put a person's file name in the log.

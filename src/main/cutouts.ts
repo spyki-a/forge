@@ -6,6 +6,7 @@ import sharp from 'sharp'
 import { APP_PROPS_FOLDER } from '@shared/assets/catalog'
 import type { Cutout } from '@shared/cutout'
 import {
+  NO_PRESS,
   PRINTING_FAILED,
   cellIn,
   cutoutCancelRequest,
@@ -70,6 +71,12 @@ export interface Cutouts {
    * shorter side of the project's canvas.
    */
   again(print: Pick<MediaAsset, 'path' | 'width' | 'height'> & { cutout: Cutout }, picture: string, side: number): Promise<{ path: string; size: number } | null>
+  /**
+   * Many of them in a row, with no press of the window's (cutoutCalls.ts
+   * NO_PRESS). `next` comes before each: once they have gone on for a second
+   * the window is told which one it is, and after its Stop the answer is no.
+   */
+  row(of: number): { next(): boolean; done(): void }
   /** This print is of a project that is open, or was in this run: Clear leaves it. */
   hold(path: string): void
   isHeld(path: string): boolean
@@ -77,6 +84,9 @@ export interface Cutouts {
 
 export const MATTES_FOLDER = 'cutouts'
 export const PRINTS_FOLDER = 'prints'
+
+/** A project with a few prints to make opens within this, and says nothing of them. */
+const QUIET_MS = 1000
 
 const isThere = (path: string): Promise<boolean> => access(path).then(() => true, () => false)
 
@@ -298,6 +308,27 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
       const cell = cellIn(path) ?? cellOf(look.dot, side, width, side)
       const uncut = cut === 'subject' && !(await isThere(matteOf(key)))
       return printOne(picture, key, { cut, box, look, width, height, cell }, uncut, () => undefined).catch(() => null)
+    },
+
+    row(of) {
+      const id = `${NO_PRESS}${randomUUID()}`
+      const from = Date.now() + QUIET_MS
+      let at = 0
+      let told = false
+      return {
+        next() {
+          at++
+          if (stopped === id) return false
+          if (Date.now() >= from) {
+            told = true
+            deps.onProgress({ id, stage: 'print', at, of })
+          }
+          return true
+        },
+        done() {
+          if (told) deps.onProgress({ id, stage: 'print', at: 0, of: 0 })
+        }
+      }
     },
 
     hold: (path) => void held.add(basename(path)),

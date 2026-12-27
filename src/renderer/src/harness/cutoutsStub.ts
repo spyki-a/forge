@@ -25,6 +25,8 @@ export const harnessCutouts = {
   /** The mattes that were "kept", by picture. Cleared, each print's cut-out is gone, as on another computer. */
   mattes: new Set<string>(),
   asked: [] as { call: 'find' | 'print' | 'cancel'; request: unknown }[],
+  /** What main says while a project's own prints are made, which has no press here: `tell({ id: 'again:1', stage: 'print', at: 3, of: 12 })`, then `of: 0`. */
+  tell: (update: CutoutProgress): void => listeners.forEach((listener) => listener(update)),
   reset(): void {
     Object.assign(harnessCutouts, { cutMs: 1000, hold: false, next: null, mattes: new Set<string>(), asked: [] })
     running.clear()

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AlertCircle, Info, X } from 'lucide-react'
+import { madeWithNoPress, ofTheProjectLine, type CutoutProgress } from '@shared/cutoutCalls'
 import { useEditor, type Notice } from '../store'
+import { once } from './tools/shared'
 
 /** How long a message that is not a failure stays: long enough to read twice, and then the timeline under it is free again. */
 export const NOTICE_STAYS_MS = 8000
@@ -13,13 +15,41 @@ export const NOTICE_STAYS_MS = 8000
  */
 export function Notices(): ReactNode {
   const notices = useEditor((s) => s.notices)
-  if (notices.length === 0) return null
-
   return (
     <div className="pointer-events-none absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 flex-col gap-1.5">
       {notices.map((notice, i) => (
         <NoticeRow key={notice.id} notice={notice} drawn={i >= notices.length - 4} />
       ))}
+      <PrintsOfTheProject />
+    </div>
+  )
+}
+
+/**
+ * A project's printed pictures being made while it opens (main/openPrints.ts):
+ * until they are, the window still shows the project before it, and said
+ * nothing of why. Main speaks only once it has gone on for a second.
+ */
+function PrintsOfTheProject(): ReactNode {
+  const [now, setNow] = useState<CutoutProgress | null>(null)
+  useEffect(
+    () =>
+      window.forge.onCutoutProgress((update) => {
+        if (madeWithNoPress(update.id)) setNow(update.of > 0 ? update : null)
+      }),
+    []
+  )
+  if (!now) return null
+  return (
+    <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-md border border-ink-700 bg-ink-850/95 px-3 py-2 text-[11.5px] text-ink-200 shadow-lg">
+      <span className="flex-1 tabular-nums">{ofTheProjectLine(now)}</span>
+      <button
+        title="Stop. The rest can be made later."
+        onClick={once(() => void window.forge.cancelCutouts({ id: now.id }).catch(() => undefined))}
+        className="shrink-0 rounded bg-ink-800 px-1.5 py-0.5 text-[11px] text-ink-300 hover:bg-ink-700"
+      >
+        Stop
+      </button>
     </div>
   )
 }
