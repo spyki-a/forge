@@ -27,17 +27,17 @@ const MARK = new Set(['cross', 'hundred', 'question', 'exclamation', 'arrow', 'c
 const rankOf = (prop: string): number => (MARK.has(prop) ? 3 : FEELING.has(prop) ? 2 : TIME.has(prop) ? 1 : 0)
 
 /**
- * The app's pictures a person still knows with a strip over their middle, chosen
- * by eye from all 138 of them so covered: an umbrella by its top and its hook. The
- * others say what they say in the middle: under a strip a tick is a plain disc,
- * and a face has no eyes. One that is new is not among them until it was looked at.
+ * The app's pictures a person still knows with a strip over their middle: an
+ * umbrella by its top and its hook. The others say what they say in the middle:
+ * under a strip a tick is a plain disc. Chosen by eye from posters the app had
+ * exported, at the size the frame cuts them: in a small drawing a heart passed
+ * too, and as a poster it was no heart. A new one is not here until it was seen so.
  */
 export const KNOWN_BY_ITS_ENDS: ReadonlySet<string> = new Set([
-  'airplane', 'ai chip', 'baby bottle', 'bell', 'bomb', 'book', 'bouquet', 'bug', 'cake', 'calendar', 'cat', 'chart down', 'chart up',
-  'clapperboard', 'clock', 'crown', 'dog', 'dress', 'exclamation', 'family', 'fire', 'football', 'gift', 'globe', 'handbag', 'heart', 'house',
-  'ice cream', 'key', 'lamp', 'lightbulb', 'lock', 'magnifying glass', 'map pin', 'medal', 'microphone', 'money bag', 'moon', 'necklace', 'phone',
-  'piggy bank', 'pizza', 'plant', 'rain cloud', 'ring light', 'rocket', 'scissors', 'shopping bag', 'shopping cart', 'snowflake', 'star', 'stopwatch',
-  'storefront', 'suitcase', 'sun', 'tea glass', 'teddy bear', 'tree', 'trophy', 'umbrella', 'water bottle'
+  'baby bottle', 'bell', 'bomb', 'book', 'bug', 'cake', 'calendar', 'chart down', 'chart up', 'clapperboard', 'clock', 'crown', 'dog', 'dress',
+  'fire', 'football', 'gift', 'handbag', 'house', 'key', 'lightbulb', 'lock', 'magnifying glass', 'medal', 'microphone', 'necklace', 'phone',
+  'plant', 'rain cloud', 'ring light', 'rocket', 'scissors', 'shopping bag', 'snowflake', 'star', 'stopwatch', 'suitcase', 'sun', 'tea glass',
+  'teddy bear', 'trophy', 'umbrella', 'water bottle'
 ])
 
 let words: Map<string, { prop: string; sure: boolean }> | null = null

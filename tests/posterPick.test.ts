@@ -257,7 +257,7 @@ describe('the designs go round', () => {
     }
     for (const canvas of [TALL, SQUARE, WIDE]) {
       expect(under('umbrella', {}, canvas)).toBe(true)
-      for (const prop of ['check', 'cross', 'hundred', 'coffee cup', 'eyes', 'rings']) expect([prop, under(prop, {}, canvas)]).toEqual([prop, false])
+      for (const prop of ['check', 'cross', 'hundred', 'coffee cup', 'eyes', 'rings', 'heart', 'exclamation']) expect([prop, under(prop, {}, canvas)]).toEqual([prop, false])
     }
     // Whoever wants it there has it.
     const by = fillPicks(['She said yes'], [{ id: 'l0', pictures: [{ prop: 'check' }], design: 'strip.1', own: ['design', 'pictures'] }], settingOf([]))
