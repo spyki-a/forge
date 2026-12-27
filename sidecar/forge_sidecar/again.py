@@ -24,6 +24,9 @@ BEGINNING_SECONDS = 3
 UP = 0.6
 """A beat that is less than this beside most of the song is not in the loud of it."""
 
+BESIDE_SECONDS = 0.08
+"""So far from a beat of the tracker's its sound can be."""
+
 
 def _levels(samples: "Any", rate: int) -> "Any":
     """The level of each hundredth of a second or so (`rate // 100` samples), in dB under the loud of it."""
@@ -78,6 +81,36 @@ def song_stops(samples: "Any", rate: int) -> float:
             if alike(after, at, min(long, 100)) >= ALIKE and alike(after, at, long) >= ALIKE:
                 return ends * seconds
     return min(last * seconds, samples.size / rate)
+
+
+def _in_step(samples: "Any", rate: int, stops: float, leaves: float, takes: float, beat: float) -> float:
+    """`takes`, to 3 ms: the place where the sound rises round it as it does round `leaves`.
+
+    A beat is known to a step of the tracker, 23 ms, and to where its onset was
+    walked back to: from one to another it was up to 57 ms more or less than
+    whole beats, and a join that far beside the beat is heard.
+    """
+    import librosa
+    import numpy as np
+
+    step = rate // 344
+    before, after = min(2 * beat, takes), min(4 * beat, stops - leaves)
+    if before + after < beat:
+        return takes
+    padded = np.pad(samples, rate)
+
+    def rises(at: float, more: float) -> "Any":
+        """From two beats before a place to four after it. A tenth of a second more is read on both sides: where the sound is cut, that is a rise too."""
+        a, b = int((at - before - more + 0.9) * rate), int((at + after + more + 1.1) * rate)
+        edge = rate // 10 // step
+        return librosa.onset.onset_strength(y=padded[a:b], sr=rate, n_fft=512, hop_length=step, n_mels=24)[edge:-edge]
+
+    left, taken = rises(leaves, 0), rises(takes, BESIDE_SECONDS)
+    parts = [taken[i : i + left.size] for i in range(taken.size - left.size + 1)]
+    like = [float(left @ part / (np.linalg.norm(left) * np.linalg.norm(part) + 1e-9)) for part in parts]
+    best = int(np.argmax(like))
+    # Two places with little in common have no such place.
+    return max(0.0, takes - BESIDE_SECONDS + best * step / rate) if like[best] > 0.5 else takes
 
 
 def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: float, hits: list[float]) -> tuple[float, float] | None:
@@ -136,4 +169,7 @@ def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: 
             score += 0.03 * ((takes - phase) % 4 == 0)
             if best is None or score > best[0] + 1e-9:
                 best = (score, leaves, takes)
-    return None if best is None else (beats[best[2]], beats[best[1]])
+    if best is None:
+        return None
+    leaves, takes = beats[best[1]], beats[best[2]]
+    return _in_step(samples, rate, stops, leaves, takes, (beats[last - 1] - beats[0]) / (last - 1)), leaves

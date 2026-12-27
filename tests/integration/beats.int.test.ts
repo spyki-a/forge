@@ -462,13 +462,13 @@ describeWithVenv('audio.beats', () => {
       if (over === undefined) expect(stopsMs, ends).toBeUndefined()
       else expect(Math.abs(stopsMs! - over), ends).toBeLessThanOrEqual(30)
       const { fromMs, toMs } = loop!
-      // On beats, whole bars apart, begun on one, in the loud of it, and not past its end.
-      expect([beats.includes(fromMs), beats.includes(toMs), downbeats.includes(fromMs)], ends).toEqual([true, true, true])
-      expect((beats.indexOf(toMs) - beats.indexOf(fromMs)) % 4, ends).toBe(0)
+      // Left on a beat and taken up beside one that begins a bar, in the loud of it, and not past its end.
+      expect(beats, ends).toContain(toMs)
+      expect(Math.min(...downbeats.map((ms) => Math.abs(ms - fromMs))), ends).toBeLessThanOrEqual(80)
       expect(fromMs, ends).toBeGreaterThanOrEqual(8400)
       expect(toMs, ends).toBeLessThanOrEqual(21_120)
-      // Four bars are one round of its chords: any other number of them changes the chord in the middle of one.
-      expect(Math.round((toMs - fromMs) / 2000), ends).toBe(4)
+      // Four bars are one round of its chords: any other number of them changes the chord in the middle of one. To 10 ms, for a beat of the tracker's alone is up to 60 ms beside its sound.
+      expect(Math.abs(toMs - fromMs - 8000), ends).toBeLessThanOrEqual(10)
     }
   }, 300_000)
 
