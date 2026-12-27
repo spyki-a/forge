@@ -22,6 +22,8 @@ export interface Score {
 }
 export const NOTHING: Score = { right: 0, fine: 0, bare: 0, wrong: 0 }
 export const plus = (a: Score, b: Score): Score => ({ right: a.right + b.right, fine: a.fine + b.fine, bare: a.bare + b.bare, wrong: a.wrong + b.wrong })
+export const meanOf = (all: readonly Score[]): Score =>
+  all.map(({ right, fine, bare, wrong }): Score => ({ right: right / all.length, fine: fine / all.length, bare: bare / all.length, wrong: wrong / all.length })).reduce(plus, NOTHING)
 /** Right, or nobody would stumble over it. */
 export const suits = (score: Score): number => score.right + score.fine
 
@@ -29,12 +31,25 @@ export function verdictOf({ right, ok = [] }: MarkedLine, photo: string | null):
   const name = photo ?? 'none'
   return right.includes(name) ? 'right' : ok.includes(name) ? 'fine' : photo === null ? 'bare' : 'wrong'
 }
-export const scoreOf = (project: MatchProject, photos: readonly (string | null)[]): Score =>
-  project.lines.reduce((sum, line, i) => plus(sum, { ...NOTHING, [verdictOf(line, photos[i])]: 1 }), NOTHING)
+/** `of`: the lines that are counted. */
+type Counted = readonly boolean[]
+export const scoreOf = (project: MatchProject, photos: readonly (string | null)[], of?: Counted): Score =>
+  project.lines.reduce((sum, line, i) => (of && !of[i] ? sum : plus(sum, { ...NOTHING, [verdictOf(line, photos[i])]: 1 })), NOTHING)
 
 /** What a photo picked by a throw of a die for each line gets, on average. */
-export const coinToss = ({ photos, lines }: MatchProject): Score =>
-  lines.flatMap((line) => photos.map((photo) => ({ ...NOTHING, [verdictOf(line, photo)]: 1 / photos.length }))).reduce(plus, NOTHING)
+export const coinToss = ({ photos, lines }: MatchProject, of?: Counted): Score =>
+  lines.filter((_, i) => !of || of[i]).flatMap((line) => photos.map((photo) => ({ ...NOTHING, [verdictOf(line, photo)]: 1 / photos.length }))).reduce(plus, NOTHING)
+
+/** How often a coin thrown for each line that changed would make as many of them better, or more. */
+export function byLuck(better: number, worse: number): number {
+  const n = better + worse
+  let [ways, sum] = [1, 0]
+  for (let k = 0; k <= n; k++) {
+    if (k >= better) sum += ways
+    ways = (ways * (n - k)) / (k + 1)
+  }
+  return sum / 2 ** n
+}
 
 const linesIn = (project: MatchProject): string[] => project.lines.map(({ line }) => line)
 function settingFor(photos: readonly string[]): PosterSetting {

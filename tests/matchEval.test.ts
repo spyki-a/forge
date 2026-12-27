@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
-import { askedAbout, byModel, byOrder, coinToss, NOTHING, ordersOf, scoreOf, suits, verdictOf } from './eval/matchEval'
+import { askedAbout, byLuck, byModel, byOrder, coinToss, meanOf, NOTHING, ordersOf, scoreOf, suits, verdictOf } from './eval/matchEval'
 import { IN_WORDS, PROJECTS, type MatchProject } from './eval/matchSet'
 
 /*
@@ -17,7 +17,6 @@ const played = (wants: (line: string, names: string[]) => string) => async ({ us
 const byName = (project: MatchProject): Record<string, string> => Object.fromEntries(project.photos.map((name) => [name, name]))
 
 it('the set: enough lines and photos, each marked with photos that are there, and every photo wanted by some line', () => {
-  expect(PROJECTS).toHaveLength(4)
   expect(LINES.length).toBeGreaterThanOrEqual(24)
   expect(Object.keys(IN_WORDS).length).toBeGreaterThanOrEqual(12)
   expect(PROJECTS.flatMap((p) => p.photos).sort()).toEqual(Object.keys(IN_WORDS).sort())
@@ -30,6 +29,22 @@ it('the set: enough lines and photos, each marked with photos that are there, an
     for (const photo of photos) expect(lines.some(({ right }) => right.includes(photo)), photo).toBe(true)
   }
   expect(new Set(LINES.map(({ line }) => line)).size).toBe(LINES.length)
+  // Not only what is easy: photos of one person in one room, more photos than four, and lines that are not in English.
+  const words = PROJECTS.map(({ photos }) => photos.map((photo) => IN_WORDS[photo]))
+  expect(words.some((all) => all.every((of) => of.startsWith('man at a desk')))).toBe(true)
+  expect(PROJECTS.some(({ photos }) => photos.length >= 8)).toBe(true)
+  for (const script of [/\p{Script=Devanagari}/u, /\p{Script=Telugu}/u]) expect(LINES.filter(({ line }) => script.test(line)).length).toBeGreaterThan(3)
+})
+
+it('lines are counted in two lots, each with its own coin; and what luck alone would do', () => {
+  const project: MatchProject = { name: 'x', photos: ['a', 'b'], lines: [{ line: 'x', right: ['a'], ok: ['b'] }, { line: 'y', right: ['a'] }, { line: 'z', right: ['none'] }] }
+  const photos = ['b', 'b', null]
+  expect(scoreOf(project, photos)).toEqual({ right: 1, fine: 1, bare: 0, wrong: 1 })
+  expect(scoreOf(project, photos, [false, true, true])).toEqual({ right: 1, fine: 0, bare: 0, wrong: 1 })
+  expect(coinToss(project, [false, true, false])).toEqual({ right: 0.5, fine: 0, bare: 0, wrong: 0.5 })
+  expect(meanOf([{ right: 1, fine: 0, bare: 0, wrong: 2 }, { right: 2, fine: 0, bare: 1, wrong: 0 }])).toEqual({ right: 1.5, fine: 0, bare: 0.5, wrong: 1 })
+  // Of ten coins all ten; at least five; of none, none.
+  expect([byLuck(10, 0), byLuck(5, 5), byLuck(0, 0)]).toEqual([1 / 1024, 638 / 1024, 1])
 })
 
 it('a photo is right, fine, wrong, or not there', () => {
@@ -55,6 +70,15 @@ it('a model that knows gets every line it is asked about, through the app’s ow
   expect(asked).toBeGreaterThan(20)
   expect(knows).toBe(asked)
   expect(first).toBeLessThan(LINES.length / 2)
+})
+
+it('a photo the model wrote nothing of stays on its lines, as in the app', async () => {
+  const [wedding] = PROJECTS
+  const today = byOrder(wedding)
+  const { photos, unread } = await byModel(wedding, { ...byName(wedding), garden: null }, played((_, names) => names[0]))
+  expect(unread).toBe(0)
+  expect(today).toContain('garden')
+  for (const [i, photo] of today.entries()) expect(photos[i] === 'garden').toBe(photo === 'garden')
 })
 
 it('today’s rule gives the photos in the order they were dropped; the coin and the orders are averages', () => {

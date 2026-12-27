@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import sharp from 'sharp'
 
 /*
- * What Match photos is measured on (match.eval.test.ts): four small projects of
+ * What Match photos is measured on (match.eval.test.ts): six small projects of
  * photos and typed lines, and for each line the photos that are right for it.
  * The marks were written before any model was asked, and a mark is never
  * changed for what a model answers.
@@ -84,6 +84,43 @@ export const PROJECTS: readonly MatchProject[] = [
       { line: 'No signal and no plans, only a fire', right: ['camp'] },
       { line: 'Where would you go first?', right: ['none'], ok: ['plane', 'beach', 'packed'] }
     ]
+  },
+  // What most people drop first: a few photos of themselves in one place. Only what he does tells them apart.
+  {
+    name: 'One man in one room',
+    photos: ['teabreak', 'filming', 'waving', 'typing'],
+    lines: [
+      { line: 'Hi I am Dev', right: ['waving'] },
+      { line: 'I edit every film by myself', right: ['typing'] },
+      { line: 'One camera is all I own', right: ['filming'] },
+      { line: 'Between two jobs there is always tea', right: ['teabreak'] },
+      { line: 'You get an answer the same day', right: ['typing'] },
+      { line: 'Say hello when you see me', right: ['waving'] },
+      { line: 'Hold still for one second', right: ['filming'] },
+      { line: 'The first hour is only for thinking', right: ['teabreak'], ok: ['typing'] },
+      { line: 'Everything is cut at this desk', right: ['typing'], ok: ['teabreak'] },
+      { line: 'I shoot from eight in the morning', right: ['filming'] }
+    ]
+  },
+  // Twice as many photos, and lines in Hindi and Telugu among the English ones. What each says stands behind it.
+  {
+    name: 'A family kitchen',
+    photos: ['guests', 'market', 'icecream', 'chai', 'diyas', 'cook', 'delivery', 'rice'],
+    lines: [
+      { line: 'सुबह की पहली चाय हमारे साथ', right: ['chai'] }, // the first tea of the morning with us
+      { line: 'ఉదయం ఆరు గంటలకే తాజా కూరగాయలు', right: ['market'] }, // fresh vegetables at six in the morning
+      { line: 'My mother still tastes every pot', right: ['cook'] },
+      { line: 'వేడి వేడి అన్నం సిద్ధం', right: ['rice'] }, // hot rice is ready
+      { line: 'घर बैठे खाना मंगाइए', right: ['delivery'] }, // have food brought while you sit at home
+      { line: 'A table for the whole family', right: ['guests'] },
+      { line: 'పిల్లలకి ఐస్ క్రీం అంటే ఇష్టం', right: ['icecream'] }, // children love ice cream
+      { line: 'दिवाली की रात भी खुले हैं', right: ['diyas'] }, // open on the night of Diwali too
+      { line: 'We bring it to your door', right: ['delivery'] },
+      { line: 'सब्ज़ी रोज़ ताज़ी आती है', right: ['market'] }, // the vegetables come fresh every day
+      { line: 'అమ్మ చేతి వంట రుచి వేరు', right: ['cook'], ok: ['rice'] }, // mother's cooking tastes different
+      { line: 'Leave room for something cold', right: ['icecream'] },
+      { line: 'కుటుంబంతో కలిసి రండి', right: ['guests'] } // come together with your family
+    ]
   }
 ]
 
@@ -104,7 +141,19 @@ export const IN_WORDS: Record<string, string> = {
   camp: 'tent and campfire by mountains under a starry night sky',
   packed: 'orange suitcase beside a bed in a room',
   beach: 'beach with a palm tree, sea and a sun umbrella',
-  plane: 'airplane above the clouds in a blue sky'
+  plane: 'airplane above the clouds in a blue sky',
+  waving: 'man at a desk waving his hand',
+  typing: 'man at a desk working on a laptop',
+  filming: 'man at a desk looking through a camera',
+  teabreak: 'man at a desk drinking a glass of tea',
+  chai: 'two glasses of hot tea on a counter by a window',
+  market: 'crates of tomatoes, carrots and green vegetables at a market',
+  cook: 'woman cooking in a big pot on a kitchen stove',
+  rice: 'big bowl of rice with chicken and egg on a green leaf',
+  delivery: 'man on a red scooter with a parcel on a street',
+  guests: 'family sitting at a table with plates',
+  icecream: 'ice cream cone on a pink wall',
+  diyas: 'small oil lamps burning in rows under a flower garland at night'
 }
 
 /* ------------------------------------------------------------------ the photos */
@@ -141,7 +190,35 @@ const dancer = (x: number, y: number, s: number, i: number, colour: string): str
   return limb(`${x - s * 0.5},${y + s * 0.35} ${x - s * 1.05},${y - s * 0.3} ${x - s * 0.8},${y - s * 1.35}`, s * 0.24, skin) + limb(`${x + s * 0.5},${y + s * 0.35} ${x + s * 1.1},${y - s * 0.2} ${x + s * (i % 2 ? 0.9 : 1.5)},${y - s * 1.3}`, s * 0.24, skin) + torso(x, y + s * 0.15, s * 1.3, s * 3, colour) + head(x, y, s, skin, ['#2b1b12', '#5b3416', '#181314'][i % 3], i % 2 === 0)
 }
 
+/** One room and one man in it: what stands before him is drawn over the desk by each photo. */
+const ROOM = `${block(0, HEIGHT, '#dcd6cb')}<rect x="70" y="80" width="250" height="310" fill="#bfe0ef"/><rect x="70" y="80" width="250" height="310" fill="none" stroke="#fff" stroke-width="20"/><rect x="185" y="80" width="16" height="310" fill="#fff"/><rect x="860" y="300" width="290" height="20" fill="#8a5a34"/>${[['#c23b6b', 880, 120], ['#2f6fd0', 920, 140], ['#f2b134', 960, 110], ['#1f8f8f', 1000, 130]].map(([c, x, h]) => `<rect x="${x}" y="${300 - Number(h)}" width="34" height="${h}" fill="${c}"/>`).join('')}`
+const MAN = `${torso(600, 400, 330, 420, '#3f7d58')}<path d="M560 402 L600 470 L640 402 Z" fill="#f4efe6"/>${head(600, 385, 200, SKIN[2], '#1d1410')}`
+const DESK = planks(700, '#a9713f', '#8a5a2f')
+const SHIRT = '#36704e'
+const crate = (x: number, y: number, colour: string, dark: string): string => `<rect x="${x}" y="${y}" width="330" height="190" fill="#b07a45"/><rect x="${x}" y="${y + 60}" width="330" height="10" fill="#8a5a2f"/><rect x="${x}" y="${y + 125}" width="330" height="10" fill="#8a5a2f"/>${Array.from({ length: 13 }, (_, i) => `<circle cx="${x + 34 + (i % 7) * 44 + (i > 6 ? 22 : 0)}" cy="${y - (i > 6 ? 38 : 4)}" r="32" fill="${i % 3 ? colour : dark}"/>`).join('')}`
+const wheel = (x: number): string => `<circle cx="${x}" cy="760" r="74" fill="#22252b"/><circle cx="${x}" cy="760" r="34" fill="#c9ced6"/>`
+
 const PHOTOS: Record<string, readonly Layer[]> = {
+  waving: [ROOM + MAN + limb('455,470 360,600 470,700', 66, SHIRT) + limb('745,470 860,400 850,290', 66, SHIRT) + limb('850,270 850,215', 40, SKIN[2]) + [-34, -12, 12, 34].map((x) => limb(`${850 + x},180 ${850 + x * 1.5},115`, 18, SKIN[2])).join('') + `<circle cx="850" cy="195" r="48" fill="${SKIN[2]}"/>${limb('810,200 780,170', 18, SKIN[2])}${DESK}`],
+  typing: [`${ROOM}${MAN}${limb('455,480 350,640 470,740', 66, SHIRT)}${limb('745,480 850,640 730,740', 66, SHIRT)}${DESK}<path d="M430 520 L770 520 Q786 520 786 536 L796 760 L404 760 L414 536 Q414 520 430 520 Z" fill="#c4c9d1"/><circle cx="600" cy="640" r="24" fill="#eef1f5"/><rect x="380" y="756" width="440" height="22" rx="10" fill="#9aa1ab"/><circle cx="410" cy="760" r="34" fill="${SKIN[2]}"/><circle cx="790" cy="760" r="34" fill="${SKIN[2]}"/>`],
+  filming: [ROOM + MAN + DESK, { prop: 'camera', x: 600, y: 300, size: 330 }, limb('455,480 360,470 455,340', 66, SHIRT) + limb('745,480 840,470 745,340', 66, SHIRT) + `<circle cx="462" cy="330" r="42" fill="${SKIN[2]}"/><circle cx="738" cy="330" r="42" fill="${SKIN[2]}"/>`],
+  teabreak: [`${ROOM}${MAN}${limb('455,470 350,600 470,700', 66, SHIRT)}${DESK}`, { prop: 'tea_glass', x: 760, y: 400, size: 230 }, `${limb('745,480 900,560 840,450', 66, SHIRT)}<circle cx="822" cy="424" r="40" fill="${SKIN[2]}"/>`],
+  chai: [`${block(0, HEIGHT, '#f3dcae')}<rect x="640" y="60" width="440" height="380" fill="#ffd9a0"/><rect x="640" y="60" width="440" height="380" fill="none" stroke="#fff" stroke-width="22"/><rect x="850" y="60" width="18" height="380" fill="#fff"/>${planks(600, '#7c4f2c', '#643d20')}${[330, 760].map((x) => limb(`${x},230 ${x + 26},180 ${x - 14},130 ${x + 18},80`, 14, '#ffffff')).join('')}`, { prop: 'tea_glass', x: 330, y: 500, size: 500 }, { prop: 'tea_glass', x: 760, y: 500, size: 500 }],
+  market: [`${sky('#a9d8f5', '#eaf6fb', 420)}${block(420, 480, '#8f8a80')}${Array.from({ length: 10 }, (_, i) => `<rect x="${i * 120}" y="60" width="120" height="150" fill="${i % 2 ? '#ffffff' : '#2fae7d'}"/>`).join('')}<rect x="30" y="200" width="18" height="640" fill="#6b4526"/><rect x="1152" y="200" width="18" height="640" fill="#6b4526"/>${crate(60, 400, '#d9443c', '#b8322b')}${crate(440, 400, '#f08a35', '#d9741f')}${crate(820, 400, '#5fae4a', '#3f8a34')}${crate(240, 660, '#5fae4a', '#3f8a34')}${crate(630, 660, '#d9443c', '#b8322b')}`],
+  cook: [
+    `${block(0, 700, '#e8efe9')}${Array.from({ length: 5 }, (_, i) => `<rect x="0" y="${i * 125}" width="${WIDTH}" height="4" fill="#cbd8cf"/>`).join('')}${Array.from({ length: 10 }, (_, i) => `<rect x="${i * 125}" y="0" width="4" height="640" fill="#cbd8cf"/>`).join('')}${torso(400, 350, 290, 420, '#c23b6b')}${head(400, 335, 175, SKIN[1], '#181314', true)}${limb('510,430 640,520 690,400', 54, SKIN[1])}${limb('690,430 720,300', 20, '#8a5a34')}${block(700, 200, '#5b5f66')}<rect x="560" y="676" width="480" height="30" rx="8" fill="#22252b"/>`,
+    { prop: 'cooking_pot', x: 800, y: 556, size: 420 }
+  ],
+  rice: [`${block(0, HEIGHT, '#8a5a36')}<ellipse cx="600" cy="500" rx="560" ry="330" fill="#3f8a34"/><path d="M50 500 L1150 500" stroke="#7fc06a" stroke-width="14"/>${Array.from({ length: 12 }, (_, i) => `<path d="M${120 + i * 85} 500 l60 ${i % 2 ? 210 : -210}" stroke="#58a548" stroke-width="7"/>`).join('')}`, { prop: 'rice_bowl', x: 440, y: 450, size: 560 }, { prop: 'dinner_plate', x: 900, y: 560, size: 380 }],
+  delivery: [
+    `${sky('#9fd2ef', '#e8f5fb', 620)}<rect x="40" y="170" width="300" height="470" fill="#e3c3a5"/><rect x="420" y="90" width="330" height="550" fill="#c9a8b5"/><rect x="840" y="200" width="320" height="440" fill="#b7bfc9"/>${[[90, 230], [220, 230], [470, 160], [620, 160], [470, 330], [890, 260], [1030, 260]].map(([x, y]) => `<rect x="${x}" y="${y}" width="74" height="110" fill="#6f8da3"/>`).join('')}${block(620, 280, '#5b5f66')}
+     ${wheel(410)}${wheel(820)}<path d="M400 690 L620 690 L700 560 L780 560 L840 740 L760 740 L700 720 L440 740 Q360 740 380 690 Z" fill="#d9443c"/>${limb('760,560 740,430 690,420', 20, '#22252b')}<rect x="430" y="640" width="170" height="40" rx="18" fill="#22252b"/>
+     ${limb('540,620 650,650 660,730', 46, '#23273a')}${torso(530, 400, 150, 230, '#f2b134')}${limb('570,450 660,470 710,430', 38, SKIN[1])}${head(535, 385, 120, SKIN[1], '#16100c')}<path d="M478 330 Q470 235 535 232 Q600 235 594 330 Z" fill="#ffffff"/>`,
+    { prop: 'package', x: 385, y: 560, size: 210 }
+  ],
+  guests: [`${block(0, 620, '#f0d9b5')}<circle cx="600" cy="60" r="70" fill="#fff3c4"/>`, { prop: 'family', x: 600, y: 330, size: 640 }, planks(620, '#8a5a36', '#6b4526'), { prop: 'dinner_plate', x: 250, y: 740, size: 270 }, { prop: 'dinner_plate', x: 600, y: 760, size: 270 }, { prop: 'dinner_plate', x: 950, y: 740, size: 270 }],
+  icecream: [`${block(0, HEIGHT, '#f7b6c8')}${Array.from({ length: 24 }, (_, i) => `<circle cx="${(i * 311) % WIDTH}" cy="${(i * 197) % HEIGHT}" r="16" fill="#fbd3de"/>`).join('')}`, { prop: 'ice_cream', x: 600, y: 450, size: 800 }],
+  diyas: [`${fill('#160c1f', '#3a1c14')}<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#g)"/>${[430, 640, 850].map((y) => `<rect x="0" y="${y}" width="${WIDTH}" height="24" fill="#5a3320"/>`).join('')}`, { prop: 'garland', x: 600, y: 150, size: 420 }, ...[370, 580, 790].flatMap((y, r) => [150, 450, 750, 1050].map((x) => ({ prop: 'diya', x: x + (r % 2) * 60 - 30, y, size: 210 })))],
   rings: [`${fill('#f4ece0', '#e0d2bf')}<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#g)"/>${[1, 2, 3, 4].map((i) => `<path d="M0 ${i * 190} Q400 ${i * 190 - 90} 760 ${i * 190 + 30} T1200 ${i * 190 - 20}" stroke="#d3c2ab" stroke-width="16" fill="none" opacity="0.6"/>`).join('')}${petals}`, { prop: 'rings', x: 600, y: 450, size: 560 }],
   garden: [
     `${sky('#a9d8f5', '#e6f5fb')}${block(560, 340, '#7fb75c')}${flowers}<rect x="262" y="420" width="20" height="360" fill="#e9dcc9"/><rect x="918" y="420" width="20" height="360" fill="#e9dcc9"/>`,
