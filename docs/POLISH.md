@@ -4465,3 +4465,12 @@ Found 2026-12-27, while the printed photos and the card shapes were built, not f
 
 Fixed the same day: the dashed box of a text card whose words wrap by themselves, which sat
 too low because it counted the typed rows.
+
+Found 2026-12-27, while Narration and the props' sounds were built, not fixed:
+
+29. **A colour dragged in Look after a Build** costs about 36 ms a step, most of it the painting
+    of the small posters. Rows out of sight could wait until the drag rests.
+30. **With A1 and A2 deleted and only the Prop sounds track left**, a double-click on a song in
+    Upload puts it on that track. Add music does not.
+31. **A new audio track made beside the props' sounds is named A4**: the names count every track
+    of the kind.

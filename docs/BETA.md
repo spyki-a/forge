@@ -2578,7 +2578,66 @@
 > **Not tried**: Windows by hand, above all the 8 GB; the installed Python pack's memory after
 > two cuts in a row; ten posters exported on the Surface (5.4 GB on the Mac); a real portrait
 > with fair hair and light clothes, which may print grey.
+> CI: `b278ded` green on the Mac and on Windows (run 52064891418).
 > `docs/EFFECTS.md` §82 to §84, `docs/SECURITY.md` §31, `docs/CHECKLIST.md` rows 15zh to 15zm.
+>
+> **2026-12-27, later: Narration is a tool, and every prop has its own sound** (`19d439e..d98daab`,
+> built for `0.1.0-beta.2`, not released). Your words: "yes go ahead with the build", of the
+> sounds "all good", and after watching the first film made with it: "everything is good the sonds
+> and the posters they landed good".
+>
+> - **Narration > My words, my photos.** Type your lines, drop your photos, press Build. One line is
+>   one poster; the big word, the picture, the design, its background, the colours, the dots and the
+>   time can each be changed, before and after. Your words are never changed. **Write it for me**
+>   stands beside it, "Coming soon".
+> - **Divide it** cuts a long line into short ones: the AI model says where when one is running, else
+>   a rule does.
+> - **Library > Props > Prop sounds.** The fifty recordings you approved, on all 138 props, on the
+>   posters too. Each is set as far under a quiet voice as under a loud one.
+> - **Upload shows your own files only**, not the pieces the app made for the posters.
+>
+> **What you may notice**:
+>
+> - The photos go to the lines in the order you added them. Choosing the right photo for each line by
+>   its words is the next build, with the song and the voice.
+> - Without the AI helper and the subject finder a photo is printed whole.
+> - Twenty-five posters take about two minutes to export on the Mac, six about half a minute.
+> - The preview ends at the video's edge now. Only the clip you select is seen past it.
+>
+> **Found by the session in the real app, and mended**: a strip across the tick of "She said yes" left
+> a plain disc, and across a heart no heart at all; 3dit puts that design by itself only over 43
+> pictures now, chosen from posters it had exported (`a0e6f8f`, `4702cbd`).
+>
+> **Found by reviewers where the tile and the sounds meet, and mended before you use it for real**:
+> eleven faults, and twelve smaller ones when the mended code was attacked again. The three bad
+> ones: after two lines were swapped and Build pressed, a prop's sound could stand up to three
+> seconds from its prop; with a prop placed by hand before the posters, a deleted first line could
+> leave a clip of less than no length, and the whole export failed; a clip pasted after its track
+> had gone was lost. The others: posters came apart when the talk before them was sped up or cut;
+> props alone in a film were pressed flat (they are lifted now only as far as they stay clean, a
+> little under the film you liked); props were silent when posters filled the twelve tracks; a
+> mended letter brought back a sound you had deleted; posters deleted by hand came back as fifty
+> tiles in Upload; and its missing count left out the posters' own files.
+>
+> **For release day**: a project with posters or props' sounds is for `0.1.0-beta.2` and is
+> exported there. `0.1.0-beta.1` opens and saves it without losing anything, but refuses its export
+> for the sounds it does not have and draws a shaped card as a full one. That sentence belongs in
+> `docs/TESTERS.md` then.
+>
+> Checked: 13,826 tests, both typechecks, 1,809 rows of the census with none missing, 225 states of
+> the window at 1100 x 680, 1440 x 900 and 1920 x 1080 with nothing over anything or cut off, and in
+> the built app by real clicks: a poster film typed, built, two lines swapped and built again, the
+> talk before it made twice as fast, deleted, and brought back by Undo, each with every sound at 0
+> frames from its prop; two exports, with the talk at -14.4 LUFS and with props alone.
+> CI: Windows is green on `30b73d8` (run 52129396943). Its first run, on `d98daab`, failed in one
+> older test that took the encoder's noise for a word (`bestClipsCard.int.test.ts`: a limit of 40
+> changed pixels where a line that stands still changes by up to 35; 400 now, a word lit changes
+> 1,691 and more). The Mac's job did not run on either: GitHub had no machine to give ("not acquired
+> by Runner"). The whole suite passed on the Mac here; the next push asks for one again, read it
+> then.
+>
+> `docs/EFFECTS.md` §85, `docs/SECURITY.md` §32, `docs/WINDOW.md` §8.9, `docs/CHECKLIST.md` rows 15zn
+> to 15zt.
 
 ## 0. What "beta" means
 

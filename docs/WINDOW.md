@@ -587,6 +587,8 @@ Surface.)
 
 ### 3.5 Narration tile
 
+(2026-12-27: a tool since `c84c498`, for 0.1.0-beta.2; §8.9.)
+
 | control | today | new home | how | note |
 |---|---|---|---|---|
 | Narration mode ("soon") + not-built-yet + soon sentence | `SourceBar.tsx:38`, `84, 100, 107-111` | Shelf tile Narration | coming-soon | reword `SourceBar.tsx:43` "the only part … that needs paid services" — it will not be once keys live in Settings |
@@ -2930,6 +2932,48 @@ is 20 px taller than its drawer, as it was before this work. The reference reel 
 drag (`tests/output/_session-keep/looks3/probe/probe-looks.cjs`, not in the repository),
 saved, opened, exported, and the file laid over the canvas's own pixels: a picture of the
 window itself goes through the screen's colours and cannot be compared.
+
+### 8.9 Narration: My words, my photos (2026-12-27, `19d439e..d98daab`)
+
+`components/tools/Narration.tsx` (the page), `PosterRow.tsx` (a line's row), `PosterFace.tsx` (a
+small poster), `src/renderer/src/posters.ts` (the store's half) and `posterCanvas.ts`. What a
+person sees is in `WHERE-THINGS-ARE.md`. For whoever changes it:
+
+- **What the page asks in a selector must be the same object while nothing changed**, and two
+  askers with different settings must not share one kept answer. It took the window down twice,
+  and only driving the page showed it; every test was green.
+- The box takes the letters itself: without the focus on opening, an S cut the clip under the
+  playhead.
+- What is typed is written into the project after 400 ms of rest, one undo step a visit;
+  `settlePosters` writes it at once and save, autosave, Undo and leaving the tile call it.
+- An Undo while posters are printed takes back the press that began it, and nothing before.
+- The preview ends at the video's frame now; only the selected clip is seen past it, so that it
+  can be taken hold of. The chip at the canvas buttons counts only the person's own photos.
+- Upload does not show what was made for the posters (`madeForPosters`): ten posters were sixty
+  tiles. A piece that is used for anything else is shown, and so is a prop put into a folder. The
+  red "missing" bar still counts them all (`missingFiles`, `edit/print.ts`), because the export
+  is refused over a poster's missing piece too; its tooltip names the files.
+- **A poster goes where its ground goes** (`shared/posters/follow.ts`). An edit that closes or
+  opens a gap along one track (a speed, Ripple delete, Close gap, a transition, a crossfade) goes
+  through `push` in the store, and a new one must too: a talk sped up on V1 took every ground
+  along and left the words where they were. What a hand moves stays where the hand put it, so the
+  store's `update` does not do this by itself. Posters that stand one after the other are a row, on
+  the track most of their grounds are on; one whose ground is on another track, or gone, goes as
+  that track goes where it stands. Ripple delete of a ground alone closes nothing: its words still
+  stand there. A gap that closes nothing makes no undo step, and one line says why.
+- Two clips joined by a transition, a crossfade or a poster's ground are pushed as one
+  (`shared/edit/joined.ts`), in every edit and not only with posters.
+- A clip of a poster that goes, by any press, takes with it what was made for it alone
+  (`sweepPosters`, in the store's `update`).
+- A pasted clip whose track has gone since the copy lands on another of the kind, between the
+  clips it was copied with, or on one made for it. It was lost before: in the project's length and
+  nowhere to be seen. The clips of one poster that were copied together land as one thing.
+- `tests/renderer/postersWalk.test.ts` presses at random through posters, sounds and a talk, the
+  same presses every time, and asks after each what a person would: every sound with its prop, no
+  two on one another, nothing back that was deleted, nothing shorter than a frame. It found what
+  no single test had. A change to posters or props' sounds runs it first.
+- The switch **Prop sounds** is in Library > Props and not beside Graphic sounds: who has just
+  heard a prop looks where they pressed.
 
 ## 9. UI Round 2 (2026-12-25/26): the record
 

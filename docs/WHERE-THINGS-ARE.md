@@ -252,7 +252,7 @@ landed well"); not read on the Surface.
 
 With no tool open the Shelf is a grid of sixteen tiles, in the order the user
 drew them (sheet 20) but for two changes on the owner's word of 2026-12-09
-(Narration, not built yet, is last, and Strip flashes is hidden for 0.1) and
+(Narration, not built then, is last, and Strip flashes is hidden for 0.1) and
 one of 2026-12-23 (UI Round 1, for 0.1.0-beta.2): the 3D props and Depth /
 Parallax tiles are hidden too, and Grade is called **Looks**. 0.1.0-beta.1
 still shows eighteen, with those two and Grade.
@@ -268,8 +268,8 @@ Looks · Newspaper clipping · Card ring · Narration
 On screen it is three to a row in the 240 px column (Upload, URL, Library,
 then Transcript, Director, Beat sync…) and four from about 290 px; it is
 the same order either way, read row by row. Each tile's tooltip says what the
-tool is for. Narration's tile says **soon**, and its tooltip reads "Coming
-soon: give a topic; the edit is written and assembled for you". A tile whose
+tool is for. (In 0.1.0-beta.1 Narration's tile says **soon**; since
+2026-12-27, for 0.1.0-beta.2, it is a tool like the others.) A tile whose
 tool has a run under way wears a small spinning badge — a transcription
 (Upload, Transcript), Find graphics (Transcript), a download (URL), the
 Director directing, a reel (Beat sync and One photo, which share one; a depth
@@ -314,9 +314,7 @@ of the Shelf: a house tile ("All the tools") and then all sixteen tools again
 as small icons, seventeen tiles in two rows, ten to a row. The open tool's icon is
 **pressed** — a pale blue fill and a blue icon. Click another icon to switch
 tools; click the house, or the pressed icon again, to go back to the grid. The
-icons carry no words; the tooltip names each one, except Narration's, which
-carries its home tile's "Coming soon: …" tooltip, so the strip warns before
-the click as the grid does. The five tiles with cards (Text, Colour cards,
+icons carry no words; the tooltip names each one. The five tiles with cards (Text, Colour cards,
 Looks, Newspaper clipping, Card ring) are described together below. The
 Director and the automation tools open on a header of their own; the other panels open straight onto their controls, and
 the pressed icon is what says which tool is open.
@@ -1067,11 +1065,40 @@ Choose and no song through Choose a song….
 
 ### Narration
 
-Not built. The last tile on the grid and in the strip, marked **soon**, its
-tooltip "Coming soon: give a topic; the edit is written and assembled for
-you". The panel says what it will do — topic and length in, narration and
-a cut out — and that the keys it will use, a hosted voice and Pexels, are in
-Settings (sheet 28).
+In 0.1.0-beta.1 a tile marked **soon**. Since 2026-12-27 (for 0.1.0-beta.2,
+`tools/Narration.tsx`) it opens on a choice: **My words, my photos**, with
+three small posters, and **Write it for me** (a topic, sheet 28), "Coming
+soon". The first page is the second one as soon as the project holds lines;
+the arrow at its top goes back.
+
+**My words, my photos**, from the top:
+
+1. **The box** "Your lines". One line is one poster; at most 30 are made. It
+   is the person's text as typed: nothing in 3dit changes a word of it.
+2. **Add photos**, or drop them anywhere on the page. They are cut out one
+   after another ("Cutting out photo 2 of 3") while the person goes on. With
+   no subject finder or no AI helper the whole photo is printed, and the page
+   says so and offers them. Photos that were moved on the disk are named here:
+   drop them again and their posters are mended.
+3. **Look**: three sets of colours (**Print**, **Cobalt**, **Garden**), the
+   three colours by themselves, **Dots** fine, medium or large, and the
+   **Big word** in CAPITALS or as typed. It is for all the posters.
+4. **A small poster beside each line**, drawn while one types. Press a word
+   of the line to make it the big one, or drag over two or three. Press the
+   small poster to open its row: **Picture** (none, a photo, one of 3dit's own
+   138, up to three side by side), **Design** with its **Background** (those
+   that do not fit are named under "12 more do not fit here"), how long it
+   **Stays**, and once it is built **Make this poster again**. A line that is
+   too long has **Divide it**: the AI model says where, else the rule does,
+   and only the person's own words are cut apart.
+5. **Build 4 posters**, then **Build again** (only the lines that changed)
+   and **Clear** (the posters go, the lines stay). They are ordinary clips
+   from there: move, trim, change or delete any part. What was changed by
+   hand stays until **Make this poster again**. A poster deleted on the
+   timeline stays away until its row's **Make this poster**. One Undo each.
+
+A prop on a poster lands with its own sound (Library > Props, below). Upload
+shows the person's own files and not the posters' cards and prints.
 
 ### Library
 
@@ -1154,7 +1181,19 @@ of a double-click only, and so does every button on a pack's row, so
 double-clicking **Get** no longer cancels the download.
 
 **The Props drawer** (2026-12-23/24, UI Round 1, for 0.1.0-beta.2). The chip's
-tooltip is "Props, and placing them on the words you say". From the top:
+tooltip is "Props, and placing them on the words you say". First, since
+2026-12-27, the switch **Prop sounds** ("Each prop lands with its own sound"),
+on unless it is turned off: each of the app's own 138 props brings a real
+recorded sound when it is placed, by hand, on a spoken word or on a poster. It
+is an ordinary sound clip on a track named **Prop sounds** that moves, is
+copied and goes with its prop, and can be turned down or deleted by itself; it
+is set as far under a quiet voice as under a loud one. In a video with nothing
+else to hear the export makes them louder, all alike, until the highest of them
+has no more room, and the OUTPUT strip says "up to -14 LUFS". They have tracks of their own number, two, whatever the
+person's twelve. Off takes them all away, on brings them back as they were.
+They are not listed in Upload. A
+picture of the person's own, an older pack's prop and a prop placed before
+this build bring none. Then, from the top:
 
 1. **Place props on spoken words** (`tools/Props3d.tsx`; it was the 3D props
    tile). **Frequency** (1 to 20 a minute, 4 at first), then **Place props**,
@@ -2868,7 +2907,7 @@ app a link opens there only when it starts with https, and the editor stays
 as it is. The other link that opens your browser is the update bar's and
 the Updates row's **Download**; the Report card has none.
 
-**Pexels** stands last on this page, marked "coming with Narration".
+**Pexels** stands last on this page, marked "coming later".
 
 ### AI helper
 
@@ -2949,7 +2988,7 @@ box, takes them all.
 Then a line saying each one downloads only on its press and from where
 (huggingface.co, storage.googleapis.com or downloads.3dit.meme), and that an
 office's or a school's network may block it (0.1.0-beta.1 names `HTTPS_PROXY`
-there). **Hosted voice** stands under it, marked "coming with Narration".
+there). **Hosted voice** stands under it, marked "coming later".
 In 0.1.0-beta.1, last, what the helper does on this machine — transcription, beat finding,
 depth, stem splitting, the local voice and the Director's look at your
 photos — and that the editor works without it. (Beat finding is also what

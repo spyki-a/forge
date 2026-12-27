@@ -312,6 +312,16 @@ three months.
 
 ---
 
+## Built: Divide it, 27 December 2026
+
+`src/shared/posters/ask.ts`. The one thing a model is asked in Narration's first page: where a
+long line falls into short thoughts, at the press, for 10 s at most. Its words are never used.
+`readDivision` cuts the pieces out of the person's own line at the places the answer names, and
+throws the answer away when it differs from the line by one letter; then the rule divides, and
+no word is said. The big word is by rule: measured on Gemma, the model was no better
+(`tests/output/_session-keep/words1/findings-from-their-photos.md`, not in the repository). No
+eval of it is in `tests/eval` yet.
+
 ## Built: the phone's asks, 25/26 December 2026
 
 What the model is asked about a video whose link came from the phone (Settings >

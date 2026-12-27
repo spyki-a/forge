@@ -13446,6 +13446,49 @@ belong to), so every part can be changed by hand afterwards.
   other's edges slide for the same number of frames.
 - **Each still is decoded with as many threads as the computer has**: ten posters take 5.4 GB to
   export, and 2.2 GB with `-threads 1` before each `-i`, the same file, 9 % slower. Not built.
+- **A design that covers the middle of its picture** (`hidesMiddle`, the strip) is not put by itself
+  over just any prop: under it a tick is a plain disc and a heart is no heart. `KNOWN_BY_ITS_ENDS`
+  (`pictures.ts`) are the 43 of 138 it may cover, chosen from exported posters: judged from small
+  drawings the heart had passed. A new prop is judged the same way, as a poster at its real size.
 - `saved.ts` checks what a project file says of a poster; `inputs.ts` holds what one was made
   from; `refaced.ts` sets its words in other letters. A poster made again stays below what the
   person laid over the old one.
+
+## 85. A sound on every prop, and where a poster stands whole (2026-12-27)
+
+`assets/app_sounds/`: 52 real recordings (BigSoundBank, CC0, `SOURCES.txt`) and the Library's
+own swoosh, mono 48 kHz, at most 1.8 s, each starting within .13 s. `src/shared/edit/propSounds.ts`.
+
+**One level for every project cannot work.** The export lifts the finished mix as one, so under
+a voice recorded at -39 LUFS a fixed level stood up to 22 dB OVER the voice. The level is set
+once, from the voice the sound lands over, read from the peaks the timeline draws
+(`propSoundLevel.ts`). Real exports, all 52 under each voice, dB under it for the loudest, the
+middle and the quietest sound:
+
+| what is heard with them | loudest | middle | quietest | of 52 within 6 to 12 dB |
+|---|---|---|---|---|
+| a talk at -39 LUFS | 8.0 | 9.4 | 16.1 | 45 |
+| a talk at -19 to -44 LUFS | 6.7 | 8.2 | 14.8 | 48 |
+| a mastered song, -12 and -14 | 9.1 | 10.6 | 17.3 | 38 |
+
+- 0 samples late at 24, 30 and 60 fps, and no click at either end (a step of .0004 at most).
+- A reading trap: a mono file laid into stereo plays 3 dB down, and ffmpeg's float downmix is
+  3 dB over the 16-bit one the waveform reads.
+- A sound whose file this copy of the app does not have is left out of the export
+  (`withoutMissingSounds`): ffmpeg stops at the first file it cannot open.
+- The sounds' tracks do not count among the twelve (`trackCount`), or a few props on one word
+  left no track for the next picture; and they have a number of their own, two, or posters that
+  fill the twelve left the props silent. A third is made only for a sound that is moved.
+- **A film in which only props are heard is made louder, but never squashed** (`onlyPropsHeard`,
+  `gainUnsquashed`). They are short and far apart, so the loudness itself is reached only by
+  flattening them: of six posters the dog came out at -7 LUFS and the camera at -10 in their loudest
+  tenth of a second, held down by the limiter by 8 dB and more. Not lifted at all, a spoon in a cup
+  was 11 dB under the film the owner had liked. One gain that stops where the limiter would begin
+  puts all six at -16 to -17, each lifted by the same 7.8 dB. When the voice goes, a level the app gave for it goes too
+  (`unlevelPropSounds`): one set for a talk at -36 LUFS was 18 dB too quiet alone. The level the
+  app gave is written on the sound (`Clip.propSoundLevel`), and while its fader stands there nobody
+  has touched it: worked out from the project before the edit it was known for one edit only, and a
+  talk and a song deleted one after the other left the sounds 21 dB too low.
+
+**A word that comes in by itself is not on the picture at its clip's first frame.** Who wants to
+show a poster whole asks `standsWhole` (`src/shared/posters/lay.ts`), not for its start.

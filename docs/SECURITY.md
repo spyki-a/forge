@@ -2921,3 +2921,20 @@ draws it), `TextSpec.leading` (.6 to 2), `Clip.poster`, `Track.posters` and `Pro
 (`src/shared/posters/saved.ts`: text cut at 20,000 characters, a design from the table or none,
 ids by `isClipKey` and each once, what a poster was made from at most 4,000 characters and read
 through the same checks). Main refuses a card's picture of more than 2^28 pixels.
+
+## 32. Narration's posters and the props' sounds (2026-12-27)
+
+No new channel, host, request or program.
+
+- **A hosted model, where the person chose one, now also gets the one line that is divided**, at
+  the press on **Divide it** and at no other moment. "What leaves this computer" says so. Its
+  answer is only read for where to cut: the pieces are cut out of the person's own line, and an
+  answer that differs from it by one letter is thrown away.
+- What is typed in Narration is project data: at most 20,000 letters, never in a log line.
+  Photos dropped on the tile come in by the importer that was there. Moved photos are matched to
+  dropped ones by name and size only.
+- New project fields, each with one check in `sanitize.ts`: `Project.propSounds`,
+  `Clip.propSoundOff`, `Clip.propSoundLevel` (a number), and `Clip.propSoundWas` (known keys only, no path; its file name is only
+  compared). `Project.posters.photos`: at most 200 ids.
+- The export asks whether a prop's sound is on the disk only after `isLocalAbsolutePath`, and
+  writes one new log line, a number.

@@ -52,8 +52,8 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Upload | works, with limits | imports well; no HEIC (on a Mac, HEIC imports from 0.1.0-beta.2), no trim |
 | URL | works, with limits | real links ran; refresh built, untried for real |
 | Best clips (inside URL) | works, with limits | built end to end; picks unrated |
-| Narration | not built | last tile, says "soon" |
-| Library | works, with limits | mostly empty until download; clumsy browsing (from 0.1.0-beta.2, 138 props of the app's own need no download) |
+| Narration | not built | last tile, says "soon" (from 0.1.0-beta.2 it makes posters of your lines and photos; writing from a topic is not built) |
+| Library | works, with limits | mostly empty until download; clumsy browsing (from 0.1.0-beta.2, 138 props of the app's own need no download, and each lands with a real recorded sound) |
 | Transcript | works, with limits | jump, trim, correct; needs helper |
 | Director | works, with limits | always builds; quality never rated |
 | Depth / Parallax | thin | a switch, cannot bake alone (tile hidden from 0.1.0-beta.2) |
@@ -76,7 +76,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | OUTPUT and captions | works, with limits | deep; needs about 630 MB downloads |
 | EXPORT | solid | mp4/mov, up to 4K, queue |
 | Reframing to 9:16 | works, with limits | follows faces; needs helper |
-| Settings | works, with limits | two "coming with Narration" rows; from 0.1.0-beta.2 a window with six pages |
+| Settings | works, with limits | two "coming with Narration" rows ("coming later" from 0.1.0-beta.2); from 0.1.0-beta.2 a window with six pages |
 | Notepad | from 0.1.0-beta.2 | reminders, a calendar and notes for the whole app; reminders show only while 3dit is open |
 | First-run setup card | works, with limits | honest sizes; its lines true |
 | Help, Report, log | works, with limits | receiver live; Send never pressed |
@@ -194,6 +194,8 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 - **The website may say**: Paste a YouTube talk or podcast link (one with captions, or any video once the free AI helper and a speech model are installed) and get 1 to 10 suggested clips of 1 to 4 minutes, picked from its words. The picking works without a language model; connect a local one for titles and reasons. **Must not say**: "finds your viral moments" or any hit rate; "adds B-roll" (not built).
 
 ### 4.3 Narration
+
+*(2026-12-27, for 0.1.0-beta.2, built and not released: the tile is a tool. It opens on "My words, my photos", which works, and "Write it for me", marked "Coming soon". In the first a person types lines, one for each poster, and adds photos; 3dit cuts the people out (with the free AI helper and the subject finder; without them the photo is printed whole), prints them in dots, and sets each line in one of twenty designs with one word big. Word, picture, design, background, colours, dots and time can be changed for each, before and after Build, and all of it lands as ordinary clips. It never writes or changes a word. Its limits: thirty posters; no song or voice of its own yet; photos, not videos; the photos go to the lines in the order they were added. For the website that day, the owner's word needed: "Type your lines, drop your photos, and 3dit makes them into printed posters that move, one for each line." The website must still not say that it writes the lines, or that it speaks them.)*
 
 **What it is**: a placeholder. The tile shows "soon"; pressing it opens two sentences ("Topic and length in, narration and a cut out. …") and a "not built yet" badge.
 

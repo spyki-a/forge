@@ -194,6 +194,10 @@ note.)* This is the belt for `docs/BETA.md` R6's old rule, "never
 pack an installer on this Mac"; the rule itself still holds for ffmpeg's
 sake (each platform builds itself).
 
+2026-12-27 (`19d439e`; for 0.1.0-beta.2, not released): **and the props' 52
+sounds**, `app_sounds/*.wav` with `app_sounds/SOURCES.txt` (`docs/ASSETS.md`), held by
+the same tests in the same way.
+
 2026-12-24 (`16eaaf8`, UI Round 1, Build 5; for 0.1.0-beta.2, not released):
 **an installer also carries the app's own 138 props.** The same filter has one
 more line, `app_props/*.png`: the PNG files straight in that folder, no other

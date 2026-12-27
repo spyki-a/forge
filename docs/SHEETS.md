@@ -847,6 +847,13 @@ the settings panel at the top right, in the place of AI." So: one settings
 panel, top right, holds every key and server — the model servers (today the
 Director's gear), the hosted voice, Pexels. Order (3).
 
+**Status, 2026-12-27: the first door is built.** The owner put "words to
+video" inside this tile: Narration opens on **My words, my photos** (the
+person's own lines and photos, made into posters; built, for 0.1.0-beta.2) and
+**Write it for me**, this sheet's topic page, "Coming soon". Its song and voice
+come next (`docs/BETA.md`, the block of that date). What follows is the state
+of the topic page before that day.
+
 **Status — not started, pieces exist.** Sheet 4 is this sheet's first draft;
 Narration is a Shelf tile marked "soon" whose panel says what it will do
 (`shelf/panels.tsx`). The voice provider exists (`src/main/voice.ts`: Kokoro

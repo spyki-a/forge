@@ -566,10 +566,25 @@ no heading. All of the app's own are drawn at once and in that order
 cut from the catalogue's order, so with 138 the first groups had holes until the
 foot was reached.
 
-To add one: the PNG in `assets/app_props`, its name in `APP_PROP_FILES`, a
-group in `APP_PROP_GROUPS`, its words in `PROP_TAGS`
+**Each brings a sound** (2026-12-27). The owner asked for it ("just like how the
+stickers hold the music in our library"), found the first ones, made by code,
+"not accurate", and approved these after hearing each on its prop: 51 cut from
+real recordings of BigSoundBank (Joseph Sardin, CC0 1.0), which the owner
+downloaded, and the Library's own swoosh for the rocket. They are in
+`assets/app_sounds`, 52 mono WAV files, with `SOURCES.txt` naming each one's recording;
+`src/shared/assets/propSounds.ts` says which prop has which. That site asks
+scripts and AI assistants not to fetch its sounds: a person presses Download.
+
+To add one: the PNG in `assets/app_props`, its name in `APP_PROP_FILES`, its
+sound in `propSounds.ts`, a group in `APP_PROP_GROUPS`, its words in `PROP_TAGS`
 (`src/shared/automation/keywords.ts`), and a `git add`. The tests fail on any
 of these left out.
+
+One thing no test can say: whether the picture is still known with a strip
+across its middle, as one of the posters' designs lays it. Look at a poster of it
+the app has exported, at full size, and only then add its name to
+`KNOWN_BY_ITS_ENDS` (`src/shared/posters/pictures.ts`). Left out, it only never
+gets that design by itself.
 
 **How the scan lists them** (`src/main/assets/scan.ts`):
 
