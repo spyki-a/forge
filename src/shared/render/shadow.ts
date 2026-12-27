@@ -3,6 +3,7 @@ import type { Size } from './crop'
 import { LIVE_DRAWN_FIELDS } from '../edit/recipes'
 import { previewAt, transitionById } from '../transitions/registry'
 import { isSixDigitColour } from './cardColour'
+import { cardShape } from './cardShape'
 import { filterNumber } from './filterNumber'
 
 /**
@@ -94,7 +95,7 @@ export function canCast(clip: Clip, asset: Pick<MediaAsset, 'kind'> | null, trac
   if (!asset || asset.kind === 'audio' || track?.kind !== 'video' || castsNothing(clip)) return false
   if (!clip.solid) return true
   const { scale = 1, scaleY = scale } = clip.transform ?? {}
-  return scale < 1 || scaleY < 1 || Boolean(clip.solid.shape) || clip.mask?.mode === 'reveal' || Boolean(clip.shadow)
+  return scale < 1 || scaleY < 1 || cardShape(clip.solid.shape) !== null || clip.mask?.mode === 'reveal' || Boolean(clip.shadow)
 }
 
 /**

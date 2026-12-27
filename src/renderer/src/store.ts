@@ -7294,7 +7294,8 @@ export const useEditor = create<EditorState>((set, get) => ({
         if (c.id !== clipId || !c.solid) return c
         const solid = { ...c.solid, ...patch }
         if (!cardGradient(solid.gradient)) delete solid.gradient
-        if (!cardShape(solid.shape)) delete solid.shape
+        // Only when it is what was changed: one a newer build knows stays on the card.
+        if ('shape' in patch && !cardShape(solid.shape)) delete solid.shape
         return { ...c, solid }
       })
     }))

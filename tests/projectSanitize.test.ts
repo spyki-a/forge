@@ -389,7 +389,12 @@ describe('a colour card’s colours (UI round 1)', () => {
       expect(again.project.clips.find((c) => c.solid)!.solid).toEqual({ ...FLAT, shape })
     }
     expect(read({ ...FLAT, shape: { kind: 'burst', points: 1e12, deep: '0,metadata=mode=print' } }).solid).toEqual({ ...FLAT, shape: { kind: 'burst', points: 60, deep: 0.82 } })
-    for (const shape of ['circle', 7, null, [], {}, { kind: 'heart' }, { kind: '../circle' }]) {
+    // A kind only a newer build knows stays in the file, whole, however often it is opened and saved here.
+    const heart = { kind: 'heart', beats: [1, 2], cell: 1e9 }
+    const kept = read({ ...FLAT, shape: heart })
+    expect(kept.solid).toEqual({ ...FLAT, shape: heart })
+    expect(deserializeProject(JSON.parse(JSON.stringify(serializeProject(kept.file.project)))).project.clips.find((c) => c.solid)!.solid).toEqual({ ...FLAT, shape: heart })
+    for (const shape of ['circle', 7, null, [], {}, { kind: 7 }, { kind: '../circle' }, { kind: 'heart,metadata=mode=print' }]) {
       const { solid } = read({ ...FLAT, shape })
       expect(Object.keys(solid).sort(), JSON.stringify(shape)).toEqual(['color', 'opacity', 'version'])
     }

@@ -267,6 +267,19 @@ describe('a colour card cut to a shape', () => {
     expect(clipNow('s').solid).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
   })
 
+  it('a shape only a newer build knows stays on the card through another colour, and goes for one of ours', () => {
+    const heart = { kind: 'heart', beats: 2 } as never
+    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map((c) => (c.id === 's' ? { ...c, solid: { ...c.solid!, shape: heart } } : c)) } }))
+    state().setSolid('s', { color: '#e5281e' })
+    expect(clipNow('s').solid).toStrictEqual({ color: '#e5281e', opacity: 1, version: 1, shape: heart })
+    // It is drawn as the whole card, so Card is what it is already.
+    const now = state().project
+    state().setCardShape('s', null)
+    expect(state().project).toBe(now)
+    state().setCardShape('s', 'circle')
+    expect(clipNow('s').solid!.shape).toEqual({ kind: 'circle' })
+  })
+
   it('a change of the video’s shape draws it again at the new size, as the same shape', async () => {
     star()
     useEditor.setState((s) => ({ project: { ...s.project, settings: { ...s.project.settings, width: 1920, height: 1080 } } }))

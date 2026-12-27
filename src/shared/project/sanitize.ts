@@ -358,10 +358,17 @@ const gradientCheck: Check = (value) => {
   return out
 }
 
-/** One that is no shape goes, and the card is whole (render/cardShape.ts, the one door). */
+/**
+ * One that is no shape goes, and the card is whole. A kind only a newer build
+ * knows, a plain word, stays in the file as it is, as any field does that this
+ * one does not know: nothing draws it, for every reader asks `cardShape`
+ * (render/cardShape.ts).
+ */
 const shapeCheck: Check = (value) => {
   const clean = cardShape(value)
-  return clean ? { ...(value as object), ...clean } : INVALID
+  if (clean) return { ...(value as object), ...clean }
+  const kind = (value as { kind?: unknown } | null)?.kind
+  return typeof kind === 'string' && /^[a-z]{1,24}$/.test(kind) ? value : INVALID
 }
 
 const text = obj({
