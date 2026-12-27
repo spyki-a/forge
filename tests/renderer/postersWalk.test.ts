@@ -488,9 +488,9 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
       // The end a hand gave it is its end still.
       if (had && stood.length > 0 && Math.abs(Math.max(...stood.map(clipEnd)) - had.to * 30) > 1.1) continue
       // In a hole of it, and up to the first beat behind one, the pace before goes on.
-      if (pieces.length > 1 && !pieces.some((c) => at.to * 30 > c.start + 16 / (c.speed ?? 1) && at.to * 30 <= clipEnd(c))) continue
+      if (all.length > 1 && !pieces.some((c) => at.to * 30 > c.start + 16 / (c.speed ?? 1) && at.to * 30 <= clipEnd(c))) continue
       // Beside a cut of the song the beats of both its sides are heard.
-      const off = Math.min(...pieces.filter((c) => pieces.length === 1 || (at.to * 30 > c.start - 32 && at.to * 30 < clipEnd(c) + 32)).map((c) => {
+      const off = Math.min(...pieces.filter((c) => all.length === 1 || (at.to * 30 > c.start - 32 && at.to * 30 < clipEnd(c) + 32)).map((c) => {
         const speed = c.speed ?? 1
         const heard = (c.inPoint + (at.to * 30 - c.start) * speed) / 30
         return (Math.abs(heard * 2 - Math.round(heard * 2)) * 15) / speed

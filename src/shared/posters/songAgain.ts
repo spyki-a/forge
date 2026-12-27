@@ -51,6 +51,13 @@ export type SongRead = (piece: Clip) => { of: MusicAnalysis | null; fromMs: numb
 
 const soundOf = (project: Project, clip: Clip): Clip[] => project.clips.filter((c) => c.trackId === clip.trackId && c.id !== clip.id)
 
+/** The frame of the file from which on it is heard without a break up to this piece: one cut in two with S is still one song. */
+function opensAt(project: Project, piece: Clip): Frames {
+  const speed = clipSpeed(piece)
+  const before = soundOf(project, piece).find((c) => c.assetId === piece.assetId && clipEnd(c) === piece.start && Math.abs(c.inPoint + c.duration * speed - piece.inPoint) <= speed)
+  return before ? opensAt(project, before) : piece.inPoint
+}
+
 /** How long a piece is heard: its own sound ends there though the clip goes on. */
 export const heardFor = ({ leaves, rest }: SongAgain): Frames => leaves + rest
 
@@ -81,7 +88,7 @@ export function songAgain(project: Project, read: SongRead): SongAgain | 'unread
   if (!got) return 'unread'
 
   const inFile = (seconds: number): number => (seconds * fps - piece.inPoint) / speed
-  const opens = piece.inPoint / fps
+  const opens = opensAt(whole, piece) / fps
   const at = (ms: number): number => (ms + got.fromMs) / 1000
   const stops = Math.min(stopsAt(piece, fps), got.of?.stopsMs === undefined ? Infinity : Math.max(opens, at(got.of.stopsMs)))
   if (stops - opens < LEAST_SECONDS * speed) return null

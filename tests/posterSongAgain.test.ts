@@ -148,6 +148,19 @@ describe('a song that is over before the posters are', () => {
     expect(clearPosters(on).clips).toEqual([clip('song-1', 'a1', 0, 180, { assetId: 'song', inPoint: 60 })])
   })
 
+  it('cut in two it is one song still, but not where something was taken out or is faster', () => {
+    const cut = (more: Partial<Clip> = {}): Project => {
+      const p = withSong(project(WORDS), { duration: 200 })
+      return { ...p, clips: [...p.clips, clip('song-2', 'a1', 200, 100, { assetId: 'song', inPoint: 200, ...more })] }
+    }
+    const on = pressed(cut())
+    expect(clipEnd(on.clips.find((c) => c.id === 'song-2')!)).toBe(255)
+    expect(times(on)[0]).toMatchObject({ start: 252, inPoint: 132 })
+    expect(clearPosters(on).clips).toEqual(cut().clips)
+    // Then the second piece is a song of its own, and nothing from before it is played again.
+    for (const more of [{ inPoint: 202 }, { inPoint: 190 }, { start: 210 }, { speed: 1.5 }]) expect(times(pressed(cut(more))).filter((c) => c.inPoint < (more.inPoint ?? 200)), JSON.stringify(more)).toEqual([])
+  })
+
   it('is over where the helper says it is, though its file goes on', () => {
     const goes = (more: Partial<MusicAnalysis>): SongAgain => songAgain(withSong(project(WORDS)), () => ({ of: heard(more), fromMs: 0 })) as SongAgain
     expect(goes({})).toMatchObject({ leaves: 255, back: 120, rest: 27 })
