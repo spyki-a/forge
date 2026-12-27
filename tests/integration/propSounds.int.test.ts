@@ -226,4 +226,43 @@ describe('how loud', () => {
     expect(Math.abs(without + 14)).toBeLessThan(1)
     expect(Math.abs(withThem - without)).toBeLessThan(0.5)
   }, 120_000)
+
+  it('with nothing else to hear they are as loud in the finished film as with its loudness off, and not lifted to it', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const finished = async (name: string, project: Project, range?: { start: number; end: number }): Promise<string> => {
+      const out = join(dir, `${name}.mp4`)
+      await startRender({ project: { ...project, settings: { ...project.settings, loudness: -14 } }, outputPath: out, preset: 'ultrafast', tempDir: join(dir, 'tmp'), range }, () => undefined).promise
+      return out
+    }
+    /** The loudest tenth of a second of each prop's sound. */
+    const each = (file: string, from = 0): number[] => {
+      const heard = asHeard(samples(file))
+      return PROPS.map(([, , frame]) => Math.round(((frame - from) / FPS) * RATE)).map((at) => loudest(heard, at, at + RATE))
+    }
+    const alone = film()
+    const [off, file] = [each(await exported('alone-off', alone)), each(await finished('alone', alone))]
+    rows.push(`with nothing else to hear: ${PROPS.map(([prop], i) => `${prop} ${file[i].toFixed(1)}`).join(', ')} LUFS in the finished film`)
+    file.forEach((level, i) => expect(Math.abs(level - off[i]), PROPS[i][0]).toBeLessThan(1))
+    // Lifted, they were at -7 to -14, held down by the limiter.
+    expect(Math.max(...file)).toBeLessThan(-20)
+
+    // One sound that is not a prop's, and the film is as loud as any other.
+    const beep = join(dir, 'beep.wav')
+    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'aevalsrc=0.2*sin(2*PI*520*t):d=1:s=48000', '-ac', '2', beep], { windowsHide: true })
+    const other = { ...picture('beep'), path: beep, kind: 'audio' as const, durationFrames: 30, width: null, height: null, hasVideo: false, hasAudio: true }
+    const beside = { ...alone, assets: [...alone.assets, other], clips: [...alone.clips, clip('beep', 'beep', 'a1', 95, 25)] }
+    const lifted = await lufs(await finished('beside', beside))
+    rows.push(`with a sound of the Library’s beside them the film is at ${lifted} LUFS`)
+    expect(Math.abs(lifted + 14)).toBeLessThan(1)
+
+    // The dog's part of a film whose voice is over before it: as loud as in the whole film.
+    const spoken = film({ spoken: true })
+    const early = { ...spoken, clips: spoken.clips.map((c) => (c.id === 'voice' ? { ...c, duration: 90 } : c)) }
+    const dog = PROPS.findIndex(([prop]) => prop === 'dog')
+    const [whole, part] = [each(await finished('early', early))[dog], each(await finished('early-part', early, { start: 100, end: 160 }), 100)[dog]]
+    rows.push(`the dog in a film with a voice before it: ${whole.toFixed(1)} LUFS, and ${part.toFixed(1)} in its part of it alone`)
+    expect(Math.abs(part - whole)).toBeLessThan(0.5)
+    expect(warned).not.toHaveBeenCalled()
+    warned.mockRestore()
+  }, 120_000)
 })

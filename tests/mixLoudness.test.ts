@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { PROP_SOUND_RULE, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { RenderOptions } from '../src/main/render/renderJob'
 
 /*
@@ -290,6 +290,59 @@ describe('an export with a steady clip in it', () => {
     expect(warned).not.toHaveBeenCalled()
     // The render has all that the analysis left.
     expect(bar[2]).toBeCloseTo(0.25 + 0.75 * 0.1, 6)
+  })
+})
+
+describe('an export with nothing but the sounds of props in it', () => {
+  const PROP: MediaAsset = { ...FILM, id: 'prop', path: '/app/app_props/dog.png', name: 'dog', kind: 'image', fps: null, hasAudio: false }
+  const BARK: MediaAsset = { ...FILM, id: 'bark', path: '/app/app_sounds/dog.wav', name: 'dog', kind: 'audio', hasVideo: false }
+  /** The dog at 120 and its bark, after a talk of three seconds, or with no talk. */
+  const barks = (talk: boolean): Project => {
+    const p = project(-14)
+    const dog = { ...p.clips[0], id: 'dog', assetId: 'prop', start: 120, duration: 60 }
+    const bark = { ...dog, id: 'bark', assetId: 'bark', trackId: 'a1', duration: 30, forGraphic: 'dog', generatedBy: { rule: PROP_SOUND_RULE, reason: 'comes with the dog' } }
+    return { ...p, assets: [FILM, PROP, BARK], clips: [...(talk ? p.clips : []), dog, bark] }
+  }
+  // The job looks for the props' own files, and leaves out a sound that is not there.
+  beforeEach(() => {
+    mkdirSync(join(temp, 'app_sounds'), { recursive: true })
+    BARK.path = join(temp, 'app_sounds', 'dog.wav')
+    writeFileSync(BARK.path, '')
+  })
+
+  it('is not listened to, and nothing is laid on it: in the window they are as loud', async () => {
+    const { handle } = await start(barks(false), [])
+    await handle.promise
+    expect(kinds()).toEqual(['export'])
+    expect(ffmpeg.runs[0].args).toContain(BARK.path)
+    expect(finish(ffmpeg.runs[0].script)).not.toMatch(/loudnorm|alimiter|dB/)
+    expect(warned).not.toHaveBeenCalled()
+  })
+
+  it('with a talk in the film is, as ever', async () => {
+    const { handle } = await start(barks(true), [{ lufs: -20, peak: -10 }])
+    await handle.promise
+    expect(kinds()).toEqual(['measure', 'export'])
+    expect(finish(ffmpeg.runs[1].script)).toContain('volume=6.00dB,')
+  })
+
+  it('a part of that film where only the prop is heard is as loud as it is in the whole: the whole is what is listened to', async () => {
+    const { handle } = await start(barks(true), [{ lufs: -20, peak: -10 }], { range: { start: 100, end: 180 } })
+    await handle.promise
+    expect(kinds()).toEqual(['measure', 'export'])
+    const [measure, exported] = ffmpeg.runs
+    // The talk, which is over before the part begins, is heard for it and is not in it.
+    expect([measure.args.includes(FILM.path), exported.args.includes(FILM.path)]).toEqual([true, false])
+    // Six seconds of film, and eighty frames of it.
+    expect([measure.durationMs, exported.durationMs]).toEqual([6000, 2667])
+    expect(finish(exported.script)).toContain('volume=6.00dB,')
+  })
+
+  it('and when the whole could not be heard, the part is left as it is: a single pass would lift the bark alone', async () => {
+    const { handle } = await start(barks(true), ['fails'], { range: { start: 100, end: 180 } })
+    await handle.promise
+    expect(kinds()).toEqual(['measure', 'export'])
+    expect(finish(ffmpeg.runs[1].script)).not.toMatch(/loudnorm|alimiter|dB/)
   })
 })
 

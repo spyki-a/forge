@@ -22,12 +22,22 @@ import { writeGraph } from './graphScript'
 class NoReading extends Error {}
 
 /**
+ * What is listened to: the export itself. But a part of a film in which only
+ * props' sounds are heard is not lifted by itself (audibility.ts
+ * `onlyPropsHeard`): it is as loud as it is in the whole film, whose voice or
+ * song the sounds were given their level for, so that is what is heard then.
+ */
+function listenedTo(request: RenderRequest): RenderRequest {
+  return request.range && buildRenderPlan({ ...request, mixGain: null }).onlyProps ? { ...request, range: undefined } : request
+}
+
+/**
  * Whether there is anything to ask: the project has a loudness and something
- * in the export is heard. An edit that cannot be planned throws here, at once,
- * and not after its sound was listened to.
+ * in the export is heard that is to be put on it. An edit that cannot be
+ * planned throws here, at once, and not after its sound was listened to.
  */
 export function hasMixToMeasure(request: RenderRequest): boolean {
-  return isLoudnessTarget(request.project.settings.loudness) && buildRenderPlan({ ...request, mixGain: null }).measure !== null
+  return isLoudnessTarget(request.project.settings.loudness) && buildRenderPlan({ ...listenedTo(request), mixGain: null }).measure !== null
 }
 
 /**
@@ -48,6 +58,7 @@ export function analyseMix(
   onProgress: (fraction: number) => void
 ): { promise: Promise<number | null | undefined>; cancel: () => void } {
   const { fps, loudness } = request.project.settings
+  request = listenedTo(request)
   let cancelled = false
   let running: RunHandle | null = null
 

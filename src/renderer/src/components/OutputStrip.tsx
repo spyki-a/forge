@@ -8,7 +8,7 @@ import { captionSpec } from '@shared/captions/line'
 import { captionRoute } from '@shared/graphics/fromTimeline'
 import { LOUDNESS_TARGETS } from '@shared/render/loudness'
 import { FRAME_RATES } from '@shared/project/frameRate'
-import { outputSummary } from '@shared/project/outputSummary'
+import { loudnessLine, outputSummary } from '@shared/project/outputSummary'
 import { smartPlacementState } from '@shared/captions/smart'
 import type { CaptionLooks } from '@shared/captions/looks'
 import { lookFamilies } from '@shared/captions/libraryFonts'
@@ -758,11 +758,7 @@ export function OutputStrip(): ReactNode {
                 )
               })}
           </div>
-          <div className="mt-1.5 text-[10.5px] leading-snug text-ink-600">
-            {project.settings.loudness === undefined
-              ? 'Two exports can land at noticeably different levels.'
-              : `Every export measured to ${project.settings.loudness} LUFS, so one is as loud as the next.`}
-          </div>
+          <div className="mt-1.5 text-[10.5px] leading-snug text-ink-600">{loudnessLine(project)}</div>
         </div>
 
         <div>

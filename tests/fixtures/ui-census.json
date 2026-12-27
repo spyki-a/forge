@@ -3052,8 +3052,8 @@
     "home": "output",
     "needs": "none",
     "part": true,
-    "file": "src/renderer/src/components/OutputStrip.tsx",
-    "line": 176,
+    "file": "src/shared/project/outputSummary.ts",
+    "line": 34,
     "newHome": "output strip"
   },
   {
@@ -4801,8 +4801,17 @@
     "match": "text",
     "home": "output",
     "needs": "loudness-off",
-    "file": "src/renderer/src/components/OutputStrip.tsx",
-    "line": 175,
+    "file": "src/shared/project/outputSummary.ts",
+    "line": 32,
+    "newHome": "output strip"
+  },
+  {
+    "label": "Only the sounds of props are heard in this video, so they are exported as loud as they play here.",
+    "match": "text",
+    "home": "output",
+    "needs": "prop-sound",
+    "file": "src/shared/project/outputSummary.ts",
+    "line": 33,
     "newHome": "output strip"
   },
   {
@@ -11573,6 +11582,17 @@
     "line": 20,
     "newHome": "output strip (header, shown while collapsed)",
     "note": "Part of the closed strip’s one line, \"30 fps · -14 LUFS · captions on\" (§3.16)."
+  },
+  {
+    "label": "loudness as is",
+    "match": "text",
+    "home": "outputbar",
+    "needs": "prop-sound",
+    "part": true,
+    "file": "src/shared/project/outputSummary.ts",
+    "line": 24,
+    "newHome": "output strip (header, shown while collapsed)",
+    "note": "In place of \"-14 LUFS\" when only props' sounds are heard, which no export lifts to a loudness."
   },
   {
     "label": "Running:",

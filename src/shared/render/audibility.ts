@@ -14,7 +14,7 @@
  * one place cannot disagree with itself.
  */
 
-import type { Clip, Track } from '../timeline'
+import { PROP_SOUND_RULE, type Clip, type Project, type Track } from '../timeline'
 import { clipRamp } from './speed'
 
 /* ---------------------------------------------------------------- level */
@@ -210,3 +210,35 @@ export function playsOwnSound(clip: Pick<Clip, 'audioDetached' | 'ramp' | 'hold'
 export function clipMuted(clip: Pick<Clip, 'muted' | 'keyframes'> & { volume?: number }): boolean {
   return clip.muted === true || ((clip.volume ?? 1) === 0 && (clip.keyframes?.volume?.length ?? 0) === 0)
 }
+
+/* ------------------------------------------- nothing but props' sounds */
+
+const fromProp = (clip: Pick<Clip, 'generatedBy'>): boolean => clip.generatedBy?.rule === PROP_SOUND_RULE
+
+/**
+ * Whether these, which are all that is heard, are the sounds of the app's own
+ * props and nothing else: accents, and nothing they are the accents of.
+ *
+ * An export of them is not put on the project's loudness (plan.ts). Six posters
+ * with nothing else to hear came out with the dog at -7 LUFS in its loudest
+ * tenth of a second and the camera at -10, held down by the limiter, 8 to 16
+ * dB louder than beside a voice or a song, and three of them louder than that
+ * voice. As they are, all six are about a decibel under what they are beside a
+ * song (measured through the export job). One that was copied alone follows no
+ * prop any more, and is as much of an accent.
+ */
+export const onlyPropsHeard = (heard: readonly Pick<Clip, 'generatedBy'>[]): boolean => heard.length > 0 && heard.every(fromProp)
+
+/** The clips whose sound is in the film, as the export's plan takes them (tests/onlyProps.test.ts holds the two together). */
+function clipsHeard({ clips, tracks, assets }: Pick<Project, 'clips' | 'tracks' | 'assets'>): Clip[] {
+  const audible = new Map(tracks.filter((t) => isAudible(t, tracks)).map((t) => [t.id, t.kind]))
+  const sounding = new Map(assets.filter((a) => a.hasAudio).map((a) => [a.id, a.kind]))
+  return clips.filter((c) => {
+    const [track, file] = [audible.get(c.trackId), sounding.get(c.assetId)]
+    if (!track || !file || c.muted || (track === 'video' && (file === 'image' || !playsOwnSound(c)))) return false
+    return clampGain(c.volume ?? 1) > 0 || (c.keyframes?.volume?.length ?? 0) > 0
+  })
+}
+
+/** Whether a film of this project has no sound in it but its props': what the OUTPUT strip says of its loudness (project/outputSummary.ts). Asked at every edit, so a project with no such sound is not looked through. */
+export const hearsOnlyProps = (project: Pick<Project, 'clips' | 'tracks' | 'assets'>): boolean => project.clips.some(fromProp) && onlyPropsHeard(clipsHeard(project))

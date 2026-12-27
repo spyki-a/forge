@@ -26,7 +26,7 @@ import { atempoChain, clipRamp, clipSpeed, rampRate, rampVideoFilter, sourceFram
 import { audioFadeFilters, fadesWithNeighbours } from './audioFade'
 import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
-import { audioRole, clampGain, isAudible, playsOwnSound, type AudioRole } from './audibility'
+import { audioRole, clampGain, isAudible, onlyPropsHeard, playsOwnSound, type AudioRole } from './audibility'
 import { isLoudnessTarget, loudnessFilters, MIX_METER } from './loudness'
 import { filterNumber } from './filterNumber'
 import { castLeaves, fades, shadowFilters, shadowOf } from './shadow'
@@ -158,7 +158,9 @@ export interface RenderRequest {
    * The one gain, in dB, that puts the finished mix on the project's loudness,
    * or null when there was nothing in it to measure. Found by the main process
    * only (main/render/mixLoudness.ts). Left out, the mix was not measured and
-   * `loudnorm` does it in a single pass (`loudnessFilters`).
+   * `loudnorm` does it in a single pass (`loudnessFilters`), but for one in
+   * which only props' sounds are heard (`RenderPlan.onlyProps`), which is then
+   * left as it is.
    */
   mixGain?: number | null
 }
@@ -179,10 +181,12 @@ export interface RenderPlan {
   args: string[]
   durationFrames: number
   clips: { clip: Clip; asset: MediaAsset; inputIndex: number }[]
+  /** All that is heard in it are props' sounds (audibility.ts `onlyPropsHeard`): nothing to be put on a loudness by itself. */
+  onlyProps: boolean
   /**
    * The run that hears this export's finished mix and prints how loud it is
-   * (`MIX_METER`), writing no file; null when loudness is off or nothing is
-   * heard. Its graph IS this plan's sound: the same lines, the marked range's
+   * (`MIX_METER`), writing no file; null when loudness is off, or when nothing
+   * is heard or only props' sounds are. Its graph IS this plan's sound: the same lines, the marked range's
    * trim and `mixGain` with them, so the two cannot come apart. Its inputs are
    * the heard clips' alone, and nothing of the picture is in it.
    */
@@ -2494,8 +2498,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const dialogueLabels: string[] = []
   const musicLabels: string[] = []
   const otherLabels: string[] = []
-  /** Each heard clip's input, and its chain without the number of it: the measuring run counts its own (`RenderPlan.measure`). */
-  const heard: { input: string[]; chain: string }[] = []
+  /** Each heard clip, its input, and its chain without the number of it: the measuring run counts its own (`RenderPlan.measure`). */
+  const heard: { clip: Clip; input: string[]; chain: string }[] = []
   const soundFrom = filters.length
 
   /*
@@ -2718,7 +2722,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       .filter((x): x is string => x !== null)
       .join(',')
     filters.push(`[${index}:a]${chain}${label}`)
-    heard.push({ input, chain: `${chain}${label}` })
+    heard.push({ clip, input, chain: `${chain}${label}` })
     into.push(label)
   }
 
@@ -2824,6 +2828,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   if (other) finalLabels.push(other)
 
   const audioLabels = finalLabels
+  const onlyProps = onlyPropsHeard(heard.map(({ clip }) => clip))
   let measure: RenderPlan['measure'] = null
 
   if (audioLabels.length === 0) {
@@ -2859,8 +2864,11 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * The silence branch above is deliberately left alone. `loudnorm` on
      * silence measures `-inf` LUFS, and asking for a finite target from that
      * is a request to amplify nothing by an unbounded amount.
+     *
+     * And props' sounds alone are not lifted to it (`onlyPropsHeard`): with no
+     * gain from main they are what the window plays.
      */
-    const loudness = loudnessFilters(project.settings.loudness, sampleRate, request.mixGain)
+    const loudness = loudnessFilters(project.settings.loudness, sampleRate, onlyProps && request.mixGain === undefined ? null : request.mixGain)
     /*
      * A range's front comes off the MIX, before loudness.
      *
@@ -2872,7 +2880,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      */
     const trim = trimFrom === null ? [] : [`atrim=start=${trimFrom}`, 'asetpts=PTS-STARTPTS']
     const after = [...trim, ...loudness]
-    if (isLoudnessTarget(project.settings.loudness)) {
+    if (isLoudnessTarget(project.settings.loudness) && !onlyProps) {
       const sound = [
         ...heard.map(({ chain }, i) => `[${i}:a]${chain}`),
         ...filters.slice(soundFrom + heard.length),
@@ -2913,5 +2921,5 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     outputPath
   )
 
-  return { args, durationFrames: outputFrames, clips: entries, measure }
+  return { args, durationFrames: outputFrames, clips: entries, onlyProps, measure }
 }
