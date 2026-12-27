@@ -131,8 +131,9 @@ export const makingAgain = (left: number): string => `Making them again… ${lef
 export const CUTS_LEFT_BEHIND = 'The cut-outs are not on this computer, so their pictures are printed whole. Upload has a button that makes them again.'
 /** Said once when a project opens without all of its printed pictures: its Stop was pressed, or there are more than MOST_PICTURES. */
 export const PRINTS_LEFT = 'Not every printed picture was made. Upload has a button that makes the rest.'
-/** On the Upload tile of a printed picture that no clip shows and that is not here (edit/print.ts isNotMade). */
-export const NOT_MADE = 'Made when used'
+/** On the Upload tile of a printed picture that is not here though its photo is (edit/print.ts isNotMade): one line of a tile, and what a pointer on it reads. */
+export const NOT_MADE = 'Not made'
+export const NOT_MADE_HINT = 'It is made when you put it on the timeline'
 export const PRINTING_FAILED = 'The dots could not be printed. Try again.'
 
 /** "Finding the person or thing in photo 2 of 4", "Printing 3 of 12". */

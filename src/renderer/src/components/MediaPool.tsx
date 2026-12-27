@@ -9,7 +9,7 @@ import { marksUnplayable, NO_PREVIEW, unplayableKey } from '../previewPlayable'
 import { DRAG_MIME, readDragPayload, setDragPayload } from '../dragPayload'
 import type { DragPayload } from '@shared/dragPayload'
 import { CutOutsBar } from './CutOuts'
-import { NOT_MADE } from '@shared/cutoutCalls'
+import { NOT_MADE, NOT_MADE_HINT } from '@shared/cutoutCalls'
 import { isNotMade, printedFrom } from '@shared/edit/print'
 import { BigButton } from './ui/Tile'
 import { NEEDS_SPEECH_MODEL, SPEECH_MODEL_BUSY, STOP_SPEECH_MODEL, speechModelLabel } from '@shared/asr/speechModel'
@@ -64,7 +64,7 @@ export function Thumbnail({ asset }: { asset: MediaAsset }): ReactNode {
   const notMade = useEditor((s) => isNotMade(s.project, asset))
   if (notMade) {
     return (
-      <div className="flex size-full flex-col items-center justify-center gap-1 bg-ink-800">
+      <div title={NOT_MADE_HINT} className="flex size-full flex-col items-center justify-center gap-1 bg-ink-800">
         <ImageIcon size={18} className="text-ink-500" />
         <span className="text-[9px] font-medium uppercase tracking-wide text-ink-500">{NOT_MADE}</span>
       </div>
