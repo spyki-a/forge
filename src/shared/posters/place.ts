@@ -1,4 +1,4 @@
-import type { CutFacts, Cutout, PictureBox, PrintLook } from '../cutout'
+import type { CutFacts, Cutout, PictureBox, PrintLook, FilmStretch } from '../cutout'
 import { DEFAULT_TEXT, type CardShape, type TextSpec, type Transform } from '../timeline'
 import { numberIn, signOf, turnIn, withoutIn } from './kinds'
 import { faceFor, type Measure } from './letters'
@@ -40,6 +40,8 @@ export interface PrintWant {
   shown: number
   side: number
   look: PrintLook
+  /** Of a video: the frames, once its place on the timeline is known (films.ts). Until then the small picture of its middle stands for it. */
+  film?: FilmStretch
 }
 
 /** How a part comes in: with the sheet, by itself from below or from above, or all at once. */

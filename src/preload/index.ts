@@ -11,8 +11,11 @@ import { LOOK_CHANNELS } from '@shared/lookChannels'
 import type { Look, LookRead } from '@shared/look'
 import { SPEECH_MODEL_CHANNELS, type SpeechModelName, type SpeechModelProgress, type SpeechModelStatus } from '@shared/asr/speechModel'
 import { SUBJECT_MODEL_CHANNELS, type SubjectModelProgress } from '@shared/subjectModel'
+import { PEOPLE_MODEL_CHANNELS, type PeopleModelProgress, type PeopleModelRequest } from '@shared/peopleModel'
 import {
   CUTOUT_CHANNELS,
+  type FilmsRequest,
+  type FoundFilm,
   type CutoutCancelRequest,
   type CutoutProgress,
   type FindRequest,
@@ -677,6 +680,15 @@ const api = {
     return () => ipcRenderer.removeListener(SUBJECT_MODEL_CHANNELS.progress, listener)
   },
 
+  /** The person finder's status, or its fetch on `download: true` exactly (shared/peopleModel.ts). */
+  peopleModel: (request: PeopleModelRequest = {}): Promise<ModelStatus> => ipcRenderer.invoke(PEOPLE_MODEL_CHANNELS.model, request),
+  cancelPeopleModel: (): Promise<void> => ipcRenderer.invoke(PEOPLE_MODEL_CHANNELS.cancel),
+  onPeopleModelProgress: (cb: (update: PeopleModelProgress) => void): (() => void) => {
+    const listener = (_e: unknown, update: PeopleModelProgress): void => cb(update)
+    ipcRenderer.on(PEOPLE_MODEL_CHANNELS.progress, listener)
+    return () => ipcRenderer.removeListener(PEOPLE_MODEL_CHANNELS.progress, listener)
+  },
+
   /**
    * Split vocals and music (shared/splitModel.ts). One press is one `id`: the
    * fetch of the voice splitter when it is not on this computer, `{ download:
@@ -700,6 +712,7 @@ const api = {
    * one rejects "Cancelled".
    */
   findCutouts: (request: FindRequest): Promise<FoundPicture[]> => ipcRenderer.invoke(CUTOUT_CHANNELS.find, request),
+  findFilms: (request: FilmsRequest): Promise<FoundFilm[]> => ipcRenderer.invoke(CUTOUT_CHANNELS.films, request),
   printCutouts: (request: PrintRequest): Promise<PrintedPicture[]> => ipcRenderer.invoke(CUTOUT_CHANNELS.print, request),
   cancelCutouts: (request: CutoutCancelRequest): Promise<void> => ipcRenderer.invoke(CUTOUT_CHANNELS.cancel, request),
   onCutoutProgress: (cb: (update: CutoutProgress) => void): (() => void) => {

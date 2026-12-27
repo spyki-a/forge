@@ -92,6 +92,10 @@ export function installFallbackBridge(): void {
     onSplitProgress: () => () => undefined,
     // Printed dots: asked from a photo's panel, by which time the warning is on screen.
     findCutouts: unavailable,
+    findFilms: unavailable,
+    peopleModel: unavailable,
+    cancelPeopleModel: async () => undefined,
+    onPeopleModelProgress: () => () => undefined,
     printCutouts: unavailable,
     cancelCutouts: async () => undefined,
     onCutoutProgress: () => () => undefined,

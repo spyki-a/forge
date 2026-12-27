@@ -25,6 +25,28 @@ export interface PrintLook {
   ground?: string
 }
 
+/** A run of a film's own frames, as they stand on the timeline. */
+export interface FilmRun {
+  /** Where it begins in the file, in seconds. */
+  at: number
+  /** How many frames of the timeline it is. Past the film's end its last picture stays. */
+  frames: number
+  /** Absent: 1. */
+  speed?: number
+  /** The speed it ends at, when that is another (`Clip.ramp`). */
+  to?: number
+}
+
+/** So much of a film one print may be, wherever a record of one is read or written. */
+export const FILM_MOST = { seconds: 30, runs: 120 } as const
+
+/** Some frames of one film, one after the other: a stretch of it, or what is left of one where it was cut. */
+export interface FilmStretch {
+  /** The timeline's. */
+  fps: number
+  runs: FilmRun[]
+}
+
 /**
  * What a printed picture was made from, so it can be made again: when a dot or
  * a colour changes, and when a project opens on a computer that has not got it.
@@ -32,6 +54,8 @@ export interface PrintLook {
 export interface Cutout {
   /** The asset it was printed from. It counts as used while this print is. */
   of: string
+  /** The frames of it, when it is a film: then the print is a film too, with its matte beside it (`MediaAsset.matte`) unless it is whole. */
+  film?: FilmStretch
   /** `subject`: cut by the finder's matte. `clear`: by the picture's own clear parts. `whole`: not cut. */
   cut: 'subject' | 'clear' | 'whole'
   /** The part of that picture which was printed. */

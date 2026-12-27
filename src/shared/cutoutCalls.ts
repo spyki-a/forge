@@ -1,4 +1,4 @@
-import type { CutFacts, Cutout, PrintLook } from './cutout'
+import type { CutFacts, Cutout, FilmStretch, PrintLook } from './cutout'
 import { NOT_A_LOCAL_FILE, isLocalAbsolutePath } from './localPath'
 import { isSixDigitColour } from './render/cardColour'
 import { DOT_LEAST, DOT_MOST } from './render/dots'
@@ -18,6 +18,8 @@ import { DOT_LEAST, DOT_MOST } from './render/dots'
 export const CUTOUT_CHANNELS = {
   /** FindRequest → FoundPicture[], in the order asked. Rejects only with "Cancelled". */
   find: 'cutout:find',
+  /** FilmsRequest → FoundFilm[], in the order asked. Rejects only with "Cancelled". */
+  films: 'cutout:films',
   /** PrintRequest → PrintedPicture[], in the order asked. */
   print: 'cutout:print',
   /** CutoutCancelRequest → nothing. Stops that press, whichever call it is in. */
@@ -50,9 +52,34 @@ export type FoundPicture =
   | { path: string; cut: 'whole'; facts: CutFacts; because: WholeBecause }
   | { path: string; gone: true }
 
+export interface FilmAsk {
+  /** Whole path of a video. */
+  path: string
+  film: FilmStretch
+}
+
+export interface FilmsRequest {
+  id: string
+  for: string
+  films: FilmAsk[]
+}
+
+/**
+ * Who is in a stretch of a video. The facts are of all of it, not of one
+ * frame. `still` are two small pictures of its middle for the rows, whole
+ * paths: all of the frame, and the person alone with the rest clear.
+ * `because` 'finder' is the person finder here.
+ */
+export type FoundFilm =
+  | { cut: 'subject'; facts: CutFacts; still: { whole: string; cut: string } }
+  | { cut: 'whole'; facts: CutFacts; still: { whole: string }; because: WholeBecause }
+  | { gone: true }
+
 /** One picture to print, and how large it will be seen: the dots are of the canvas, not of the picture. */
 export interface PrintAsk extends Pick<Cutout, 'cut' | 'box' | 'look'> {
   picture: string
+  /** Of a video: these frames of it, printed as a film. */
+  film?: FilmStretch
   /** How wide that part of the picture stands on the canvas, in its pixels. */
   shown: number
   /** The canvas's shorter side, in pixels. */
@@ -65,12 +92,22 @@ export interface PrintRequest {
   prints: PrintAsk[]
 }
 
+/** A print on disk. `frames` and `matte` are a film's: how long it is, and what of it is seen when the person is cut out. */
+export interface PrintedFile {
+  path: string
+  width: number
+  height: number
+  size: number
+  frames?: number
+  matte?: string
+}
+
 /**
  * A print on disk, with the size an asset records; or what was not there to
  * make it from: `picture`, its file, or `cut`, the matte of a `subject` (ask
  * `find` for it).
  */
-export type PrintedPicture = { path: string; width: number; height: number; size: number } | { missing: 'picture' | 'cut' }
+export type PrintedPicture = PrintedFile | { missing: 'picture' | 'cut' }
 
 export interface CutoutCancelRequest {
   id: string
@@ -82,6 +119,8 @@ export interface CutoutProgress {
   /** Which of how many, from 1. */
   at: number
   of: number
+  /** It is of a video. */
+  film?: true
   /** The finder is still at another picture, and this one waits for it. */
   waiting?: boolean
 }

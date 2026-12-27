@@ -16,7 +16,7 @@ import type { SubjectTrack } from './reframe/types'
 import type { HalfOffsets } from './reframe/path'
 import type { GraphicSpec } from './graphics/template'
 import type { Cutout } from './cutout'
-import type { PosterList, PosterPart } from './posters/types'
+import type { PosterList, PosterPart, TalkList } from './posters/types'
 /*
  * A value import, unlike every other one above, and safe: `render/speed.ts`
  * takes only TYPES from this file, so the edge is one-way at runtime. It is
@@ -1189,6 +1189,8 @@ export interface Project {
   folders?: string[]
   /** The lines typed in Narration and what was chosen for each. Absent until something is typed. */
   posters?: PosterList
+  /** "My video": the lines said in it, and what each gets. Beside the typed ones, never among them. */
+  talk?: TalkList
   /** The switch in Library > Props: a prop brings no sound while it is false. Absent is on. */
   propSounds?: false
 }

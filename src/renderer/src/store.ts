@@ -259,6 +259,8 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
+import { NO_PERSON_FINDER, type PersonFinderState } from './personFinder'
+import { NO_TALK, type TalkState } from './talk'
 import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, UNREAD_AT_FIRST, type Told } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
@@ -1802,7 +1804,7 @@ export function noteFor(p: Problem, slots: readonly Slot[]): string {
   return namedSlots(p.message, slots)
 }
 
-interface EditorState extends PrintingState, PostersState {
+interface EditorState extends PrintingState, PostersState, PersonFinderState, TalkState {
   project: Project
   projectPath: string | null
   decisions: DecisionRecord[]
@@ -8824,6 +8826,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   // Printed dots (printing.ts).
   ...createPrinting({ get, set, inOneStep, stepNow: () => activeRunKey, whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())) }),
 
+  ...NO_PERSON_FINDER,
+  // My video (talk.ts).
+  ...NO_TALK,
   // My words, my photos (posters.ts).
   ...createPosters({
     get, set, inOneStep,

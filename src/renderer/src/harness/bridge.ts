@@ -79,6 +79,8 @@ import { harnessSubjectTrack } from './reframeStub'
 import { SETUP_SETTING, SETUP_VERSION } from '@shared/setup'
 import { DEFAULT_DIRECTOR, keptAside, onSide, publicConfig, type DirectorConfig, type ServerSide } from '@shared/director/provider'
 import { keyOriginOf } from '@shared/director/keyBinding'
+import { PEOPLE_MODEL_LABEL } from '@shared/peopleModel'
+import type { FilmsRequest, FoundFilm } from '@shared/cutoutCalls'
 import { SUBJECT_MODEL_LABEL, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 import { harnessCancelCutouts, harnessCutouts, harnessFindCutouts, harnessPrintCutouts, onHarnessCutouts } from './cutoutsStub'
 import {
@@ -2174,6 +2176,11 @@ export function installHarnessBridge(): void {
     // Printed dots, stubbed (cutoutsStub.ts).
     findCutouts: (request: unknown) =>
       harnessFindCutouts(request, () => (harnessHelper.status.state !== 'ready' ? 'helper' : harnessSubject.onDisk ? 'here' : 'finder')),
+    // Build 3 draws these: until then there is no person finder in the harness, and no film can be read.
+    findFilms: async (request: FilmsRequest) => request.films.map((): FoundFilm => ({ gone: true })),
+    peopleModel: async () => ({ present: false, bytes: 249_537, label: PEOPLE_MODEL_LABEL, host: 'storage.googleapis.com' }),
+    cancelPeopleModel: async () => undefined,
+    onPeopleModelProgress: () => () => undefined,
     printCutouts: harnessPrintCutouts,
     cancelCutouts: async (request: unknown) => harnessCancelCutouts(request),
     onCutoutProgress: onHarnessCutouts,

@@ -16,8 +16,13 @@ export interface BigWords {
   count: 1 | 2 | 3
 }
 
-/** A picture for a line: one of the project's, or one of the app's own props by its name. */
-export type PosterPicture = { asset: string } | { prop: string }
+/**
+ * A picture for a line: one of the project's, or one of the app's own props by
+ * its name. `from` is a video's, and every video has it: where in the file the
+ * poster begins to show it, in seconds. In a talk that is where the line is said.
+ */
+export type PosterPicture = { asset: string; from?: number } | { prop: string }
+export const isFilm = (picture: PosterPicture): picture is { asset: string; from: number } => 'asset' in picture && picture.from !== undefined
 
 /** What can be chosen for a line, by 3dit or by the person. */
 export type PosterChoice = 'big' | 'pictures' | 'design' | 'seconds'
@@ -41,6 +46,36 @@ export interface PosterPick {
   built?: string
   /** Where the last Build put its poster when a song or a voice set the time, in seconds of the timeline: by it the next one knows what a hand moved since. Of one whose end a hand gave it, `to` is where the song would have ended it. Absent: it stands by its length. */
   at?: { by: 'song' | 'voice'; from: number; to: number }
+}
+
+/** What a line of a talk gets: a poster, a label over the live video, or nothing. */
+export type Gets = 'poster' | 'label' | 'nothing'
+
+/** Where a line of a talk is said: the file, and from when to when in it, in milliseconds. By it the line is found again after a cut, a move, another speed or a second reading of the file: never by its words. */
+export interface Said {
+  asset: string
+  from: number
+  to: number
+}
+
+/** One line of the person's video (`Project.talk`). */
+export interface TalkPick extends PosterPick {
+  said: Said
+  /** Absent: not chosen yet. */
+  gets?: Gets
+  /** The person chose that: no other choice of 3dit's replaces it. */
+  getsOwn?: true
+  /** The words as the person put them right. Absent: as they were heard. */
+  words?: string
+}
+
+/** "My video": the lines of a talk on the timeline, with a poster or a label on some. A list of its own beside `PosterList`, whose lines were typed. */
+export interface TalkList {
+  /** The lines that are said, in their order, and behind them those that are not at the moment: an end pulled in and out again brings a line back with what was chosen for it. */
+  lines: TalkPick[]
+  /** The videos somebody talks in, by their assets, once a person has ticked or unticked one. Absent: every one on the talk's track. */
+  of?: string[]
+  look: PosterLook
 }
 
 /** The look all the posters share. */
@@ -84,6 +119,8 @@ export interface PosterPart {
   role?: PosterRole
   /** The role of the line round its letters. */
   edge?: PosterRole
+  /** Of the talk's list, not of the typed one: each Build and each Clear takes only its own. */
+  talk?: true
   /** Seconds after its poster's cut where it was put, when it comes later than the rest: one that is somewhere else was moved by hand. */
   later?: number
 }

@@ -4,6 +4,7 @@ import { animationFrames, piecesOf, textAnimationById } from '../render/textAnim
 import { addTrack, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 import { arrange, early, runsOn, slides, type Lane } from './arrange'
 import { planPosters, songUnder, type PosterRow } from './build'
+import type { PrintedFile } from '../cutoutCalls'
 import type { Clock } from './clock'
 import type { PlacedPart, PrintWant } from './place'
 import { withItsSong } from './songAgain'
@@ -31,7 +32,7 @@ const SEEN_EARLY = 0.02
 /** The files the posters need, made before they are laid. */
 export interface PosterFiles {
   /** Each print on disk, by `PrintWant.key`. */
-  prints: ReadonlyMap<string, { path: string; width: number; height: number; size: number }>
+  prints: ReadonlyMap<string, PrintedFile>
   /** For each prop that is printed, by its name, the asset the Library places it as. The project's own is used when it has that file. */
   props: ReadonlyMap<string, MediaAsset>
 }
