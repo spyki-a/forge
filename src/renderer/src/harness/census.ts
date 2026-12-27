@@ -3996,7 +3996,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     editor().update((p) => ({ ...p, assets: [...p.assets, prop] }))
     place(prop.id)
     if (!editor().project.clips.some(isPropSound)) throw new Error('census: the prop brought no sound')
-    return libraryProps()
+    return {}
   },
   'library-props-waits': async (env) => {
     await RECIPES['reel-building'](env)
