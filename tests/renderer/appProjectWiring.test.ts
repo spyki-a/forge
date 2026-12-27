@@ -56,6 +56,11 @@ describe('every way App replaces the project goes through the routes', () => {
     expect(count(store, /await saveTheOpen\(/g)).toBe(1)
   })
 
+  it('the autosave has what is typed in Narration this moment, before it reads the project', () => {
+    expect(count(app, /window\.forge\.autosaveProject\(/g)).toBe(1)
+    expect(app).toMatch(/useEditor\.getState\(\)\.settlePosters\(\)\n\s*const \{ project, projectPath, decisions, dirty \} = useEditor\.getState\(\)\n\s*if \(!dirty\) return\n\s*void window\.forge\.autosaveProject\(project, /)
+  })
+
   it('the routes’ notice (the depth layers left on the other computer, item 13) reaches the store as information', () => {
     const deps = routeDeps()
     expect(count(deps, /notify:/g)).toBe(1)

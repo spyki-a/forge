@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { withPictures, withSeconds } from '@shared/posters/change'
 import { divideLine, followPicks } from '@shared/posters/lines'
 import { fillPicks, MOST_POSTERS } from '@shared/posters/pick'
 import type { PosterPick } from '@shared/posters/types'
@@ -15,6 +16,12 @@ const newId = (): string => `new-${made++}`
 const LINES = ['The light was perfect', 'We opened our cafe in March', 'She said yes', 'We shot 40 weddings last year', 'Our team never sleeps in December']
 const picks = fillPicks(LINES, LINES.map((_, i) => ({ id: `l${i}` })), settingOf(['bust', 'hung', 'couple']))
 const follow = (now: string[], from = LINES, by: readonly PosterPick[] = picks): PosterPick[] => followPicks(from, now, by, newId)
+
+it('a hand sets no poster shorter than a second or longer than ten, and no more than three pictures', () => {
+  const at = (seconds: number): number | undefined => withSeconds({ id: 'a' }, seconds).seconds
+  expect([at(0.2), at(2.54), at(60)]).toEqual([1, 2.5, 10])
+  expect(withPictures({ id: 'a' }, ['fire', 'heart', 'crown', 'rocket'].map((prop) => ({ prop }))).pictures).toHaveLength(3)
+})
 
 describe('the lines of the box', () => {
   it('a line break makes a line, an empty one makes none, and the spaces at its ends are no part of it', () => {

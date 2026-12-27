@@ -40,6 +40,8 @@ export interface PlayedMain {
   /** Prints whose outline is not on the disk any more, once each. */
   uncut: Set<string>
   say: (update: CutoutProgress) => void
+  /** How many hear it. */
+  hearing: () => number
   forge: Record<string, unknown>
 }
 
@@ -51,6 +53,7 @@ export function playMain(): PlayedMain {
   const main: PlayedMain = {
     finds: [], prints: [], cancelled: [], drawn: [], held: new Map(), holding: new Set(), printGate: null, without: null, gone: new Set(), uncut: new Set(),
     say: (update) => listeners.forEach((hear) => hear(update)),
+    hearing: () => listeners.size,
     forge: {}
   }
   /** As src/main/cutouts.ts: a newer call for the same thing stops the older one, and a Stop ends it. */

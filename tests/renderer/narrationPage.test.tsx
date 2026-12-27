@@ -8,6 +8,7 @@ import { TOO_LONG } from '@shared/posters/place'
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { MOST_TYPED } from '@shared/posters/words'
 import { DOT_SIZES } from '@shared/render/dots'
+import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { settingOf, SQUARE, TALL, WIDE } from '../fixtures/posters'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
 import { catalog, FACES, openProject, placeOf, playMain, stubPage, type PlayedMain } from './postersMain'
@@ -34,11 +35,14 @@ vi.mock('@shared/posters/letters', async (original) => {
 })
 vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 /** Which picture files are there to be drawn, and what was drawn last. */
-const here = vi.hoisted(() => ({ files: new Set<string>(), wanted: [] as string[], drawn: '' }))
+const here = vi.hoisted(() => ({ files: new Set<string>(), wanted: [] as string[], drawn: '', prints: 0 }))
 vi.mock('../../src/renderer/src/posterCanvas', () => ({
   pictureAt: (path: string) => (here.files.has(path) ? { path } : null),
   wantPictures: (paths: string[]) => (here.wanted.push(...paths), () => undefined),
-  drawPoster: ({ parts }: { parts: { text?: { content: string } }[] }) => ({ path: `poster ${parts.map((p) => p.text?.content ?? '').join(' ').trim()}` }),
+  drawPoster: ({ parts }: { parts: { text?: { content: string }; print?: { key: string } }[] }, _: unknown, printOf: (want: { key: string }) => object | null) => {
+    here.prints = parts.filter((p) => p.print && printOf(p.print)).length
+    return { path: `poster ${parts.map((p) => p.text?.content ?? '').join(' ').trim()}` }
+  },
   drawPicture: (_: unknown, picture: { path: string }) => (here.drawn = picture.path)
 }))
 vi.mock('../../src/renderer/src/components/ui/CardCanvas', () => ({ CardCanvas: (face: object) => createElement('canvas', { 'data-face': face }) }))
@@ -59,6 +63,8 @@ let main: PlayedMain
 let app = 0
 let page: EventTarget
 let m: Mounted
+/** The page's own scroller, with its rows as high as a test says. */
+const scroller = { scrollTop: 0, tops: {} as Record<string, number>, querySelectorAll: () => Object.entries(scroller.tops).map(([posterRow, offsetTop]) => ({ dataset: { posterRow }, offsetTop })) }
 /** What was done to the box by the page itself. */
 let box: string[] = []
 /** The tile opened on a project with these lines, everything it waits for there. */
@@ -76,7 +82,7 @@ async function open(words = '', photos: string[] = []): Promise<void> {
   }
   useEditor.setState({ past: [], future: [] })
   box = []
-  m = mountTree(createElement(Narration), (el) => (el.type === 'textarea' ? { value: el.props.value, focus: () => box.push('focus'), setSelectionRange: (from: number, to: number) => box.push(`caret ${from} ${to}`) } : null))
+  m = mountTree(createElement(Narration), (el) => has(el, 'data-card-scroll') ? scroller : (el.type === 'textarea' ? { value: el.props.value, focus: () => box.push('focus'), setSelectionRange: (from: number, to: number) => box.push(`caret ${from} ${to}`) } : null))
   await rest()
   m.render()
 }
@@ -301,6 +307,20 @@ describe('the photos', () => {
     expect(said(CUTTING_FAILED)).toBe(false)
   })
 
+  it('are cut out by themselves once the AI helper is there', async () => {
+    main.without = 'helper'
+    await open(THREE, ['bust.jpg'])
+    expect(all('data-poster-lacks')).toHaveLength(1)
+    main.without = null
+    const asked = main.finds.length
+    useEditor.setState({ helperStatus: { state: 'ready', hello: { capabilities: [SIDECAR_METHODS.salient], degraded: {} } } as never })
+    m.render()
+    await rest()
+    m.render()
+    expect(main.finds.length).toBe(asked + 1)
+    expect(all('data-poster-lacks')).toHaveLength(0)
+  })
+
   it('one with nothing in it to cut out says so in its row', async () => {
     await open('She said yes', ['whole.jpg'])
     expect(said(NOTHING_FOUND)).toBe(false)
@@ -512,12 +532,53 @@ describe('a row', () => {
   })
 })
 
+describe('a design’s card', () => {
+  it('shows its words before its picture is printed, and is drawn again with it', async () => {
+    let go = (): void => undefined
+    await open('She said yes', ['bust.jpg'])
+    main.printGate = new Promise((r) => (go = r))
+    // Prints of its own: those of the tests before are still known.
+    s().setPosterLook({ ink: '#030201' })
+    openRow(0)
+    await rest()
+    m.render()
+    const other = s().posterOffers('She said yes', pick(0)).find((o) => o.ok && o.design !== pick(0).design && s().posterIn('She said yes', pick(0), o.design).ok && (s().posterIn('She said yes', pick(0), o.design) as { poster: { prints: object[] } }).poster.prints.length > 0)!
+    const draw = (): number => {
+      m.render()
+      const drawn = m.all()
+      const at = drawn.findIndex((el) => el.props['data-poster-design'] === other.layout)
+      here.prints = -1
+      ;(drawn.slice(at).find((el) => 'data-face' in el.props)!.props['data-face'] as { draw: (context: object, w: number, h: number) => void }).draw({ drawImage: () => undefined }, 9, 16)
+      return here.prints
+    }
+    expect(draw()).toBe(0)
+    main.printGate = null
+    go()
+    await rest(5000)
+    m.render()
+    here.wanted.forEach((path) => here.files.add(path))
+    expect(draw()).toBeGreaterThan(0)
+  })
+})
+
 describe('the row that is open', () => {
   beforeEach(async () => {
     await open(THREE, ['bust.jpg', 'couple.jpg', 'hung.jpg'])
     openRow(0)
   })
   const picture = (id: string): El => one('data-poster-picture', id)
+
+  it('stays under the pointer when the one over it closes', () => {
+    const ids = list().lines.map((p) => p.id)
+    // The first is open and 400 high; then the third is pressed, and the first closes.
+    scroller.tops = { [ids[0]]: 0, [ids[1]]: 460, [ids[2]]: 520 }
+    m.render()
+    scroller.scrollTop = 300
+    scroller.tops = { [ids[0]]: 0, [ids[1]]: 60, [ids[2]]: 120 }
+    openRow(2)
+    expect(scroller.scrollTop).toBe(-100)
+    scroller.tops = {}
+  })
 
   it('is one at a time, and Escape closes it and leaves the window its own', () => {
     openRow(1)
@@ -542,6 +603,21 @@ describe('the row that is open', () => {
     expect(shown).toHaveLength(13)
     click(button('All 138 pictures'))
     expect(all('data-poster-picture')).toHaveLength(141)
+  })
+
+  it('shows the photo it has, though it is past the first of many', async () => {
+    await open('We drank coffee', Array.from({ length: 20 }, (_, i) => `bust-${i}.jpg`))
+    s().setPosterPictures(pick(0).id, [{ asset: 'asset-bust-18' }])
+    openRow(0)
+    const shown = all('data-poster-picture').map((el) => String(el.props['data-poster-picture'])).filter((id) => id.startsWith('asset-'))
+    expect(shown).toHaveLength(15)
+    expect(shown.at(-1)).toBe('asset-bust-18')
+    expect(picture('asset-bust-18').props['aria-pressed']).toBe(true)
+    // One whose file is away is not read.
+    here.wanted = []
+    useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => (a.id === 'asset-bust-3' ? { ...a, offline: true, path: '/away/bust-3.jpg' } : a)) } })
+    m.render()
+    expect(here.wanted).not.toContain('/away/bust-3.jpg')
   })
 
   it('a picture pressed is the line’s, None is words only, each one step', () => {

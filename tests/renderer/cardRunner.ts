@@ -163,8 +163,9 @@ export function mountTree(element: ReactNode, host: (el: El) => unknown = () => 
     }
     if (typeof type === 'string') {
       drawn.push(node)
-      const ref = props.ref as { current: unknown } | undefined
-      if (ref) ref.current ??= host(node)
+      const ref = props.ref as { current: unknown } | ((el: unknown) => void) | undefined
+      if (typeof ref === 'function') ref(host(node))
+      else if (ref) ref.current ??= host(node)
     }
     walk(props.children, `${path}/.`, live)
   }
