@@ -258,15 +258,37 @@ describe('two close together', () => {
   })
 })
 
-describe('where the Director already has a sound', () => {
-  it('on the very frame a prop lands, the prop brings none', () => {
-    const lane: Track = { id: 'ad', kind: 'audio', name: 'Sound design', muted: false, hidden: false, locked: false, director: true }
-    const hit = clip('hit', 'talk', 80, { trackId: 'ad', duration: 21 })
-    const at = (start: number): number => {
-      const base = scene([clip('c', 'camera', start), hit])
-      return sounds(withPropSounds({ ...base, tracks: [...base.tracks, lane] }, ['c'])).length
-    }
-    expect([at(79), at(80), at(100), at(101)]).toEqual([1, 0, 0, 1])
+describe('where the Director already has a hit', () => {
+  const LANE: Track = { id: 'ad', kind: 'audio', name: 'Sound design', muted: false, hidden: false, locked: false, director: true }
+  /** The frames of these at which a camera placed there is heard, under this file of the Director's from frame 200. */
+  const soundsAt = (file: string, frames: number[], over: { lane?: Partial<Track>; clip?: Partial<Clip>; path?: string } = {}): number[] => {
+    const sfx: MediaAsset = { ...talk, id: 'sfx', path: over.path ?? `/Users/me/pack/sfxx/${file}`, kind: 'audio', hasVideo: false }
+    return frames.filter((at) => {
+      const base = scene([clip('c', 'camera', at), clip('hit', 'sfx', 200, { trackId: 'ad', duration: 112, ...over.clip })], { assets: [talk, ...PROPS, sfx] })
+      return sounds(withPropSounds({ ...base, tracks: [...base.tracks, { ...LANE, ...over.lane }] }, ['c'])).length === 1
+    })
+  }
+
+  it('on the frame a prop lands, or a few beside it, the prop brings none: nobody hears two on one hit', () => {
+    // Loudest in its first frame, and it rings on for 1.8 s.
+    expect(soundsAt('cinematic_boom.wav', [196, 197, 198, 200, 203, 204, 230])).toEqual([196, 197, 204, 230])
+    // A braam whose blow is 0.555 s into it, begun a few frames in as one near the start of the film is.
+    expect(soundsAt('unfa-braam-10s.mp3', [200, 212, 217, 219, 221, 300])).toEqual([200, 212, 221, 300])
+    expect(soundsAt('unfa-braam-10s.mp3', [205, 209, 211, 217], { clip: { inPoint: 8 } })).toEqual([205, 217])
+    expect(soundsAt('cinematic_boom.wav', [200], { path: 'C:\\pack\\sfxx\\cinematic_boom.wav' })).toEqual([])
+  })
+
+  it('but a riser or a swell only builds up to one: a prop placed under it is heard, at its peak too', () => {
+    const frames = [199, 200, 205, 260, 289, 297, 311]
+    expect(soundsAt('syntheffects-riser-long-3.75s.mp3', frames)).toEqual(frames)
+    expect(soundsAt('fester-guitar-swell-3s.mp3', frames)).toEqual(frames)
+  })
+
+  it('and one that is muted is no hit', () => {
+    expect(soundsAt('cinematic_boom.wav', [200], { lane: { muted: true } })).toEqual([200])
+    expect(soundsAt('cinematic_boom.wav', [200], { clip: { muted: true } })).toEqual([200])
+    // Nor is a file of the person's own on that track, whatever it is.
+    expect(soundsAt('vows.wav', [200])).toEqual([200])
   })
 })
 

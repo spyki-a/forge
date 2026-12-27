@@ -1,7 +1,9 @@
 import { samePath } from '../assetPath'
 import { appPropFile } from '../assets/catalog'
 import { APP_SOUNDS_FOLDER, APP_SOUND_SECONDS, soundOfProp } from '../assets/propSounds'
-import { dirNameOf, joinPath } from '../project/relink'
+import { SOUND_ROLES } from '../director/soundRoles'
+import { baseNameOf, dirNameOf, joinPath } from '../project/relink'
+import { isAudible } from '../render/audibility'
 import {
   MAX_TRACKS,
   PROP_SOUND_LANE_NAME,
@@ -43,6 +45,9 @@ export const PROP_SOUND_GAIN = 0.5
 
 /** Of two props the app placed closer than this, only the first is heard. */
 const APART_SECONDS = 1
+
+/** A prop and a hit of the Director's this close are heard as one. */
+const SAME_MOMENT_SECONDS = 0.1
 
 /** Two props that land together are both heard. Of more than that, the rest are there without a sound: each would take a track of its own. */
 const MOST_LANES = 2
@@ -115,10 +120,21 @@ const carriesOn = (project: Project, clip: Clip): boolean =>
     (c) => c.id !== clip.id && c.assetId === clip.assetId && c.trackId === clip.trackId && clipEnd(c) === clip.start && Math.abs(sourceFrameFor(c, clip.start) - clip.inPoint) <= 1
   )
 
-/** A sound of the Director's plays on this frame. */
-const directorSounds = (project: Project, frame: Frames): boolean => {
-  const lanes = new Set(project.tracks.filter((t) => t.kind === 'audio' && t.director).map((t) => t.id))
-  return project.clips.some((c) => lanes.has(c.trackId) && frame >= c.start && frame < clipEnd(c))
+/**
+ * A hit of the Director's is heard on this frame: the loudest moment of one of
+ * its sounds, which is what it puts on a frame. Not all the way under one: a
+ * boom rings on for seconds. And not a riser or a swell, which builds up to a
+ * moment and is not one.
+ */
+const directorHits = (project: Project, frame: Frames): boolean => {
+  const { fps } = project.settings
+  const lanes = new Set(project.tracks.filter((t) => t.kind === 'audio' && t.director && isAudible(t, project.tracks)).map((t) => t.id))
+  return project.clips.some((c) => {
+    if (!lanes.has(c.trackId) || c.muted) return false
+    const sound = SOUND_ROLES[baseNameOf(assetById(project, c.assetId)?.path ?? '')]
+    if (!sound || sound.role === 'riser' || sound.role === 'swell') return false
+    return Math.abs(c.start - c.inPoint + sound.peakSeconds * fps - frame) <= SAME_MOMENT_SECONDS * fps
+  })
 }
 
 /** Another prop is heard less than a second before this frame, or on it. */
@@ -130,7 +146,7 @@ const heardJustBefore = (project: Project, frame: Frames): boolean => {
 function withItsSound(project: Project, clip: Clip): Project {
   const prop = propShown(project, clip)
   if (!prop || prop.offline || clip.propSoundOff || project.clips.some((c) => isPropSound(c) && c.forGraphic === clip.id)) return project
-  if (carriesOn(project, clip) || directorSounds(project, clip.start)) return project
+  if (carriesOn(project, clip) || directorHits(project, clip.start)) return project
   // One placed by hand is always heard.
   if ((clip.generatedBy || clip.poster) && heardJustBefore(project, clip.start)) return project
   const asset = soundAsset(project, prop)
