@@ -679,7 +679,7 @@ export function Inspector(): ReactNode {
                     onChange={(v) => void setText(clip.id, { tracking: v / 100 })}
                   />
                   <Slider
-                    label="Line spacing"
+                    label="Line gap"
                     value={Math.round((clip.text.leading ?? LINE_HEIGHT) * 100)}
                     min={60}
                     max={200}

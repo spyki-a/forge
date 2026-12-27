@@ -106,21 +106,21 @@ const glowing = (): string[] => {
 beforeEach(() => vi.stubGlobal('window', { forge: {} }))
 afterEach(() => vi.unstubAllGlobals())
 
-describe('a text card’s Line spacing', () => {
+describe('a text card’s Line gap', () => {
   it('stands under Tracking, at the number every card starts with, and is written in one step', () => {
     select()
     const labels = dock().filter((e) => e.type === Slider).map((e) => e.props.label)
-    expect(labels[labels.indexOf('Tracking') + 1]).toBe('Line spacing')
-    expect(slider('Line spacing').props).toMatchObject({ value: 118, min: 60, max: 200, suffix: '%' })
+    expect(labels[labels.indexOf('Tracking') + 1]).toBe('Line gap')
+    expect(slider('Line gap').props).toMatchObject({ value: 118, min: 60, max: 200, suffix: '%' })
     const steps = useEditor.getState().past.length
-    drag('Line spacing', 86)
+    drag('Line gap', 86)
     expect(now().leading).toBe(0.86)
-    expect(slider('Line spacing').props.value).toBe(86)
+    expect(slider('Line gap').props.value).toBe(86)
     expect(useEditor.getState().past.length).toBe(steps + 1)
     // Back at that number it is a card that never had one.
-    drag('Line spacing', 118)
+    drag('Line gap', 118)
     expect(now().leading).toBeUndefined()
-    expect(slider('Line spacing').props.value).toBe(118)
+    expect(slider('Line gap').props.value).toBe(118)
   })
 })
 

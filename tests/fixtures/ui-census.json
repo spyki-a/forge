@@ -4768,7 +4768,7 @@
     "newHome": "trimmer dock"
   },
   {
-    "label": "Line spacing",
+    "label": "Line gap",
     "match": "text",
     "home": "dock",
     "needs": "text-clip",

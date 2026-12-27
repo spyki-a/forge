@@ -38,8 +38,7 @@ export function Slider({
 }): ReactNode {
   return (
     <div className="flex items-center gap-2">
-      {/* Never two rows: "Line spacing" is a hair wider than the column, and stands in the gap. */}
-      <span className="w-14 shrink-0 whitespace-nowrap text-[10.5px] text-ink-400">{label}</span>
+      <span className="w-14 shrink-0 text-[10.5px] text-ink-400">{label}</span>
       <input
         type="range"
         min={min}
