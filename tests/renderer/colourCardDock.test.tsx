@@ -528,6 +528,31 @@ describe('the row of shapes', () => {
     }
   })
 
+  it('can be filled with the picture below only where the picture would show in it: at full size, in the middle', () => {
+    const fill = (): Element => {
+      const found = dock().all.filter((e) => e.type === 'button' && e.props.children === 'Fill with the picture below')
+      expect(found).toHaveLength(1)
+      return found[0]
+    }
+    const place = (over: Partial<Clip['transform']>): void =>
+      useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map((c) => ({ ...c, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, ...over } })) } }))
+    select({ ...FLAT, shape: { kind: 'circle' } })
+    for (const over of [{}, { x: 0.004, scale: 0.996 }, { scaleY: 1 }, { opacity: 0.5 }]) {
+      place(over)
+      expect(fill().props.disabled, JSON.stringify(over)).toBe(false)
+      expect(fill().props.title).toBe('The clip on the track below is shown only inside this shape')
+    }
+    for (const over of [{ x: 0.5 }, { y: -0.2 }, { scale: 0.3 }, { scale: 1.3 }, { scaleY: 0.5 }, { rotation: 20 }]) {
+      place(over)
+      expect(fill().props.disabled, JSON.stringify(over)).toBe(true)
+      expect(fill().props.title).toBe('First set its Size to 100% and X, Y and Rotate to 0. Then move and size the picture instead')
+    }
+    // A card that is no shape, and any other clip, is filled as it always was.
+    select(FLAT)
+    place({ x: 0.5, scale: 0.3 })
+    expect(fill().props.disabled).toBe(false)
+  })
+
   it('a press makes it that shape in one step, and the rest of its burst falls on nothing', () => {
     for (const [i, kind] of [null, 'circle', 'round', 'burst', 'brush', 'fade'].entries()) {
       select(kind === null ? { ...FLAT, shape: { kind: 'circle' } } : FLAT)

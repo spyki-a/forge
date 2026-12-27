@@ -27,6 +27,7 @@ import { ShadowPanel } from './ShadowPanel'
 import { PrintPanel } from './PrintPanel'
 import { CameraPanel } from './CameraPanel'
 import { CardShapeRow } from './CardShapeRow'
+import { fillsWhereItStands } from '@shared/render/cardShape'
 import { SteadyToggle } from './SteadyToggle'
 import { ReframePanel } from './tools/ReframePanel'
 import { ScreenCardButton } from './tools/ScreenCardButton'
@@ -956,8 +957,13 @@ export function Inspector(): ReactNode {
               ) : (
                 <button
                   onClick={() => fillWithClipBelow(clip.id)}
-                  title="The clip on the track below is shown only inside this shape"
-                  className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 hover:bg-ink-700 hover:text-ink-100"
+                  disabled={!fillsWhereItStands(clip)}
+                  title={
+                    fillsWhereItStands(clip)
+                      ? 'The clip on the track below is shown only inside this shape'
+                      : 'First set its Size to 100% and X, Y and Rotate to 0. Then move and size the picture instead'
+                  }
+                  className="w-full rounded bg-ink-800 px-2 py-1 text-[10px] text-ink-300 hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40"
                 >
                   Fill with the picture below
                 </button>

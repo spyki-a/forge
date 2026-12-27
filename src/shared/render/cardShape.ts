@@ -100,6 +100,18 @@ export function shapeInto(shape: CardShape, place: Size, canvas: Size): { shape:
 }
 
 /**
+ * Whether a card's shape is where a picture filled into it is shown
+ * (`Clip.matteOnly`): the export and the window lay it over that picture's own
+ * box, in the middle and as large as it holds, wherever the card stands. A
+ * card that is no shape is filled as it always was.
+ */
+export function fillsWhereItStands({ solid, transform }: Clip): boolean {
+  if (!cardShape(solid?.shape)) return true
+  const { x = 0, y = 0, rotation = 0, scale = 1, scaleY = scale } = transform ?? {}
+  return Math.max(...[x, y, scale - 1, scaleY - 1].map(Math.abs)) < 0.01 && Math.abs(rotation) < 0.5
+}
+
+/**
  * A card of dots on a canvas of another shape, the edit's when the video turns
  * and an export's own: the same part of the frame, with the same step, as a
  * whole card keeps its part of it. The other shapes keep their own form, and
