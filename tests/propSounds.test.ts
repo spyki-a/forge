@@ -7,7 +7,8 @@ import {
   PROP_SOUND_GAIN,
   setPropSounds,
   settlePropSounds,
-  withPropSounds
+  withPropSounds,
+  withoutMissingSounds
 } from '@shared/edit/propSounds'
 import { copySelection, detachAudio, duplicateSelection, moveMany, pasteClipboard, rippleDelete } from '@shared/edit/recipes'
 import { removeWithFollowers, silenceGraphics } from '@shared/graphics/apply'
@@ -113,9 +114,14 @@ describe('a prop that lands', () => {
     const p = placed(clip('a', 'camera', 0), clip('b', 'camera', 200))
     expect(new Set(sounds(p).map((c) => c.assetId)).size).toBe(1)
     expect(p.assets).toHaveLength(1 + PROPS.length + 1)
-    // One found again from this computer's own copy is the same file, whoever put it there.
+    // One found again from this computer's own copy is the same file, whoever put it there, and however its folders are written.
     const known: MediaAsset = { ...p.assets.at(-1)!, id: 'known', broughtBy: undefined }
-    expect(soundOf(withPropSounds({ ...scene([clip('c', 'camera', 0)]), assets: [talk, ...PROPS, known] }, ['c']), 'c').assetId).toBe('known')
+    const using = (over: Partial<MediaAsset>, prop: Partial<MediaAsset> = {}): string =>
+      soundOf(withPropSounds({ ...scene([clip('c', 'camera', 0)]), assets: [talk, picture('camera', prop), { ...known, ...over }] }, ['c']), 'c').assetId
+    expect(using({})).toBe('known')
+    expect(using({ path: 'C:/3dit/assets/app_sounds/shutter.wav' }, { path: 'C:\\3dit\\assets\\app_props\\camera.png' })).toBe('known')
+    // One the person took from there themselves is theirs, and stays theirs: Clear would take ours, and leaves it.
+    expect(using({ library: undefined })).not.toBe('known')
   })
 
   it.each<[string, Partial<MediaAsset>]>([
@@ -240,6 +246,8 @@ describe('two close together', () => {
   it('of those the app placed less than a second apart only the first is heard', () => {
     const p = placed(ruled('a', 'camera', 0), ruled('b', 'dog', 29), ruled('c', 'fire', 30), ruled('d', 'dog', 40))
     expect(heard(p).map(([id]) => id)).toEqual(['a', 'c'])
+    // The first in time, and not the first that was made.
+    expect(heard(placed(ruled('later', 'dog', 115), ruled('sooner', 'camera', 100))).map(([id]) => id)).toEqual(['sooner'])
   })
 
   it('at the same moment one, and it is the first of them', () => {
@@ -290,6 +298,18 @@ describe('where the Director already has a hit', () => {
     expect(soundsAt('cinematic_boom.wav', [200], { clip: { muted: true } })).toEqual([200])
     // Nor is a file of the person's own on that track, whatever it is.
     expect(soundsAt('vows.wav', [200])).toEqual([200])
+  })
+})
+
+describe('a file that is not in this copy of the app', () => {
+  it('is left out of what an export draws from, and nothing else is; the project keeps it', () => {
+    const p = { ...placed(clip('a', 'camera', 0), clip('b', 'dog', 300)), transcripts: {} }
+    const at = (path: string): boolean => !path.endsWith('/shutter.wav')
+    const drawn = withoutMissingSounds(p, at)
+    expect(heard(drawn)).toEqual([['b', 'dog.wav', 300]])
+    expect(drawn).toEqual({ ...p, clips: p.clips.filter((c) => c !== soundOf(p, 'a')) })
+    // Its own footage gone is for the person to hear of, as it was.
+    expect(withoutMissingSounds(p, (path) => !path.endsWith('.mov') && !path.endsWith('.png'))).toBe(p)
   })
 })
 
@@ -364,6 +384,11 @@ describe('what happens to the prop happens to its sound', () => {
     const left = remove(cut, 'a')
     expect(sounds(left)).toEqual([])
     expect(sounds(setPropSounds(setPropSounds(left, false), true))).toEqual([])
+    // The rate changed after, a part can be a frame off where the first ends, and is its later part still.
+    for (let at = 101; at < 190; at++) {
+      const parts = scene(splitClip(clip('a', 'camera', 100, { inPoint: 1 }), at)!)
+      expect(heard(withPropSounds(convertFrameRate(parts, 24), parts.clips.map((c) => c.id))), `split at ${at}`).toEqual([['a', 'shutter.wav', 80]])
+    }
     // Split while the switch is off, it is the same.
     const off = edit(setPropSounds(p, false), (q) => ({ ...q, clips: q.clips.flatMap((c) => (c.id === 'a' ? splitClip(c, 140)! : [c])) }))
     expect(heard(setPropSounds(move(off, 'a', 600), true))).toEqual([['a', 'shutter.wav', 600]])

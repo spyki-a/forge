@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLAIN_HELPER_STOPPED } from '@shared/errorText'
 import { createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { emptyProject, type MediaAsset } from '@shared/timeline'
+import { PROP_SOUND_RULE, emptyProject, type MediaAsset } from '@shared/timeline'
 import { NEEDS_SPEECH_MODEL, SPEECH_MODEL_BUSY, SPEECH_MODEL_NOT_DOWNLOADED, STOP_SPEECH_MODEL, speechModelLabel, speechModelPin, type SpeechModelName, type SpeechModelStatus } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS, type HelloResult } from '@shared/sidecar/protocol'
 import type { SidecarStatus } from '@shared/sidecar/status'
@@ -96,6 +96,30 @@ beforeEach(() => {
 // A window stubbed by one case must not leak into the next.
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe('the sound of a prop', () => {
+  const CAMERA: MediaAsset = { ...TALK, id: 'camera', path: '/app/app_props/camera.png', name: 'camera', kind: 'image', fps: null, hasAudio: false, library: true }
+  const SHUTTER: MediaAsset = { ...TALK, id: 'shutter', path: '/app/app_sounds/shutter.wav', name: 'shutter', kind: 'audio', width: null, height: null, fps: null, hasVideo: false, library: true, broughtBy: PROP_SOUND_RULE }
+  const pool = (assets: MediaAsset[]): string => {
+    show(ready([SIDECAR_METHODS.transcribe]), { ...SPEECH })
+    useEditor.setState({ project: { ...emptyProject(), assets } })
+    return render()
+  }
+
+  it('is no tile of its own: photos and props alone ask for no speech model', () => {
+    const html = pool([CAMERA, SHUTTER])
+    expect(html).toContain('camera')
+    expect(html).not.toContain('shutter')
+    expect(html).not.toContain(speechModelLabel(SPEECH))
+    // A talk beside it does, as ever.
+    expect(pool([CAMERA, SHUTTER, TALK])).toContain(speechModelLabel(SPEECH))
+  })
+
+  it('and none to find when this copy of the app does not have it', () => {
+    expect(pool([CAMERA, { ...SHUTTER, offline: true }])).toBe(pool([CAMERA]))
+    expect(pool([CAMERA, { ...SHUTTER, offline: true, broughtBy: undefined }])).toContain('missing')
+  })
 })
 
 describe('Transcribe in the Media pool', () => {

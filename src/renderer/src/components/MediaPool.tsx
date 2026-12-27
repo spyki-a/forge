@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNod
 import { Captions, ChevronRight, FileWarning, Film, FolderPlus, Image as ImageIcon, Link2, Loader2, MoreHorizontal, Music, Upload, X } from 'lucide-react'
 import type { MediaAsset } from '@shared/timeline'
 import { formatDuration, formatBytes } from '@shared/time'
-import { framesToSeconds, hasSound } from '@shared/timeline'
+import { PROP_SOUND_RULE, framesToSeconds, hasSound } from '@shared/timeline'
 import { removeWaits, useEditor, type FolderMenuTarget, type PoolMenuTarget } from '../store'
 import { mediaUrl } from '../media'
 import { marksUnplayable, NO_PREVIEW, unplayableKey } from '../previewPlayable'
@@ -543,8 +543,10 @@ export function MediaPool(): ReactNode {
   useEffect(() => {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
+  // A prop's sound is the app's own and comes and goes with its prop: nothing here to look at, to find or to transcribe.
+  const pool = project.assets.filter((a) => a.broughtBy !== PROP_SOUND_RULE)
   // A printed picture is no file to find while the project knows its photo: it is made from that.
-  const offline = project.assets.filter((a) => a.offline && !(a.cutout && printedFrom(project, a)))
+  const offline = pool.filter((a) => a.offline && !(a.cutout && printedFrom(project, a)))
   // Files kept in the app's own folder: the bar says where to copy them from, or that a split makes its halves again.
   const ours = offline.filter((a) => madeInAppFolder(a.source ?? a.path))
   const halves = ours.flatMap((a) => a.half ?? [])
@@ -702,7 +704,7 @@ export function MediaPool(): ReactNode {
   }
 
   // A file whose folder the list lacks (never, once a file is opened: project.ts repairs it) shows here rather than nowhere.
-  const loose = project.assets.filter((a) => a.folder === undefined || !folders.includes(a.folder))
+  const loose = pool.filter((a) => a.folder === undefined || !folders.includes(a.folder))
 
   /** One tile: the same in the top grid and in a folder. */
   const tile = (asset: MediaAsset): ReactNode => {
@@ -846,7 +848,7 @@ export function MediaPool(): ReactNode {
         </div>
       </div>
 
-      {project.assets.some((a) => a.kind !== 'image') && <SpeechModelPress />}
+      {pool.some((a) => a.kind !== 'image') && <SpeechModelPress />}
 
       {/*
         One bar for everything that is missing, with one button that fixes all
@@ -899,7 +901,7 @@ export function MediaPool(): ReactNode {
               </div>
             )}
             {folders.map((folder) => {
-              const files = project.assets.filter((a) => a.folder === folder)
+              const files = pool.filter((a) => a.folder === folder)
               const shut = folded.includes(folder)
               const renaming = folderEdit !== null && folderEdit.from === folder
               return (

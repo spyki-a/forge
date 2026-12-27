@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { APP_PROPS_FOLDER } from '@shared/assets/catalog'
 import { APP_SOUNDS_FOLDER } from '@shared/assets/propSounds'
 import { levelPropSounds, recordedPeak } from '@shared/edit/propSoundLevel'
@@ -174,6 +174,24 @@ describe('when a prop’s sound is heard', () => {
     const heard = samples(await exported('short', p))
     expect(Math.abs(heard.length / RATE - 282 / FPS)).toBeLessThan(0.05)
   }, 60_000)
+})
+
+describe('a sound that is not in this copy of the app', () => {
+  it('is left out, and the film is made whole: its pictures, and every other sound', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const whole = film()
+    const gone = whole.assets.find((a) => basename(a.path) === 'dog.wav')!
+    const elsewhere = { ...whole, assets: whole.assets.map((a) => (a === gone ? { ...a, path: join(dir, 'app_sounds', 'dog.wav') } : a)) }
+    const out = join(dir, 'missing.mp4')
+    await startRender({ project: elsewhere, outputPath: out, preset: 'ultrafast', tempDir: join(dir, 'tmp') }, () => undefined).promise
+    expect(warned.mock.calls).toEqual([['[forge] exported without 1 of the props\' sounds: this copy of the app does not have them']])
+    warned.mockRestore()
+    const heard = samples(out)
+    const most = (frame: number): number => Math.max(...heard.slice((frame / FPS) * RATE, ((frame + 12) / FPS) * RATE).map(Math.abs))
+    rows.push(`without the dog’s file: ${PROPS.map(([prop, , frame]) => `${prop} ${most(frame).toFixed(3)}`).join(', ')}`)
+    expect(PROPS.map(([prop, , frame]) => [prop, most(frame) > 0.02])).toEqual(PROPS.map(([prop]) => [prop, prop !== 'dog']))
+    expect(Math.abs(heard.length / RATE - END / FPS)).toBeLessThan(0.1)
+  }, 120_000)
 })
 
 describe('how loud', () => {

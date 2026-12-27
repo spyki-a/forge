@@ -19,7 +19,7 @@
  *    is what makes "point me at the folder" work for a hundred files at once.
  */
 
-import type { MediaAsset, Project } from '../timeline'
+import { isPropSound, type MediaAsset, type Project } from '../timeline'
 import { isLocalAbsolutePath } from '../localPath'
 import { appPropFile } from '../assets/catalog'
 import { APP_SOUNDS_FOLDER, appSoundFile } from '../assets/propSounds'
@@ -303,8 +303,10 @@ export function offlineAssets(project: Project): MediaAsset[] {
    *
    * A pool with an offline file in it that no clip references does not affect
    * the render at all, and refusing over it would be an export blocked by
-   * something invisible in the output.
+   * something invisible in the output. Nor is a prop's own sound, which this
+   * copy of the app does not have: the film is whole without it
+   * (`withoutMissingSounds`).
    */
-  const used = new Set(project.clips.map((c) => c.assetId))
+  const used = new Set(project.clips.filter((c) => !isPropSound(c)).map((c) => c.assetId))
   return project.assets.filter((a) => a.offline && used.has(a.id))
 }

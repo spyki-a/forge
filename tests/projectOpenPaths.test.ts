@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { serializeProject } from '@shared/project'
 import { NOT_A_LOCAL_FILE } from '@shared/localPath'
-import type { Clip, MediaAsset, Project } from '@shared/timeline'
+import { withPropSounds } from '@shared/edit/propSounds'
+import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { richProject } from './fixtures/richProject'
 
 /*
@@ -537,7 +538,12 @@ describe('a person’s missing file is never answered with one of the app’s ow
         const other = put('wed', 'song.wav')
         put('wed', 'dog.wav')
         const sound = { kind: 'audio', hasVideo: false, hasAudio: true } as const
-        const [brought] = await openWith([{ id: 'sound', path: `${folder}dog.wav`, library: true, ...sound }, { id: 'other', path: other, ...sound }])
+        // As the app makes it when the dog is placed there.
+        const dog = { ...richProject(dir).assets.find((a) => a.id === 'asset-photo')!, id: 'dog', path: `${folder.replace('app_sounds', 'app_props')}dog.png`, library: true as const }
+        const at = { ...richProject(dir).clips[0], id: 'dog', assetId: 'dog' }
+        const made = withPropSounds({ ...emptyProject(), assets: [dog], clips: [at] }, ['dog']).assets[1]
+        expect(made.path).toBe(`${folder}dog.wav`)
+        const [brought] = await openWith([made, { id: 'other', path: other, ...sound }])
         expect([brought.path, brought.offline, brought.library]).toEqual([here, undefined, true])
         const gone = join(dir, 'unplugged', 'dog.wav')
         const [mine] = await openWith([{ id: 'mine', path: gone, ...sound }, { id: 'sound', path: here, library: true, ...sound }])

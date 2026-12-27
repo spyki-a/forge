@@ -15,7 +15,7 @@ import {
 } from '@shared/project/relink'
 import { serializeProject } from '@shared/project'
 import { playerStale } from '@shared/render/players'
-import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { PROP_SOUND_RULE, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 
 const asset = (over: Partial<MediaAsset> = {}): MediaAsset => ({
   id: 'a', path: '/work/ad/clips/shot.mp4', name: 'shot.mp4', kind: 'video',
@@ -238,6 +238,17 @@ describe('refusing an export that would fail', () => {
       clips: [clip('used'), clip('fine')]
     }
     expect(offlineAssets(p).map((a) => a.id)).toEqual(['used'])
+  })
+
+  it('and not a prop’s sound this copy of the app does not have: the export leaves it out and goes on', () => {
+    const p: Project = {
+      ...emptyProject(),
+      assets: [asset({ id: 'sound', kind: 'audio', offline: true }), asset({ id: 'tick', kind: 'audio', offline: true })],
+      clips: [{ ...clip('sound'), trackId: 'a1', forGraphic: 'camera', generatedBy: { rule: PROP_SOUND_RULE, reason: 'comes with the camera' } }, { ...clip('tick'), trackId: 'a1', forGraphic: 'chart' }]
+    }
+    expect(offlineAssets(p).map((a) => a.id)).toEqual(['tick'])
+    // The same file played by itself is a clip like any other.
+    expect(offlineAssets({ ...p, clips: [...p.clips, { ...clip('sound'), id: 'alone', trackId: 'a2' }] }).map((a) => a.id)).toEqual(['sound', 'tick'])
   })
 
   it('ignores a missing file nothing references', () => {

@@ -230,6 +230,17 @@ export function withoutEmptiedLanes(project: Project, left: readonly Clip[], kep
 }
 
 /**
+ * What an export draws from: a prop's sound whose file is not `there` (the
+ * project came from a copy of the app that has more of them) is left out of
+ * it, because ffmpeg stops at the first file it cannot open, and the film
+ * with it. The project keeps the sound.
+ */
+export function withoutMissingSounds(project: Project, there: (path: string) => boolean): Project {
+  const missing = new Set(project.clips.filter((c) => isPropSound(c) && !there(assetById(project, c.assetId)?.path ?? '')))
+  return missing.size > 0 ? { ...project, clips: project.clips.filter((c) => !missing.has(c)) } : project
+}
+
+/**
  * The "Prop sounds" switch. Off takes every prop's sound away, and keeps with
  * the prop where it was, how loud and how long: pressed twice to compare, it
  * is as it was. On gives each prop on the timeline that has none its sound,

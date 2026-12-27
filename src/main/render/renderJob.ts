@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { readdir, rm, stat } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -5,6 +6,8 @@ import { basename, join, parse, posix, win32 } from 'node:path'
 import type { Project } from '@shared/timeline'
 import type { Job, JobStatus } from '@shared/types'
 import { framesToSeconds } from '@shared/timeline'
+import { withoutMissingSounds } from '@shared/edit/propSounds'
+import { isLocalAbsolutePath } from '@shared/localPath'
 import { buildRenderPlan, type RenderRequest } from '@shared/render/plan'
 import { commandLine, withGraphFile } from '@shared/render/graphFile'
 import { CancelledError, runFfmpeg, type RunHandle } from '../ffmpeg/run'
@@ -229,6 +232,9 @@ export function startRender(
   options: RenderOptions,
   onProgress: (progress: number, speed: string | null) => void
 ): ExecutionHandle {
+  const project = withoutMissingSounds(options.project, (path) => isLocalAbsolutePath(path) && existsSync(path))
+  if (project !== options.project) console.warn(`[forge] exported without ${options.project.clips.length - project.clips.length} of the props' sounds: this copy of the app does not have them`)
+  options = { ...options, project }
   const fps = options.project.settings.fps
   // What ffmpeg writes: the temporary, moved over the chosen name at the end (`partialOutputPath`).
   const part = partialOutputPath(options.outputPath)
