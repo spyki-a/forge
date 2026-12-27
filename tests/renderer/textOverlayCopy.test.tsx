@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactNode } from 'react'
 import { DEFAULT_COLOR, DEFAULT_TEXT, DEFAULT_TRANSFORM, type Clip } from '@shared/timeline'
-import { layoutText } from '@shared/render/textLayout'
+import { LINE_HEIGHT, layoutText } from '@shared/render/textLayout'
 
 /*
  * Round 5 item 7: a selected text card used to show a flat copy of its words,
@@ -133,6 +133,45 @@ describe('a selected text card', () => {
     // A card with its own margin too.
     const wide: Clip = { ...card, text: { ...card.text!, margin: 0.2 } }
     expect(overlay(false, undefined, wide)[0].props.style!.maxWidth).toBeCloseTo(canvasWrap(wide), 6)
+  })
+
+  /*
+   * A CSS row centres its letters in the row, so a closer row pulls the first
+   * one up out of its place on the picture. Seen laid over the canvas's own
+   * words, at 75 % and at 170 %, for one row and three (2026-12-26).
+   */
+  it('stands on the words at every line spacing: its first letters where the card’s are, and as tall as they are', () => {
+    const at = (text: Partial<NonNullable<Clip['text']>>, editing = false): { letters: number; height: number } => {
+      const clip: Clip = { ...card, text: { ...card.text!, ...text } }
+      const all = overlay(editing, clip.text!.content, clip)
+      const top = Number(all[0].props.style!.top)
+      const pixels = (value: unknown): number => Number(/^(-?[\d.]+)px/.exec(String(value ?? '0px'))![1])
+      const box = all.find((h) => (editing ? h.type === 'textarea' : h.props.title === 'Click to edit, drag to move'))!
+      const inner = editing ? box : all.find((h) => h.type === 'span' && h.props.style!.display === 'block')
+      const ends = inner ? pixels(inner.props.style!.margin) + pixels(inner.props.style!.padding) : 0
+      const row = pixels(box.props.style!.lineHeight)
+      return { letters: top + ends + row / 2, height: 2 * ends + clip.text!.content.split('\n').length * row }
+    }
+    for (const content of ['ONE', 'ONE\nTWO', 'ONE\nTWO\nTHREE']) {
+      for (const position of ['top', 'center', 'lower'] as const) {
+        for (const leading of [undefined, 0.75, 1.18, 1.7]) {
+          const text = { ...card.text!, content, position, ...(leading ? { leading } : {}) }
+          const layout = layoutText(text, CANVAS.width, CANVAS.height)
+          const natural = Math.round(layout.fontPx * LINE_HEIGHT)
+          for (const editing of [false, true]) {
+            const said = `${content.split('\n').length} rows, ${position}, ${leading}, ${editing ? 'typing' : 'resting'}`
+            const got = at(text, editing)
+            expect(got.letters, said).toBeCloseTo(FRAME.y + (layout.top + natural / 2) / 2, 6)
+            expect(got.height, said).toBeCloseTo(layout.blockHeight / 2, 6)
+          }
+        }
+      }
+    }
+  })
+
+  it('without a line spacing is built as it always was', () => {
+    const box = overlay(false).find((h) => h.props.title === 'Click to edit, drag to move')!
+    expect((box.props.children as unknown[])[0]).toBe('ONE TWO THREE')
   })
 
   it('moves the box with the card’s own offset, as the canvas moves the words', () => {

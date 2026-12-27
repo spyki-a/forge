@@ -105,6 +105,13 @@ export function TextOverlay({
   }
   const fontPx = layout.fontPx * unit
   /*
+   * A CSS row has its spacing half above its letters and half below, and the
+   * card has none above its first row or below its last: what a row of the
+   * card's own height is more, or less, is made up at both ends, or the box
+   * leaves the words as they come closer. Nothing without a spacing.
+   */
+  const ends = ((layout.blockHeight - layout.lines.length * layout.lineHeight) / 2) * unit
+  /*
    * The width the canvas wraps the words at (textPaint.ts `safeWidth`: a margin
    * each side), in CSS pixels. The box used one margin and the typing box half
    * the frame, so either could break the lines where the card does not.
@@ -253,7 +260,8 @@ export function TextOverlay({
             borderRadius: 2,
             outline: 'none',
             resize: 'none',
-            padding: 0,
+            padding: `${Math.max(0, ends)}px 0`,
+            margin: `${Math.min(0, ends)}px 0`,
             overflow: 'hidden'
           }}
         />
@@ -281,7 +289,7 @@ export function TextOverlay({
             maxWidth: '100%'
           }}
         >
-          {spec.content || ' '}
+          {ends ? <span style={{ display: 'block', margin: `${ends}px 0` }}>{spec.content || ' '}</span> : spec.content || ' '}
           <span
             onPointerDown={startResize}
             title="Drag to resize"

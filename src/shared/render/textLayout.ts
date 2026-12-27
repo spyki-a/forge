@@ -15,6 +15,7 @@ import { TITLE_SAFE } from '../timeline'
 
 export interface TextLayout {
   fontPx: number
+  /** From one row's baseline to the next: the card's line spacing. */
   lineHeight: number
   /** Letter spacing in pixels — per-em in the spec, absolute here. */
   tracking: number
@@ -23,6 +24,7 @@ export interface TextLayout {
   x: number
   /** Baseline of the first line. */
   firstBaseline: number
+  /** The rows, and under the last one the room a row always has. */
   blockHeight: number
   /** Title-safe inset, both sides. */
   marginX: number
@@ -38,6 +40,26 @@ export const ASCENT = 0.82
 export const LINE_HEIGHT = 1.18
 
 /**
+ * From the baseline of a row of `above` pixels to that of the row of `below`
+ * pixels under it, at a spacing of `leading`: what hangs under the one, and
+ * what stands above the other. The painter (textPaint.ts) steps by it and this
+ * file counts by it, one sum, so that the two never round apart.
+ */
+export function rowStep(above: number, below: number, leading: number): number {
+  return Math.round(above * (leading - ASCENT) + below * ASCENT)
+}
+
+/**
+ * How tall rows of these sizes stand. The spacing is BETWEEN rows: the last one
+ * keeps its own LINE_HEIGHT whatever the spacing, so a card of one row does not
+ * move, and neither does the row a card is hung from, the first at the top of
+ * the frame and the last at its foot.
+ */
+export function rowsHeight(sizes: readonly number[], leading: number): number {
+  return sizes.reduce((sum, px, i) => sum + (i + 1 < sizes.length ? rowStep(px, px, leading) : Math.round(px * LINE_HEIGHT)), 0)
+}
+
+/**
  * The clip's own size in pixels: `size` is a fraction of the canvas's height,
  * floored at 8 px. The one rule `layoutText` and the graphic measure's
  * `textSpecFont` (textPaint.ts) both read, so a text item is measured at the
@@ -49,7 +71,8 @@ export function fontPxOf(spec: Pick<TextSpec, 'size'>, height: number): number {
 
 export function layoutText(spec: TextSpec, width: number, height: number): TextLayout {
   const fontPx = fontPxOf(spec, height)
-  const lineHeight = Math.round(fontPx * LINE_HEIGHT)
+  const leading = spec.leading ?? LINE_HEIGHT
+  const lineHeight = rowStep(fontPx, fontPx, leading)
   const lines = (spec.uppercase ? spec.content.toUpperCase() : spec.content).split('\n')
 
   const anchor = spec.align === 'left' ? 'start' : spec.align === 'right' ? 'end' : 'middle'
@@ -59,7 +82,7 @@ export function layoutText(spec: TextSpec, width: number, height: number): TextL
   const anchorX =
     spec.align === 'left' ? marginX : spec.align === 'right' ? width - marginX : Math.round(width / 2)
 
-  const blockHeight = lines.length * lineHeight
+  const blockHeight = rowsHeight(lines.map(() => fontPx), leading)
   const ascent = fontPx * ASCENT
   const anchorBaseline =
     spec.position === 'top'

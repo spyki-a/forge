@@ -116,6 +116,66 @@ describe('rows of different sizes', () => {
   })
 })
 
+describe('line spacing', () => {
+  /** The baselines something was drawn on, from the top. */
+  const baselines = (over: Partial<TextSpec>, clock?: { frame: number; fps: number }): number[] => {
+    const { ctx, placed } = fakeContext()
+    drawTextOnto(ctx, spec({ content: 'One word', styleId: undefined, animationId: undefined, ...over }), W, H, clock)
+    return [...new Set(placed.map((p) => p.y))].sort((a, b) => a - b)
+  }
+  const WAYS: [string, Partial<TextSpec>, { frame: number; fps: number }?][] = [
+    ['plain', {}],
+    ['a style', { styleId: 'gradient' }],
+    ['a stroke', { stroke: 0.05 }],
+    ['a highlight', { highlight: { word: 1, color: '#ffd400', scale: 1.2 } }],
+    ['coloured words', { wordColors: [{ word: 0, color: '#2f6bff' }, { word: 3, color: '#ff3b30' }] }],
+    ['a glow', { glow: 0.6 }],
+    ['an animation, moving', { animationId: 'rise' }, { frame: 5, fps: 30 }],
+    ['an animation, settled', { animationId: 'rise', styleId: 'gradient' }, { frame: 200, fps: 30 }]
+  ]
+  const ROWS = ['One word', 'One word\nand two', 'One word\nand two\nand three']
+
+  it('the rows the painter draws are the rows the layout counts, for one, two and three, whatever is on the words', () => {
+    for (const [name, on, clock] of WAYS) {
+      for (const content of ROWS) {
+        for (const position of ['top', 'center', 'lower'] as const) {
+          for (const leading of [undefined, 0.7, 0.86, 1.6]) {
+            const over = { ...on, content, position, size: 0.043, ...(leading ? { leading } : {}) }
+            const layout = layoutText(spec(over), W, H)
+            const want = layout.lines.map((_, i) => layout.firstBaseline + i * layout.lineHeight)
+            expect(baselines(over, clock), `${name}, ${want.length} rows, ${position}, ${leading}`).toEqual(want)
+          }
+        }
+      }
+    }
+  })
+
+  it('a card that wraps by itself is spaced the same, about the same middle', () => {
+    const content = 'a long line of words that wraps over some rows by itself'
+    const [was, now] = [baselines({ content }), baselines({ content, leading: 0.8 })]
+    expect(was.length).toBeGreaterThan(2)
+    expect(now).toHaveLength(was.length)
+    const px = layoutText(spec({}), W, H).fontPx
+    now.slice(1).forEach((y, i) => expect(Math.abs(y - now[i] - px * 0.8)).toBeLessThanOrEqual(0.5))
+    expect(Math.abs(now[0] + now.at(-1)! - was[0] - was.at(-1)!)).toBeLessThanOrEqual(2)
+  })
+
+  it('rows of two sizes take it from what hangs under the row above: big caps keep their height over their own line', () => {
+    const { ctx, placed } = fakeContext()
+    drawTextOnto(ctx, spec({ content: 'Small words\nShop now', styleId: 'hero', size: 0.06, leading: 0.9 }), W, H)
+    const rows = rowsOf(placed)
+    expect(new Set(rows.map((r) => r.px)).size).toBe(2)
+    for (let i = 1; i < rows.length; i++) {
+      const [above, row] = [rows[i - 1], rows[i]]
+      expect(Math.abs(row.y - above.y - (above.px * (0.9 - ASCENT) + row.px * ASCENT)), row.text).toBeLessThanOrEqual(0.5)
+    }
+    // And the block stands where the layout promised, its last row with a row's own room under it.
+    const top = rows[0].y - rows[0].px * ASCENT
+    const bottom = rows.at(-1)!.y + rows.at(-1)!.px * (LINE_HEIGHT - ASCENT)
+    expect(Math.abs((top + bottom) / 2 - H / 2)).toBeLessThanOrEqual(3)
+  })
+})
+
 /*
  * Letters in motion, in a script whose letters join (D8, CLIPS §6.20, §16.61).
  *

@@ -75,6 +75,12 @@ describe('buildTextSvg', () => {
     expect(ys[1] - ys[0]).toBe(ys[2] - ys[1])
   })
 
+  it('steps by the card’s own line spacing', () => {
+    const [near, far] = [0.7, 1.6].map((leading) => baselines(buildTextSvg(spec({ content: 'one\ntwo\nthree', size: 0.1, leading }), W, H)))
+    expect([near[1] - near[0], near[2] - near[1]]).toEqual([Math.round(H * 0.07), Math.round(H * 0.07)])
+    expect(Math.abs(far[1] - far[0] - H * 0.16)).toBeLessThanOrEqual(1)
+  })
+
   it('nudges centred text back by half a tracking unit', () => {
     // letter-spacing adds a trailing gap after the last glyph too, which drags
     // centred text left by half of it.

@@ -4768,6 +4768,16 @@
     "newHome": "trimmer dock"
   },
   {
+    "label": "Line spacing",
+    "match": "text",
+    "home": "dock",
+    "needs": "text-clip",
+    "file": "src/renderer/src/components/Inspector.tsx",
+    "line": 677,
+    "newHome": "trimmer dock",
+    "note": "Posters (2026-12-26): under Tracking, on a text card."
+  },
+  {
     "label": "Transition in",
     "match": "text",
     "home": "dock",

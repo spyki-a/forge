@@ -386,6 +386,7 @@ const text = obj({
   margin: n,
   offsetX: n,
   offsetY: n,
+  leading: num(0.6, 2),
   version: or(n, 0)
 })
 

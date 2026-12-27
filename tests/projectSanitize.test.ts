@@ -396,18 +396,18 @@ describe('a colour card’s colours (UI round 1)', () => {
   })
 })
 
-describe('a text card’s coloured words and its glow', () => {
+describe('a text card’s coloured words, its glow and its line spacing', () => {
   const read = (over: Record<string, unknown>): Record<string, unknown> => {
     const file = fileOf(richProject())
     const card = file.project.clips.find((c) => c.text)! as unknown as { text: Record<string, unknown> }
-    for (const field of ['wordColors', 'glow', 'glowColor']) delete card.text[field]
+    for (const field of NEW) delete card.text[field]
     Object.assign(card.text, over)
     return deserializeProject(JSON.parse(JSON.stringify(file))).project.clips.find((c) => c.text)!.text as unknown as Record<string, unknown>
   }
-  const NEW = ['wordColors', 'glow', 'glowColor']
+  const NEW = ['wordColors', 'glow', 'glowColor', 'leading']
 
   it('good ones come back as they were, and a card without them gains nothing', () => {
-    const good = { wordColors: [{ word: 0, color: '#2f6bff' }, { word: 4, color: '#FF3B30' }], glow: 0, glowColor: '#00ff00' }
+    const good = { wordColors: [{ word: 0, color: '#2f6bff' }, { word: 4, color: '#FF3B30' }], glow: 0, glowColor: '#00ff00', leading: 0.86 }
     expect(read(good)).toMatchObject(good)
     for (const field of NEW) expect(Object.keys(read({}))).not.toContain(field)
   })
@@ -421,6 +421,8 @@ describe('a text card’s coloured words and its glow', () => {
     for (const glowColor of ['red', '#fff', markup, 7, null]) expect(Object.keys(read({ glowColor })), String(glowColor)).not.toContain('glowColor')
     for (const glow of ['0.5', MARK, null, [1]]) expect(Object.keys(read({ glow })), String(glow)).not.toContain('glow')
     expect([read({ glow: 40 }).glow, read({ glow: -3 }).glow]).toEqual([1, 0])
+    for (const leading of ['1', MARK, null, [1]]) expect(Object.keys(read({ leading })), String(leading)).not.toContain('leading')
+    expect([read({ leading: 1e9 }).leading, read({ leading: -3 }).leading]).toEqual([2, 0.6])
   })
 })
 

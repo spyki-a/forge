@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { layoutText, centreFix } from '@shared/render/textLayout'
+import { LINE_HEIGHT, layoutText, centreFix } from '@shared/render/textLayout'
 import { DEFAULT_TEXT, TITLE_SAFE, type TextSpec } from '@shared/timeline'
 
 const W = 1080
@@ -51,6 +51,27 @@ describe('layoutText', () => {
     const three = layoutText(spec({ content: 'one\ntwo\nthree' }), W, H)
     expect(three.lines).toHaveLength(3)
     expect(three.blockHeight).toBe(one.blockHeight * 3)
+  })
+
+  it('steps from row to row by its line spacing, and leaves the row it is hung from where it was', () => {
+    for (const content of ['one', 'one\ntwo', 'one\ntwo\nthree']) {
+      for (const position of ['top', 'center', 'lower'] as const) {
+        const was = layoutText(spec({ content, position }), W, H)
+        expect(was.lineHeight).toBe(Math.round(was.fontPx * LINE_HEIGHT))
+        for (const leading of [0.6, 0.86, 1.7]) {
+          const now = layoutText(spec({ content, position, leading }), W, H)
+          const said = `${content.split('\n').length} rows, ${position}, ${leading}`
+          expect(Math.abs(now.lineHeight - now.fontPx * leading), said).toBeLessThanOrEqual(0.5)
+          const last = (l: typeof now): number => l.firstBaseline + (l.lines.length - 1) * l.lineHeight
+          if (position === 'top') expect(now.firstBaseline, said).toBe(was.firstBaseline)
+          else if (position === 'lower') expect(last(now), said).toBe(last(was))
+          else expect(Math.abs(now.firstBaseline + last(now) - was.firstBaseline - last(was)), said).toBeLessThanOrEqual(2)
+          if (now.lines.length === 1) expect({ ...now, lineHeight: 0 }, said).toEqual({ ...was, lineHeight: 0 })
+        }
+        // The number every card starts with is the card without one.
+        expect(layoutText(spec({ content, position, leading: LINE_HEIGHT }), W, H)).toEqual(was)
+      }
+    }
   })
 
   it('converts tracking from per-em to pixels', () => {

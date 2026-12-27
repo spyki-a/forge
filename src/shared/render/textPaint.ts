@@ -4,7 +4,7 @@
 // too, where a canvas does not exist and where a stray `document` would be a
 // real bug — so the lib is asked for here rather than widened for everything.
 import type { Clip, TextSpec } from '../timeline'
-import { ASCENT, LINE_HEIGHT, fontPxOf, layoutText, wrapRows, type TextLayout } from './textLayout'
+import { ASCENT, LINE_HEIGHT, fontPxOf, layoutText, rowStep, rowsHeight, wrapRows, type TextLayout } from './textLayout'
 import { piecesOf, stepAt, textAnimationById, type TextAnimation } from './textAnimation'
 import {
   gradientVector,
@@ -221,16 +221,18 @@ export function drawTextOnto(
    * the row below's ascent. For equal sizes that is the same LINE_HEIGHT, the
    * block is the same height either way, and the first baseline sits its own
    * row's ascent under the block's top rather than the clip's nominal size.
+   *
+   * Line spacing takes from the descent, or adds to it: the caps under a row
+   * keep their height above their own baseline, however big they are.
    */
-  const ascent = (px: number): number => px * ASCENT
-  const descent = (px: number): number => px * (LINE_HEIGHT - ASCENT)
-  const styledBlock = sizes.reduce((sum, px) => sum + Math.round(px * LINE_HEIGHT), 0)
+  const leading = spec.leading ?? LINE_HEIGHT
+  const styledBlock = rowsHeight(sizes, leading)
   const drift = layout.blockHeight - styledBlock
   const shift =
     spec.position === 'top' ? 0 : spec.position === 'lower' ? drift : Math.round(drift / 2)
 
   const paintRows = (layer: Layer): void => {
-    let y = Math.round(layout.top + shift + ascent(sizes[0]))
+    let y = Math.round(layout.top + shift + sizes[0] * ASCENT)
     rows.forEach((row, index) => {
       const paint = row.paint
       const fontPx = sizes[index]
@@ -278,7 +280,7 @@ export function drawTextOnto(
         paintLine(ctx, text, x, y, fontPx, paint ?? plainPaint(spec), spec, runsOf(ctx, text, row.inks), layer)
       }
 
-      if (index + 1 < rows.length) y += Math.round(descent(fontPx) + ascent(sizes[index + 1]))
+      if (index + 1 < rows.length) y += rowStep(fontPx, sizes[index + 1], leading)
     })
   }
   /*

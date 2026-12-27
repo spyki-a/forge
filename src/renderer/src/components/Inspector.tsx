@@ -16,6 +16,7 @@ import { TEXT_PRESETS, matchingPreset } from '@shared/render/textPresets'
 import { SANDWICH_RULE } from '@shared/automation/sandwich'
 import { glowFrom, secondColour } from '@shared/render/cardColour'
 import { DEFAULT_TEXT, maxTransitionFrames, transitionBase } from '@shared/timeline'
+import { LINE_HEIGHT } from '@shared/render/textLayout'
 import { styleGlow } from '@shared/render/textStyle'
 import { glowColour } from '@shared/render/textPaint'
 import { canAnchor } from '@shared/edit/recipes'
@@ -675,6 +676,15 @@ export function Inspector(): ReactNode {
                     max={50}
                     suffix=""
                     onChange={(v) => void setText(clip.id, { tracking: v / 100 })}
+                  />
+                  <Slider
+                    label="Line spacing"
+                    value={Math.round((clip.text.leading ?? LINE_HEIGHT) * 100)}
+                    min={60}
+                    max={200}
+                    suffix="%"
+                    // At the number every card starts with it is a card without one again.
+                    onChange={(v) => void setText(clip.id, { leading: v === Math.round(LINE_HEIGHT * 100) ? undefined : v / 100 })}
                   />
                   <Slider
                     label="Weight"
