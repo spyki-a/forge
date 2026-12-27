@@ -30,6 +30,40 @@ afterEach(async () => {
   client = null
 })
 
+/*
+ * The subject model needs 8 GB for a picture, and macOS kept them after the
+ * second one, though nothing used them any more. No test can cut a picture on
+ * CI, so 300 MB stand in: made, let go, and the process measured as Activity
+ * Monitor does. The switch that gives them back is in no Apple document, so a
+ * macOS that drops it is found here.
+ */
+describe.runIf(process.platform === 'darwin')('the memory the helper has let go', () => {
+  const LET_GO = `
+import ctypes, os
+lib = ctypes.CDLL('/usr/lib/libproc.dylib')
+def held():
+    usage = (ctypes.c_uint64 * 64)()
+    assert lib.proc_pid_rusage(os.getpid(), 4, ctypes.byref(usage)) == 0
+    return usage[9] >> 20
+for _ in range(2):
+    block = bytearray(300 << 20)
+    block[::4096] = b'x' * len(block[::4096])
+    most = held()
+    del block
+    print(most, held())
+`
+  it('goes back to the computer, the second time too', () => {
+    const { command, env } = devHelperLaunch()
+    const { stdout, stderr } = spawnSync(command, ['-c', LET_GO], { env, encoding: 'utf8' })
+    const rounds = stdout.trim().split('\n').map((line) => line.split(' ').map(Number))
+    expect(rounds, stderr).toHaveLength(2)
+    for (const [most, after] of rounds) {
+      expect(most).toBeGreaterThan(300)
+      expect(after).toBeLessThan(100)
+    }
+  })
+})
+
 describe('sidecar handshake', () => {
   it('starts and reports its capabilities', async () => {
     const hello = await makeClient().start()

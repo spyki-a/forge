@@ -220,16 +220,24 @@ export const PACK_FLAGS = ['-E', '-s', '-u', '-B'] as const
  * comment says why), and onnxruntime's, whose official builds report to
  * Microsoft unless this is set before they load (sidecar/forge_sidecar/quiet_ort.py
  * sets it again for a helper started by hand, and makes the call Windows needs).
+ *
+ * And macOS's own, which no other system reads: its malloc keeps large blocks
+ * that were freed. Without this the subject model gave its 8 GB back after its
+ * first rest and never again (depth.py MATTE_REST_S): 8.2 GB held after the
+ * second. With it, 80 MB after every one. It is a switch that Apple documents
+ * nowhere, so tests/integration/sidecar.int.test.ts holds the system to it. It
+ * costs about 2 ms for each large array the helper makes: the beats of two
+ * minutes of song took 126 ms in place of 92 (2026-12-26).
  */
-const APP_SWITCHES = { HF_HUB_DISABLE_XET: '1', HF_HUB_DISABLE_TELEMETRY: '1', ORT_DISABLE_TELEMETRY: '1' } as const
+const APP_SWITCHES = { HF_HUB_DISABLE_XET: '1', HF_HUB_DISABLE_TELEMETRY: '1', ORT_DISABLE_TELEMETRY: '1', MallocLargeCache: '0' } as const
 
 /**
  * How to start a choice: `null` for `absent` and `damaged`, which spawn
  * nothing anywhere.
  *
  * - **The pack, in either mode**: `<python> -E -s -u -B -m forge_sidecar`
- *   with `cleanHelperEnv(base)` and the app's own six variables (the two
- *   folders, numba's cache under the second, the three switches). In
+ *   with `cleanHelperEnv(base)` and the app's own seven variables (the two
+ *   folders, numba's cache under the second, the four switches). In
  *   development too: tests that reach the pack rung (§3a.6's
  *   `FORGE_HELPER_PACK`) must run it as an installed user gets it, or CI
  *   certifies an environment nobody gets. No `PYTHONUNBUFFERED` or
@@ -302,7 +310,7 @@ export function numbaCacheDir(cacheDir: string): string {
  * The environment every rung but the pack (and the packaged escape hatch) is
  * started with: client.ts's `sidecarEnv` (lines 39-53 when this was written),
  * key for key, and numba's cache since §16.52. The parent's environment,
- * PYTHON* and HF_* included, then the seven the app sets; a folder that is
+ * PYTHON* and HF_* included, then the eight the app sets; a folder that is
  * empty is left to the parent's.
  */
 export function plainHelperEnv(

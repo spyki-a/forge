@@ -128,6 +128,8 @@ describe('the pack’s launch', () => {
       expect(env.HF_HUB_DISABLE_TELEMETRY).toBe('1')
       // onnxruntime reports to Microsoft unless this is set before it loads (quiet_ort.py).
       expect(env.ORT_DISABLE_TELEMETRY).toBe('1')
+      // macOS gives back what the helper frees (what it does: integration/sidecar.int.test.ts).
+      expect(env.MallocLargeCache).toBe('0')
       // Everything else is the user's and stays.
       expect(env.PATH).toBe(BASE.PATH)
       expect(env.HOME).toBe(BASE.HOME)
@@ -202,12 +204,13 @@ describe('FORGE_PYTHON in a packaged app', () => {
     expect(l.env.HF_HUB_DISABLE_XET).toBe('1')
     expect(l.env.HF_HUB_DISABLE_TELEMETRY).toBe('1')
     expect(l.env.ORT_DISABLE_TELEMETRY).toBe('1')
+    expect(l.env.MallocLargeCache).toBe('0')
     expect(l.source).toEqual({ kind: 'env', python: OWN_PYTHON })
   })
 })
 
 describe('development, and the venv and PATH rungs anywhere', () => {
-  /** client.ts's sidecarEnv, key for key: the parent's environment and these seven, and numba's cache since §16.52. */
+  /** client.ts's sidecarEnv, key for key: the parent's environment and these eight, and numba's cache since §16.52. */
   const TODAY = {
     ...BASE,
     PYTHONUNBUFFERED: '1',
@@ -217,7 +220,8 @@ describe('development, and the venv and PATH rungs anywhere', () => {
     NUMBA_CACHE_DIR: NUMBA,
     HF_HUB_DISABLE_XET: '1',
     HF_HUB_DISABLE_TELEMETRY: '1',
-    ORT_DISABLE_TELEMETRY: '1'
+    ORT_DISABLE_TELEMETRY: '1',
+    MallocLargeCache: '0'
   }
 
   const cases: [string, Extract<HelperChoice, { python: string }>, boolean][] = [
@@ -229,7 +233,7 @@ describe('development, and the venv and PATH rungs anywhere', () => {
   ]
 
   for (const [what, choice, packaged] of cases) {
-    it(`starts ${what} as before: -m forge_sidecar and the app's seven keys`, () => {
+    it(`starts ${what} as before: -m forge_sidecar and the app's eight keys`, () => {
       const l = launch(choice, { packaged })
       expect(l.command).toBe(choice.python)
       expect(l.args).toEqual(['-m', 'forge_sidecar'])

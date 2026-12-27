@@ -110,8 +110,10 @@ _sessions: dict[str, Any] = {}
 MATTE_REST_S = 30.0
 """How long the subject model stays in memory after the last matte.
 
-A process that has cut one picture holds 8.1 GB of its own, and 73 MB once the
-session is dropped (measured as the whole footprint, 2026-12-26). Long enough
+A process that has cut one picture holds 8.1 GB of its own, and 80 MB once the
+session is dropped, after every rest and not only the first (measured as the
+whole footprint over four cuts, 2026-12-26). On a Mac that takes a switch the
+app starts the helper with (helperPython.ts ``MallocLargeCache``). Long enough
 that a row of pictures, one request each, builds the session once."""
 
 _matte_lock = threading.RLock()
