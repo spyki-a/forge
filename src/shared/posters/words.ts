@@ -322,7 +322,7 @@ export function bigWord(line: string): BigWords | null {
   ) {
     return { from: at, count: 2 }
   }
-  // "cool project", "video editor": the strong word just before the line's last one goes with it
+  // "tiny garden", "photo album": the strong word just before the line's last one goes with it
   if (at === last && at > 0) {
     const before = low[at - 1]
     const alone = (): boolean => words.every((w, i) => i < 2 || !holds[i] || w.startsWith('#'))

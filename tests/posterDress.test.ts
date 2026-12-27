@@ -179,9 +179,9 @@ describe('what was changed by hand stays', () => {
 
   it('words corrected by hand stay corrected, and are no wider in the other letters than they were', () => {
     for (const canvas of [TALL, SQUARE, WIDE]) {
-      let p = laid(project('its an video edtior', { canvas, photos: [] }))
+      let p = laid(project('its an photo albmu', { canvas, photos: [] }))
       const big = part(p, 'l0', 'big')
-      const content = big.text!.content.replace('edtior', 'editor')
+      const content = big.text!.content.replace('albmu', 'album')
       p = changed(p, big, { text: { ...big.text!, content } })
       const { project: q } = dressed(p, typed)
       const now = part(q, 'l0', 'big').text!

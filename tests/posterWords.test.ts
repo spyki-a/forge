@@ -109,9 +109,9 @@ describe('bigWord', () => {
 
   it('a run-on line, typed as people type: a name, a number in a word, a pair at the end', () => {
     expect(big('hi im priya')).toBe('priya')
-    expect(big('i was working on this cool project')).toBe('cool project')
+    expect(big('i was building this tiny garden')).toBe('tiny garden')
     expect(big('called 3dit')).toBe('3dit')
-    expect(big('its an video edtior')).toBe('video edtior')
+    expect(big('its an photo albmu')).toBe('photo albmu')
     expect(big('so im tired')).toBe('tired')
     // of the approved pictures
     expect(big('Try it tonight and tell me')).toBe('tonight')

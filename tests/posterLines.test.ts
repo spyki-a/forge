@@ -18,20 +18,20 @@ const follow = (now: string[], from = LINES, by: readonly PosterPick[] = picks):
 
 describe('the lines of the box', () => {
   it('a line break makes a line, an empty one makes none, and the spaces at its ends are no part of it', () => {
-    expect(linesOf('hi im spyki\n\n  called 3dit \r\n\t\nits  an editor\u2028ok')).toEqual(['hi im spyki', 'called 3dit', 'its  an editor', 'ok'])
+    expect(linesOf('hi im mira\n\n  called 3dit \r\n\t\nits  an album\u2028ok')).toEqual(['hi im mira', 'called 3dit', 'its  an album', 'ok'])
     expect(linesOf(' \n\n')).toEqual([])
   })
 
   it('a line that is too long is divided in its place, and only spaces become line breaks', () => {
-    const typed = 'Stop\n  hi im spyki i was working on this cool project called 3dit its an video edtior \n\nGo'
+    const typed = 'Stop\n  hi im mira i was building this tiny garden called 3dit its an photo albmu \n\nGo'
     const cut = divideLine(typed, 1)
     expect(linesOf(cut).length).toBeGreaterThan(3)
     expect(cut.replace(/\s/g, '')).toBe(typed.replace(/\s/g, ''))
     expect([cut.startsWith('Stop\n  hi im'), cut.endsWith(' \n\nGo')]).toEqual([true, true])
     // the places the model found are taken, and never its words
-    const parts = ['hi im spyki', 'i was working on this cool project', 'called 3dit', 'its an video edtior']
+    const parts = ['hi im mira', 'i was building this tiny garden', 'called 3dit', 'its an photo albmu']
     expect(linesOf(divideLine(typed, 1, parts)).slice(1, 5)).toEqual(parts)
-    const corrected = [...parts.slice(0, 3), 'its a video editor']
+    const corrected = [...parts.slice(0, 3), 'its a photo album']
     expect(divideLine(typed, 1, corrected)).toBe(cut)
     // a press always divides what has two words, however short it is
     expect(divideLine('Wedding photographer in Hyderabad\nGo', 0)).toBe('Wedding photographer\nin Hyderabad\nGo')

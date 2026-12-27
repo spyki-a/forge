@@ -27,7 +27,7 @@ const LINES: [string, BigWords?][] = [
   ['Nobody waits for slow', { from: 3, count: 1 }],
   ['Free shipping on every order'],
   ['Your first three seconds decide everything', { from: 3, count: 1 }],
-  ['i was working on this cool project'],
+  ['i was building this tiny garden'],
   ['Do not post another reel before you have watched this one', { from: 3, count: 2 }],
   ['Is your first cut too long?'],
   ['“He cried before she did”'],
