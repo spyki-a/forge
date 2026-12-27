@@ -249,10 +249,16 @@ export const MATCH_KEPT = 'Your list is as it was.'
 export const MATCH_SAW_NONE = `The AI could not look at your photos. ${MATCH_KEPT}`
 export const MATCH_NO_USE = `The answers of this AI could not be used. ${MATCH_KEPT}`
 
-/** A server's refusal of the picture itself. Each says it in words of its own, and they name it. */
+/**
+ * A server's refusal of pictures, when it was asked to look at one. Each says
+ * it in words of its own, and they name it: but not inside a longer name, for
+ * "llama3.2-vision" sees and may be out of memory, and not of a picture it
+ * calls unsupported, which is none that every model takes.
+ */
 function cannotSee(err: unknown): boolean {
   const raw = unwrapError(err)
-  return /returned [45]\d\d\b.*(?:\bimages?\b|image_url|\bvision\b|multi-?modal)/is.test(raw.slice(0, 2000))
+  const said = raw.slice(0, 2000)
+  return /returned (?:400|404|415|422|500)\b/.test(said) && /(?<![\w./:-])(?:images?|image_url|vision|multi-?modal)(?![\w/:-])/i.test(said) && !/unsupported image/i.test(said)
 }
 
 /** What main said of a picture. */
@@ -1037,9 +1043,9 @@ export function createPosters(store: PostersStore): PostersState {
     let note: string | null
     try {
       note = await match(mine.stop.signal)
-    } catch (err) {
+    } catch {
       // Never the error's own words: a server may say back what it was asked.
-      note = cannotSee(err) ? MATCH_CANNOT_SEE : MATCH_NOT_ANSWERED
+      note = MATCH_NOT_ANSWERED
     }
     if (matching !== mine) return
     matching = null
@@ -1059,7 +1065,11 @@ export function createPosters(store: PostersStore): PostersState {
     const open = matchLines(lines, picks)
     if (open.every(({ stays }) => stays)) return picks.slice(0, open.length).every(({ own }) => own?.includes('pictures')) ? MATCH_ALL_YOURS : MATCH_NO_LINE
 
-    await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
+    try {
+      await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
+    } catch (err) {
+      return cannotSee(err) ? MATCH_CANNOT_SEE : MATCH_NOT_ANSWERED
+    }
     if (signal.aborted) return null
     const { vision } = get().project
     const seen = photos.flatMap((asset): SeenPhoto[] => {

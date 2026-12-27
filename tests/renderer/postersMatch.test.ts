@@ -451,17 +451,33 @@ describe('no answer', () => {
       'The server returned 400. Model does not support images. Please use a model that does.',
       'The server returned 500. image input is not supported - hint: if this is unexpected, you may need to provide the mmproj',
       'Ollama returned 500. this model is missing data required for image input',
-      'The server returned 400. Invalid content type. image_url is only supported by certain models.'
+      'The server returned 400. Invalid content type. image_url is only supported by certain models.',
+      'The server returned 422. messages[1]: unknown variant `image_url`, expected `text`',
+      'The server returned 404. No endpoints found that support image input',
+      'The server returned 400. qwen3-8b is not a multimodal model'
     ]) {
       ai.fails.look = refusal
       await nothing(MATCH_CANNOT_SEE)
     }
-    // Another trouble of the server's is not blamed on the model.
-    for (const other of ['The server returned 429. Too many requests', 'The model did not answer in time', 'fetch failed: cannot reach images.example.com']) {
+    // Another trouble of the server's is not blamed on the model, whatever that is called: a person would leave one that sees.
+    for (const other of [
+      'The server returned 429. Too many requests',
+      'The server returned 429. Rate limit reached for model `llama-3.2-90b-vision-preview`',
+      'The server returned 404. The model `acme/image` does not exist',
+      'Ollama returned 500. llama3.2-vision:11b ran out of memory',
+      'The server returned 503. The vision model is loading',
+      'The server returned 400. You uploaded an unsupported image. Please make sure your image is valid.',
+      'The model did not answer in time',
+      'fetch failed: cannot reach images.example.com'
+    ]) {
       ai.fails.look = other
       await nothing(MATCH_NOT_ANSWERED)
     }
     expect(choices()).toEqual([])
+    // Nor is one that has looked at every photo.
+    ai.fails = { choice: 'The server returned 400. Model does not support images' }
+    await nothing(MATCH_NOT_ANSWERED)
+    expect(choices()).toEqual([LINES[0]])
   })
 
   it('nor is one whose server leaves the pictures out without a word: it writes the same of each, and that is forgotten', async () => {
