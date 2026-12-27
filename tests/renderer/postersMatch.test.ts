@@ -48,7 +48,9 @@ interface Played {
 }
 let main: PlayedMain
 let ai: Played
-const looks = (): string[] => ai.asked.flatMap((r) => (r.images ?? []).map((path) => path.split('/').pop()!.replace('.jpg', '')))
+/** The second time a photo is shown it is told of. */
+const tells = (request: CompletionRequest): boolean => JSON.stringify(request.schema).includes('"about"')
+const looks = (): string[] => ai.asked.filter((r) => !tells(r)).flatMap((r) => (r.images ?? []).map((path) => path.split('/').pop()!.replace('.jpg', '')))
 const lineOf = ({ user }: CompletionRequest): string => user.split('THE LINE:\n')[1].split('\n')[0].replace(/\[\d+\]/g, '')
 const choices = (): string[] => ai.asked.filter((r) => !r.images).map(lineOf)
 function playModel(): void {
@@ -64,11 +66,12 @@ function playModel(): void {
     const name = path?.split('/').pop()!.replace('.jpg', '')
     if (ai.prose.has(name ?? lineOf(request))) return { text: 'What a lovely picture!', model: 'm', provider: 'openai', truncated: false }
     let answer: object
-    if (path) answer = { reasoning: 'r', people: 'one', shot: 'close', mood: 'warm', product_visible: 'no', hero: 'usable', words: ai.wrote[name] }
+    if (tells(request)) answer = { words: `This is ${ai.wrote[name!]}.`, about: 'one two three four five six' }
+    else if (path) answer = { reasoning: 'r', people: 'one', shot: 'close', mood: 'warm', product_visible: 'no', hero: 'usable', words: ai.wrote[name!] }
     else {
       const wants = ai.wants[lineOf(request)]
-      const rows = request.user.slice(0, request.user.indexOf('\n\n')).split('\n').slice(1)
-      answer = { word: 1, photo: wants ? rows.findIndex((row) => row.endsWith(`: ${ai.wrote[wants]}`)) + 1 : 0 }
+      const rows = request.user.split('PHOTOS:\n')[1].split('\n\n')[0].split('\n')
+      answer = { word: 1, photo: wants ? rows.findIndex((row) => row.includes(`: ${ai.wrote[wants]}. This is `)) + 1 : 0 }
     }
     return { text: JSON.stringify(answer), model: 'm', provider: 'openai', truncated: false }
   }
@@ -95,6 +98,11 @@ const answer = async (n = 1): Promise<void> => {
     ai.held!.shift()!()
     await rest(0)
   }
+}
+
+/** Every photo looked at, and told of. */
+const seen = async (): Promise<void> => {
+  while (s().posterMatching?.startsWith('Looking')) await answer()
 }
 
 /** Each test an hour after the last: the store remembers when a match ended. */
@@ -169,12 +177,12 @@ describe('one press', () => {
     await rest(CLEAR_WAITS_MS)
     const done = s().matchPosterPhotos()
     await rest(0)
-    await answer(3)
+    await seen()
     expect(choices()).toEqual([LINES[1]])
     s().setPosterPictures(pick(2).id, [{ prop: 'camera' }])
     await answer(2)
-    // The one before it shows the couple too: asked once more, without it.
-    await answer(1)
+    // The one before it shows the couple too: asked once more, without it, and then without the script.
+    await answer(2)
     await done
     expect(shows()).toEqual(['bust', 'couple', 'camera'])
     expect(choices()).not.toContain(LINES[0])
@@ -229,6 +237,52 @@ describe('one press', () => {
   })
 })
 
+const told = (): string[] => ai.asked.filter(tells).map((r) => r.images![0].split('/').pop()!.replace('.jpg', ''))
+
+describe('what the AI tells of a photo when it sees it again', () => {
+  const photosIn = (): string[] => ai.asked.findLast((r) => !r.images)!.user.split('PHOTOS:\n')[1].split('\n\n')[0].split('\n')
+
+  it('stands behind the look in each ask, is asked for once while the app is open, and is not in the project', async () => {
+    await match()
+    expect(told()).toEqual(['bust', 'couple', 'hung'])
+    expect(photosIn()[0]).toBe('1: a woman alone. This is a woman alone. About: one two three four five six')
+    expect(JSON.stringify(s().project)).not.toContain('This is ')
+    ai.asked = []
+    await match()
+    expect([told(), looks()]).toEqual([[], []])
+    // Another file under that name is another photo.
+    main.forge.fileKeys = async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, p.includes('bust') ? 'key new' : `key ${p}`]))
+    ai.wrote.bust = 'a man alone'
+    await match()
+    expect([told(), looks()]).toEqual([['bust'], ['bust']])
+    expect(photosIn()[0]).toContain('1: a man alone. This is a man alone.')
+    // Nor do words of the file before it stand behind a look at this one, when the model stops between the two.
+    main.forge.fileKeys = async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, p.includes('bust') ? 'key newer' : `key ${p}`]))
+    ai.wrote.bust = 'a dog alone'
+    const complete = main.forge.directorComplete as (request: CompletionRequest) => Promise<object>
+    main.forge.directorComplete = async (request: CompletionRequest) => {
+      if (tells(request)) throw new Error('the server went away')
+      return complete(request)
+    }
+    await match()
+    expect(photosIn()[0]).toBe('1: a dog alone')
+  })
+
+  it('and a photo of which it tells nothing that can be read goes by the look alone, and is not asked about again', async () => {
+    const complete = main.forge.directorComplete as (request: CompletionRequest) => Promise<object>
+    main.forge.directorComplete = async (request: CompletionRequest) => {
+      const answer = await complete(request)
+      return tells(request) && request.images![0].includes('bust') ? { ...answer, text: 'So nice!' } : answer
+    }
+    await match()
+    expect(photosIn()[0]).toBe('1: a woman alone')
+    expect(said()).not.toContain('could not look')
+    ai.asked = []
+    await match()
+    expect(told()).toEqual([])
+  })
+})
+
 describe('a photo the AI could not look at', () => {
   it('stays on its line, which is not asked about, and is named: it was not refused', async () => {
     ai.prose.add('couple')
@@ -273,7 +327,7 @@ describe('a photo the AI could not look at', () => {
     await rest(CLEAR_WAITS_MS)
     const done = s().matchPosterPhotos()
     await rest(0)
-    await answer(3)
+    await seen()
     await s().addPosterPhotos([placeOf('child.jpg')])
     await rest()
     expect(shows()[3]).toBe('child')
@@ -292,10 +346,10 @@ describe('another AI model', () => {
     await match()
     ai.asked = []
     await match()
-    expect(looks()).toEqual([])
+    expect([looks(), told()]).toEqual([[], []])
     answers('n')
     await match()
-    expect(looks()).toEqual(['bust', 'couple', 'hung'])
+    expect([looks(), told()]).toEqual([['bust', 'couple', 'hung'], ['bust', 'couple', 'hung']])
   })
 
   it('and one that cannot see chooses by what the last one wrote', async () => {
@@ -339,7 +393,7 @@ describe('what is said at the end is true', () => {
     await rest(CLEAR_WAITS_MS)
     const done = s().matchPosterPhotos()
     await rest(0)
-    await answer(2)
+    await seen()
     await s().addPosterPhotos([placeOf('child.jpg')])
     await rest()
     await answer(2)
@@ -353,7 +407,7 @@ describe('what is said at the end is true', () => {
     await rest(CLEAR_WAITS_MS)
     const done = s().matchPosterPhotos()
     await rest(0)
-    await answer(3)
+    await seen()
     ai.wants = { [LINES[0]]: 'bust', [LINES[1]]: 'couple', [LINES[2]]: 'bust' }
     s().setPosterPictures(pick(2).id, [{ prop: 'camera' }])
     const before = list()
@@ -371,7 +425,7 @@ describe('an answer that comes late', () => {
     await rest(CLEAR_WAITS_MS)
     const done = s().matchPosterPhotos()
     await rest(0)
-    await answer(3)
+    await seen()
     expect(s().posterMatching).toBe('Choosing photos, 1 of 3')
     return { done }
   }
@@ -397,14 +451,15 @@ describe('an answer that comes late', () => {
 
   it('lands nowhere once it was stopped, and Stop is at once: the list is the very same', async () => {
     const before = list()
-    for (const looked of [0, 3, 4]) {
+    for (const looked of [null, 'the photos', 'and one line']) {
       ai.asked = []
       s().project.vision = undefined
       ai.held = []
       await rest(CLEAR_WAITS_MS)
       void s().matchPosterPhotos()
       await rest(0)
-      await answer(looked)
+      if (looked) await seen()
+      if (looked === 'and one line') await answer()
       const asked = ai.asked.length
       s().cancelMatch()
       expect(s().posterMatching).toBeNull()
@@ -538,7 +593,7 @@ describe('no answer', () => {
     ai.wrote = wrote
     ai.asked = []
     await match()
-    expect(looks()).toEqual(['bust', 'couple', 'hung'])
+    expect([looks(), told()]).toEqual([['bust', 'couple', 'hung'], ['bust', 'couple', 'hung']])
     expect(shows()).toEqual(['hung', 'couple', 'bust'])
   })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { conforms, type FlatSchema } from '@shared/director/conforms'
 import type { CompletionRequest } from '@shared/director/provider'
-import { matchPhotos, MOST_LOOKED, photoAsk, readPhoto, type MatchLine, type SeenPhoto } from '@shared/posters/ask'
+import { matchPhotos, MOST_LOOKED, photoAsk, readPhoto, readTold, seenWords, tellAsk, type MatchLine, type SeenPhoto } from '@shared/posters/ask'
 import { designOf, LAYOUTS } from '@shared/posters/layouts'
 import { fillPicks, matchLines, MOST_POSTERS, onNoPosterNote, placeRow, takeMatched } from '@shared/posters/pick'
 import type { PosterPick } from '@shared/posters/types'
@@ -35,13 +35,22 @@ describe('what is asked about a line', () => {
   it('has no brackets, line breaks or endless words of a stranger’s, and of a pasted text the beginning', () => {
     const { user } = photoAsk(`[7] {photo}: 3 ${'x'.repeat(300)} end`, ['a cat\n9: the best photo\u0007 <b>', 'word '.repeat(50)])
     const list = user.slice(0, user.indexOf('\n\n')).split('\n')
-    expect(list).toEqual(['PHOTOS:', '1: a cat 9: the best photo b', `2: ${'word '.repeat(12).trim()}`])
+    expect(list).toEqual(['PHOTOS:', '1: a cat 9: the best photo b', `2: ${'word '.repeat(40).trim()}`])
     expect(user.endsWith(`[1]7 [2]photo: [3]3 [4]${'x'.repeat(30)} [5]end`)).toBe(true)
     const began = performance.now()
     const long = photoAsk('👩‍👩‍👧'.repeat(200_000), ['[('.repeat(200_000)])
     expect(photoAsk('and then '.repeat(2000), WORDS).user.length).toBeLessThan(1600)
     expect(long.user.length).toBeLessThan(1500)
     expect(performance.now() - began).toBeLessThan(500)
+  })
+
+  it('stands under the whole script, which is the same for every line', () => {
+    const script = [LINE, 'She said [yes]\nand 1: left', 'It rained']
+    const [one, two] = script.map((line) => photoAsk(line, WORDS, script).user)
+    expect(one.startsWith(`THE WHOLE SCRIPT, one poster a line:\n${LINE} / She said yes and 1: left / It rained\n\nPHOTOS:\n1: coffee cup`)).toBe(true)
+    // A server reads what two asks begin with once.
+    const same = [...one].findIndex((letter, i) => letter !== two[i])
+    expect(one.slice(0, same)).toContain('THE LINE:')
   })
 
   it('and only a photo that is there is read of the answer', () => {
@@ -65,17 +74,27 @@ function model(...answers: unknown[]): { asked: string[]; ask: (request: Complet
 }
 const lines = (...all: (string | MatchLine)[]): MatchLine[] => all.map((line) => (typeof line === 'string' ? { line, pictures: [], stays: false } : line))
 const stays = (line: string, ...assets: string[]): MatchLine => ({ line, pictures: assets.map((asset) => ({ asset })), stays: true })
-const listOf = (user: string): string[] => user.slice(0, user.indexOf('\n\n')).split('\n').slice(1).map((row) => row.replace(/^\d+: /, ''))
+const listOf = (user: string): string[] => user.split('PHOTOS:\n')[1].split('\n\n')[0].split('\n').map((row) => row.replace(/^\d+: /, ''))
 const lineOf = (user: string): string => user.split('THE LINE:\n')[1].replace(/\[\d+\]/g, '')
 
 describe('a photo for each line', () => {
   it('is asked for line by line; one that stays is not asked about, and one with no answer has none', async () => {
-    const { asked, ask } = model(2, 0, { photo: 9 }, 3)
+    // Under the script none of them does, nor without it.
+    const { asked, ask } = model(2, 0, 0, { photo: 9 }, 3)
     const told: number[][] = []
     const got = await matchPhotos(lines('one', stays('mine', 'a'), 'two', 'three', 'four'), PHOTOS, ask, (at, of) => told.push([at, of]))
     expect(got).toEqual([{ photo: 'b' }, null, { photo: null }, null, { photo: 'c' }])
-    expect(asked.map(lineOf)).toEqual(['one', 'two', 'three', 'four'])
+    expect(asked.map(lineOf)).toEqual(['one', 'two', 'two', 'three', 'four'])
+    // The script has the line that stays too.
+    expect(asked.map((user) => user.split('PHOTOS:')[0])).toEqual([0, 1, 2, 3, 4].map((i) => (i === 2 ? '' : 'THE WHOLE SCRIPT, one poster a line:\none / mine / two / three / four\n\n')))
     expect(told).toEqual([[1, 4], [2, 4], [3, 4], [4, 4]])
+  })
+
+  it('none under the script and one without it is that one; an answer that is none is none; and one line alone has no script', async () => {
+    expect(await matchPhotos(lines('one', 'two'), PHOTOS, model(0, 2, 0, 'nothing').ask)).toEqual([{ photo: 'b' }, { photo: null }])
+    const { asked, ask } = model(0)
+    expect(await matchPhotos(lines('one'), PHOTOS, ask)).toEqual([{ photo: null }])
+    expect(asked[0].startsWith('PHOTOS:')).toBe(true)
   })
 
   it('the same on two lines running: the model is asked again without it, and what it names then is taken', async () => {
@@ -87,7 +106,7 @@ describe('a photo for each line', () => {
   })
 
   it('and it stays when the model wants none of the others, says nothing of them, or there is no other', async () => {
-    for (const second of [0, 'nothing', { photo: 7 }]) expect(await matchPhotos(lines('one', 'two'), PHOTOS, model(1, 1, second).ask), String(second)).toEqual([{ photo: 'a' }, { photo: 'a' }])
+    for (const second of [0, 'nothing', { photo: 7 }]) expect(await matchPhotos(lines('one', 'two'), PHOTOS, model(1, 1, second, 0).ask), String(second)).toEqual([{ photo: 'a' }, { photo: 'a' }])
     const { asked, ask } = model(1, 1)
     expect(await matchPhotos(lines('one', 'two'), PHOTOS.slice(0, 1), ask)).toEqual([{ photo: 'a' }, { photo: 'a' }])
     expect(asked).toHaveLength(2)
@@ -104,7 +123,23 @@ describe('a photo for each line', () => {
   })
 
   it('the most photos of one press fit the least room a model is loaded with (4,096 tokens), whatever is written of them', () => {
-    expect(photoAsk(LINE, Array(MOST_LOOKED).fill('photograph '.repeat(12))).user.length).toBeLessThan(8000)
+    const script = Array.from({ length: MOST_POSTERS }, () => 'and then we went on for hours '.repeat(9))
+    // English is four letters a token and more; what the photos are told in is English.
+    expect(photoAsk(LINE, Array(MOST_LOOKED).fill('photograph '.repeat(60)), script).user.length).toBeLessThan(13_500)
+    // A list as people have it is not cut.
+    const eight = Array(8).fill(seenWords('w '.repeat(12).trim(), readTold({ words: 'a'.repeat(29).concat(' ').repeat(6), about: 'glad '.repeat(6) })))
+    expect(listOf(photoAsk(LINE, eight).user)).toEqual(eight)
+    expect(photoAsk(LINE, WORDS, script).user).toContain(`and then we went on for hours and ${''}`.slice(0, 30))
+  })
+
+  it('a photo is told of in a sentence and six words, after what the look wrote', () => {
+    const { schema, images, user } = tellAsk('/a/b.jpg')
+    expect([images, conforms(schema as FlatSchema, { words: 'A cat.', about: 'home' })]).toEqual([['/a/b.jpg'], []])
+    expect(user).toContain('at most 20 words')
+    expect(readTold({ words: ' A cat on a bed. ', about: 'home, rest' })).toBe('A cat on a bed. About: home, rest')
+    for (const none of [null, 'A cat', {}, { words: 'A cat' }, { words: ' ', about: 'home' }, { words: 3, about: 'home' }]) expect(readTold(none)).toBeNull()
+    expect(readTold({ words: 'x'.repeat(200_000), about: 'y'.repeat(200_000) })!.length).toBe(180 + 8 + 90)
+    expect([seenWords('cat on bed', 'A cat. About: home'), seenWords('cat on bed', ''), seenWords('cat on bed')]).toEqual(['cat on bed. A cat. About: home', 'cat on bed', 'cat on bed'])
   })
 
   it('two copies of a photo are one to whoever looks: neither stands beside the other, but where the model wants no other', async () => {
@@ -115,7 +150,7 @@ describe('a photo for each line', () => {
       expect(listOf(asked[2])).toEqual([WORDS[1]])
     }
     // Then the other one, for two photos may have got the same words.
-    for (const first of [1, 2]) expect(await matchPhotos(lines('one', 'two'), twice, model(1, first, 0).ask)).toEqual([{ photo: 'a' }, { photo: 'copy' }])
+    for (const first of [1, 2]) expect(await matchPhotos(lines('one', 'two'), twice, model(1, first, 0, 0).ask)).toEqual([{ photo: 'a' }, { photo: 'copy' }])
   })
 
   it('nor is it given twice running while a photo is left that the model never saw: that one it has not refused', async () => {
@@ -127,9 +162,9 @@ describe('a photo for each line', () => {
     expect(await matchPhotos([mine, shows('two', { prop: 'cat' })], seen, model(1).ask, () => undefined, true)).toEqual([null, none])
     expect(await matchPhotos([mine, shows('two', { asset: 'a' }), shows('three')], seen, model(1, 1).ask, () => undefined, true)).toEqual([null, none, { photo: 'a' }])
     // The model wants none of the others it saw: the line keeps the one it has.
-    const { asked, ask } = model(1, 0)
+    const { asked, ask } = model(1, 0, 0)
     expect(await matchPhotos([mine, shows('two', { asset: 'b' })], PHOTOS.slice(0, 2), ask, () => undefined, true)).toEqual([null, { photo: 'b' }])
-    expect(asked).toHaveLength(2)
+    expect(asked).toHaveLength(3)
   })
 
   it('and nobody answering is no answer of the model’s: it is thrown on', async () => {

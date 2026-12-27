@@ -259,7 +259,7 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
-import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision } from '@shared/posters/ask'
+import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, type Told } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
 import { songsWhole } from '@shared/posters/songWhole'
@@ -2537,7 +2537,7 @@ interface EditorState extends PrintingState, PostersState {
    * what ended them early. What another model than `model` wrote is written
    * anew (`needsLook`).
    */
-  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>, signal?: AbortSignal, other?: { model: string; looking: (at: number, of: number) => void; failed: (err: unknown) => void }) => Promise<string[]>
+  seeSlots: (slots: Slot[], brief: Pick<Brief, 'product' | 'language'>, signal?: AbortSignal, other?: { model: string; told: Told; looking: (at: number, of: number) => void; failed: (err: unknown) => void }) => Promise<string[]>
   clearDirectorOutput: () => void
   /** What the last run did: who answered, its reasoning, the recipe and hero it chose, every note. */
   lastDirection: {
@@ -5627,7 +5627,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
     }
 
-    const toLook = stills.filter((x) => needsLook(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null, other?.model))
+    const unseen = (x: (typeof stills)[number]): boolean => needsLook(get().project.vision?.[x.slot.assetId], keys[x.path] ?? null, other?.model)
+    const untold = ({ slot, path }: (typeof stills)[number]): boolean => {
+      const had = other?.told.get(slot.assetId)
+      return other !== undefined && Boolean(keys[path]) && !(had && had.key === keys[path] && (other.model === '' || had.model === other.model))
+    }
+    const toLook = stills.filter((x) => unseen(x) || untold(x))
     const { system, user } = lookPrompt(brief)
     for (let i = 0; i < toLook.length; i++) {
       if (signal?.aborted) throw new WaitStopped()
@@ -5635,20 +5640,27 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (other) other.looking(i + 1, toLook.length)
       else set({ directStage: `looking at picture ${i + 1} of ${toLook.length}` })
       try {
-        const asked = await askStructured(stoppableComplete(signal), {
-          system,
-          user,
-          schema: lookSchema(),
-          images: [x.path],
-          maxTokens: LOOK_MAX_TOKENS
-        })
-        if (signal?.aborted) throw new WaitStopped()
-        const look = 'error' in asked.parsed ? null : readLook(asked.parsed.value)
-        if (!look) {
-          notes.push(`${x.slot.label}: the model's description could not be read`)
-          continue
+        if (unseen(x)) {
+          const asked = await askStructured(stoppableComplete(signal), {
+            system,
+            user,
+            schema: lookSchema(),
+            images: [x.path],
+            maxTokens: LOOK_MAX_TOKENS
+          })
+          if (signal?.aborted) throw new WaitStopped()
+          const look = 'error' in asked.parsed ? null : readLook(asked.parsed.value)
+          if (!look) {
+            notes.push(`${x.slot.label}: the model's description could not be read`)
+            continue
+          }
+          remember(x.slot.assetId, keys[x.path]!, { look: { ...look, key: keys[x.path]!, model: asked.result.model, at: new Date().toISOString() } })
         }
-        remember(x.slot.assetId, keys[x.path]!, { look: { ...look, key: keys[x.path]!, model: asked.result.model, at: new Date().toISOString() } })
+        if (other && untold(x)) {
+          const { result, parsed } = await askStructured(stoppableComplete(signal), tellAsk(x.path))
+          if (signal?.aborted) throw new WaitStopped()
+          other.told.set(x.slot.assetId, { key: keys[x.path]!, model: result.model, words: ('value' in parsed ? readTold(parsed.value) : null) ?? '' })
+        }
       } catch (err) {
         // A Stop is not a failure: no note and nothing logged; Direct says it stopped.
         if (signal?.aborted) throw err instanceof WaitStopped ? err : new WaitStopped()
@@ -8820,11 +8832,11 @@ export const useEditor = create<EditorState>((set, get) => ({
         clearTimeout(timer)
       }
     },
-    lookAtPhotos: async (photos, looking, signal) => {
+    lookAtPhotos: async (photos, told, looking, signal) => {
       let failed: { err: unknown } | null = null
       const slots = photos.map((assetId): Slot => ({ id: assetId, assetId, kind: 'image', label: '', note: '', speech: '', seconds: null, frames: null }))
       // The looks are the Director's too, and no product is known here.
-      await get().seeSlots(slots, { product: 'not named', language: 'English' }, signal, { model: modelNow(get().directorStatus, get().directorConfig), looking, failed: (err) => (failed = { err }) })
+      await get().seeSlots(slots, { product: 'not named', language: 'English' }, signal, { model: modelNow(get().directorStatus, get().directorConfig), told, looking, failed: (err) => (failed = { err }) })
       if (failed) throw (failed as { err: unknown }).err
     },
     askModel: async (request, signal) => {

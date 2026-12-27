@@ -1,7 +1,7 @@
 import type { CompletionRequest, CompletionResult } from '@shared/director/provider'
 import { answerOf, askStructured } from '@shared/director/ask'
 import { LOOK_MAX_TOKENS, lookPrompt, lookSchema, readLook } from '@shared/director/look'
-import { matchPhotos, type SeenPhoto } from '@shared/posters/ask'
+import { matchPhotos, readTold, seenWords, tellAsk, type SeenPhoto } from '@shared/posters/ask'
 import { fillPicks, matchLines, takeMatched, type PosterSetting } from '@shared/posters/pick'
 import type { PosterPick } from '@shared/posters/types'
 import { PICTURES, settingOf } from '../fixtures/posters'
@@ -80,7 +80,10 @@ export type Ask = (request: CompletionRequest) => Promise<CompletionResult>
 /** What the model writes of a photo, asked as the store does (`seeSlots`); null when it cannot be read. */
 export async function lookAt(path: string, ask: Ask): Promise<string | null> {
   const asked = await askStructured(ask, { ...lookPrompt({ product: 'not named', language: 'English' }), schema: lookSchema(), images: [path], maxTokens: LOOK_MAX_TOKENS })
-  return ('error' in asked.parsed ? null : readLook(asked.parsed.value)?.words) || null
+  const look = 'error' in asked.parsed ? null : readLook(asked.parsed.value)?.words
+  if (!look) return null
+  const told = answerOf(await askStructured(ask, tellAsk(path)))
+  return seenWords(look, 'value' in told ? readTold(told.value) : null)
 }
 
 /** One press of Match photos, the photos known by these words: the photo each line's poster shows after it, and how many answers could not be read. */

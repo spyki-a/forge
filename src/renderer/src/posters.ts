@@ -9,7 +9,7 @@ import { readLook } from '@shared/director/look'
 import type { CompletionRequest } from '@shared/director/provider'
 import { freshId } from '@shared/edit/recipes'
 import { caughtError, unwrapError } from '@shared/errorText'
-import { matchPhotos, MOST_LOOKED, type SeenPhoto } from '@shared/posters/ask'
+import { matchPhotos, MOST_LOOKED, seenWords, type SeenPhoto, type Told } from '@shared/posters/ask'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
 import { laidFrom, LOCKED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
@@ -208,8 +208,8 @@ export interface PostersStore {
   draw: (solidClipIds: readonly string[], textClipIds: readonly string[]) => void
   /** Where the AI model finds the places to cut a line, or null: then the rule does it. */
   askDivision: (line: string) => Promise<readonly string[] | null>
-  /** The AI model looks at those of these photos it has not seen yet, and what it wrote of each stays in the project (`Project.vision`). Rejects when it could not look. */
-  lookAtPhotos: (photos: readonly string[], looking: (at: number, of: number) => void, signal: AbortSignal) => Promise<void>
+  /** The AI model looks at those of these photos it has not seen yet: what it wrote of each stays in the project (`Project.vision`), and what it told in `told`. Rejects when it could not look. */
+  lookAtPhotos: (photos: readonly string[], told: Told, looking: (at: number, of: number) => void, signal: AbortSignal) => Promise<void>
   /** The AI model's answer, or null for one that cannot be read. Rejects when there is none. */
   askModel: (request: CompletionRequest, signal: AbortSignal) => Promise<unknown>
 }
@@ -1088,7 +1088,7 @@ export function createPosters(store: PostersStore): PostersState {
     const looked = new Set([...all.filter((asset) => onLines.has(asset)), ...all.filter((asset) => !onLines.has(asset))].slice(0, MOST_LOOKED))
     const photos = all.filter((asset) => looked.has(asset))
     try {
-      await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
+      await store.lookAtPhotos(photos, told, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
     } catch (err) {
       // With what another model wrote of each of them it can choose all the same.
       if (seenOf(photos).length < photos.length) return cannotSee(err) ? MATCH_CANNOT_SEE : MATCH_NOT_ANSWERED
@@ -1097,8 +1097,9 @@ export function createPosters(store: PostersStore): PostersState {
     const seen = seenOf(photos)
     if (seen.length === 0) return MATCH_SAW_NONE
     // A server may leave out a picture its model cannot take, and say nothing: the model is then asked the same thing each time, and gives the same answer.
-    if (seen.length > 1 && seen.every((photo) => photo.words === seen[0].words)) {
+    if (seen.length > 1 && seen.every(({ asset }) => lookOf(asset) === lookOf(seen[0].asset))) {
       store.land((p) => withoutLooks(p, photos))
+      for (const asset of photos) told.delete(asset)
       return MATCH_ALL_ALIKE
     }
 
@@ -1128,11 +1129,13 @@ export function createPosters(store: PostersStore): PostersState {
     // Those that are there now: one may have been dropped while it chose.
     return said(onNoPosterNote(namesOf(canStand(now).filter((asset) => !shown.has(asset) && !blind.includes(asset)))))
   }
+  const told: Told = new Map()
+  const lookOf = (asset: string): string | undefined => readLook(get().project.vision?.[asset]?.look)?.words
   /** Those of these photos that an AI model has looked at, with what it wrote. */
   const seenOf = (photos: readonly string[]): SeenPhoto[] =>
     photos.flatMap((asset) => {
-      const words = readLook(get().project.vision?.[asset]?.look)?.words
-      return words ? [{ asset, words }] : []
+      const [look, more] = [lookOf(asset), told.get(asset)]
+      return look ? [{ asset, words: seenWords(look, more?.key === get().project.vision?.[asset]?.key ? more?.words : null) }] : []
     })
   /** The photos that can be on a poster: not one whose file cannot be read, nor one no design shows. */
   const canStand = (setting: PosterSetting): string[] => setting.photos.filter((asset) => setting.known({ asset }) !== 'gone' && !notShown(setting).includes(asset))

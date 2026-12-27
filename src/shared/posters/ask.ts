@@ -70,14 +70,15 @@ export function readDivision(line: string, answer: unknown): string[] | null {
 
 /**
  * Match photos, asked of the AI model: which photo goes with a line. Each photo
- * was shown to it before (director/look.ts), and it is asked with what it wrote
- * of them, one line at a time. A number comes back; nothing else is read.
+ * was shown to it before, twice: for the Director's look (director/look.ts)
+ * and for `tellAsk` below. It is asked with what it wrote of them, one line at
+ * a time under the whole script. A number comes back; nothing else is read.
  *
- * Measured on 46 lines of eight scripts, Gemma 4 E2B, 2026-12-26, with the
- * photos' words written by hand: 63 % the right photo, 17 % one that would do
- * and 20 % a wrong one, in 0.22 s a line, against 37, 9 and 54 for a rule. A
- * whole script in one ask: 41 % right. How it does with the words it writes
- * itself is what tests/eval/match.eval.test.ts measures.
+ * Measured on 120 lines of three sets marked beforehand, Gemma 4 E2B,
+ * 2026-12-27: 74 got a photo that suits, 62 with the look's twelve words alone
+ * and no script, and 32 have one in the order the photos were dropped
+ * (tests/eval/match.eval.test.ts). A whole script answered in one ask did worse
+ * than a line at a time.
  */
 
 /** A server that has said nothing for this long has stopped, and so does Match photos: an answer is two numbers, but the model may have to be loaded first. */
@@ -86,9 +87,40 @@ export const PHOTO_WITHIN_MS = 60_000
 /** A photo as the model knows it. */
 export interface SeenPhoto {
   asset: string
-  /** What it wrote of it when it was shown it. */
+  /** What it wrote of it when it was shown it (`seenWords`). */
   words: string
 }
+
+/** The second time a photo is shown to the model. The look counts who is in it for an ad; this says what somebody would think of who sees it. */
+export function tellAsk(path: string): CompletionRequest {
+  return {
+    system: 'You look at one photo and say what it shows, to somebody who cannot see it and has to choose a photo for a sentence. You answer with one JSON object and nothing else.',
+    user:
+      'Write "words": one plain sentence of at most 20 words. Who or what is in the photo, what is happening, where it is, and whether it is day or night if that can be seen. Name the occasion or the place when it is clear, such as a birthday, a kitchen or a journey. Say nothing you cannot see. ' +
+      'Then "about": six single words somebody could say when they speak of this moment: the feeling, the work, the time, the place.',
+    schema: {
+      type: 'object',
+      properties: { words: { type: 'string', maxLength: 180 }, about: { type: 'string', maxLength: 90 } },
+      required: ['words', 'about'],
+      additionalProperties: false
+    },
+    images: [path],
+    maxTokens: 200
+  }
+}
+
+/** What it told, in one line, or null. */
+export function readTold(answer: unknown): string | null {
+  const { words, about } = (answer ?? {}) as { words?: unknown; about?: unknown }
+  if (typeof words !== 'string' || typeof about !== 'string' || !words.trim()) return null
+  return `${words.trim().slice(0, 180)} About: ${about.trim().slice(0, 90)}`
+}
+
+/** What a model told of a photo, by the photo's asset: of this file (`key`), `''` for an answer that was none. Kept while the app is open. */
+export type Told = Map<string, { key: string; model: string; words: string }>
+
+/** A photo's words in the ask. */
+export const seenWords = (look: string, told?: string | null): string => (told ? `${look}. ${told}` : look)
 
 /** A line, and what its poster shows now. `stays`: nothing is asked about it. */
 export interface MatchLine {
@@ -106,8 +138,11 @@ export interface Matched {
 export const MOST_LOOKED = 40
 /** Of a text pasted as one line this many words say what it is about. */
 const WORDS_ASKED = 40
-/** As many as a look has (director/look.ts); a project file may hold more. */
-const PHOTO_WORDS = 12
+/** As many as the two descriptions have; a project file may hold more. */
+const PHOTO_WORDS = 40
+/** What all the photos have between them, and all the lines: with the rest of the ask it fits the least room a model is loaded with. Each has its share, so that the ask begins the same for every line and a server reads that once. */
+const PHOTOS_ROOM = 10_400
+const SCRIPT_ROOM = 1200
 
 const MATCH_SYSTEM =
   "You help to lay out posters. A poster shows one line of a person's own words, with one word printed very big, and one photo. " +
@@ -122,14 +157,25 @@ const PHOTO = 'photo: the number of the photo that shows best what the line says
 /** A word as it stands in the ask: no bracket or line break in it looks like the ask's own, and none is endless. */
 const clean = (word: string): string => [...word.slice(0, 200).replace(/[[\]{}<>\p{Cc}]/gu, '')].slice(0, 30).join('') || '-'
 
-/** What the model is asked for one line; the answer's number is a photo's place in the list, from 1. */
-export function photoAsk(line: string, photos: readonly string[]): CompletionRequest {
+/** The first words of a text that fit, one at least. */
+function begun(text: string, most: number, room: number): string {
+  let out = ''
+  for (const word of wordsOf(text).slice(0, most).map(clean)) {
+    if (out && out.length + 1 + word.length > room) break
+    out += out ? ` ${word}` : word
+  }
+  return out
+}
+
+/** What the model is asked for one line; the answer's number is a photo's place in the list, from 1. `script`: every line there is. */
+export function photoAsk(line: string, photos: readonly string[], script: readonly string[] = []): CompletionRequest {
   const words = wordsOf(line).slice(0, WORDS_ASKED).map(clean)
-  const list = photos.map((of, i) => `${i + 1}: ${wordsOf(of).slice(0, PHOTO_WORDS).map(clean).join(' ')}`)
+  const list = photos.map((of, i) => `${i + 1}: ${begun(of, PHOTO_WORDS, PHOTOS_ROOM / photos.length)}`)
+  const all = script.map((one) => begun(one, WORDS_ASKED, SCRIPT_ROOM / script.length)).join(' / ')
   const whole = (minimum: number, maximum: number): object => ({ type: 'integer', minimum, maximum })
   return {
     system: MATCH_SYSTEM,
-    user: `PHOTOS:\n${list.join('\n')}\n\n${BIG_EXAMPLES}\n\n${BIG}\n${PHOTO}\n\nTHE LINE:\n${words.map((word, i) => `[${i + 1}]${word}`).join(' ')}`,
+    user: `${all ? `THE WHOLE SCRIPT, one poster a line:\n${all}\n\n` : ''}PHOTOS:\n${list.join('\n')}\n\n${BIG_EXAMPLES}\n\n${BIG}\n${PHOTO}\n\nTHE LINE:\n${words.map((word, i) => `[${i + 1}]${word}`).join(' ')}`,
     schema: {
       type: 'object',
       properties: { word: whole(1, words.length), photo: whole(0, photos.length) },
@@ -152,8 +198,11 @@ const UNREAD_AT_FIRST = 3
 /** What is asked, and the model's answer read as JSON; null when it is none. It throws when nobody answers. */
 export type AskPhoto = (request: CompletionRequest) => Promise<unknown>
 
-async function photoOf(line: string, photos: readonly SeenPhoto[], ask: AskPhoto): Promise<Matched | null> {
-  const at = readPhoto(await ask(photoAsk(line, photos.map((p) => p.words))), photos.length)
+/** Under the whole script it says more often that none of them does, and then it is asked about the line alone. */
+async function photoOf(line: string, photos: readonly SeenPhoto[], script: readonly string[], ask: AskPhoto): Promise<Matched | null> {
+  const asked = async (under: readonly string[]): Promise<number | null> => readPhoto(await ask(photoAsk(line, photos.map((p) => p.words), under)), photos.length)
+  let at = await asked(script)
+  if (at === 0 && script.length > 0) at = (await asked([])) ?? 0
   return at === null ? null : { photo: at === 0 ? null : photos[at - 1].asset }
 }
 
@@ -172,6 +221,8 @@ export async function matchPhotos(
 ): Promise<(Matched | null)[]> {
   const out: (Matched | null)[] = lines.map(() => null)
   const open = lines.flatMap(({ stays }, i) => (stays ? [] : [i]))
+  // One line is its own script.
+  const script = lines.length > 1 ? lines.map(({ line }) => line) : []
   const showing = (i: number): (string | null)[] => {
     const got = out[i]
     return got ? [got.photo] : (lines[i]?.pictures ?? []).map((p) => ('asset' in p ? p.asset : null))
@@ -181,7 +232,7 @@ export async function matchPhotos(
     if (n === UNREAD_AT_FIRST && out.every((got) => got === null)) break
     asking(n + 1, open.length)
     const { line, pictures } = lines[i]
-    out[i] = await photoOf(line, photos, ask)
+    out[i] = await photoOf(line, photos, script, ask)
     // The line after it is asked about next, and then looks at this one; one that stays never does.
     const beside = [...showing(i - 1), ...(lines[i + 1]?.stays ? showing(i + 1) : [])]
     // Two with the same words are most likely two copies of one, and look so beside each other.
@@ -189,7 +240,7 @@ export async function matchPhotos(
     const took = photos.find(({ asset }) => asset === out[i]?.photo)
     if (!took || !alike.includes(took.words)) continue
     const others = photos.filter(({ words }) => !alike.includes(words))
-    const other = others.length > 0 ? await photoOf(line, others, ask) : null
+    const other = others.length > 0 ? await photoOf(line, others, script, ask) : null
     const copy = photos.find(({ asset, words }) => words === took.words && !beside.includes(asset))
     if (other?.photo) out[i] = other
     else if (copy) out[i] = { photo: copy.asset }
