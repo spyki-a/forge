@@ -74,7 +74,8 @@ export function lastUnder(project: Project, pieces: readonly Clip[]): Clip | und
   const { fps } = project.settings
   const to = blocksOf(project.clips, fps).at(-1)?.to ?? Infinity
   const under = (i: number): boolean => pieces[i].start < to || (i > 0 && namedSong(project, pieces[i]) && pieces[i].start - clipEnd(pieces[i - 1]) < fps && under(i - 1))
-  return pieces.findLast((_, i) => under(i))
+  // Where none does the posters are to come to where the song is.
+  return pieces.findLast((_, i) => under(i)) ?? pieces.at(-1)
 }
 
 /** How long a piece is heard: its own sound ends there though the clip goes on. */

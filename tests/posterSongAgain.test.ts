@@ -364,6 +364,16 @@ describe('what a hand does to it', () => {
     }
   })
 
+  it('is played again under posters that come to it from before it, at the first Build', () => {
+    const early = withVoice(withSong(pressed(by(project(WORDS), 'length'))))
+    // They are over before 16 s; the voice they are to go by begins at 18, and the song at 20.
+    const late = by({ ...early, clips: early.clips.map((c) => (c.poster ? c : { ...c, start: c.assetId === 'song' ? 600 : 540 })) }, 'voice')
+    expect(lastEnd(late)).toBeLessThan(540)
+    const got = pressed(late)
+    expect(clipEnd(times(got).at(-1)!)).toBe(lastEnd(got))
+    expect(planned(got).problem).toBe(NOTHING_CHANGED)
+  })
+
   it('a copy of one of them is the person’s own', () => {
     const [first] = times(on)
     const { project: more, ids } = pasteClipboard(on, copySelection(on, [first.id])!, lastEnd(on) + 100)
