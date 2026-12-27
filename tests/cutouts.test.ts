@@ -235,6 +235,22 @@ describe('printing', () => {
     expect(red.mean).toBeGreaterThan(240)
   })
 
+  it('lifts the shadows of a person’s own cut-out, and not of one of the app’s props that looks like one', async () => {
+    // The man again, dark on his left side and light on his right.
+    const shaded = svg(man('url(#side)'), '<defs><linearGradient id="side" gradientUnits="userSpaceOnUse" x1="300" x2="700" y1="0" y2="0"><stop offset=".35" stop-color="#303030"/><stop offset=".65" stop-color="#e0e0e0"/></linearGradient></defs>')
+    const [own, prop] = ['shaded', 'app_props'].map((folder) => join(root, folder, `shaded ${made}.png`))
+    mkdirSync(dirname(own), { recursive: true })
+    await sharp(shaded).png().toFile(own)
+    copyFileSync(own, prop)
+    const paperOnTheDarkSide = async (path: string): Promise<number> => {
+      const [answer] = await print(ask({ picture: path, cut: 'clear' }))
+      const { width, height } = await sharp(file(answer)).metadata()
+      const side = await sharp(file(answer)).extract({ left: Math.round(0.22 * width), top: Math.round(0.7 * height), width: Math.round(0.07 * width), height: Math.round(0.25 * height) }).png().toBuffer()
+      return (await sharp(side).stats()).channels[0].mean
+    }
+    expect(await paperOnTheDarkSide(own)).toBeGreaterThan(20 + (await paperOnTheDarkSide(prop)))
+  })
+
   it('counts what it prints, and names no file when a print fails', async () => {
     await print(ask({ cut: 'whole' }), ask({ cut: 'whole', look: { ...LOOK, dot: 0.015 } }))
     expect(told).toEqual([

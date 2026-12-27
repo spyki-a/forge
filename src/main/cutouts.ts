@@ -80,6 +80,9 @@ export const PRINTS_FOLDER = 'prints'
 
 const isThere = (path: string): Promise<boolean> => access(path).then(() => true, () => false)
 
+/** One of the app's own props is a thing, whatever its outline looks like. */
+const isProp = (path: string): boolean => basename(dirname(path)) === APP_PROPS_FOLDER
+
 /** The share of its pixels a picture has to leave clear for them to be a cut-out of its own, and not a stray soft corner. */
 const CLEAR_LEAST = 0.01
 
@@ -154,8 +157,7 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
     const own = await ownShape(picture)
     if (own) {
       const facts = factsOf(own.data, own.width, own.height, width, height, true)
-      // One of the app's own props is a thing, whatever its outline looks like.
-      return { path, cut: 'clear', facts: basename(dirname(path)) === APP_PROPS_FOLDER ? { ...facts, heads: [] } : facts }
+      return { path, cut: 'clear', facts: isProp(path) ? { ...facts, heads: [] } : facts }
     }
 
     const matte = matteOf(key)
@@ -224,10 +226,11 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
   async function printOne(picture: string, key: string, wanted: Wanted, uncut: boolean, goOn: () => void): Promise<{ path: string; size: number }> {
     const { cut, box, look, width, height, cell } = wanted
     const { kind, dot, ink, paper, ground } = look
-    const of = [key, cut, box.x, box.y, box.width, box.height, kind, dot, ink, paper, ground ?? null, width, height, Math.round(cell * 100)]
+    const prop = isProp(picture)
+    const of = [key, prop, cut, box.x, box.y, box.width, box.height, kind, dot, ink, paper, ground ?? null, width, height, Math.round(cell * 100)]
     const name = printName(createHash('sha1').update(JSON.stringify(of)).digest('hex').slice(0, 16), cell, uncut)
     const matte = cut === 'subject' && !uncut ? matteOf(key) : null
-    return printed(name, () => printDots({ picture, matte, cut: uncut ? 'whole' : cut, box, look, width, height, cell }, goOn))
+    return printed(name, () => printDots({ picture, matte, prop, cut: uncut ? 'whole' : cut, box, look, width, height, cell }, goOn))
   }
 
   return {

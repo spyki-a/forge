@@ -12,6 +12,8 @@ export interface DotsJob extends Pick<Cutout, 'cut' | 'box' | 'look'> {
   picture: string
   /** The finder's matte, a square of any size, for a `subject`. */
   matte: string | null
+  /** One of the app's own props: a thing, whatever its outline looks like. */
+  prop?: boolean
   /** The size it is made at, in pixels. */
   width: number
   height: number
@@ -33,7 +35,7 @@ export function printDots(job: DotsJob, stopped: () => void): Promise<Buffer> {
   return printed
 }
 
-async function print({ picture, matte, cut, box, width, height, cell, look }: DotsJob, stopped: () => void): Promise<Buffer> {
+async function print({ picture, matte, prop, cut, box, width, height, cell, look }: DotsJob, stopped: () => void): Promise<Buffer> {
   stopped()
   const size = { width, height, channels: 1 } as const
   const plane = (data: Uint8Array): Sharp => sharp(data, { raw: size })
@@ -69,7 +71,7 @@ async function print({ picture, matte, cut, box, width, height, cell, look }: Do
    * shading is all that says it is round: lifted, a bomb was a grey disc.
    */
   let lift: Lift | null = null
-  if (shape && (cut === 'subject' || factsOf(shape, width, height, width, height, true).heads.length > 0)) {
+  if (shape && (cut === 'subject' || (!prop && factsOf(shape, width, height, width, height, true).heads.length > 0))) {
     const shade = liftReader(light, shape, width, height)
     await rows(shade.row)
     lift = shade.lift()

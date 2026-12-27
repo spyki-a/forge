@@ -203,8 +203,16 @@ interface Head {
 
 /** A head is one to two of its own widths high, down to the neck. A tier of a cake and a bun of hair are lower, the neck of a bottle is higher. */
 const HIGH = { least: 0.95, most: 2 }
-/** The neck is this much narrower than the head, and never a point: the tip of a heart or of a map pin is no neck. */
-const NECK = { least: 0.4, most: 0.88 }
+/**
+ * The neck is this much narrower than the head, and never a point: the tip of
+ * a heart or of a map pin is no neck. Big curls or a turban spread to the
+ * sides and make a neck look thin beside them, so one under `least` of the
+ * width still is one when it is `high` of the head's height: a tree's trunk is
+ * thinner than that.
+ */
+const NECK = { least: 0.4, most: 0.88, high: 0.22 }
+/** Under this share of the subject's height across, it is no head but a knob, or the tip of a curl that stands up from the hair: the head of a full-length figure is a tenth. */
+const SMALL = 0.07
 /** Shoulders are this much wider than the head, and stand out on both sides of it. Less is enough where the picture's own side ends them. */
 const SHOULDERS = 1.4
 const SHOULDERS_CUT = 1.12
@@ -238,9 +246,7 @@ function headsOf(rows: Rows, tall: Run, w: number, edges: CutFacts['edges']): He
   const heads = [...found.values()]
   // A raised hand, or a flower in the hair, beside the head it belongs to.
   const widest = Math.max(0, ...heads.map((head) => head.width))
-  // Nor is a knob on top of a thing one: the head of a full-length figure is a tenth of its height across.
-  const least = Math.max(0.4 * widest, 0.07 * (tall.to - tall.from))
-  return heads.filter((head) => head.width >= least).sort((a, b) => a.middle - b.middle)
+  return heads.filter((head) => head.width >= 0.4 * widest).sort((a, b) => a.middle - b.middle)
 }
 
 interface Outline {
@@ -250,6 +256,7 @@ interface Outline {
   edges: CutFacts['edges']
 }
 
+const leastWidth = ({ tall }: Outline): number => SMALL * (tall.to - tall.from)
 const isCut = (lobe: Lobe, { tall, edges }: Outline): boolean => edges.top && lobe.top <= tall.from + 1
 
 function headOf(lobe: Lobe, at: Outline): Head | null {
@@ -258,6 +265,7 @@ function headOf(lobe: Lobe, at: Outline): Head | null {
   let most = 0
   for (let y = 0; y < width.length; y++) {
     most = Math.max(most, width[y])
+    if (most < leastWidth(at)) continue
     if (y / most > HIGH.most) return null
     if (!cut && y / most < HIGH.least) continue
     if (width[y] > NECK.most * most) {
@@ -271,7 +279,7 @@ function headOf(lobe: Lobe, at: Outline): Head | null {
     // The neck is where it is narrowest before it widens again.
     let neck = y
     for (let k = y; k < width.length && width[k] < 1.15 * width[neck]; k++) if (width[k] <= width[neck]) neck = k
-    if (neck / most > HIGH.most || width[neck] < NECK.least * most || !isRound(lobe, neck, at)) return null
+    if (neck / most > HIGH.most || width[neck] < Math.min(NECK.least * most, NECK.high * neck) || !isRound(lobe, neck, at)) return null
     // Under the neck there are shoulders, or the picture ends: a face and nothing more.
     const from = lobe.top + neck
     if (shoulders(lobe, neck, most, 1, SHOULDERS, at) || (at.edges.foot && at.tall.to - from < 0.5 * most)) return made(lobe, neck, neck, most)
@@ -289,7 +297,7 @@ function twoHeads(small: Lobe, large: Lobe, join: number, at: Outline): [Lobe, H
   const alike = Math.min(a.width, b.width) >= 0.55 * Math.max(a.width, b.width)
   const headlike = parts.every(
     ({ lobe, high, width }) =>
-      high >= TOUCHING * width && lobe.width[high - 1] > NECK.most * width && lobe.width[high >> 1] >= 0.7 * width && isRound(lobe, high, at)
+      width >= leastWidth(at) && high >= TOUCHING * width && lobe.width[high - 1] > NECK.most * width && lobe.width[high >> 1] >= 0.7 * width && isRound(lobe, high, at)
   )
   if (!alike || !headlike || !shoulders(large, join - large.top, a.width + b.width, 0.9, 1.25, at)) return []
   return parts.map(({ lobe, high, width }) => [lobe, made(lobe, high, Math.min(Math.round(1.5 * width), at.tall.to - lobe.top), width)])

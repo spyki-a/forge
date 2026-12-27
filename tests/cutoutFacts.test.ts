@@ -10,7 +10,7 @@ import { factsOf } from '../src/shared/cutoutFacts'
  */
 
 /** A person, the head's middle at x, y and `r` half its height; to `to`, or full length. */
-function person(x: number, y: number, r: number, look: { to?: number; full?: boolean; hair?: 'long' | 'bun' | 'veil'; arm?: boolean } = {}): string {
+function person(x: number, y: number, r: number, look: { to?: number; full?: boolean; hair?: 'long' | 'bun' | 'veil' | 'curls' | 'turban' | 'strand' | 'strands'; arm?: boolean } = {}): string {
   const s = r / 100
   const foot = ((look.to ?? 1000) - y) / s
   const body = look.full
@@ -23,6 +23,10 @@ function person(x: number, y: number, r: number, look: { to?: number; full?: boo
     look.hair === 'long' ? '<path d="M-85 0C-90 -120 90 -120 85 0L105 230L-105 230Z"/>' : '',
     look.hair === 'veil' ? `<path d="M-70 -60C-60 -115 60 -115 70 -60L230 ${foot}L-230 ${foot}Z"/>` : '',
     look.hair === 'bun' ? '<circle cy="-120" r="38"/>' : '',
+    look.hair === 'curls' ? '<ellipse cy="-10" rx="125" ry="115"/>' : '',
+    look.hair === 'turban' ? '<ellipse cy="-75" rx="120" ry="70"/>' : '',
+    look.hair === 'strand' ? '<path d="M-5 -90L-9 -140L-3 -140L6 -90Z"/>' : '',
+    look.hair === 'strands' ? '<path d="M-24 -90L-14 -124L-7 -122L-10 -90ZM8 -90L10 -122L17 -124L24 -90Z"/>' : '',
     look.arm ? '<path d="M150 200L230 -60L270 -200L310 -190L280 -40L215 260Z"/>' : '',
     '</g>'
   ].join('')
@@ -54,7 +58,10 @@ describe('the heads of a cut-out', () => {
       'shoulder to shoulder': person(580, 380, 110) + person(880, 430, 105),
       'cheek to cheek': person(650, 400, 130) + person(825, 440, 125),
       'one under a veil': person(600, 380, 110) + person(860, 430, 105, { hair: 'veil' }),
-      'cut by the top': person(520, 130, 200) + person(980, 160, 190)
+      'cut by the top': person(520, 130, 200) + person(980, 160, 190),
+      'one with big curls': person(500, 380, 110, { hair: 'curls' }) + person(980, 430, 105),
+      'both with big curls': person(500, 380, 110, { hair: 'curls' }) + person(980, 430, 105, { hair: 'curls' }),
+      'a turban and a veil': person(500, 400, 110, { hair: 'turban' }) + person(980, 430, 105, { hair: 'veil' })
     }
     for (const [how, drawn] of Object.entries(couples)) {
       const { heads } = await facts(1500, 1000, drawn)
@@ -75,7 +82,7 @@ describe('the heads of a cut-out', () => {
     expect((await facts(1000, 1000, '<ellipse cx="500" cy="560" rx="380" ry="520"/>')).heads).toHaveLength(1)
   })
 
-  it('is not led astray by long hair, a bun or a raised arm', async () => {
+  it('is not led astray by long hair, a bun, hair that stands up or a raised arm', async () => {
     const long = await facts(1000, 1000, person(500, 350, 130, { hair: 'long' }))
     expect(long.heads).toHaveLength(1)
     // No neck to see: half again as high as it is wide at most, and never down to the waist.
@@ -83,6 +90,12 @@ describe('the heads of a cut-out', () => {
     const bun = await facts(1000, 1000, person(500, 350, 110, { hair: 'bun' }))
     expect(bun.heads).toHaveLength(1)
     expect(bun.heads[0].width).toBeGreaterThan(0.15)
+    // One curl that stood up from a real head of hair was taken for the head, and two for two people's: the head was gone.
+    for (const hair of ['strand', 'strands'] as const) {
+      const { heads } = await facts(1000, 1000, person(500, 350, 110, { hair }))
+      expect(heads, hair).toHaveLength(1)
+      expect(heads[0].width, hair).toBeCloseTo(0.165, 2)
+    }
     expect((await facts(1000, 1000, person(500, 420, 110, { arm: true }))).heads).toHaveLength(1)
   })
 
@@ -96,7 +109,9 @@ describe('the heads of a cut-out', () => {
       bulb: '<circle cx="500" cy="400" r="260"/><rect x="370" y="600" width="260" height="250"/>',
       heart: '<path d="M500 850C100 550 150 200 350 200c90 0 150 70 150 130 0-60 60-130 150-130 200 0 250 350-150 650z"/>',
       lamp: '<path d="M380 200h240l100 300h-440z"/><rect x="480" y="500" width="40" height="400"/><ellipse cx="500" cy="900" rx="160" ry="40"/>',
-      mountain: '<path d="M0 1000L330 300L460 500L660 200L1000 1000z"/>'
+      mountain: '<path d="M0 1000L330 300L460 500L660 200L1000 1000z"/>',
+      tree: '<ellipse cx="500" cy="330" rx="280" ry="260"/><rect x="425" y="560" width="150" height="300"/><path d="M50 1000C150 820 850 820 950 1000Z"/>',
+      'pin on a map': '<path d="M500 800C330 600 270 500 270 370a230 230 0 01460 0c0 130-60 230-230 430z"/><path d="M100 950L250 740H750L900 950Z"/>'
     }
     for (const [thing, drawn] of Object.entries(things)) expect((await facts(1000, 1000, drawn)).heads, thing).toEqual([])
   })
