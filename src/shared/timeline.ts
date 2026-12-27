@@ -616,8 +616,10 @@ export interface Clip {
    * brought (edit/propSounds.ts), told apart by its rule (`isPropSound`).
    */
   forGraphic?: string
-  /** A prop whose sound was deleted by hand: turning Prop sounds off and on again does not bring it back. */
+  /** A prop whose sound was deleted by hand, and the later part of a split one: turning Prop sounds off and on again brings it none. */
   propSoundOff?: true
+  /** The sound this prop had when Prop sounds was turned off, for when it is on again. */
+  propSoundWas?: PropSoundWas
   /**
    * Set when an automation rule created this clip.
    *
@@ -1255,6 +1257,11 @@ export function clipCoversFrame(clip: Clip, frame: Frames): boolean {
 
 /** The rule of the sound one of the app's own props brings (edit/propSounds.ts). */
 export const PROP_SOUND_RULE = 'prop.sound'
+
+/** What a person can change on a prop's sound, kept with its prop while Prop sounds is off: `start` is counted from the prop's own, and `file` is the sound it was. */
+export interface PropSoundWas extends Pick<Clip, 'trackId' | 'start' | 'duration' | 'inPoint' | 'volume' | 'muted' | 'fadeIn' | 'fadeOut' | 'speed' | 'voice' | 'keyframes'> {
+  file: string
+}
 
 /** The sound a prop brought. Pasted alone it follows no prop, and is an ordinary sound. */
 export const isPropSound = (clip: Pick<Clip, 'forGraphic' | 'generatedBy'>): boolean =>

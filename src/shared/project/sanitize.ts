@@ -474,6 +474,28 @@ const shadowCheck: Check = (value) => {
   return sane ? { ...(value as object), ...sane } : INVALID
 }
 
+const keptShape: Shape = {
+  file: str,
+  trackId: str,
+  start: frames,
+  duration: num(1),
+  inPoint: num(0),
+  volume: num(0, BIG),
+  muted: yes,
+  fadeIn: num(0),
+  fadeOut: num(0),
+  speed: num(0, BIG),
+  voice: obj({ id: oneOf(VOICE_IDS) }),
+  keyframes: table(list(keyframe))
+}
+
+/** A prop's sound its switch keeps is a clip again when it is turned on, so of what a file says there only these fields are kept; without one of the first six it is no sound, and the prop lands with a new one. */
+const keptSound: Check = (value) => {
+  const kept = obj(keptShape)(value)
+  if (!isRecord(kept) || ['file', 'trackId', 'start', 'duration', 'inPoint', 'volume'].some((key) => kept[key] === undefined)) return INVALID
+  return Object.fromEntries(Object.keys(keptShape).flatMap((key) => (kept[key] === undefined ? [] : [[key, kept[key]]])))
+}
+
 const clip = obj({
   assetId: or(str, ''),
   trackId: or(str, ''),
@@ -512,6 +534,7 @@ const clip = obj({
   graphic,
   forGraphic: str,
   propSoundOff: yes,
+  propSoundWas: keptSound,
   generatedBy: obj({ rule: or(str, ''), reason: or(str, '') }),
   directorTrim: obj({ duration: or(num(0), 0), fadeOut: num(0), silenced: yes }),
   motion,

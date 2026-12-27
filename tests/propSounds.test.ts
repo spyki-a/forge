@@ -12,6 +12,7 @@ import {
 import { copySelection, detachAudio, duplicateSelection, moveMany, pasteClipboard, rippleDelete } from '@shared/edit/recipes'
 import { removeWithFollowers, silenceGraphics } from '@shared/graphics/apply'
 import { deserializeProject, serializeProject } from '@shared/project'
+import { convertFrameRate } from '@shared/project/frameRate'
 import {
   MAX_TRACKS,
   PROP_SOUND_LANE_NAME,
@@ -357,10 +358,19 @@ describe('what happens to the prop happens to its sound', () => {
     const cut = edit(p, (q) => ({ ...q, clips: q.clips.flatMap((c) => (c.id === 'a' ? splitClip(c, 140)! : [c])) }))
     expect(heard(cut)).toEqual([['a', 'shutter.wav', 100]])
     expect(heard(setPropSounds(setPropSounds(cut, false), true))).toEqual([['a', 'shutter.wav', 100]])
-    // The first part deleted takes the sound with it. The second lands by itself then.
+    // Nor by itself, the first part moved away or deleted, which takes the sound with it.
+    const alone = move(cut, 'a', 600)
+    expect(heard(setPropSounds(setPropSounds(alone, false), true))).toEqual([['a', 'shutter.wav', 600]])
     const left = remove(cut, 'a')
     expect(sounds(left)).toEqual([])
-    expect(heard(setPropSounds(setPropSounds(left, false), true)).map(([, file, at]) => [file, at])).toEqual([['shutter.wav', 140]])
+    expect(sounds(setPropSounds(setPropSounds(left, false), true))).toEqual([])
+    // Split while the switch is off, it is the same.
+    const off = edit(setPropSounds(p, false), (q) => ({ ...q, clips: q.clips.flatMap((c) => (c.id === 'a' ? splitClip(c, 140)! : [c])) }))
+    expect(heard(setPropSounds(move(off, 'a', 600), true))).toEqual([['a', 'shutter.wav', 600]])
+    // And of one placed while it was off.
+    const silent = withPropSounds({ ...scene([clip('a', 'camera', 100)]), propSounds: false }, ['a'])
+    const two = edit(silent, (q) => ({ ...q, clips: q.clips.flatMap((c) => (c.id === 'a' ? splitClip(c, 140)! : [c])) }))
+    expect(heard(setPropSounds(move(two, 'a', 600), true))).toEqual([['a', 'shutter.wav', 600]])
   })
 
   it('deleted, by any edit: its sound goes, and the file nothing plays any more', () => {
@@ -514,7 +524,7 @@ describe('the switch', () => {
     const p = placed(clip('a', 'camera', 100), clip('mine', 'talk', 0, { trackId: 'a1' }))
     const off = setPropSounds(p, false)
     expect(off.propSounds).toBe(false)
-    expect(off.clips).toEqual(p.clips.filter((c) => !isPropSound(c)))
+    expect(off.clips.map(({ propSoundWas: _was, ...c }) => c)).toEqual(p.clips.filter((c) => !isPropSound(c)))
     expect(off.assets.some((a) => a.name === 'shutter')).toBe(false)
     expect(withPropSounds(off, ['a'])).toBe(off)
     expect(setPropSounds(off, false)).toBe(off)
@@ -523,6 +533,65 @@ describe('the switch', () => {
     expect(heard(on)).toEqual([['a', 'shutter.wav', 100]])
     expect(lanes(on)).toHaveLength(1)
     expect(setPropSounds(on, true)).toBe(on)
+  })
+
+  /** The props' sounds as they are, but for the ids they are made with. */
+  const asTheyAre = (p: Project): unknown[] => sounds(p).map(({ id: _id, assetId: _file, trackId, ...c }) => ({ ...c, file: fileOf(p, { assetId: _file } as Clip), on: p.tracks.find((t) => t.id === trackId)!.name }))
+  const offAndOn = (p: Project, meanwhile: (p: Project) => Project = (q) => q): Project => edit(meanwhile(edit(p, (q) => setPropSounds(q, false))), (q) => setPropSounds(q, true))
+
+  it('off and on again is as it was: how loud the person had each, where, how long and on which track', () => {
+    const base = placed(clip('a', 'camera', 100), clip('b', 'dog', 400), clip('c', 'umbrella', 700), clip('d', 'fire', 900))
+    const line = [{ frame: 0, value: 1 }, { frame: 12, value: 0.2 }]
+    const p = [
+      ['a', { start: 90, volume: 0.1 }], ['b', { start: 400, trackId: 'a2', inPoint: 2, duration: 9, fadeOut: 4, muted: true as const }], ['c', { start: 730, keyframes: { volume: line }, speed: 1.5, fadeIn: 3, voice: { id: 'phone' as const } }]
+    ].reduce((q, [id, over]) => move(q, soundOf(q, id as string).id, (over as Clip).start, over as Partial<Clip>), base)
+    const back = offAndOn(p)
+    expect(asTheyAre(back)).toEqual(asTheyAre(p))
+    expect(back.clips.some((c) => 'propSoundWas' in c)).toBe(false)
+    expect('propSounds' in back).toBe(false)
+  })
+
+  it('and wherever its prop has gone meanwhile it is as far from it, with the head the start of the timeline took', () => {
+    const base = placed(clip('a', 'umbrella', 100))
+    const p = move(base, soundOf(base, 'a').id, 90, { volume: 0.2 })
+    expect(soundOf(offAndOn(p, (q) => move(q, 'a', 300)), 'a')).toMatchObject({ start: 290, inPoint: 0, duration: 51, volume: 0.2 })
+    expect(soundOf(offAndOn(p, (q) => move(q, 'a', 4)), 'a')).toMatchObject({ start: 0, inPoint: 6, duration: 45, volume: 0.2 })
+    // Of one the person cut in two, the first piece.
+    const pieces = edit(p, (q) => ({ ...q, clips: q.clips.flatMap((c) => (isPropSound(c) ? splitClip(c, 100)! : [c])) }))
+    expect(sounds(offAndOn(pieces)).map((c) => [c.start, c.duration])).toEqual([[90, 10]])
+    // One at the very start whose sound the person had trimmed there stays trimmed.
+    const first = placed(clip('a', 'umbrella', 0))
+    const cut = move(first, soundOf(first, 'a').id, 8, { inPoint: 8, duration: 43 })
+    expect(soundOf(offAndOn(cut), 'a')).toMatchObject({ start: 8, inPoint: 8, duration: 43 })
+  })
+
+  it('shown as another prop meanwhile it has that one’s, whole and as loud; as a picture of the person’s, none', () => {
+    const own = { ...picture('own', { path: '/Users/me/dog.png', library: undefined }) }
+    const base = placed(clip('a', 'camera', 100))
+    const p = move({ ...base, assets: [...base.assets, own] }, soundOf(base, 'a').id, 104, { volume: 0.3, inPoint: 2, duration: 4 })
+    const other = offAndOn(p, (q) => move(q, 'a', 100, { assetId: 'dog' }))
+    expect([heard(other), soundOf(other, 'a').volume, soundOf(other, 'a').inPoint, soundOf(other, 'a').duration]).toEqual([[['a', 'dog.wav', 104]], 0.3, 0, 18])
+    const theirs = offAndOn(p, (q) => move(q, 'a', 100, { assetId: 'own' }))
+    expect([sounds(theirs), theirs.clips.some((c) => c.propSoundWas)]).toEqual([[], false])
+  })
+
+  it('a copy made while it is off has the sound of its original as soon as there are sounds again', () => {
+    const base = placed(clip('a', 'camera', 100))
+    const off = edit(move(base, soundOf(base, 'a').id, 100, { volume: 0.2 }), (q) => setPropSounds(q, false))
+    const board = copySelection(off, ['a'])!
+    const both = edit(edit(off, (q) => pasteClipboard(q, board, 500).project), (q) => setPropSounds(q, true))
+    expect([heard(both).map(([, , at]) => at), sounds(both).map((c) => c.volume)]).toEqual([[100, 500], [0.2, 0.2]])
+    // Pasted once it is on.
+    const later = edit(edit(off, (q) => setPropSounds(q, true)), (q) => pasteClipboard(q, board, 500).project)
+    expect([heard(later).map(([, , at]) => at), sounds(later).map((c) => c.volume), later.clips.some((c) => c.propSoundWas)]).toEqual([[100, 500], [0.2, 0.2], false])
+  })
+
+  it('the frame rate changed meanwhile, it is at the same moment of the prop', () => {
+    const base = placed(clip('a', 'umbrella', 100))
+    const p = move(base, soundOf(base, 'a').id, 110, { inPoint: 20, duration: 30, fadeOut: 10 })
+    expect(soundOf(offAndOn(p, (q) => convertFrameRate(q, 60)), 'a')).toMatchObject({ start: 220, inPoint: 40, duration: 60, fadeOut: 20 })
+    // And changed while it is on: moved once, by the new rate, and not again by its prop.
+    expect(soundOf(edit(p, (q) => convertFrameRate(q, 60)), 'a')).toMatchObject({ start: 220, inPoint: 40, duration: 60 })
   })
 
   it('on gives the props of an older project theirs, two too close together one', () => {
@@ -576,6 +645,21 @@ describe('kept in the project file', () => {
     expect(read.assets.at(-1)).toMatchObject({ library: true, broughtBy: PROP_SOUND_RULE })
     expect('propSounds' in read).toBe(false)
     expect(file(setPropSounds(p, false)).propSounds).toBe(false)
+  })
+
+  it('and what the switch keeps while it is off', () => {
+    const base = placed(clip('a', 'camera', 100))
+    const off = setPropSounds(move(base, soundOf(base, 'a').id, 90, { volume: 0.2, fadeOut: 2 }), false)
+    expect(soundOf(setPropSounds(file(off), true), 'a')).toMatchObject({ start: 90, volume: 0.2, fadeOut: 2 })
+    /** What the prop has when it is on again, of a file that says `was` of it. */
+    const from = (was: unknown): Clip => soundOf(setPropSounds(file({ ...off, clips: off.clips.map((c) => (c.id === 'a' ? { ...c, propSoundWas: was } : c)) } as unknown as Project), true), 'a')
+    const was = off.clips.find((c) => c.id === 'a')!.propSoundWas!
+    // Nothing a file says beside these comes onto the timeline, and a voice, a fade or a line that is none is not said.
+    const out = from({ ...was, id: '../x', assetId: 'talk', forGraphic: 'talk', text: { content: 'x' }, start: 400, trackId: 'v2', fadeOut: {}, voice: { id: 'none' }, keyframes: { volume: 'x' }, inPoint: -4 })
+    expect(out).toEqual({ ...out, start: 500, volume: 0.2, inPoint: 0, forGraphic: 'a' })
+    expect([out.id.startsWith('prop-sound-'), out.trackId === 'v2', 'text' in out, out.voice?.id, out.fadeOut, out.keyframes]).toEqual([true, false, false, undefined, undefined, {}])
+    // One that says too little, or is no sound at all, is none: the prop lands with a new one.
+    for (const bad of [{ ...was, start: 'x' }, { ...was, duration: null }, { ...was, volume: 'loud' }, { start: 3 }, 'x', 7, []]) expect(from(bad)).toMatchObject({ start: 100, inPoint: 0, duration: 9, volume: PROP_SOUND_GAIN })
   })
 
   it.each([true, null, 'no', 0, {}])('a switch that says %j is as if nothing was said', (propSounds) => {

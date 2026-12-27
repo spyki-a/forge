@@ -19,7 +19,7 @@
  * — are not converted here; they are redrawn at the new rate afterwards.
  */
 
-import type { Clip, MediaAsset, Project } from '../timeline'
+import type { Clip, MediaAsset, Project, PropSoundWas } from '../timeline'
 import { clipSpeed, maxDurationAtSpeed } from '../render/speed'
 
 /** The rates offered, film to smooth. 25 and 50 are PAL's — Europe, India, most of the world. */
@@ -49,7 +49,7 @@ export function convertFrameRate(project: Project, fps: number): Project {
   const assets: MediaAsset[] = project.assets.map((a) => ({ ...a, durationFrames: len(a.durationFrames, 1) }))
   const assetById = new Map(assets.map((a) => [a.id, a]))
 
-  const clips: Clip[] = project.clips.map((clip) => {
+  const converted = (clip: Clip): Clip => {
     const start = at(clip.start)
     const inPoint = Math.max(0, at(clip.inPoint))
     let duration = Math.max(1, at(clip.start + clip.duration) - start)
@@ -88,8 +88,10 @@ export function convertFrameRate(project: Project, fps: number): Project {
       next.motion = { ...clip.motion, window: { from: at(clip.motion.window.from), length: len(clip.motion.window.length, 2) } }
     }
     if (clip.paper) next.paper = { ...clip.paper, holdFrames: len(clip.paper.holdFrames, 1) }
+    // A sound kept aside is a clip as any other, but for what it does not say.
+    if (clip.propSoundWas) next.propSoundWas = converted(clip.propSoundWas as unknown as Clip) as unknown as PropSoundWas
     return next
-  })
+  }
 
-  return { ...project, settings: { ...project.settings, fps }, assets, clips }
+  return { ...project, settings: { ...project.settings, fps }, assets, clips: project.clips.map(converted) }
 }

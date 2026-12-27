@@ -260,7 +260,7 @@ export function richProject(root = '/forge-rich'): Project {
     { ...base, id: 'dir-moment-2', assetId: 'asset-card', trackId: 'v3', start: 330, duration: 60, moment: { kind: 'kinetic-type', to: { clipId: 'clip-photo-depth' }, seconds: 2, intensity: 0.5, seed: 3816307015, text: 'Forever', version: 1 } },
     { ...base, id: 'graphic-mo3x2k-abcde', assetId: 'asset-card', trackId: 'v3', start: 400, duration: 75, graphic: graphicSpec },
     { ...base, id: 'graphic-sound-1', assetId: 'asset-song', trackId: 'a2', start: 400, duration: 20, forGraphic: 'graphic-mo3x2k-abcde', volume: 0.5 },
-    { ...base, id: 'sticker-1', assetId: 'asset-sticker', trackId: 'v3', start: 500, duration: 60, propSoundOff: true },
+    { ...base, id: 'sticker-1', assetId: 'asset-sticker', trackId: 'v3', start: 500, duration: 60, propSoundOff: true, propSoundWas: { file: 'shutter.wav', trackId: 'a2', start: 4, duration: 9, inPoint: 0, volume: 0.2, fadeOut: 3 } },
     {
       ...base,
       id: 'music-1',
