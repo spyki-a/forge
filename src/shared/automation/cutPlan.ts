@@ -21,7 +21,8 @@ export interface MusicAnalysis {
   downbeats: number[]
   /** Per-beat energy tier, 0 (quiet) to 3 (peak). */
   tiers: number[]
-  drops: { ms: number; score: number }[]
+  /** `ms` is the tracked beat it is put on. `hitMs`: when the sound itself comes in, where that is clear. */
+  drops: { ms: number; score: number; hitMs?: number }[]
   buildups: { startMs: number; endMs: number; towardsMs: number }[]
   sections: number[]
   durationMs: number

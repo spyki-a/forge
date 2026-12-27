@@ -71,6 +71,10 @@ ENERGY_TIERS = 4
 """Quiet / mid / high / peak, quantised over the track's own dynamic range."""
 
 
+HIT_RISE_DB = 6
+"""Half a beat this much louder than the half before it: something came in."""
+
+
 def _beat_sync(curve: "Any", beat_times: list[float], hop: int) -> "Any":
     """Average a frame-rate curve into one value per beat."""
     import numpy as np
@@ -98,6 +102,40 @@ def _normalise(values: "Any") -> "Any":
     if hi - lo < 1e-9:
         return np.zeros_like(values)
     return np.clip((values - lo) / (hi - lo), 0.0, 1.0)
+
+
+def _hit_ms(samples: "Any", at: float, beat: float) -> int | None:
+    """The moment, in ms, at which the sound itself jumps beside a drop, or None.
+
+    A drop is found on a downbeat, and a tracker puts its beats on an even grid:
+    a picture that changes with it was a quarter of a second behind the bass in
+    a real song (7407 ms for a jump at 7150). So the level is looked at from a
+    beat and a half before that beat to half a beat after it, half a beat of
+    sound against the half before it. A kick alone rises as steeply and is gone
+    again; what comes in and stays is the drop.
+    """
+    import numpy as np
+
+    step = ANALYSIS_RATE // 200
+    first = int(max(0.0, at - 2 * beat) * ANALYSIS_RATE)
+    piece = samples[first : int((at + beat) * ANALYSIS_RATE)]
+    power = np.square(piece[: piece.size // step * step].astype(np.float64)).reshape(-1, step).mean(axis=1)
+    half = max(1, int(round(beat / 2 * ANALYSIS_RATE / step)))
+    if power.size < 2 * half + 1:
+        return None
+
+    summed = np.concatenate([[0.0], np.cumsum(power)])
+    places = np.arange(half, power.size - half + 1)
+    after = (summed[places + half] - summed[places]) / half
+    before = (summed[places] - summed[places - half]) / half
+    # Out of silence a tick is as great a rise as the bass 180 ms after it, unless the quiet is taken for something.
+    floor = max(float(after.max()) * 0.05, 1e-9)
+    rise = 10 * np.log10((after + floor) / (before + floor))
+    best = int(np.argmax(rise))
+    if rise[best] < HIT_RISE_DB:
+        return None
+
+    return int(round((first + int(places[best]) * step) / ANALYSIS_RATE * 1000))
 
 
 def _analyse_structure(
@@ -259,7 +297,10 @@ def _analyse_structure(
     return {
         "energy": [round(float(v), 3) for v in beat_rms],
         "tiers": [int(t) for t in tiers],
-        "drops": [{"ms": d["ms"], "score": d["score"]} for d in drops],
+        "drops": [
+            {"ms": d["ms"], "score": d["score"], **({} if hit is None else {"hitMs": hit})}
+            for d, hit in ((d, _hit_ms(samples, d["ms"] / 1000, bar_seconds / beats_per_bar)) for d in drops)
+        ],
         "buildups": buildups,
         "sections": sorted(set(sections)),
     }

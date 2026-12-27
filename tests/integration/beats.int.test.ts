@@ -150,6 +150,34 @@ function writeDropTrack(path: string, bpm: number, dropAtSeconds: number, second
   writeFileSync(path, data)
 }
 
+/** Ticks on every beat of 120, soft, and from this second on a bass and a chord that stay: they come in between two beats. */
+function writeLateEntry(path: string, enters: number, seconds: number): void {
+  const sr = 44100
+  const total = sr * seconds
+  const data = Buffer.alloc(44 + total * 2)
+  data.write('RIFF', 0)
+  data.writeUInt32LE(36 + total * 2, 4)
+  data.write('WAVEfmt ', 8)
+  data.writeUInt32LE(16, 16)
+  data.writeUInt16LE(1, 20)
+  data.writeUInt16LE(1, 22)
+  data.writeUInt32LE(sr, 24)
+  data.writeUInt32LE(sr * 2, 28)
+  data.writeUInt16LE(2, 32)
+  data.writeUInt16LE(16, 34)
+  data.write('data', 36)
+  data.writeUInt32LE(total * 2, 40)
+  const tone = (hz: number, t: number): number => Math.sin(2 * Math.PI * hz * t)
+  for (let i = 0; i < total; i++) {
+    const t = i / sr
+    const phase = t % 0.5
+    let value = phase < 0.03 ? tone(1800, t) * (1 - phase / 0.03) * (Math.round((t - phase) * 2) % 4 === 0 ? 0.3 : 0.12) : 0
+    if (t >= enters) value += tone(60, t) * 0.4 + (tone(220, t) + tone(277, t) + tone(330, t)) * 0.08
+    data.writeInt16LE(Math.round(value * 32767), 44 + i * 2)
+  }
+  writeFileSync(path, data)
+}
+
 /** A click track at an exactly known tempo, so the result is checkable. */
 function writeClickTrack(path: string, bpm: number, seconds: number): void {
   const sr = 44100
@@ -213,7 +241,7 @@ interface BeatResult {
   downbeatPhase: number
   energy: number[]
   tiers: number[]
-  drops: { ms: number; score: number }[]
+  drops: { ms: number; score: number; hitMs?: number }[]
   buildups: { startMs: number; endMs: number; towardsMs: number }[]
   sections: number[]
 }
@@ -351,6 +379,20 @@ describeWithVenv('audio.beats', () => {
     )
     // Landing on the wrong bar is worse than not finding it at all.
     expect(Math.abs(nearest.ms - 16_000)).toBeLessThan(600)
+  }, 300_000)
+
+  it('says when the sound of a drop comes in, though that is between two beats', async () => {
+    await client.start()
+    for (const enters of [15.73, 16.18]) {
+      const path = join(dir, `late-${enters}.wav`)
+      writeLateEntry(path, enters, 24)
+      const { drops, beats } = await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })
+      const [drop] = drops.filter((d) => Math.abs(d.ms - 16_000) < 600)
+      // The beat it is put on is one of the beats, and far enough from the sound to be seen.
+      expect(beats).toContain(drop.ms)
+      expect(Math.abs(drop.ms - enters * 1000)).toBeGreaterThan(100)
+      expect(Math.abs(drop.hitMs! - enters * 1000), `${enters}`).toBeLessThanOrEqual(15)
+    }
   }, 300_000)
 
   it('finds the build-up leading into the drop', async () => {
