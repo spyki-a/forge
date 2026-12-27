@@ -1,0 +1,319 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { appPropFile } from '@shared/assets/catalog'
+import { deserializeProject, serializeProject } from '@shared/project'
+import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type Project } from '@shared/timeline'
+import { spansByLength } from '@shared/posters/times'
+import type { PosterList } from '@shared/posters/types'
+import { catalog, FACES, openProject, playMain, stubPage } from './postersMain'
+
+/*
+ * Posters and the sounds of their props in the real store, walked by chance:
+ * lines typed, mended, moved and taken out, pictures and times chosen, props
+ * placed, moved and deleted, sounds moved, turned down and deleted, and Build
+ * between them. After every press the rules a person would name are read.
+ *
+ * The two were made apart, and each was right by itself. What was wrong where
+ * they meet was found by a walk like this one, in presses nobody had thought
+ * of; so here is a small one that stays. The same walks every time: a fault is
+ * told with the fewest presses that make it.
+ */
+vi.mock('@shared/posters/letters', async (original) => {
+  const { measure } = await import('../fixtures/posters')
+  return { ...(await original<typeof import('@shared/posters/letters')>()), measureWith: () => measure }
+})
+vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
+
+const { useEditor } = await import('../../src/renderer/src/store')
+const { useCatalog } = await import('../../src/renderer/src/catalog')
+
+const WALKS = 90
+const PRESSES = 36
+
+const LINES = ['The camera never lies', 'We drank coffee till noon', 'The light was perfect', 'She said yes', 'Our dog ate the cake', 'Best day ever', 'It rained all day and nobody minded at all', 'Take a photo', 'He forgot his umbrella', 'Good light is free']
+const PROPS = ['camera', 'umbrella', 'rain cloud', 'airplane', 'coffee cup', 'dog', 'football', 'cake']
+/** The longest sound there is, in frames. */
+const LONGEST = 51
+
+const s = useEditor.getState
+const now = (): Project => s().project
+const list = (): PosterList => s().posterList()
+const rest = (ms: number): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+
+/** Chance that is the same every time (mulberry32). */
+const chanceOf = (seed: number) => (): number => {
+  seed = (seed + 0x6d2b79f5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+const oneOf = <T,>(all: readonly T[], r: number): T | undefined => all[Math.floor(r * all.length)]
+
+/* ------------------------------------------------------ what is read of a film */
+
+/** The app's own prop a clip shows, itself or printed. */
+const propOf = (p: Project, clip: Clip): string | undefined => {
+  const asset = p.assets.find((a) => a.id === clip.assetId)
+  const shown = asset?.cutout ? p.assets.find((a) => a.id === asset.cutout!.of) : asset
+  return shown?.library ? appPropFile(shown.path) : undefined
+}
+const soundsOf = (p: Project): Clip[] => p.clips.filter(isPropSound)
+/** A poster's prop is the same one to a person however often its line is made again; one placed by hand is its clip. */
+const nameOf = (p: Project, clip: Clip): string => (clip.poster ? `${propOf(p, clip)} of ${clip.poster.line}` : clip.id)
+const propsOf = (p: Project): Map<string, Clip> => new Map(p.clips.filter((c) => propOf(p, c)).map((c) => [nameOf(p, c), c]))
+/** How far from its prop each sound begins, whole, and how loud it is. */
+const heardIn = (p: Project): Map<string, { later: number; volume: number; length: number }> => {
+  const byId = new Map(p.clips.map((c) => [c.id, c]))
+  return new Map(soundsOf(p).flatMap((c) => {
+    const prop = byId.get(c.forGraphic!)
+    return prop ? [[nameOf(p, prop), { later: c.start - c.inPoint - prop.start, volume: c.volume, length: c.inPoint + c.duration }] as const] : []
+  }))
+}
+const sorted = (value: unknown): unknown =>
+  Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)])) : value
+/** By value, whatever the order of what is written. */
+const same = (a: Project, b: Project): boolean => a === b || JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
+const opened = (p: Project): Project => deserializeProject(JSON.parse(JSON.stringify(serializeProject(p, { appVersion: '1' })))).project
+
+/** What must be true of any film. The first thing that is not, in words. */
+function wrongIn(p: Project): string | null {
+  const byId = new Map(p.clips.map((c) => [c.id, c]))
+  const tracks = new Map(p.tracks.map((t) => [t.id, t]))
+  const seen = new Set<string>()
+  for (const c of p.clips) {
+    if (!(c.duration >= 1) || c.start < 0) return `a clip is ${c.duration} frames long at ${c.start}`
+    if (!tracks.has(c.trackId)) return 'a clip is on a track that is not there'
+  }
+  for (const c of soundsOf(p)) {
+    const prop = byId.get(c.forGraphic!)
+    if (!prop || !propOf(p, prop)) return 'a sound has no prop'
+    if (seen.has(prop.id)) return 'a prop is heard twice'
+    seen.add(prop.id)
+    const other = p.clips.find((o) => o !== c && o.trackId === c.trackId && o.start < clipEnd(c) && clipEnd(o) > c.start)
+    if (other) return `two sounds lie on one another: ${c.start} for ${c.duration}, ${other.start} for ${other.duration}`
+  }
+  const ours = p.tracks.filter(isPropSoundLane).length
+  if (ours > 3 || trackCount(p) > MAX_TRACKS) return `${ours} tracks of sounds beside ${trackCount(p)}`
+  return null
+}
+
+/** What a press may not do to the sounds that were there. `hand`: the props whose sound it was meant for. */
+function wrongBetween(before: Project, after: Project, hand: ReadonlySet<string> | 'all'): string | null {
+  if (hand === 'all') return null
+  const [was, is, props] = [heardIn(before), heardIn(after), propsOf(after)]
+  for (const [prop, a] of was) {
+    const clip = props.get(prop)
+    // One that was moved ahead of its prop has nothing left to hear where that begins the film.
+    if (!clip || hand.has(prop) || clip.start + a.later + a.length <= 0) continue
+    const b = is.get(prop)
+    // Over three others there is no track for it, and it waits with its prop.
+    if (!b && !clip.propSoundWas) return `the sound of ${prop} is gone`
+    if (b && b.later !== a.later) return `the sound of ${prop} was ${a.later} frames after it and is ${b.later}`
+    if (b && b.volume !== a.volume) return `the sound of ${prop} was at ${a.volume} and is at ${b.volume}`
+  }
+  return null
+}
+
+/** After a Build each line's prop is heard, but where one is heard a moment before it, the person wanted none, or both tracks are busy. */
+function silentIn(before: Project, after: Project, quiet: ReadonlySet<string>): string | null {
+  if (after.propSounds === false) return null
+  const had = new Set(before.clips.map((c) => c.id))
+  const heard = new Set(soundsOf(after).map((c) => c.forGraphic!))
+  const ours = after.tracks.filter(isPropSoundLane)
+  for (const [name, clip] of propsOf(after)) {
+    if (!clip.poster || had.has(clip.id) || heard.has(clip.id) || clip.propSoundWas) continue
+    if ([...quiet].some((other) => other.endsWith(` of ${clip.poster!.line}`))) continue
+    if (after.clips.some((c) => heard.has(c.id) && c.start <= clip.start && clip.start - c.start < after.settings.fps)) continue
+    if (ours.length > 1 && ours.every((t) => after.clips.some((c) => c.trackId === t.id && c.start < clip.start + LONGEST && clipEnd(c) > clip.start))) continue
+    return `the new ${name} is not heard`
+  }
+  return null
+}
+
+/** A poster that was made is there for as long as its line asks. */
+function shortIn(before: Project, after: Project): string | null {
+  const had = new Set(before.clips.map((c) => c.id))
+  const spans = spansByLength(words().map((line, i) => ({ line, pick: list().lines[i] })), after.settings.fps)
+  for (const [i, { id }] of list().lines.entries()) {
+    const parts = after.clips.filter((c) => c.poster?.line === id)
+    if (parts.length === 0 || parts.some((c) => had.has(c.id))) continue
+    const long = Math.max(...parts.map(clipEnd)) - Math.min(...parts.map((c) => c.start))
+    if (long < spans[i].duration) return `the poster of line ${i + 1} is there for ${long} frames and not ${spans[i].duration}`
+  }
+  return null
+}
+
+/* ----------------------------------------------------------------- the presses */
+
+const words = (): string[] => list().words.split('\n').filter(Boolean)
+const type = (lines: string[]): void => (s().typePosterWords(lines.join('\n')), s().settlePosters(true))
+const build = async (press: () => Promise<void>): Promise<void> => {
+  const done = press()
+  await rest(700)
+  await done
+}
+const aProp = (r: number): Clip | undefined => oneOf([...propsOf(now()).values()], r)
+const aSound = (r: number): Clip | undefined => oneOf(soundsOf(now()), r)
+/** The prop a sound is of, by its name. */
+const whose = (sound: Clip): string[] => [nameOf(now(), now().clips.find((c) => c.id === sound.forGraphic)!)]
+
+/** Each press with how often it comes, and what it does with three chances. It answers with the props whose sound the person meant. */
+const HANDS: Record<string, [often: number, press: (a: number, b: number, c: number) => Promise<string[] | 'all' | void> | string[] | 'all' | void]> = {
+  'a line more': [4, (a, b) => void (words().length < 6 && type(words().toSpliced(Math.floor(a * (words().length + 1)), 0, oneOf(LINES, b)!)))],
+  'a letter mended': [3, (a) => type(words().map((line, i, { length }) => (i === Math.floor(a * length) ? `${line}!` : line)))],
+  'a line less': [2, (a) => void (words().length > 1 && type(words().toSpliced(Math.floor(a * words().length), 1)))],
+  'two lines change places': [4, (a) => {
+    const at = Math.floor(a * (words().length - 1))
+    if (words().length > 1) type(words().toSpliced(at, 2, words()[at + 1], words()[at]))
+  }],
+  'a picture': [4, (a, b) => void (oneOf(list().lines, a) && s().setPosterPictures(oneOf(list().lines, a)!.id, [{ prop: oneOf(PROPS, b)! }]))],
+  'a time': [3, (a, b) => void (oneOf(list().lines, a) && s().setPosterSeconds(oneOf(list().lines, a)!.id, 1 + Math.round(b * 20) / 10))],
+  'a design': [1, (a, b) => {
+    const at = Math.floor(a * words().length)
+    const offer = words()[at] && oneOf(s().posterOffers(words()[at], list().lines[at]).filter((o) => o.ok), b)
+    if (offer) s().setPosterDesign(list().lines[at].id, offer.design)
+  }],
+  Build: [12, () => build(() => s().buildPosters())],
+  'Make this poster again': [2, async (a) => {
+    const pick = oneOf(list().lines, a)
+    if (pick) await build(() => s().remakePoster(pick.id))
+  }],
+  'a look': [1, async (a) => {
+    s().setPosterLook({ accent: a < 0.5 ? '#2442e6' : '#0f6a4a' })
+    await rest(900)
+  }],
+  'another shape': [1, (a) => s().setAspect(a < 0.5 ? '9:16' : '1:1')],
+  'a prop from the Library': [4, async (a, b, c) => {
+    const at = oneOf(now().clips.filter((clip) => clip.poster), a)?.start ?? 0
+    await s().placeLibraryAsset(`app_props/${oneOf(PROPS, b)!.replace(' ', '_')}.png`, '', oneOf(now().tracks.filter((t) => t.kind === 'video'), c)!.id, at)
+  }],
+  'a prop moved': [2, (a, b) => void (aProp(a) && s().moveClip(aProp(a)!.id, aProp(a)!.start + Math.round((b - 0.5) * 120)))],
+  'a prop deleted': [1, (a) => void (aProp(a) && s().removeClip(aProp(a)!.id))],
+  'a part of a poster moved': [2, (a, b) => {
+    const part = oneOf(now().clips.filter((c) => c.poster), a)
+    if (part) s().moveClip(part.id, part.start + Math.round((b - 0.5) * 300))
+  }],
+  'a clip deleted and the rest closed up': [2, (a) => {
+    const clip = oneOf(now().clips.filter((c) => !isPropSound(c)), a)
+    if (clip) (s().selectMany([clip.id]), s().rippleDeleteSelection())
+  }],
+  'a sound moved': [2, (a, b) => {
+    const sound = aSound(a)
+    if (!sound) return
+    s().moveClip(sound.id, sound.start + Math.round((b - 0.4) * 40))
+    return whose(sound)
+  }],
+  'a sound turned down': [2, (a, b) => {
+    const sound = aSound(a)
+    if (!sound) return
+    s().setClipVolume(sound.id, 0.05 + b / 10)
+    return whose(sound)
+  }],
+  'a sound deleted': [2, (a) => {
+    const sound = aSound(a)
+    if (!sound) return
+    const prop = whose(sound)
+    s().removeClip(sound.id)
+    return prop
+  }],
+  'Prop sounds': [1, () => (s().setPropSounds(now().propSounds === false), 'all' as const)],
+  Clear: [1, async () => (await rest(600), s().clearPosters())],
+  Undo: [3, () => s().undo()],
+  Redo: [2, () => s().redo()]
+}
+const OFTEN = Object.entries(HANDS).flatMap(([name, [often]]) => Array.from({ length: often }, () => name))
+
+type Press = [name: string, a: number, b: number, c: number]
+const pressesOf = (seed: number): Press[] => {
+  const chance = chanceOf(seed)
+  return Array.from({ length: PRESSES }, (): Press => [oneOf(OFTEN, chance())!, chance(), chance(), chance()])
+}
+
+/** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be. */
+async function walk(seed: number, presses: readonly Press[]): Promise<{ at: number; wrong: string } | null> {
+  vi.spyOn(Math, 'random').mockImplementation(chanceOf(seed * 7919))
+  stubPage(playMain())
+  useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: '/app/assets', loadedFonts: FACES })
+  let project = openProject([], { id: 'walk' })
+  if (seed % 3 === 1) while (project.tracks.length < 8) project = addTrack(project, 'audio')
+  useEditor.setState({ ...useEditor.getInitialState(), project, projectGeneration: s().projectGeneration + 1, past: [], future: [], shelfTool: 'narration', aspect: '9:16' })
+  s().refreshPosters(true)
+  if (seed % 3 === 2) await s().placeLibraryAsset('app_props/dog.png', '', 'v2', 0)
+  type(LINES.slice(seed % 7, (seed % 7) + 3))
+  await rest(500)
+
+  /** The props whose sound the person deleted, in every state there was: Undo goes back to one. */
+  const quietIn = new WeakMap<Project, ReadonlySet<string>>()
+  let quiet: ReadonlySet<string> = new Set()
+  try {
+    for (const [at, [name, a, b, c]] of presses.entries()) {
+      quietIn.set(now(), quiet)
+      const [before, steps] = [now(), s().past.length]
+      const hand = (await HANDS[name][1](a, b, c)) ?? []
+      const after = now()
+      const back = name === 'Undo' || name === 'Redo'
+
+      const deleted = name === 'a sound deleted' && hand !== 'all' ? hand : []
+      const there = propsOf(after)
+      quiet = back ? (quietIn.get(after) ?? quiet) : new Set([...quiet, ...deleted].filter((prop) => there.has(prop)))
+      const returned = [...heardIn(after).keys()].find((prop) => quiet.has(prop))
+
+      const wrong =
+        wrongIn(after) ??
+        (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
+        (back ? null : wrongBetween(before, after, hand === 'all' ? hand : new Set(hand))) ??
+        (name === 'Build' ? (silentIn(before, after, quiet) ?? shortIn(before, after)) : null) ??
+        // The slowest to ask, so not after each.
+        (at % 6 === 5 && !same(opened(after), after) ? 'saved and opened it is another film' : null)
+      if (wrong) return { at, wrong }
+
+      if (!back && s().past.length === steps + 1) {
+        s().undo()
+        if (!same(now(), before)) return { at, wrong: 'Undo does not bring back what stood' }
+        s().redo()
+        if (!same(now(), after)) return { at, wrong: 'Redo is not what was made' }
+      }
+      await rest(60)
+    }
+    return null
+  } finally {
+    s().stopPosters()
+    await rest(1000)
+  }
+}
+
+/** The same fault with as few presses as make it. */
+async function fewest(seed: number, presses: Press[], wrong: string): Promise<{ presses: Press[]; wrong: string }> {
+  const kind = (say: string): string => say.replace(/-?[\d.]+|(sound|new) .* (?=is |was )/g, '')
+  let least = { presses, wrong }
+  for (let size = presses.length >> 1; size >= 1; size >>= 1) {
+    for (let from = 0; from < least.presses.length; ) {
+      const less = least.presses.toSpliced(from, size)
+      const got = await walk(seed, less)
+      if (got && kind(got.wrong) === kind(wrong)) least = { presses: less.slice(0, got.at + 1), wrong: got.wrong }
+      else from += size
+    }
+  }
+  return least
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: Date.UTC(2026, 11, 27) })
+  vi.spyOn(console, 'error').mockImplementation(() => undefined)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it(`${WALKS} walks through posters and their sounds: every sound with its prop, none twice, none on another, none back that was deleted, and Undo, Redo and a saved file are what they were`, async () => {
+  const told: string[] = []
+  for (let seed = 1; seed <= WALKS && told.length < 3; seed++) {
+    const presses = pressesOf(seed)
+    const got = await walk(seed, presses)
+    if (!got) continue
+    const least = await fewest(seed, presses.slice(0, got.at + 1), got.wrong)
+    told.push(`walk ${seed}: ${least.wrong}\n${least.presses.map(([name, ...r]) => `    ${name} [${r.map((x) => x.toFixed(2)).join(', ')}]`).join('\n')}`)
+  }
+  expect(told.join('\n')).toBe('')
+})
