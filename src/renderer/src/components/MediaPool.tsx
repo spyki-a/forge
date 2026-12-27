@@ -150,9 +150,11 @@ export function transcribeWhy(gate: TranscribeGate): string | null {
  * the fetch's progress while it runs. Only once main has said how big it is:
  * the size goes on the button before the press. No hook but the store's.
  * `inline` drops the bar's own border and padding, for a tile that already
- * has them (the Transcript tile, under its Transcribe).
+ * has them (the Transcript tile, under its Transcribe). `alone`: only the
+ * press, under a sentence that says what it is for; beside it in a column of
+ * 240 px of these words one letter was left.
  */
-export function SpeechModelPress({ inline = false }: { inline?: boolean } = {}): ReactNode {
+export function SpeechModelPress({ inline = false, alone = false }: { inline?: boolean; alone?: boolean } = {}): ReactNode {
   const status = useEditor((s) => s.helperStatus)
   const model = useEditor((s) => s.speechModel)
   const choice = useEditor((s) => s.speechChoice)
@@ -168,10 +170,14 @@ export function SpeechModelPress({ inline = false }: { inline?: boolean } = {}):
   if (!mine && (!model || model.present)) return null
   return (
     <div data-speech-press="" className={`flex items-center gap-2 ${inline ? '' : 'border-b border-ink-800 px-3 py-1.5'}`}>
-      <Captions size={12} className="shrink-0 text-ink-500" />
-      <span className="min-w-0 flex-1 truncate text-[10.5px] text-ink-400">
-        Transcribe <span>{NEEDS_SPEECH_MODEL}</span>
-      </span>
+      {!alone && (
+        <>
+          <Captions size={12} className="shrink-0 text-ink-500" />
+          <span className="min-w-0 flex-1 truncate text-[10.5px] text-ink-400">
+            Transcribe <span>{NEEDS_SPEECH_MODEL}</span>
+          </span>
+        </>
+      )}
       <button
         type="button"
         onClick={() => void getSpeechModel(model?.model)}

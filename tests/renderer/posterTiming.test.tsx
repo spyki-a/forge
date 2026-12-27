@@ -409,6 +409,8 @@ describe('a voice', () => {
     await open(withVoice(openProject()), { model: { present: false, bytes: 464e6, host: 'example.org', model: 'small' } })
     expect(fold()).toContain('3dit has to hear the words of take.wav once.')
     expect(all('data-speech-press')).toHaveLength(1)
+    // The press alone: beside it there was room for one letter of the pool's words.
+    expect(wordsOf(one('data-speech-press'))).not.toContain('Transcribe')
     expect(all('data-poster-listen')).toEqual([])
     await build()
     expect([ends(), helper.heard]).toEqual([byLength, []])

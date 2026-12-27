@@ -8749,6 +8749,17 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
+    "label": "Get",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-no-model",
+    "part": true,
+    "file": "src/renderer/src/components/MediaPool.tsx",
+    "line": 172,
+    "newHome": "Shelf tile Narration > My words, my photos",
+    "note": "The press alone, \"Get the speech model · 464 MB\": the sentence over it says what it is for."
+  },
+  {
     "label": "Hearing the words",
     "match": "text",
     "home": "narration",

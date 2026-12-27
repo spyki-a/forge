@@ -284,7 +284,7 @@ function OnVoice({ unsaid }: { unsaid: boolean }): ReactNode {
           >
             3dit has to hear the words of {name} once.
           </Says>
-          {gate === 'no-model' && <SpeechModelPress inline />}
+          {gate === 'no-model' && <SpeechModelPress inline alone />}
         </>
       )
     default:
