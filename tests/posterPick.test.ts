@@ -9,7 +9,8 @@ import { TOO_LONG, WHY } from '@shared/posters/place'
 import { bigAt, lineSeconds, secondsOf, spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
 import { bigWord } from '@shared/posters/words'
-import { PICTURES, settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
+import type { Measure } from '@shared/posters/letters'
+import { LOOKS, measure, PICTURES, settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
 
 /*
  * What each line gets by itself (pick.ts, pictures.ts) and how long it stays
@@ -113,6 +114,88 @@ describe('a pick stays', () => {
     expect(placeRow('The light was perfect', first[0], waits)).toEqual({ ok: false, why: NOT_READY, waits: true })
     expect(fillPicks(['The light was perfect'], first, waits)).toBe(first)
     expect(fillPicks(['The light was perfect'], first, settingOf(['bust']))[0].design).toBeDefined()
+  })
+})
+
+describe('what one letter costs', () => {
+  // Each a little over what most designs hold, so that all of them are tried, and none like another.
+  const long = LINES.slice(0, 15).flatMap((line, i) => [`${line} and we said so to all ${i + 2} of them`, `${line} so come and see for yourself on day ${i + 2}`])
+  const ids = picksOf(long)
+  let asked = 0
+  const counting: Measure = (text, face, px) => ((asked += 1), measure(text, face, px))
+  const setting = settingOf(['bust', 'hung', 'couple'], TALL, { measure: counting })
+  // As the store hands them out: one of each picture.
+  const facts = new Map<string, ReturnType<PosterSetting['known']>>()
+  const same: PosterSetting = {
+    ...setting,
+    known: (p) => {
+      const name = JSON.stringify(p)
+      if (!facts.has(name)) facts.set(name, setting.known(p))
+      return facts.get(name)!
+    }
+  }
+
+  it('in a list of thirty: the other lines are not looked at again', () => {
+    const picks = fillPicks(long, ids, same)
+    // As it was once: every line of the list, in a video a pixel taller.
+    asked = 0
+    fillPicks(long, picks, { ...same, canvas: { width: 1080, height: 1921 } })
+    const all = asked
+    const costs = long.map((_, i) => {
+      asked = 0
+      const typed = long.map((line, k) => (k === i ? `${line}.` : line))
+      fillPicks(typed, picks, { ...same })
+      return asked
+    })
+    expect(Math.min(...costs)).toBeGreaterThan(0)
+    // One that has to be given another design is tried in all of them.
+    expect(costs.sort((a, b) => a - b)[Math.floor(costs.length / 2)]).toBeLessThan(all / 10)
+  })
+
+  it('and a colour that is dragged nothing, for a design fits in every colour or in none', () => {
+    const picks = fillPicks(long, ids, same)
+    asked = 0
+    const other = { ...same, look: { ...same.look, accent: '#0f1230', paper: '#0f1231', ink: '#0f1232', light: '#0f1233' } }
+    expect(fillPicks(long, picks, other)).toBe(picks)
+    for (const [i, line] of long.entries()) offersFor(line, picks[i], other)
+    asked = 0
+    for (const [i, line] of long.entries()) offersFor(line, picks[i], { ...other, look: { ...other.look, accent: '#ff0000' } })
+    fillPicks(long, picks, { ...other, look: { ...other.look, accent: '#ff0000' } })
+    expect(asked).toBe(0)
+    const pictures = [{ asset: 'bust' }]
+    for (const look of [other.look, { ...LOOKS[2], ink: '#ffffff' }]) {
+      for (const line of LINES) {
+        for (const offer of offersFor(line, { id: 'a', pictures }, same)) expect(placeRow(line, { id: 'a', pictures }, { ...same, look }, offer.design).ok, `${line} ${offer.design}`).toBe(offer.ok)
+      }
+    }
+  })
+
+  it('what is kept is never another one: the dots, the letters, the colours, the shape, the picture, and words chosen by hand', () => {
+    const [line, turns] = ['We shot 40 weddings last year', 'Good light is free. Good timing is not.']
+    const pick: PosterPick = { id: 'a', big: { from: 4, count: 1 }, pictures: [{ asset: 'bust' }], design: 'disc.0' }
+    const ways: [PosterPick, PosterSetting, string?][] = [
+      [pick, same], [pick, { ...same, look: { ...same.look, dot: 0.02 } }], [pick, { ...same, look: { ...same.look, letters: 'typed' } }], [pick, { ...same, look: { ...same.look, accent: '#102030' } }],
+      [pick, { ...same, canvas: SQUARE }], [{ ...pick, pictures: [{ asset: 'hung' }] }, same], [{ ...pick, big: { from: 1, count: 1 } }, same],
+      [{ ...pick, design: 'halves.0', pictures: [] }, same, turns], [{ ...pick, design: 'halves.0', pictures: [], own: ['big'] }, same, turns]
+    ]
+    const got = ways.map(([p, setting, other]) => JSON.stringify(placeRow(other ?? line, p, setting)))
+    // Each worked out with nothing kept.
+    expect(ways.map(([p, setting, other]) => JSON.stringify(placeRow(other ?? line, p, { ...setting, measure: (...of) => measure(...of) })))).toEqual(got)
+    expect(new Set(got).size).toBe(got.length)
+  })
+
+  it('and it is not kept for ever: what was not asked for the longest goes', () => {
+    const cost = (line: string): number => {
+      asked = 0
+      placeRow(line, { id: 'a', pictures: [] }, same, 'wall.0')
+      return asked
+    }
+    expect([cost('Come and see us'), cost('Come again')].every((n) => n > 0)).toBe(true)
+    for (let i = 0; i < 2100; i++) {
+      cost(`Stop ${i}`)
+      if (i % 500 === 0) expect(cost('Come again'), String(i)).toBe(0)
+    }
+    expect(cost('Come and see us')).toBeGreaterThan(0)
   })
 })
 

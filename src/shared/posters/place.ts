@@ -7,7 +7,7 @@ import { inCard, placePicture, type CutLine, type PictureAt, type PictureProblem
 import { DOT_LEAST, DOT_MOST } from './looks'
 import { BETWEEN, movedBy, offsetFor, setWords, type Box, type Parts, type TextBox } from './setWords'
 import type { BigWords, PosterLook, PosterPartName, PosterPicture, PosterRole } from './types'
-import { partsOf, plain, wordsOf } from './words'
+import { partsOf, plain, wordCount, wordsOf } from './words'
 
 /**
  * One poster: a line, its big words, its pictures and a design, to the clips
@@ -306,7 +306,7 @@ export function placePoster(input: PosterInput): Placing {
   const { line, look, canvas, measure } = input
   const given = input.pictures.map(plainThing)
   const [W, H] = [canvas.width, canvas.height]
-  if (line.length > MOST_CHARS || wordsOf(line).length > MOST_WORDS) return no(WHY.long)
+  if (line.length > MOST_CHARS || wordCount(line) > MOST_WORDS) return no(WHY.long)
   const parts = partedFor(layout, line, input.big, input.bigByHand ?? false)
   if (typeof parts === 'string') return no(parts)
   if (layout.pictures === 1 && given.length < 1) return no(WHY.picture)

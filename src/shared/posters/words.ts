@@ -37,6 +37,20 @@ export function wordsOf(line: string): string[] {
   return line.split(/\s+/).filter(Boolean)
 }
 
+/** What was read off a line is kept for the lines asked for last: all of a list is read again at each letter typed in it, and each of its lines some fifty times. */
+function onceEach<T>(read: (line: string) => T): (line: string) => T {
+  const kept = new Map<string, T>()
+  return (line) => {
+    const had = kept.get(line)
+    if (had !== undefined || kept.has(line)) return had as T
+    if (kept.size >= 500) kept.clear()
+    const got = read(line)
+    kept.set(line, got)
+    return got
+  }
+}
+export const wordCount = onceEach((line) => wordsOf(line).length)
+
 /* -------------------------------------------------------- the lines of the box */
 
 /** The box holds this many characters (rulings R19), and says so when it is full. */
@@ -288,7 +302,7 @@ function weightOf(words: readonly string[], low: readonly string[], i: number, l
  * nothing, or of nothing but marks. On the 150 lines marked by hand before the rule was run
  * (`tests/fixtures/posters/marked.json`): none wrong.
  */
-export function bigWord(line: string): BigWords | null {
+export const bigWord = onceEach((line: string): BigWords | null => {
   const words = wordsOf(line)
   const n = words.length
   if (!SHOWS.test(line)) return null
@@ -335,7 +349,7 @@ export function bigWord(line: string): BigWords | null {
     }
   }
   return { from: at, count: 1 }
-}
+})
 
 /** The three parts a line is drawn in: what stands before the big words, the big words, and what stands after. */
 export function partsOf(line: string, big: BigWords): { lead: string; big: string; tail: string } {

@@ -1,6 +1,6 @@
 import { choicesOf } from './saved'
 import type { BigWords, PosterPick } from './types'
-import { bigWord, wordsOf } from './words'
+import { bigWord, wordCount } from './words'
 
 /**
  * What a poster is made from, as one string: it is kept on its clips
@@ -11,7 +11,7 @@ import { bigWord, wordsOf } from './words'
 /** The big words a row has: its own while they are still inside its line, else the rule's. */
 export function bigOf(line: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
   const { big } = pick
-  return big && big.from + big.count <= wordsOf(line).length ? big : bigWord(line)
+  return big && big.from + big.count <= wordCount(line) ? big : bigWord(line)
 }
 
 export interface PosterInputs {

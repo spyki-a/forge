@@ -3,7 +3,8 @@ import { kindsOf, listsIn, type LineKind } from './kinds'
 import type { Measure } from './letters'
 import { designOf, LAYOUTS, type Layout } from './layouts'
 import { photoFor, propAt, type DealRow } from './pictures'
-import { placePoster, TOO_LONG, type KnownPicture, type Placing } from './place'
+import { FIRST_LOOK } from './looks'
+import { placePoster, TOO_LONG, type KnownPicture, type Placing, type PosterInput } from './place'
 import { inOtherLetters, resetIn } from './refaced'
 import type { BigWords, PosterChoice, PosterLook, PosterPick, PosterPicture, PosterRole } from './types'
 import { wordsOf } from './words'
@@ -38,6 +39,37 @@ export const NO_DESIGN = 'No design fits this line with this picture'
 
 const owns = (pick: PosterPick, what: PosterChoice): boolean => !!pick.own?.includes(what)
 
+/** Placings that are kept, those asked for last. A list of 30 lines asks for up to 700 of them at a letter, and each is some kilobytes. */
+const MOST_KEPT = 2000
+const kept = new WeakMap<Measure, Map<string, Placing>>()
+const ids = new WeakMap<object, number>()
+let lastId = 0
+const idOf = (thing: object): number => {
+  const id = ids.get(thing) ?? (lastId += 1)
+  ids.set(thing, id)
+  return id
+}
+/** `placePoster`, asked once of the same: every line of a list is looked at again at each letter that is typed in one of them, and 30 long ones took 20 ms a letter. */
+function placed(of: PosterInput): Placing {
+  const { line, big, bigByHand, design, pictures, look, canvas, measure } = of
+  const all = kept.get(measure) ?? new Map<string, Placing>()
+  kept.set(measure, all)
+  const key = `${design}|${big.from}+${big.count}${bigByHand ? '!' : ''}|${pictures.map(idOf).join()}|${canvas.width}x${canvas.height}|${look.paper}${look.accent}${look.ink}${look.light}|${look.dot}${look.letters}|${line}`
+  const had = all.get(key)
+  const got = had ?? placePoster(of)
+  // Last in the map is asked for last.
+  if (had) all.delete(key)
+  else if (all.size >= MOST_KEPT) all.delete(all.keys().next().value!)
+  all.set(key, got)
+  return got
+}
+
+/** Which designs fit does not hang on the colours, so while one is dragged nothing is looked for anew. */
+const inAnyColour = (setting: PosterSetting): PosterSetting => {
+  const { paper, accent, ink, light } = FIRST_LOOK
+  return { ...setting, look: { ...setting.look, paper, accent, ink, light } }
+}
+
 /** One line set in one design. This is what its row shows and what Build lays. */
 export function placeRow(line: string, pick: PosterPick, setting: PosterSetting, design = pick.design): RowPoster {
   const big = bigOf(line, pick)
@@ -58,7 +90,7 @@ export function placeRow(line: string, pick: PosterPick, setting: PosterSetting,
   if (problem) return problem
   const { look, canvas, measure } = setting
   const place = (as: PosterLook): Placing =>
-    placePoster({ line, big, bigByHand: owns(pick, 'big'), design, pictures: shown.map((p) => setting.known(p) as KnownPicture), look: as, canvas, measure })
+    placed({ line, big, bigByHand: owns(pick, 'big'), design, pictures: shown.map((p) => setting.known(p) as KnownPicture), look: as, canvas, measure })
   const got = place(look)
   if (got.ok || design !== pick.design || !standsAsBuilt(line, pick, canvas)) return got
   // It stands on the timeline in this design, which holds its words in the other letters only: they were changed there (dress.ts).
@@ -78,7 +110,8 @@ export interface Offer {
 }
 
 /** Every design, and for this line with its pictures whether it fits, or why it does not. */
-export function offersFor(line: string, pick: PosterPick, setting: PosterSetting): Offer[] {
+export function offersFor(line: string, pick: PosterPick, of: PosterSetting): Offer[] {
+  const setting = inAnyColour(of)
   return LAYOUTS.flatMap((layout) => {
     // Every colouring stands on the same boxes: what does not fit in one fits in none.
     const got = placeRow(line, pick, setting, `${layout.id}.0`)
@@ -301,7 +334,8 @@ const MOST_FILLED = 2 * MOST_POSTERS
  * no line lacked anything. What needs a picture that is not known yet
  * waits for the next time.
  */
-export function fillPicks(all: readonly string[], picks: readonly PosterPick[], setting: PosterSetting): readonly PosterPick[] {
+export function fillPicks(all: readonly string[], picks: readonly PosterPick[], of: PosterSetting): readonly PosterPick[] {
+  const setting = inAnyColour(of)
   const lines = all.slice(0, MOST_FILLED)
   const rows: Row[] = lines.map((line, i) => {
     const pick = picks[i]
