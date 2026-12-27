@@ -178,6 +178,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   // A clip's shadow and its glow, each with its sliders open under Rotate.
   { state: 'dock-shadow', needs: 'photo-shadow', dock: true, homes: ['shelf'] },
   { state: 'dock-glow', needs: 'photo-glow', dock: true, homes: ['shelf'] },
+  { state: 'dock-printing', needs: 'photo-printing', dock: true, homes: ['shelf'] },
+  { state: 'dock-print-finder', needs: 'photo-print-finder', dock: true, homes: ['shelf'] },
   // Follow the subject's analysis running: the busy button and its X on one row in the dock (Round 7 item 13).
   { state: 'dock-reframe-finding', needs: 'reframe-finding', dock: true, homes: ['shelf'] },
   // A ramped clip: the speed panel's line that it plays without its own sound (POLISH.md Round 4 item 10).

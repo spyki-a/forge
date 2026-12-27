@@ -3892,6 +3892,170 @@
     "newHome": "trimmer dock"
   },
   {
+    "label": "Photo",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 55,
+    "newHome": "trimmer dock",
+    "note": "Under the shadow row, on photos, props and printed pictures."
+  },
+  {
+    "label": "The photo as it is",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 49,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Printed dots",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 63,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Print this picture in dots of one colour, like a poster",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-clip",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 58,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Dots",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 69,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Fine",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 14,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Medium",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 15,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Large",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 16,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Ink",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 76,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Paper",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 77,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "The colour of the dots",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 76,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "The colour between the dots",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 77,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Cut out the person or thing",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 81,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "No clear person or thing was found in this photo, so the whole photo is printed.",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printed",
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 113,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Stop: the picture stays as it is",
+    "match": "title",
+    "home": "dock",
+    "needs": "photo-printing",
+    "file": "src/renderer/src/components/PrintPanel.tsx",
+    "line": 90,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Finding the person or thing…",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-printing",
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 125,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "The subject finder cuts people and things out of their photos. Without it the whole photo is printed.",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-print-finder",
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 114,
+    "newHome": "trimmer dock"
+  },
+  {
+    "label": "Without it the whole photo is printed.",
+    "match": "text",
+    "home": "dock",
+    "needs": "photo-print-no-helper",
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 115,
+    "newHome": "trimmer dock",
+    "part": true
+  },
+  {
     "label": "Saturate",
     "match": "text",
     "home": "dock",

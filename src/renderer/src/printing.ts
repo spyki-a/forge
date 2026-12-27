@@ -1,0 +1,206 @@
+import type { Cutout, PrintLook } from '@shared/cutout'
+import { CUT_NOT_HERE, PRINTING_FAILED, type CutoutProgress, type WholeBecause } from '@shared/cutoutCalls'
+import { canPrint, nextLook, printedFrom, shownSize, withPhoto, withPrint, type PrintPatch } from '@shared/edit/print'
+import { freshId } from '@shared/edit/recipes'
+import { PLAIN_FILE_GONE, caughtError } from '@shared/errorText'
+import type { Project } from '@shared/timeline'
+
+/**
+ * Printed dots, the window's half: a press on a photo's panel becomes a print
+ * from main (src/main/cutouts.ts) and lands on the clip as one undo step
+ * (shared/edit/print.ts).
+ *
+ * One run a clip. A change made while it runs joins it: the photo is not cut a
+ * second time for a new colour, and only the print that is up to date lands.
+ * Nothing is changed before that, so a run that is stopped, fails, or whose
+ * project was closed leaves the clip as it was.
+ */
+export interface PrintingState {
+  /**
+   * What is being done to a clip's picture, by clip, for the line on its
+   * panel; and what it is to look like, which the panel shows already: a
+   * colour box set back to the last print's colour under a hand that is
+   * choosing would take the computer's own colour window back with it.
+   * `slow`: it has gone on long enough for a line with a Stop. Most prints take
+   * under half a second, and a line that came and went would move what is
+   * under it at every press.
+   */
+  printing: Record<string, Omit<CutoutProgress, 'id'> & { look: PrintLook; cut: boolean; slow?: boolean }>
+  /** Why a clip's photo was printed whole though its person or thing was asked for, by clip. */
+  printedWhole: Record<string, WholeBecause>
+  /**
+   * The Trimmer's Photo and Printed dots (null: the photo again), and what the
+   * dots are like. The print lands when it is made, as one undo step; a colour
+   * box dragged is one step however many prints it takes.
+   */
+  setPrintedDots: (clipId: string, patch: PrintPatch | null) => Promise<void>
+  /** The panel's Stop, or every run's when a project is closed: nothing of it lands, nothing is said. */
+  stopPrinting: (clipId?: string) => void
+}
+
+interface Host extends PrintingState {
+  project: Project
+  projectGeneration: number
+  update: (recipe: (project: Project) => Project) => void
+  notify: (message: string, kind?: 'info' | 'error') => void
+}
+
+interface Run {
+  id: string
+  /** What the clip showed at the press. */
+  assetId: string
+  look: PrintLook
+  cut: boolean
+  /** Counts the changes: a print of an earlier one does not land. */
+  version: number
+  /** The undo step its print belongs to: that of the hand on a colour box, or one of its own. */
+  step: object
+  /** Its last change was a colour, which may still be moving under the pointer. */
+  rests: boolean
+  done: Promise<void>
+}
+
+/** A colour box sends every colour it passes: this long without one, and the last is printed. */
+const REST_MS = 160
+const SLOW_MS = 800
+
+export function createPrinting(store: {
+  get: () => Host
+  set: (patch: Partial<PrintingState>) => void
+  inOneStep: (key: object, write: () => void) => void
+  /** The key the change is being made under (oneStep.ts `writeInStep`), or null. */
+  stepNow: () => object | null
+  /** Now, or after a drag that is held. */
+  whenFree: () => Promise<void>
+}): PrintingState {
+  const { get, set } = store
+  const runs = new Map<string, Run>()
+
+  const without = <T>(table: Record<string, T>, clipId: string): Record<string, T> => {
+    const { [clipId]: _gone, ...rest } = table
+    return rest
+  }
+
+  async function print(clipId: string, run: Run): Promise<void> {
+    const generation = get().projectGeneration
+    const mine = (): boolean => runs.get(clipId) === run && get().projectGeneration === generation
+    const slowAt = Date.now() + SLOW_MS
+    const show = (now: Omit<CutoutProgress, 'id'>): void => set({ printing: { ...get().printing, [clipId]: { ...now, look: run.look, cut: run.cut, slow: Date.now() >= slowAt } } })
+    const stopListening = window.forge.onCutoutProgress(({ id, ...now }) => {
+      if (id === run.id && mine()) show(now)
+    })
+    show({ stage: run.cut ? 'find' : 'print', at: 1, of: 1 })
+    const slow = setTimeout(() => {
+      if (mine()) show(get().printing[clipId])
+    }, SLOW_MS)
+    try {
+      for (;;) {
+        const { version } = run
+        const changed = (): boolean => run.version !== version
+        if (run.rests) {
+          await new Promise((rested) => setTimeout(rested, REST_MS))
+          if (!mine()) return
+          if (changed()) continue
+        }
+        const { project } = get()
+        const clip = project.clips.find((c) => c.id === clipId)
+        const asset = project.assets.find((a) => a.id === run.assetId)
+        const photo = asset && printedFrom(project, asset)
+        if (!clip || clip.assetId !== run.assetId || !asset || !photo) return
+
+        let cut: Cutout['cut'] = 'whole'
+        let because: WholeBecause | null = null
+        if (run.cut) {
+          const [found] = await window.forge.findCutouts({ id: run.id, for: clipId, pictures: [photo.path] })
+          if (!mine()) return
+          if (changed()) continue
+          if ('gone' in found) {
+            get().notify(PLAIN_FILE_GONE)
+            return
+          }
+          cut = found.cut
+          because = found.cut === 'whole' ? found.because : null
+          // It is cut out already, and only a colour or a dot was changed: left as it is, never put back to the whole photo.
+          if (because !== null && because !== 'none' && asset.cutout && asset.cutout.cut !== 'whole') {
+            set({ printedWhole: { ...get().printedWhole, [clipId]: because } })
+            get().notify(CUT_NOT_HERE, 'info')
+            return
+          }
+        }
+        const box = asset.cutout?.box ?? { x: 0, y: 0, width: 1, height: 1 }
+        const { look } = run
+        const [made] = await window.forge.printCutouts({ id: run.id, for: clipId, prints: [{ picture: photo.path, cut, box, look, ...shownSize(project, clip, asset) }] })
+        if (!mine()) return
+        if ('missing' in made) {
+          get().notify(made.missing === 'picture' ? PLAIN_FILE_GONE : PRINTING_FAILED)
+          return
+        }
+        await store.whenFree()
+        if (!mine()) return
+        if (changed()) continue
+        store.inOneStep(run.step, () => get().update((p) => withPrint(p, clipId, run.assetId, made, { of: photo.id, cut, box, look })))
+        set({ printedWhole: because === null ? without(get().printedWhole, clipId) : { ...get().printedWhole, [clipId]: because } })
+        return
+      }
+    } catch (err) {
+      if (mine()) get().notify(caughtError(err, 'print dots'))
+    } finally {
+      stopListening()
+      clearTimeout(slow)
+      if (runs.get(clipId) === run) end(clipId)
+    }
+  }
+
+  function end(clipId: string): void {
+    runs.delete(clipId)
+    set({ printing: without(get().printing, clipId) })
+  }
+
+  function stopPrinting(clipId?: string): void {
+    for (const [about, { id }] of [...runs]) {
+      if (clipId !== undefined && about !== clipId) continue
+      end(about)
+      void window.forge.cancelCutouts({ id }).catch(() => undefined)
+    }
+  }
+
+  return {
+    printing: {},
+    printedWhole: {},
+    stopPrinting,
+    setPrintedDots: async (clipId, patch) => {
+      const { project, update } = get()
+      if (patch === null) {
+        stopPrinting(clipId)
+        update((p) => withPhoto(p, clipId))
+        return
+      }
+      const clip = project.clips.find((c) => c.id === clipId)
+      const asset = project.assets.find((a) => a.id === clip?.assetId) ?? null
+      if (!clip || !asset || !canPrint(clip, asset) || !printedFrom(project, asset)) return
+      const { cut, ...look } = patch
+      const rests = look.ink !== undefined || look.paper !== undefined || look.ground !== undefined
+      const step = store.stepNow() ?? {}
+      const running = runs.get(clipId)
+      if (running && running.assetId === asset.id) {
+        Object.assign(running, { look: { ...running.look, ...look }, cut: cut ?? running.cut, step, rests, version: running.version + 1 })
+        const { printing } = get()
+        set({ printing: { ...printing, [clipId]: { ...printing[clipId], look: running.look, cut: running.cut } } })
+        return running.done
+      }
+      const run: Run = {
+        id: freshId('dots'),
+        assetId: asset.id,
+        look: { ...(asset.cutout?.look ?? nextLook(project)), ...look },
+        cut: cut ?? (asset.cutout ? asset.cutout.cut !== 'whole' : true),
+        version: 0,
+        step,
+        rests,
+        done: Promise.resolve()
+      }
+      runs.set(clipId, run)
+      run.done = print(clipId, run)
+      return run.done
+    }
+  }
+}

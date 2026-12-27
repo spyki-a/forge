@@ -1,0 +1,111 @@
+import type { Cutout, PrintLook } from '../cutout'
+import type { PrintAsk } from '../cutoutCalls'
+import { safeCrop, scaleCrop } from '../render/crop'
+import { DOT_SIZES } from '../render/dots'
+import { clipBox } from '../render/plan'
+import type { Clip, MediaAsset, Project } from '../timeline'
+import { drawsItself, freshId } from './recipes'
+
+/**
+ * A photo on the timeline as printed dots, and back (the Trimmer's Photo and
+ * Printed dots). The print is a picture of its own beside the photo, and the
+ * clip is moved onto it: whatever else the clip has (its place, its movement,
+ * its colours) is its own and stays, and the photo is one press away.
+ */
+
+/** The look of the pictures the owner approved. */
+export const FIRST_LOOK: PrintLook = { kind: 'dots', dot: DOT_SIZES.medium, ink: '#14110f', paper: '#faf4e2' }
+
+/** The look a photo's first print has: that of the newest print in the project, so that a second photo matches the first. Not a poster's ground, which is that poster's own. */
+export function nextLook(project: Pick<Project, 'assets'>): PrintLook {
+  const look = project.assets.findLast((a) => a.cutout)?.cutout?.look
+  if (!look) return FIRST_LOOK
+  const { ground: _its, ...rest } = look
+  return rest
+}
+
+/** What the panel changes. `cut`: the person or thing cut out, or the whole picture. */
+export type PrintPatch = Partial<Omit<PrintLook, 'kind'>> & { cut?: boolean }
+
+/**
+ * A photo, a prop or a print of one, and not a picture the app draws for the
+ * clip (words, a colour card), one it takes apart in planes, or a clear square
+ * that only holds a look.
+ */
+export function canPrint(clip: Clip, asset: MediaAsset | null): boolean {
+  return asset?.kind === 'image' && asset.size > 0 && Boolean(asset.width && asset.height) && !drawsItself(clip) && !clip.adjustment && !clip.planes && !clip.matteOnly
+}
+
+/** The picture a print was made from, or the asset itself when it is no print. Null when that picture has left the project. */
+export function printedFrom(project: Pick<Project, 'assets'>, asset: MediaAsset): MediaAsset | null {
+  const { cutout } = asset
+  return cutout ? (project.assets.find((a) => a.id === cutout.of) ?? null) : asset
+}
+
+/** How large the whole picture stands on the canvas in this clip, what its crop leaves out included. */
+export function shownSize(project: Pick<Project, 'settings'>, clip: Clip, asset: MediaAsset): Pick<PrintAsk, 'shown' | 'side'> {
+  const { settings } = project
+  const size = { width: asset.width ?? 1, height: asset.height ?? 1 }
+  const part = (clip.crop && safeCrop(clip.crop, size)) ?? size
+  const box = clipBox(clip, settings)
+  const across = box.width / part.width
+  const down = box.height / part.height
+  return { shown: size.width * (box.fit === 'cover' ? Math.max(across, down) : Math.min(across, down)), side: Math.min(settings.width, settings.height) }
+}
+
+/** The clip on another asset, its crop in that one's pixels, and the print it leaves gone from the project when no other clip shows it. */
+function movedTo(project: Project, clipId: string, from: MediaAsset, to: MediaAsset): Project {
+  const clips = project.clips.map((c) => {
+    if (c.id !== clipId) return c
+    const crop = c.crop && scaleCrop(c.crop, { width: from.width ?? 0, height: from.height ?? 0 }, { width: to.width ?? 0, height: to.height ?? 0 })
+    return { ...c, assetId: to.id, ...(crop ? { crop } : {}) }
+  })
+  const assets = project.assets.some((a) => a.id === to.id) ? project.assets : [...project.assets, to]
+  const gone = from.cutout !== undefined && !clips.some((c) => c.assetId === from.id)
+  return { ...project, clips, assets: gone ? assets.filter((a) => a.id !== from.id) : assets }
+}
+
+/** What was on the clip when its print was asked for, still there; null when it has changed or gone meanwhile. */
+function onClip(project: Project, clipId: string, assetId: string): MediaAsset | null {
+  const clip = project.clips.find((c) => c.id === clipId)
+  return clip?.assetId === assetId ? (project.assets.find((a) => a.id === assetId) ?? null) : null
+}
+
+/** The clip shows this print of `cutout.of`. The same project back when the clip no longer shows `assetId`, or the photo has gone. */
+export function withPrint(
+  project: Project,
+  clipId: string,
+  assetId: string,
+  print: { path: string; width: number; height: number; size: number },
+  cutout: Cutout
+): Project {
+  const from = onClip(project, clipId, assetId)
+  const photo = project.assets.find((a) => a.id === cutout.of)
+  if (!from || !photo) return project
+  return movedTo(project, clipId, from, {
+    id: freshId('print'),
+    path: print.path,
+    name: from.cutout ? from.name : `${photo.name} (printed dots)`,
+    kind: 'image',
+    durationFrames: photo.durationFrames,
+    width: print.width,
+    height: print.height,
+    fps: null,
+    hasVideo: photo.hasVideo,
+    hasAudio: false,
+    size: print.size,
+    // Whose picture it is goes with it. Where the photo was found does not: a project moved elsewhere would put the photo in the print's place.
+    ...(photo.credit ? { credit: photo.credit } : {}),
+    ...(from.folder ? { folder: from.folder } : {}),
+    library: true,
+    cutout
+  })
+}
+
+/** The clip shows its photo again. */
+export function withPhoto(project: Project, clipId: string): Project {
+  const clip = project.clips.find((c) => c.id === clipId)
+  const from = clip && project.assets.find((a) => a.id === clip.assetId)
+  const photo = from?.cutout && printedFrom(project, from)
+  return from && photo ? movedTo(project, clipId, from, photo) : project
+}

@@ -109,7 +109,13 @@ export const isUncut = (path: string): boolean => PRINT_NAME.exec(path.split(/[\
 
 /* ------------------------------------------------------------- the words */
 
+/** Under a photo that was printed whole though its person or thing was asked for (WholeBecause). With no AI helper the line has the button that opens Settings in its middle. */
+export const NOTHING_FOUND = 'No clear person or thing was found in this photo, so the whole photo is printed.'
+export const NEEDS_THE_FINDER = 'The subject finder cuts people and things out of their photos. Without it the whole photo is printed.'
+export const WITHOUT_IT_WHOLE = 'Without it the whole photo is printed.'
 export const CUTTING_FAILED = 'This photo could not be cut out.'
+/** A colour or a dot changed on a cut-out whose outline is not on this computer, and which cannot be cut again now: it stays as it is. */
+export const CUT_NOT_HERE = 'The cut-outs are not on this computer.'
 export const PRINTING_FAILED = 'The dots could not be printed. Try again.'
 
 /** "Finding the person or thing in photo 2 of 4", "Printing 3 of 12". */

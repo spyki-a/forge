@@ -44,6 +44,8 @@ describe('the controls that write on every move', () => {
     expect(count('OutputStrip.tsx')).toBe(3)
     expect(count('PaperPanel.tsx')).toBe(1)
     expect(count('ShadowPanel.tsx')).toBe(1)
+    // Its Ink, Paper and Behind are one well.
+    expect(count('PrintPanel.tsx')).toBe(1)
   })
 
   it('each range and colour well starts its step on a press and writes inside it', () => {

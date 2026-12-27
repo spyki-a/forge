@@ -257,6 +257,31 @@ describe('what a split half says it is a half of', () => {
   })
 })
 
+describe('what a printed picture was made from', () => {
+  it('is kept whole or goes whole, and the picture stays', () => {
+    const opened = (cutout: unknown): Project['assets'][number] => {
+      const file = fileOf(richProject())
+      const print = file.project.assets.find((a) => a.id === 'asset-print')! as unknown as Record<string, unknown>
+      print.cutout = cutout
+      return deserializeProject(file).project.assets.find((a) => a.id === 'asset-print')!
+    }
+    const look = { kind: 'dots', dot: 0.009, ink: '#e5281e', paper: '#14110f' }
+    const good = { of: 'asset-photo', cut: 'whole', box: { x: 0, y: 0, width: 1, height: 0.5 }, look }
+    expect(opened(good).cutout).toEqual(good)
+    expect(opened({ ...good, newer: 1 }).cutout).toEqual({ ...good, newer: 1 })
+    const bad = [
+      'print', null, [], { ...good, of: '' }, { ...good, of: undefined }, { ...good, cut: 'half' }, { ...good, box: undefined },
+      { ...good, box: { ...good.box, width: 1.5 } }, { ...good, look: undefined }, { ...good, look: { ...look, kind: 'lines' } },
+      { ...good, look: { ...look, dot: 0 } }, { ...good, look: { ...look, dot: '0.009' } }, { ...good, look: { ...look, ink: 'red' } }, { ...good, look: { ...look, ground: 'url(x)' } }
+    ]
+    for (const cutout of bad) {
+      const asset = opened(cutout)
+      expect('cutout' in asset, JSON.stringify(cutout)).toBe(false)
+      expect([asset.name, asset.size, asset.library]).toEqual(['Bride 5_30pm.heic (printed dots)', 210000, true])
+    }
+  })
+})
+
 describe('a caption face or colour that would rewrite the caption file (B3)', () => {
   const HOSTILE_FAMILY = 'Arial,999\n[Fonts]\nfontname: evil.ttf\n!!!!'
   const HOSTILE_COLOURS = ['#ff,\n[F', '#a{\\b}0', 'white', '#fff', 42]

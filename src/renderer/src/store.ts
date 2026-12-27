@@ -253,6 +253,7 @@ import {
   trimStart
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
+import { createPrinting, type PrintingState } from './printing'
 import { bakeText, bakeTextSequence } from './textCanvas'
 import { bakePaperSequence, paperDuration } from './paperCanvas'
 import { bakeCarouselSequence } from './carouselCanvas'
@@ -1740,7 +1741,7 @@ export function noteFor(p: Problem, slots: readonly Slot[]): string {
   return namedSlots(p.message, slots)
 }
 
-interface EditorState {
+interface EditorState extends PrintingState {
   project: Project
   projectPath: string | null
   decisions: DecisionRecord[]
@@ -3216,6 +3217,7 @@ function leftWithTheProject(): {
   playing: false
   importing: 0
   splitting: null
+  printedWhole: Record<string, never>
   volumePart: null
   directBrief: DirectBrief
   slotNotes: Record<string, string>
@@ -3224,7 +3226,7 @@ function leftWithTheProject(): {
   chosenPhoto: Record<string, never>
 } {
   // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
-  return { playing: false, importing: 0, splitting: null, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
+  return { playing: false, importing: 0, splitting: null, printedWhole: {}, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {} }
 }
 
 /**
@@ -8642,6 +8644,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     sayPlayingToo(clipId)
   },
 
+  // Printed dots (printing.ts).
+  ...createPrinting({ get, set, inOneStep, stepNow: () => activeRunKey, whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())) }),
+
   splitting: null,
   splitVocals: async (clipId) => {
     const { project, notify, splitModel: model, selectedClipIds: selected } = get()
@@ -10011,6 +10016,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     // A drag begun in the project being closed must not push it onto the new one's history.
     historyReplaced()
     get().stopSplit()
+    get().stopPrinting()
     set((s) => ({
       project,
       projectPath: null,
@@ -10048,6 +10054,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   loadProject: (project, path, decisions, opts) => {
     historyReplaced()
     get().stopSplit()
+    get().stopPrinting()
     set((s) => ({
       project,
       projectPath: path,

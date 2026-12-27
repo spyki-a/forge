@@ -47,6 +47,7 @@ import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
+import { FIRST_LOOK } from '@shared/edit/print'
 import { PHONE_STATES, type PhoneStateName } from './phoneStates'
 import { INDIC_CLUSTERS } from './graphicCheck'
 import { TEXT_STYLES } from '@shared/render/textStyle'
@@ -1485,6 +1486,21 @@ async function castClip(env: Env, shadow: ClipShadow, button: string): Promise<B
   }
 }
 
+/** A photo as printed dots, its panel brought into view, with `panel` as what the store says of it. */
+async function printedClip(env: Env, panel: (P: string) => Partial<ReturnType<typeof editor>>): Promise<Built> {
+  const { P } = await photoClip(env)
+  await editor().setPrintedDots(P, { cut: false })
+  return {
+    ids: { P },
+    show: async () => {
+      useEditor.setState(panel(P))
+      await frames()
+      document.querySelector('[data-print-panel]')?.scrollIntoView({ block: 'start' })
+      await frames()
+    }
+  }
+}
+
 /**
  * The Director's result is drawn only while its ad is in the project
  * (Director.tsx: an Undo of the run, New or Open takes it): one clip of the
@@ -2651,6 +2667,11 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   /* a shadow and a glow on it, each with its sliders open under Rotate and scrolled into view */
   'photo-shadow': async (env) => castClip(env, SHADOW, 'Shadow'),
   'photo-glow': async (env) => castClip(env, GLOW, 'Glow'),
+  /* printed dots: whole because nothing was found, while the person is looked for, and with the finder or the AI helper not here */
+  'photo-printed': async (env) => printedClip(env, (P) => ({ printedWhole: { [P]: 'none' } })),
+  'photo-printing': async (env) => printedClip(env, (P) => ({ printing: { [P]: { stage: 'find', at: 1, of: 1, look: FIRST_LOOK, cut: true, slow: true } } })),
+  'photo-print-finder': async (env) => printedClip(env, (P) => ({ printedWhole: { [P]: 'finder' } })),
+  'photo-print-no-helper': async (env) => printedClip(env, (P) => ({ printedWhole: { [P]: 'helper' } })),
   'photo-move': async (env) => {
     const { P } = await photoClip(env)
     editor().setMotion(P, MOVE)

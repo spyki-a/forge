@@ -100,6 +100,21 @@ export function richProject(root = '/forge-rich'): Project {
     size: 3528044,
     half: { of: 'asset-video', part: 'vocals', fromMs: 90000 }
   }
+  const print: MediaAsset = {
+    id: 'asset-print',
+    path: at('prints/0123456789abcdef-1274.png'),
+    name: 'Bride 5_30pm.heic (printed dots)',
+    kind: 'image',
+    durationFrames: 150,
+    width: 1080,
+    height: 1440,
+    fps: null,
+    hasVideo: true,
+    hasAudio: false,
+    size: 210000,
+    library: true,
+    cutout: { of: 'asset-photo', cut: 'subject', box: { x: 0.1, y: 0, width: 0.8, height: 1 }, look: { kind: 'dots', dot: 0.0118, ink: '#14110f', paper: '#faf4e2', ground: '#e5281e' } }
+  }
   const card: MediaAsset = {
     id: 'asset-card',
     path: at('titles/text-1.png'),
@@ -262,7 +277,7 @@ export function richProject(root = '/forge-rich'): Project {
     ...emptyProject('Rich'),
     id: 'p-rich-1',
     settings: { ...DEFAULT_SETTINGS, width: 1080, height: 1920, fps: 30, loudness: -14 },
-    assets: [video, photo, song, card, sticker, blank, vocals],
+    assets: [video, photo, song, card, sticker, blank, vocals, print],
     tracks: [
       { id: 'v1', kind: 'video', name: 'V1', muted: false, hidden: false, locked: false },
       { id: 'v2', kind: 'video', name: 'V2', muted: false, hidden: false, locked: false, director: true },

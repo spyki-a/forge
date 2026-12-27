@@ -23,12 +23,14 @@ import { LayoutPanel } from './LayoutPanel'
 import { MaskPanel } from './MaskPanel'
 import { KeyPanel } from './KeyPanel'
 import { ShadowPanel } from './ShadowPanel'
+import { PrintPanel } from './PrintPanel'
 import { CameraPanel } from './CameraPanel'
 import { SteadyToggle } from './SteadyToggle'
 import { ReframePanel } from './tools/ReframePanel'
 import { ScreenCardButton } from './tools/ScreenCardButton'
 import { once, onePress } from './tools/shared'
 import { LOOK_STRENGTH } from '@shared/render/looks'
+import { canPrint } from '@shared/edit/print'
 import { canSteady } from '@shared/render/steady'
 import { canMoveCamera } from '@shared/edit/camera'
 import { isKeyable } from '@shared/render/chromaKey'
@@ -268,6 +270,8 @@ export function Inspector(): ReactNode {
               {canCast(clip, asset, project.tracks.find((t) => t.id === clip.trackId) ?? null) && (
                 <ShadowPanel key={clip.id} clip={clip} />
               )}
+
+              {asset && canPrint(clip, asset) && <PrintPanel clip={clip} asset={asset} />}
 
               {/*
                 Colour.
