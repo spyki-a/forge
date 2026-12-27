@@ -8774,7 +8774,6 @@
     "match": "text",
     "home": "narration",
     "needs": "narration-voice-listening",
-    "part": true,
     "file": "src/renderer/src/components/tools/PosterTiming.tsx",
     "line": 183,
     "newHome": "Shelf tile Narration > My words, my photos"

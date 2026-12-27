@@ -1840,6 +1840,8 @@ interface TimedFace {
   gone?: true
   /** What stands in the box; without a line the fold is not there. */
   lines?: string[]
+  /** Photos of theirs, matched to the lines first, and a song beside the sound that nobody has named: all that the page can say at once. */
+  photos?: MediaAsset[]
 }
 let timedFiles = 0
 
@@ -1854,7 +1856,7 @@ function spoken(assetId: string, lines: readonly string[]): Transcript {
   return { assetId, language: 'en', model: 'harness speech model', durationMs: 30_000, words, segments: segmentIntoSentences(words) }
 }
 
-async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone, lines = POSTER_LINES }: TimedFace): Promise<Built> {
+async function narrationTimed({ by, none, muted, beats = 'find', without, said, listening, unnamed, gone, lines = POSTER_LINES, photos }: TimedFace): Promise<Built> {
   const { update, setPosterTiming, setHelperStatus } = editor()
   if (by !== 'length' && !none) {
     const { fps } = editor().project.settings
@@ -1868,20 +1870,31 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
       return { ...laid, clips: muted ? laid.clips.map((c) => (c.assetId === id ? { ...c, muted: true } : c)) : laid.clips, transcripts: said ? { ...laid.transcripts, [id]: spoken(id, said) } : laid.transcripts }
     })
     if (listening) useEditor.setState({ transcribing: { [id]: { progress: 0.42 } } } as never)
+    if (photos) {
+      const song = censusAudio(`${id}-song`, 'A song.wav', true, fps)
+      update((p) => {
+        const laid = withSound({ ...p, assets: [...p.assets, { ...song, path: `${song.path}#${song.id}` }] }, song, 'song', 0)
+        if (!laid) throw new Error('census: no track for the song beside it')
+        return { ...laid, posters: { ...laid.posters!, songs: undefined } }
+      })
+    }
   }
   harnessBeats.does = beats
   setPosterTiming(by)
   const built = await narration({
     lines,
+    photos,
+    ai: photos !== undefined,
     then: async () => {
+      if (photos) await editor().matchPosterPhotos()
       if (without !== 'helper') {
         setHelperStatus(harnessReadyHelper())
         speechModelIs(without !== 'model')
       }
       if (lines.length === 0) return
-      await click(narrationPart('[data-poster-timing] button'))
+      await click(narrationPart('[data-poster-timing] > button'))
       // And how long the second poster stays, in its row.
-      if (by === 'length' || (!none && !unnamed && !gone && !muted && !without && beats === 'find')) {
+      if (by === 'length' || (!none && !unnamed && !gone && !muted && !without && !photos && beats === 'find')) {
         await click(narrationPart('[data-poster-row]:nth-child(2) [data-poster-open]'))
         narrationPart('[data-poster-seconds]').scrollIntoView({ block: 'end' })
         await frames()
@@ -2936,6 +2949,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'narration-voice-unnamed': async () => narrationTimed({ by: 'voice', unnamed: true, said: POSTER_LINES }),
   'narration-voice-wordless': async () => narrationTimed({ by: 'voice', said: [] }),
   'narration-voice-turned': async () => narrationTimed({ by: 'voice', said: [...POSTER_LINES.slice(1), POSTER_LINES[0]] }),
+  'narration-together': async (env) => narrationTimed({ by: 'voice', said: [...POSTER_LINES.slice(1), 'Nobody typed this one'], photos: (await media(env)).photos }),
   'narration-said': async () => narrationTimed({ by: 'voice', said: POSTER_LINES, lines: [] }),
   /* The poster of the first line selected, so the dock stands under the rows. */
   'narration-dock': async (env) =>
