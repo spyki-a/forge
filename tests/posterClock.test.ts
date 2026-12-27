@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
+import { MUSIC_LEVEL } from '@shared/bestclips/music'
 import { MUSIC_FADE_SECONDS } from '@shared/director/apply'
 import { early } from '@shared/posters/arrange'
 import { NOTHING_CHANGED, planPosters, STAYS, type PosterPlan } from '@shared/posters/build'
@@ -7,7 +8,7 @@ import { clockOf } from '@shared/posters/clock'
 import { clearPosters, sweepPosters, type Laid } from '@shared/posters/lay'
 import { SONG_ENDS, SONG_ENDS_LATER } from '@shared/posters/songEnd'
 import { LANDS_SECONDS } from '@shared/posters/songTimes'
-import { songFor, timingOf, unnamed, voicesOf, withNamed, withPicked } from '@shared/posters/sounds'
+import { songFor, timingOf, unnamed, voicesOf, withNamed, withPicked, withSound } from '@shared/posters/sounds'
 import type { PosterList } from '@shared/posters/types'
 import { deserializeProject, serializeProject } from '@shared/project'
 import { convertFrameRate } from '@shared/project/frameRate'
@@ -545,6 +546,32 @@ describe('a sound that nobody has said the name of', () => {
     // As a project that nobody has named one in, and said again it is the same one.
     expect(withNamed(withNamed(p, 'song', 'song')!, 'song', 'voice')!.posters).toEqual(p.posters)
     expect(withNamed(voice, 'song', 'voice')).toBe(voice)
+  })
+
+  it('a song is background to a voice, whichever comes first: its track steps back, and at full volume it comes down', () => {
+    const voiced = withVoice(project(WORDS))
+    const tune = audio('tune', 50)
+    const under = (q: Project): unknown[] => {
+      const c = q.clips.find((one) => one.assetId === 'tune')!
+      return [c.volume, q.tracks.find((t) => t.id === c.trackId)!.duck]
+    }
+    const after = withSound({ ...voiced, assets: [...voiced.assets, tune] }, tune, 'song', 0)!
+    expect(under(after)).toEqual([MUSIC_LEVEL, true])
+    // The voice is as it was, and with nobody speaking the song is too.
+    expect(voicesOf(after)).toEqual(voicesOf(voiced))
+    const alone = withSound({ ...p, assets: [...p.assets, tune, audio('mine', 40)] }, tune, 'song', 0)!
+    expect(under(alone)).toEqual([1, true])
+    expect(under(withSound(alone, audio('mine', 40), 'voice', 0)!)).toEqual([MUSIC_LEVEL, true])
+    // A level that a hand has set stays, drawn or not.
+    for (const hand of [{ volume: 0.8 }, { keyframes: { volume: [{ frame: 0, value: 1, easing: 'linear' as const }] } }]) {
+      const set = { ...alone, clips: alone.clips.map((c) => (c.assetId === 'tune' ? { ...c, ...hand } : c)) }
+      expect(under(withSound(set, audio('mine', 40), 'voice', 0)!)[0]).toBe('volume' in hand ? 0.8 : 1)
+    }
+    // Something else on its track does not step back with it.
+    const shared: Project = { ...p, assets: [...p.assets, audio('bell', 2)], clips: [...p.clips, clip('bell-1', 'a1', SONG_SECONDS * FPS, 60, { assetId: 'bell' })] }
+    expect(withNamed(shared, 'song', 'song')!.tracks).toEqual(shared.tracks)
+    // Called a voice after all, it steps back for nobody.
+    expect(withNamed(withNamed(p, 'song', 'song')!, 'song', 'voice')!.tracks.some((t) => t.duck)).toBe(false)
   })
 
   it('that is picked for the voice is not laid a second time, and a video’s own sound is lifted off it', () => {

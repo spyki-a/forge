@@ -1,3 +1,4 @@
+import { MUSIC_LEVEL } from '../bestclips/music'
 import { SFX_MAX_SECONDS } from '../edit/clipKind'
 import { cameWithPicture, couldBeSong, songClip, songMuted } from '../edit/song'
 import { clipsHeard, playsOwnSound } from '../render/audibility'
@@ -103,7 +104,7 @@ function onTracks(project: Project, assetId: string, speech: boolean): Project |
       ...next,
       tracks: next.tracks.map((t) => {
         if (t.id !== to) return t
-        const { dialogue: _, ...rest } = t
+        const { dialogue: _, duck: __, ...rest } = t
         return { ...rest, muted: track.muted, ...(track.solo ? { solo: true } : {}), ...(speech ? { dialogue: true } : {}) }
       })
     }
@@ -111,14 +112,35 @@ function onTracks(project: Project, assetId: string, speech: boolean): Project |
   return next
 }
 
+/**
+ * A named song is background to whoever speaks: its track steps back while
+ * they do, and at full volume it comes down to where Best clips has its music.
+ * As it was, the loud part of a song was 5 dB over a voice off a phone. A
+ * level that a hand has set stays.
+ */
+function underVoice(project: Project): Project {
+  const named = new Set(project.posters?.songs)
+  const alone = new Set(project.tracks.filter((t) => t.kind === 'audio' && !t.dialogue).map((t) => t.id))
+  for (const c of project.clips) if (!named.has(c.assetId)) alone.delete(c.trackId)
+  const songs = project.clips.filter((c) => alone.has(c.trackId))
+  const loud = new Set(voicesOf(project).length > 0 ? songs.filter((c) => c.volume === 1 && !c.keyframes?.volume?.length) : [])
+  const steps = new Set(songs.map((c) => c.trackId))
+  if (loud.size === 0 && project.tracks.every((t) => t.duck || !steps.has(t.id))) return project
+  return {
+    ...project,
+    tracks: project.tracks.map((t) => (steps.has(t.id) && !t.duck ? { ...t, duck: true } : t)),
+    clips: project.clips.map((c) => (loud.has(c) ? { ...c, volume: MUSIC_LEVEL } : c))
+  }
+}
+
 /** This file is a song, or the person's voice: their word for it. Null: there is no track left for it. */
 export function withNamed(project: Project, assetId: string, kind: 'song' | 'voice'): Project | null {
   const { songs: named = [], ...list } = project.posters ?? NO_LINES
   const others = named.filter((id) => id !== assetId)
   const next = onTracks(project, assetId, kind === 'voice')
-  if (!next || named.includes(assetId) === (kind === 'song')) return next
+  if (!next || named.includes(assetId) === (kind === 'song')) return next && underVoice(next)
   const songs = kind === 'song' ? [...others, assetId] : others
-  return { ...next, posters: { ...list, ...(songs.length > 0 ? { songs } : {}) } }
+  return underVoice({ ...next, posters: { ...list, ...(songs.length > 0 ? { songs } : {}) } })
 }
 
 /**
@@ -156,5 +178,5 @@ export function withPicked(project: Project, asset: Pick<MediaAsset, 'id' | 'dur
     if (!got.ok) return null
     next = got.project
   }
-  return next
+  return underVoice(next)
 }
