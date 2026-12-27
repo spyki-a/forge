@@ -176,9 +176,10 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
 
   /*
    * A poster that stays may have come upon a clip of the person's on one of
-   * its tracks, when a line between them went or got longer. Two clips on one
-   * track at once play as one or the other, so the poster's goes to the one
-   * below it, or to a new one there.
+   * its tracks, when a line between them went or got longer, or upon a word
+   * that was moved to begin long before its own poster. Two clips on one track
+   * at once play as one or the other, so the poster's goes to the one below
+   * it, or to a new one there.
    */
   for (const c of clips) {
     if (!c.poster) continue
@@ -187,7 +188,9 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     const from = c.start + (c.transitionIn ? early(fps) : 0)
     const until = c.poster.part === 'ground' ? Math.max(clipEnd(c), blockOf(c.poster.line)!.to + runsOn(fps)) : clipEnd(c)
     const meets = (lane: Lane, whom: (o: Clip) => boolean): boolean => clips.some((o) => o !== c && whom(o) && lanesNow[height(o)] === lane && o.start < until && clipEnd(o) > from)
-    if (!meets(c.trackId, (o) => !o.poster)) continue
+    // A ground runs on under the next poster, and what slides in begins that little before the last one ends: a frame of 24 a second is up to three of 60.
+    const strayed = (o: Clip): boolean => o.poster!.line !== c.poster!.line && o.poster!.part !== 'ground' && c.poster!.part !== 'ground' && o.start < clipEnd(c) - 2 * early(fps) && clipEnd(o) > c.start + 2 * early(fps)
+    if (!meets(c.trackId, (o) => !o.poster || strayed(o))) continue
     const below = lanesNow[at - 1]
     moves.set(c.id, usable.has(below) && !meets(below, () => true) ? below : make(at))
   }
@@ -279,6 +282,7 @@ function joined(clips: Clip[], blocks: readonly Block[], over: ReadonlySet<strin
       const { transitionIn: _, ...rest } = next
       next = { ...rest, start: block.from, duration: clipEnd(next) - block.from }
     }
-    return next
+    // A word that was moved to begin long before its poster has no place before the first frame.
+    return next.start < 0 ? { ...next, start: 0, duration: Math.max(1, clipEnd(next)) } : next
   })
 }

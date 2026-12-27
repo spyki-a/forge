@@ -465,6 +465,26 @@ describe('Build again', () => {
     }
   })
 
+  it('a word that was moved to begin before its poster does not come to lie over the one before that, on one track', () => {
+    const lines = ['She said yes', 'Stop scrolling', 'We shot 40 weddings last year', 'We opened our cafe in March']
+    let moved = 0
+    for (const at of [2, 3]) {
+      const p = laid(project(lines.join('\n')))
+      const ids = p.posters!.lines.map((pick) => pick.id)
+      for (const word of of(p, ids[at]).filter((c) => c.text)) {
+        // As far back as there is room on its own track.
+        const from = Math.max(0, ...p.clips.filter((c) => c.trackId === word.trackId && c.start < word.start).map(clipEnd))
+        if (from > word.start - 12) continue
+        const q: Project = { ...p, clips: p.clips.map((c) => (c === word ? { ...without(c, 'transitionIn'), start: from, duration: clipEnd(c) - from } as Clip : c)) }
+        const rest = <T,>(all: T[]): T[] => all.filter((_, i) => i !== at - 1)
+        const r = laid(retyped(q, rest(lines), rest(ids)))
+        expect(sound(r), `${at} ${word.poster!.part}`).toEqual([])
+        moved++
+      }
+    }
+    expect(moved).toBeGreaterThan(0)
+  })
+
   it('and one that ends a frame after it is: a poster that is made again goes round it', () => {
     const p = laid(project(WORDS))
     let tried = 0
