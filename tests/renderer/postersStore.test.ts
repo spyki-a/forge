@@ -241,6 +241,46 @@ describe('the photos', () => {
     expect(s().project.assets).toHaveLength(2)
   })
 
+  it('that come in through Upload go to the lines that have none yet, in Upload’s own undo step', async () => {
+    const upload = async (...names: string[]): Promise<void> => {
+      await s().importDropped(names.map((n) => placeOf(`${n}.jpg`)))
+      // The tile looks at the project's new files, or at them all when it is opened again.
+      s().refreshPosters()
+      await rest()
+    }
+    open(openProject(['close']))
+    type('She said yes\nWe cried\nBest day ever\nThank you all')
+    await rest()
+    expect(pick(0).pictures).toEqual([{ asset: 'asset-close' }])
+    expect(pick(2).pictures![0]).toHaveProperty('prop')
+    s().setPosterPictures(pick(1).id, [{ prop: 'rings' }])
+    const [before, last] = [steps(), pick(3)]
+    await upload('bust')
+    expect(steps()).toBe(before + 1)
+    expect(list().lines.map((p) => p.pictures![0]).slice(0, 3)).toEqual([{ asset: 'asset-close' }, { prop: 'rings' }, { asset: 'asset-bust' }])
+    expect(pick(3)).toBe(last)
+    expect(list().photos).toBeUndefined()
+    s().undo()
+    s().refreshPosters()
+    await rest()
+    expect(pick(2).pictures![0]).toHaveProperty('prop')
+
+    // A line that goes leaves its photo free, and no other line turns into another poster for it.
+    const others = [pick(1), pick(2), pick(3)]
+    type(linesOf(list().words).slice(1).join('\n'))
+    s().settlePosters(true)
+    s().refreshPosters()
+    await rest()
+    expect(list().lines).toEqual(others)
+
+    // Where some were added here, the others are only offered.
+    await drop('couple')
+    await rest()
+    const now = list().lines
+    await upload('hung')
+    expect(list().lines).toEqual(now)
+  })
+
   it('without the finder every line still has its poster, and once it is here the lines nobody chose for get a better one', async () => {
     main.without = 'finder'
     await drop('bust', 'couple')

@@ -541,8 +541,27 @@ export function createPosters(store: PostersStore): PostersState {
       for (const [path, found] of known) if (found === 'gone') known.delete(path)
       if (cutAgain(['finder', 'helper'])) return
     }
+    dealUploaded()
     landed()
     lookOn()
+  }
+
+  /** The project's photos when the tile last looked, and while more are being added in it. */
+  let met: { generation: number; photos: ReadonlySet<string> } | null = null
+  let adding = false
+  /** Photos that came in through Upload after the lines were typed. While none was added here they are dealt as those are. */
+  function dealUploaded(): void {
+    const { project, projectGeneration, posterDraft } = get()
+    const now = list()
+    if (adding || !settingOf(project, now, true)) return
+    const photos = inProject(project)
+    const fresh = met?.generation === projectGeneration ? photos.filter((id) => !met!.photos.has(id)) : []
+    met = { generation: projectGeneration, photos: new Set(photos) }
+    if (fresh.length === 0 || added(project, now).length > 0) return
+    const lines = dealNewPhotos(linesOf(now.words), now.lines, fresh, settingOf(project, now, true)!) as PosterPick[]
+    if (lines === now.lines) return
+    if (posterDraft) set({ posterDraft: { ...now, lines } })
+    else store.land((p) => ({ ...p, posters: { ...now, lines } }))
   }
 
   const LACKS: readonly WholeBecause[] = ['finder', 'helper', 'failed']
@@ -573,7 +592,8 @@ export function createPosters(store: PostersStore): PostersState {
     settlePosters(true)
     const before = get()
     set({ posterDropNote: null })
-    await before.importDropped(paths)
+    adding = true
+    await before.importDropped(paths).finally(() => (adding = false))
     const now = get()
     if (now.projectGeneration !== before.projectGeneration) return
     const had = new Set(before.project.assets.map((a) => a.id))

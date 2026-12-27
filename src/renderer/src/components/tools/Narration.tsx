@@ -251,7 +251,7 @@ function Photos(): ReactNode {
           ) : added > 0 ? (
             added === 1 ? 'Your photo is used first.' : `Your ${added} photos are used first.`
           ) : (
-            `Uses the ${here.size === 1 ? 'photo' : `${here.size} photos`} in Upload.`
+            here.size === 1 ? 'One photo in Upload.' : `${here.size} photos in Upload.`
           )}
         </p>
       )}
