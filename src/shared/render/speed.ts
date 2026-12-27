@@ -1,3 +1,4 @@
+import { joined } from '../edit/joined'
 import type { Clip, Frames, MediaAsset, Project } from '../timeline'
 
 /**
@@ -182,17 +183,25 @@ export function withClipRamp(project: Project, clipId: string, ramp: { from: num
   const { speed: _s, smoothSlow: _m, ramp: _r, ...plain } = clip
   const next = ramp ? clipRamp({ ramp }) : null
   const duration = Math.max(1, Math.floor(next ? source / rampRate(next.from, next.to) + 1e-9 : source))
-  const retimed: Clip = next ? { ...plain, duration, ramp: next } : { ...plain, duration }
-  const delta = duration - clip.duration
-  const end = clip.start + clip.duration
-  return {
-    ...project,
-    clips: project.clips.map((c) => {
-      if (c.id === clipId) return retimed
-      if (c.trackId !== clip.trackId || c.start < end) return c
-      return { ...c, start: Math.max(0, c.start + delta) }
-    })
-  }
+  return withRetimed(project, clip, next ? { ...plain, duration, ramp: next } : { ...plain, duration })
+}
+
+/**
+ * The project with `retimed` in the place of `clip`, and what comes after it on
+ * the same track moved by the change of its length.
+ *
+ * A clip that doubles in length would otherwise grow straight through its
+ * neighbour. The timeline does allow overlaps, transitions are built on them,
+ * but an overlap nobody asked for is a collision, and this is meant to be one
+ * gesture with one obvious result. What is joined to the clip begins before its
+ * end and comes after it all the same: left there, it stood behind the clips
+ * that followed it. It never goes before the clip itself, of which a frame is
+ * left to see.
+ */
+function withRetimed(project: Project, clip: Clip, retimed: Clip): Project {
+  const after = new Set(project.clips.filter((c) => c.trackId === clip.trackId && (c.start >= clip.start + clip.duration || joined(clip, c))))
+  const by = Math.max(retimed.duration - clip.duration, ...[...after].map((c) => clip.start + 1 - c.start))
+  return { ...project, clips: project.clips.map((c) => (c === clip ? retimed : after.has(c) ? { ...c, start: Math.max(0, c.start + by) } : c)) }
 }
 
 /**
@@ -325,8 +334,6 @@ export function withClipSpeed(
 
   const next = Math.min(MAX_SPEED, Math.max(MIN_SPEED, speed))
   const duration = durationAtSpeed(clip, asset, next)
-  const delta = duration - clip.duration
-  const end = clip.start + clip.duration
 
   const retimed: Clip = (() => {
     if (Math.abs(next - 1) < 0.001) {
@@ -338,20 +345,5 @@ export function withClipSpeed(
     return { ...clip, duration, speed: next, smoothSlow: smoothSlow ?? clip.smoothSlow }
   })()
 
-  return {
-    ...project,
-    clips: project.clips.map((c) => {
-      if (c.id === clipId) return retimed
-      /*
-       * Push what comes after it on the same track.
-       *
-       * A clip that doubles in length would otherwise grow straight through its
-       * neighbour. The timeline does allow overlaps — transitions are built on
-       * them — but an overlap nobody asked for is a collision, and this is meant
-       * to be one gesture with one obvious result.
-       */
-      if (c.trackId !== clip.trackId || c.start < end) return c
-      return { ...c, start: Math.max(0, c.start + delta) }
-    })
-  }
+  return withRetimed(project, clip, retimed)
 }

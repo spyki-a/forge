@@ -11,7 +11,7 @@ import {
   drawsItself
 } from '@shared/edit/recipes'
 import { collapsesIntoBurst } from '@shared/edit/coalesce'
-import { emptyProject, type Clip, type Project } from '@shared/timeline'
+import { crossfadeAt, emptyProject, type Clip, type Project } from '@shared/timeline'
 
 function clip(over: Partial<Clip>): Clip {
   return {
@@ -256,6 +256,29 @@ describe('ripple delete around a transition (Round 4 item 2)', () => {
     const next = rippleDelete(p, ['gone'])
     expect(at(next, 'piece1').start).toBe(60)
     expect(at(next, 'piece2').start).toBe(70)
+  })
+})
+
+describe('ripple delete around a crossfade', () => {
+  /** X 0-100 | A 100-200 | B 185-285, crossed over from A | C 285-385. */
+  const crossed = (): Project =>
+    crossfadeAt(project([clip({ id: 'X', duration: 100 }), clip({ id: 'A', start: 100, duration: 100 }), clip({ id: 'B', start: 200, duration: 100 }), clip({ id: 'C', start: 300, duration: 100 })]), 'B', 15)
+  const starts = (p: Project): Record<string, number> => Object.fromEntries(p.clips.map((c) => [c.id, c.start]))
+
+  it('the two are the sequence, as with a transition, and not a stack that stays behind', () => {
+    expect(starts(crossed())).toEqual({ X: 0, A: 100, B: 185, C: 285 })
+    expect(starts(rippleDelete(crossed(), ['X']))).toEqual({ A: 0, B: 85, C: 185 })
+    // The hole is what A held alone, and B crosses over from X now.
+    expect(starts(rippleDelete(crossed(), ['A']))).toEqual({ X: 0, B: 85, C: 185 })
+    // With nothing left to cross over from, it stands where the hole was.
+    expect(starts(rippleDelete(crossed(), ['X', 'A']))).toEqual({ B: 0, C: 100 })
+  })
+
+  it('a sound laid inside another, and one with no fade, are a stack still', () => {
+    for (const over of [clip({ id: 'over', start: 60, duration: 20, fadeIn: 5 }), clip({ id: 'over', start: 90, duration: 60 })]) {
+      const p = project([clip({ id: 'gone', duration: 30 }), clip({ id: 'under', start: 40, duration: 60, fadeOut: 5 }), over])
+      expect(starts(rippleDelete(p, ['gone']))).toEqual({ under: 40, over: over.start })
+    }
   })
 })
 

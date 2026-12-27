@@ -256,6 +256,22 @@ describe('withClipSpeed', () => {
     expect(find(next, 'over').start).toBe(30)
   })
 
+  it('takes what is joined to it along with the rest: the incoming half of a transition or a crossfade, which begins before its end', () => {
+    // It stayed, and what followed it landed before it or grew away from it.
+    for (const join of [{ transitionIn: { id: 'dissolve', durationFrames: 15 } }, { fadeIn: 15 }]) {
+      const project = build()
+      project.clips[1] = { ...project.clips[1], start: 45, ...join }
+      project.clips.push(clip({ id: 'c', assetId: 'a', trackId: 'v1', start: 105, duration: 30 }))
+      const starts = (p: Project): number[] => ['b', 'c'].map((id) => find(p, id).start)
+      expect(starts(withClipSpeed(project, 'a', 0.5))).toEqual([105, 165])
+      expect(starts(withClipSpeed(project, 'a', 2))).toEqual([15, 75])
+      expect(starts(withClipRamp(project, 'a', { from: 0.5, to: 0.5 }))).toEqual([105, 165])
+      // Sped up to 8 frames, less than the 15 they share: a frame of it is left before the next one.
+      expect(starts(withClipSpeed(project, 'a', 8))).toEqual([1, 61])
+      expect(find(withClipSpeed(project, 'other', 2), 'b').start).toBe(45)
+    }
+  })
+
   it('drops the fields entirely when returning to normal', () => {
     const slowed = withClipSpeed(build(), 'a', 0.5)
     const back = withClipSpeed(slowed, 'a', 1)

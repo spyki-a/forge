@@ -38,6 +38,7 @@ import {
 } from '../timeline'
 import { anySolo, audioRole } from '../render/audibility'
 import { clipSpeed } from '../render/speed'
+import { joined } from './joined'
 import { withCopiedSound } from './propSounds'
 
 /** A fresh id in the shape the rest of the app makes them. */
@@ -308,7 +309,8 @@ export function removeMany(project: Project, ids: readonly string[]): Project {
  *
  * The incoming half of a transition is NOT a layer (Round 4 item 2): it is the
  * sequence, joined to the clip before it by its own transition's frames, and
- * it moves with the clips around it. One shift per hole: the removed clip's
+ * it moves with the clips around it; and so is that of a crossfade, and the
+ * ground of a poster (joined.ts). One shift per hole: the removed clip's
  * length less its own lead (the frames it shared with the clip before, when it
  * was joined to it), for every clip on the track that starts after it and is not a
  * layer. A clip whose transition then overlaps nothing (what it was joined to
@@ -365,7 +367,7 @@ export function rippleDelete(project: Project, ids: readonly string[]): Project 
       for (const mover of movers) {
         const now = clips.find((c) => c.id === mover.id)!
         const overlap = joinedBy.get(now.id)
-        if (overlap === undefined || !now.transitionIn) continue
+        if (overlap === undefined) continue
         // A clip still to be taken out counts: its own hole is closed next, and
         // brings this one back onto whatever was before it.
         const underneath = [...clips, ...pending].some(
@@ -384,16 +386,6 @@ export function rippleDelete(project: Project, ids: readonly string[]): Project 
   }
 
   return { ...project, clips: clips.map((c) => (c.start < 0 ? { ...c, start: 0 } : c)) }
-}
-
-/**
- * Two clips a transition joins: on one track, overlapping, the later one with
- * a transition in whose frames cover the whole overlap.
- */
-function joined(earlier: Clip, later: Clip): boolean {
-  if (earlier.id === later.id || earlier.trackId !== later.trackId || earlier.start >= later.start) return false
-  const overlap = overlapFrames(earlier, later)
-  return overlap > 0 && later.transitionIn !== undefined && overlap <= later.transitionIn.durationFrames
 }
 
 /** A clip stacked on another of its track on purpose: it overlaps one it is not joined to. */
