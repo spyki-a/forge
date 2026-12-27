@@ -4,7 +4,7 @@ import { cameWithPicture, songClipIds } from '../edit/song'
 import { freshId } from '../edit/recipes'
 import { clipEnd, framesToSeconds, type Clip, type Frames, type Project } from '../timeline'
 import { wordsHeard } from './heard'
-import { heardFor, LACKS_SECONDS, playedAgain, type SongAgain } from './songAgain'
+import { heardFor, LACKS_SECONDS, overBefore, playedAgain, type SongAgain } from './songAgain'
 import { endedByPosters, fadedByHand, fadeGiven, isAgain, songsWhole, stopsAt } from './songWhole'
 import { namedSong, songsFor, voicesOf } from './sounds'
 import { LAST_HOLDS } from './times'
@@ -77,8 +77,7 @@ function repeated(project: Project, whole: Project, { from, to }: { from: Frames
   const over = song.start + heardFor(again)
   const parts = songClipIds(whole, song.id).all
   const end = talkEnds(whole, to, parts)
-  // One that was over before the first of them came is not theirs.
-  if (over >= end - LACKS_SECONDS * fps || over < from + fps || song.start >= to) return null
+  if (over >= end - LACKS_SECONDS * fps || overBefore(over, from, fps) || song.start >= to) return null
   if (again.once) return { project: withClips(project, whole.clips), said: null, lacks: true }
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
   const own = whole.clips.filter((c) => parts.has(c.id))

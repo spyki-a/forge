@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { NOTHING_CHANGED, planPosters, type PosterPlan } from '@shared/posters/build'
-import { clockOf } from '@shared/posters/clock'
+import { clockOf, type Clock } from '@shared/posters/clock'
 import { copySelection, pasteClipboard } from '@shared/edit/recipes'
 import { clearPosters, sweepPosters, type Laid } from '@shared/posters/lay'
 import { songAgain, timesAgain, type SongAgain } from '@shared/posters/songAgain'
@@ -183,6 +183,13 @@ describe('is not played again', () => {
     const on = pressed(q)
     expect(times(on)).toEqual([])
     expect(song(on)).toBe(song(q))
+  })
+
+  it('and where it is over before they begin they are not cut on beats of a time that never comes', () => {
+    const after = (film: number): Clock => clockOf(withSong(project(WORDS, { clips: [clip('film-1', 'v1', 0, film)] })), () => ({ of: heard(), fromMs: 0 }))
+    expect(after(400)).toMatchObject({ by: 'song', ends: 282 })
+    expect('longer' in after(400)).toBe(false)
+    expect('longer' in after(200)).toBe(true)
   })
 
   it('when the person wants it once, which Build does and undoes, and says so', () => {

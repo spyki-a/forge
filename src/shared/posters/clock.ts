@@ -3,7 +3,7 @@ import { blocksOf, leadIn, postersBegin, sameCut, type Block } from './arrange'
 import type { PosterRow, RowPlan } from './build'
 import { wordsHeard, type HeardWord } from './heard'
 import { bigOf } from './inputs'
-import { heardFor, LACKS_SECONDS, songAgain, timesAgain, type SongAgain, type SongRead } from './songAgain'
+import { heardFor, LACKS_SECONDS, overBefore, songAgain, timesAgain, type SongAgain, type SongRead } from './songAgain'
 import { beatsInTurn, beatsUnder, onBeat, songSpan, type SongBeats } from './songTimes'
 import { songsWhole } from './songWhole'
 import { songsFor, timingOf, voicesOf } from './sounds'
@@ -48,8 +48,9 @@ export function clockOf(project: Project, read: SongRead = () => null): Clock {
     if (!goes || goes === 'unread' || goes.once) return { by: 'song', beats, ends: goes && goes !== 'unread' ? last.start + heardFor(goes) : clipEnd(last), ...again }
     const ends = last.start + heardFor(goes)
     // As long as the posters could be there at the most.
-    const most = postersBegin(project) + (project.posters?.lines.length ?? 0) * (MOST_SECONDS + 2) * fps
-    const longer = most <= ends ? null : beatsOf([...pieces.slice(0, -1), { ...last, duration: goes.leaves }, ...timesAgain(last, goes, most).map((time) => ({ ...last, ...time }))])
+    const from = postersBegin(project)
+    const most = from + (project.posters?.lines.length ?? 0) * (MOST_SECONDS + 2) * fps
+    const longer = most <= ends || overBefore(ends, from, fps) ? null : beatsOf([...pieces.slice(0, -1), { ...last, duration: goes.leaves }, ...timesAgain(last, goes, most).map((time) => ({ ...last, ...time }))])
     return { by: 'song', beats, ends, ...(longer ? { longer } : {}), ...again }
   }
   if (timing === 'voice') {

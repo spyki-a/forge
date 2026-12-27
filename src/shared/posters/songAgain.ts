@@ -58,6 +58,9 @@ function opensAt(project: Project, piece: Clip): Frames {
   return before ? opensAt(project, before) : piece.inPoint
 }
 
+/** One that is over before the first poster comes is not theirs, and is not played again under them. */
+export const overBefore = (ends: Frames, from: Frames, fps: number): boolean => ends < from + fps
+
 /** How long a piece is heard: its own sound ends there though the clip goes on. */
 export const heardFor = ({ leaves, rest }: SongAgain): Frames => leaves + rest
 

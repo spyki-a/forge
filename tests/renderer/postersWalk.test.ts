@@ -3,6 +3,7 @@ import { appPropFile } from '@shared/assets/catalog'
 import { deserializeProject, serializeProject } from '@shared/project'
 import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { joined } from '@shared/edit/joined'
+import { MUSIC_LEVEL } from '@shared/bestclips/music'
 import { PROP_SOUND_GAIN } from '@shared/edit/propSounds'
 import { early } from '@shared/posters/arrange'
 import { endedByPosters, isAgain, songsWhole } from '@shared/posters/songWhole'
@@ -48,6 +49,8 @@ const LONGEST = 51
 const SPEEDS = [0.5, 0.8, 1, 1.5, 2, 4]
 /** The level a prop's sound is given beside the talk, whose every peak is TALKS. */
 const [TALKS, BESIDE_IT] = [0.2, 0.28]
+/** And beside a song that is under a voice: as much quieter as the song is. */
+const BESIDE_SONG = Math.round(BESIDE_IT * MUSIC_LEVEL * 1e4) / 1e4
 
 const s = useEditor.getState
 const now = (): Project => s().project
@@ -138,7 +141,7 @@ function wrongBetween(before: Project, after: Project, hand: ReadonlySet<string>
     if (!b && !clip.propSoundWas) return `the sound of ${prop} is gone`
     if (b && b.later !== a.later) return `the sound of ${prop} was ${a.later} frames after it and is ${b.later}`
     // The app gives a level when the talk is there to be heard with, and takes it back when that goes.
-    if (b && b.volume !== a.volume && ![a, b].every(({ volume }) => volume === PROP_SOUND_GAIN || volume === BESIDE_IT)) return `the sound of ${prop} was at ${a.volume} and is at ${b.volume}`
+    if (b && b.volume !== a.volume && ![a, b].every(({ volume }) => [PROP_SOUND_GAIN, BESIDE_IT, BESIDE_SONG].includes(volume))) return `the sound of ${prop} was at ${a.volume} and is at ${b.volume}`
   }
   return null
 }
