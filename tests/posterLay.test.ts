@@ -229,6 +229,10 @@ describe('the first Build', () => {
     expect(gone.problem).toBe('Line 1: its picture is missing.')
     const waits = readyRows(['Stop'], [{ id: 'a', design: 'night.0', pictures: [{ asset: 'x' }] }], settingOf([], TALL, { known: () => null }))
     expect(waits.problem).toBe('Line 1: its picture is not ready yet.')
+    expect(waits.waits).toBe(true)
+    // What is wrong with a line further down is said before that: Build waits for a picture, and for no line to get shorter.
+    const both = readyRows(['Stop', 'one two three '.repeat(20)], [{ id: 'a', design: 'night.0', pictures: [{ asset: 'x' }] }, { id: 'b' }], settingOf([], TALL, { known: () => null }))
+    expect([both.problem, 'waits' in both]).toEqual(['Line 2 is too long for one poster.', false])
   })
 
   it('without all of its prints nothing is laid', () => {

@@ -2,7 +2,7 @@ import type { Project } from '../timeline'
 import { arrange } from './arrange'
 import { alikeBut, inputsOf, shapeIn } from './inputs'
 import { frameShape } from './layouts'
-import { MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting } from './pick'
+import { MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
 import type { PosterSpan } from './times'
 import type { PosterChoice, PosterPick } from './types'
@@ -25,20 +25,34 @@ export interface PosterRow {
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-/** Every line as a poster, or the first thing in the way of Build, in words. `prints`: the pictures to be printed before it, each once. */
-export function readyRows(lines: readonly string[], picks: readonly PosterPick[], setting: PosterSetting): { rows: PosterRow[]; problem: string | null; prints: PrintWant[] } {
+/**
+ * Every line as a poster, or the first thing in the way of Build, in words.
+ * `prints`: the pictures to be printed before it, each once. `waits`: nothing
+ * is wrong but that a picture is still being cut out, which a Build waits for;
+ * so what is wrong with another line is said first. `place`: a caller that
+ * keeps its rows' posters answers with those.
+ */
+export function readyRows(
+  lines: readonly string[],
+  picks: readonly PosterPick[],
+  setting: PosterSetting,
+  place: (line: string, pick: PosterPick) => RowPoster = (line, pick) => placeRow(line, pick, setting)
+): { rows: PosterRow[]; problem: string | null; prints: PrintWant[]; waits?: true } {
   const none = (problem: string): ReturnType<typeof readyRows> => ({ rows: [], problem, prints: [] })
   if (lines.length === 0) return none('Write a line first.')
   // A pasted book has a thousand lines, and nothing to press for any of them.
   if (lines.length > MOST_POSTERS) return none(`That makes ${lines.length} posters. ${MOST_POSTERS} is the most.`)
   const rows: PosterRow[] = []
+  let waiting: string | null = null
   for (const [i, line] of lines.entries()) {
-    const got = placeRow(line, picks[i], setting)
-    if (got.ok) rows.push({ line, pick: picks[i], poster: got.poster, of: inputsOf(line, picks[i], setting.canvas) })
+    const got = place(line, picks[i])
+    if ('waits' in got) waiting ??= `Line ${i + 1}: ${got.why[0].toLowerCase()}${got.why.slice(1)}.`
+    else if (got.ok) rows.push({ line, pick: picks[i], poster: got.poster, of: inputsOf(line, picks[i], setting.canvas) })
     else if (got.why === TOO_LONG) return none(`Line ${i + 1} is too long for one poster.`)
     else if (got.why === NO_WORDS) return none(`Line ${i + 1} has no words in it.`)
     else return none(`Line ${i + 1}: ${got.why[0].toLowerCase()}${got.why.slice(1)}.`)
   }
+  if (waiting) return { ...none(waiting), waits: true }
   return { rows, problem: null, prints: [...new Map(rows.flatMap((row) => row.poster.prints).map((want) => [want.key, want])).values()] }
 }
 
