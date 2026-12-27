@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { levelPropSounds, recordedPeak } from '@shared/edit/propSoundLevel'
+import { levelPropSounds, recordedPeak, unlevelPropSounds } from '@shared/edit/propSoundLevel'
 import { PROP_SOUND_GAIN, withPropSounds } from '@shared/edit/propSounds'
 import { gainAtPosition } from '@shared/render/audibility'
 import { emptyProject, isPropSound, type Clip, type MediaAsset, type Project, type Track } from '@shared/timeline'
@@ -126,5 +126,72 @@ describe('the level of a prop’s sound', () => {
     const p = scene([talk], [asset('talk')])
     const others = { ...p, clips: p.clips.map((c) => (isPropSound(c) ? { ...c, generatedBy: { rule: 'clips.graphic', reason: 'tick' } } : c)) }
     expect(levelPropSounds(others, () => 0.06).project).toBe(others)
+  })
+})
+
+describe('once nothing is left to hear it with', () => {
+  const peaks: Record<string, number | null> = { talk: 0.06, song: 0.3, hum: null }
+  const recorded = (a: MediaAsset): number | null | undefined => peaks[a.id]
+  const files = [asset('talk'), asset('song'), asset('hum'), asset('unread')]
+  /** The scene with these clips, its sound at its level. */
+  const levelled = (...clips: Clip[]): Project => levelPropSounds(scene(clips, files), recorded).project
+  const without = (p: Project, ...ids: string[]): Project => ({ ...p, clips: p.clips.filter((c) => !ids.includes(c.id)) })
+  const volume = (p: Project): number => p.clips.find(isPropSound)!.volume
+  const after = (before: Project, edited: Project): number => {
+    const out = unlevelPropSounds(before, edited, recorded)
+    expect(out.unread).toEqual([])
+    return volume(out.project)
+  }
+
+  it.each<[string, (p: Project) => Project]>([
+    ['deleted', (p) => without(p, 'talk')],
+    ['muted', (p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'talk' ? { ...c, muted: true } : c)) })],
+    ['turned all the way down', (p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'talk' ? { ...c, volume: 0 } : c)) })],
+    ['on a track that is muted now', (p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === 'v1' ? { ...t, muted: true } : t)) })]
+  ])('the talk %s: it is as it landed again, and gets that level again when the talk is back', (_what, edit) => {
+    const p = levelled(talk)
+    expect(volume(p)).toBe(0.084)
+    const alone = unlevelPropSounds(p, edit(p), recorded).project
+    expect(volume(alone)).toBe(PROP_SOUND_GAIN)
+    // The other way it stays with them: the talk is heard, and it lands anew.
+    expect(volume(levelPropSounds({ ...p, clips: [...without(p, 'talk').clips.map((c) => alone.clips.find((a) => a.id === c.id)!), talk] }, recorded).project)).toBe(0.084)
+  })
+
+  it('stays with something else to hear, near or far, and not for a file in which nobody spoke', () => {
+    const beside = levelled(talk, clip('song', 'song', 'a1', 4000))
+    expect(after(beside, without(beside, 'talk'))).toBe(0.084)
+    const hums = levelled(talk, clip('hum', 'hum', 'a1', 0, { duration: 3000 }))
+    expect(after(hums, without(hums, 'talk'))).toBe(PROP_SOUND_GAIN)
+  })
+
+  it('one the person set stays, whatever goes', () => {
+    const p = levelled(talk)
+    const theirs = { ...p, clips: p.clips.map((c) => (isPropSound(c) ? { ...c, volume: 0.3 } : c)) }
+    const edited = without(theirs, 'talk')
+    expect(unlevelPropSounds(theirs, edited, recorded).project).toBe(edited)
+    // And one that is set in the very edit.
+    expect(after(p, without(theirs, 'talk'))).toBe(0.3)
+  })
+
+  it('is known for the talk’s own, wherever the talk or the prop were moved to since', () => {
+    // Its level is the talk's; the song, which was put nearer to it since, is as loud as another.
+    const p = levelled({ ...talk, duration: 200 })
+    const moved = { ...p, clips: [...p.clips, clip('song', 'song', 'a1', 290)] }
+    expect(volume(moved)).toBe(0.084)
+    expect(after(moved, without(moved, 'talk', 'song'))).toBe(PROP_SOUND_GAIN)
+  })
+
+  it('waits for a file that has not been read, which may be a voice', () => {
+    const p = levelled(talk)
+    const edited = { ...p, clips: [...without(p, 'talk').clips, clip('u', 'unread', 'a1', 0)] }
+    const out = unlevelPropSounds(p, edited, recorded)
+    expect([out.project === edited, out.unread.map((a) => a.id)]).toEqual([true, ['unread']])
+  })
+
+  it('is the same project when nothing changes, and is not looked for with no sound of a prop in it', () => {
+    const p = levelled(talk)
+    expect(unlevelPropSounds(p, p, recorded).project).toBe(p)
+    const none = { ...p, clips: p.clips.filter((c) => !isPropSound(c)) }
+    expect(unlevelPropSounds(none, without(none, 'talk'), () => { throw new Error('asked') }).project.clips).toHaveLength(1)
   })
 })

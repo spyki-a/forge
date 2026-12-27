@@ -276,6 +276,44 @@ describe('how loud it is', () => {
     expect(new Set(levels())).toEqual(new Set([0.07]))
   })
 
+  it('with its voice deleted or muted, and nothing else to hear, it is as it landed, in that one step, and the voice brings its level back', async () => {
+    const { read } = quietTalk('/v/quiet-3.mov', 0.05)
+    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
+    await state().placeLibraryAsset(`${APP}/dog.png`, 'dog', 'v2', 900)
+    read()
+    await vi.waitFor(() => expect(levels()).toEqual([0.07, 0.07]))
+    state().setClipVolume(sounds()[1].id, 0.9)
+    // The voice gone, in a step that Undo takes back by value.
+    await oneStep(() => state().removeClip('c-talk'))
+    expect(levels()).toEqual([PROP_SOUND_GAIN, 0.9])
+    state().undo()
+    expect(levels()).toEqual([0.07, 0.9])
+    const talkTrack = at('c-talk').trackId
+    state().toggleTrackMuted(talkTrack)
+    expect(levels()).toEqual([PROP_SOUND_GAIN, 0.9])
+    state().toggleTrackMuted(talkTrack)
+    expect(levels()).toEqual([0.07, 0.9])
+  })
+
+  it('and when all that is left has not been read, once it is known that nobody speaks in it', async () => {
+    const { read } = quietTalk('/v/quiet-4.mov', 0.05)
+    await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)
+    read()
+    await vi.waitFor(() => expect(levels()).toEqual([0.07]))
+    let heardIt = (): void => undefined
+    const waits = new Promise<void>((done) => (heardIt = done))
+    Object.assign((window as unknown as { forge: object }).forge, {
+      peaks: async (_path: string, buckets: number) => (await waits, { values: Array.from({ length: buckets * 2 }, () => 0.001), buckets, durationMs: 100_000 })
+    })
+    state().update((p) => ({ ...p, clips: [...p.clips, clip('shot', 'song', 'a1', 0)] }))
+    state().removeClip('c-talk')
+    expect(levels()).toEqual([0.07])
+    const steps = state().past.length
+    heardIt()
+    await vi.waitFor(() => expect(levels()).toEqual([PROP_SOUND_GAIN]))
+    expect(state().past.length).toBe(steps)
+  })
+
   it('one the person set while it was being read stays as they set it', async () => {
     const { read } = quietTalk('/v/quiet-2.mov', 0.05)
     await state().placeLibraryAsset(`${APP}/camera.png`, 'camera', 'v2', 300)

@@ -49,18 +49,32 @@ export function recordedPeak({ values, buckets, durationMs }: { values: readonly
   return said[said.length >> 1]
 }
 
-/** What the person has in the film that is heard, with how far from `sound` it is and its level there. Never another effect: neither the Library's nor one the app brought. */
-function heardWith(project: Project, sound: Clip): { asset: MediaAsset; level: number; away: number }[] {
-  return project.clips.flatMap((clip) => {
-    const track = project.tracks.find((t) => t.id === clip.trackId)
-    const asset = project.assets.find((a) => a.id === clip.assetId)
-    if (!track || !asset || !hasSound(asset) || asset.library || asset.broughtBy !== undefined || asset.offline) return []
-    if (!isAudible(track, project.tracks) || !playsOwnSound(clip)) return []
+type Heard = { clip: Clip; asset: MediaAsset }
+
+/** What the person has in the film that is heard. Never another effect: neither the Library's nor one the app brought. */
+function theirsHeard({ clips, tracks, assets }: Project): Heard[] {
+  const audible = new Set(tracks.filter((t) => isAudible(t, tracks)).map((t) => t.id))
+  const files = new Map(assets.filter((a) => hasSound(a) && !a.library && a.broughtBy === undefined && !a.offline).map((a) => [a.id, a]))
+  return clips.flatMap((clip) => {
+    const asset = audible.has(clip.trackId) && playsOwnSound(clip) ? files.get(clip.assetId) : undefined
+    return asset ? [{ clip, asset }] : []
+  })
+}
+
+/** Of that, what is not turned all the way down where `sound` is, with how far from it that is and its level there. */
+function heardWith(theirs: readonly Heard[], sound: Clip): { asset: MediaAsset; level: number; away: number }[] {
+  return theirs.flatMap(({ clip, asset }) => {
     const into = Math.max(0, Math.min(clip.duration, sound.start - clip.start))
     const level = clipLevelAt(clip, into, (keys, frame, duration) => valueAt(keys, frame, duration, 1))
     return level > 0 ? [{ asset, level, away: Math.max(0, clip.start - clipEnd(sound), sound.start - clipEnd(clip)) }] : []
   })
 }
+
+/** The fader of a sound beside something with this peak at this level: a number the file keeps as it is. */
+const faderFor = (peak: number, level: number): number => Math.round(Math.min(LOUDEST, Math.max(QUIETEST, FOR_FULL_PEAK * peak * level)) * 1e4) / 1e4
+
+/** `recordedPeak` of a file, or undefined for one that has not been read. */
+export type Recorded = (asset: MediaAsset) => number | null | undefined
 
 /**
  * The props' sounds at their level, and the files that have to be heard first
@@ -69,21 +83,56 @@ function heardWith(project: Project, sound: Clip): { asset: MediaAsset; level: n
  * nothing else to hear waits for what it is to be heard with.
  *
  * What it is heard with is the loudest of what plays there, or of the nearest
- * when nothing does. `recorded` answers `recordedPeak`, or undefined for a file
- * that has not been read.
+ * when nothing does.
  */
-export function levelPropSounds(project: Project, recorded: (asset: MediaAsset) => number | null | undefined): { project: Project; unread: MediaAsset[] } {
+export function levelPropSounds(project: Project, recorded: Recorded): { project: Project; unread: MediaAsset[] } {
   const levels = new Map<string, number>()
   const unread = new Set<MediaAsset>()
-  for (const sound of project.clips) {
-    if (!isPropSound(sound) || sound.volume !== PROP_SOUND_GAIN) continue
-    const heard = heardWith(project, sound).map((h) => ({ ...h, peak: recorded(h.asset) })).filter((h) => h.peak !== null)
+  const fresh = project.clips.filter((c) => isPropSound(c) && c.volume === PROP_SOUND_GAIN)
+  const theirs = fresh.length > 0 ? theirsHeard(project) : []
+  for (const sound of fresh) {
+    const heard = heardWith(theirs, sound).map((h) => ({ ...h, peak: recorded(h.asset) })).filter((h) => h.peak !== null)
     const nearest = Math.min(...heard.map((h) => h.away))
     const there = heard.filter((h) => h.away === nearest)
     const waits = there.filter((h) => h.peak === undefined)
     if (waits.length > 0) waits.forEach((h) => unread.add(h.asset))
-    else if (there.length > 0) levels.set(sound.id, Math.round(Math.min(LOUDEST, Math.max(QUIETEST, ...there.map((h) => FOR_FULL_PEAK * h.peak! * h.level))) * 1e4) / 1e4)
+    else if (there.length > 0) levels.set(sound.id, Math.max(...there.map((h) => faderFor(h.peak!, h.level))))
   }
+  return { project: atLevels(project, levels), unread: [...unread] }
+}
+
+/** The project with these sounds at these levels, and the same one when they are at them. */
+function atLevels(project: Project, levels: ReadonlyMap<string, number>): Project {
   const clips = project.clips.map((c) => (levels.has(c.id) && levels.get(c.id) !== c.volume ? { ...c, volume: levels.get(c.id)! } : c))
-  return { project: clips.some((c, i) => c !== project.clips[i]) ? { ...project, clips } : project, unread: [...unread] }
+  return clips.some((c, i) => c !== project.clips[i]) ? { ...project, clips } : project
+}
+
+/** Whether a clip is heard at any moment of its own: not at the bottom of its fader, nor of a line drawn all along it. */
+const everUp = ({ volume = 1, keyframes }: Clip): boolean => (keyframes?.volume?.length ? keyframes.volume.some((k) => k.value > 0) : volume > 0)
+
+/**
+ * The sounds back at PROP_SOUND_GAIN once nothing is left to hear them with:
+ * the talk was deleted, or muted. Theirs was the level for that talk, and alone
+ * they are exported as they are (render/audibility.ts `onlyPropsHeard`): for
+ * one recorded at -36 LUFS that was 18 dB too quiet, and nearly nothing.
+ *
+ * Only one whose level is the very one it got for something in the film as it
+ * was `before`: any other the person has set, and it stays.
+ */
+export function unlevelPropSounds(before: Project, after: Project, recorded: Recorded): { project: Project; unread: MediaAsset[] } {
+  const levelled = after.clips.filter((c) => isPropSound(c) && c.volume !== PROP_SOUND_GAIN)
+  const left = levelled.length > 0 ? theirsHeard(after).filter(({ clip }) => everUp(clip)) : []
+  if (levelled.length === 0 || left.some((h) => typeof recorded(h.asset) === 'number')) return { project: after, unread: [] }
+  // Not known yet whether anything is said in it.
+  const unread = new Set(left.map((h) => h.asset).filter((asset) => recorded(asset) === undefined))
+  const [theirs, were] = [theirsHeard(before), new Map(before.clips.map((c) => [c.id, c]))]
+  const back = new Map<string, number>()
+  for (const sound of levelled) {
+    const was = were.get(sound.id)
+    if (was?.volume !== sound.volume) continue
+    const given = heardWith(theirs, was).map((h) => ({ ...h, peak: recorded(h.asset) }))
+    if (given.some((h) => typeof h.peak === 'number' && faderFor(h.peak, h.level) === sound.volume)) back.set(sound.id, PROP_SOUND_GAIN)
+    else given.forEach((h) => h.peak === undefined && unread.add(h.asset))
+  }
+  return { project: unread.size > 0 ? after : atLevels(after, back), unread: [...unread] }
 }

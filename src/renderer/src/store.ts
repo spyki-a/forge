@@ -4624,9 +4624,9 @@ export const useEditor = create<EditorState>((set, get) => ({
      * delete, a split, a Drop. In the edit's own history step. The same
      * project back when no card is involved. And what the edit did to a prop
      * is done to its sound, by the same rule; one that has just landed gets
-     * its level (`atTheirLevel`).
+     * its level (`atTheirLevel`), and one whose voice has gone gives it back.
      */
-    const after = withSoundLevels(settlePropSounds(before, realignScreenCards(before, made)))
+    const after = withSoundLevels(settlePropSounds(before, realignScreenCards(before, made)), before)
     // A card realigned (its version moved) draws its moving frames again once the edit rests.
     for (const c of after.clips) {
       if (!isScreenCard(c)) continue
@@ -10820,14 +10820,16 @@ function takeAssetOut(assetId: string): void {
  * Props' sounds at their level (propLevels.ts). One that landed before its
  * voice was read gets it when that is: history-neutral, as `fillAssetPath`
  * writes a bake, so it is no step of its own; an undo or a redo that brings
- * one back from before the reading gives it again.
+ * one back from before the reading gives it again. `before`: the project the
+ * edit was made to, for the sounds whose voice went with it.
  */
-function withSoundLevels(project: Project): Project {
-  return atTheirLevel(project, () => {
+function withSoundLevels(project: Project, before?: Project): Project {
+  const later = (): void => {
     const now = editor().project
-    const levelled = withSoundLevels(now)
+    const levelled = withSoundLevels(now, before)
     if (levelled !== now) useEditor.setState({ project: levelled, dirty: true })
-  })
+  }
+  return atTheirLevel(project, later, before)
 }
 
 /** A printed picture that was not made when its project opened (edit/print.ts isNotMade) is made now that a clip shows it, in the undo step that placed it. */
