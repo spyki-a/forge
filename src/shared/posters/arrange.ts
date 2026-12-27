@@ -36,6 +36,9 @@ const groundOf = (clips: readonly Clip[], line: string): Clip | undefined => cli
 /** Whether two cuts are one. A ground whose slide was taken off by hand still begins that little before its cut. */
 export const sameCut = (a: Frames, b: Frames, fps: number): boolean => Math.abs(a - b) <= early(fps)
 
+/** Whether a ground still ends where its poster was laid to end, on the cut or as long after it as the next one slides. A frame beside it is no hand's work: another frame rate rounds every end by itself. */
+const asLaid = (ground: Clip, cut: Frames, fps: number): boolean => [cut, cut + runsOn(fps)].some((end) => sameCut(end, clipEnd(ground), fps))
+
 /** The posters on the timeline, first to last. */
 function blocksOf(clips: readonly Clip[], fps: number): Block[] {
   const parts = new Map<string, Clip[]>()
@@ -198,10 +201,12 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
   const taken = (lane: Lane, block: Block, ground: boolean): boolean =>
     clips.some((c) => {
       if (lanesNow[height(c)] !== lane) return false
-      if (c.poster?.part === 'ground') return c.start < block.to - early(fps) && clipEnd(c) > block.from + runsOn(fps)
+      // Another frame rate rounds each end by itself: two posters that meet may lie over each other by that much, or a new one would need tracks of its own.
+      const beside = c.poster ? early(fps) : 0
+      if (c.poster?.part === 'ground') return c.start < block.to - early(fps) - beside && clipEnd(c) > block.from + runsOn(fps) + beside
       // The next poster's parts slide in a frame early, and its other parts may not lie under this one's ground as it runs on.
       const to = c.poster && c.transitionIn ? block.to - early(fps) : ground ? block.to + runsOn(fps) : block.to
-      return c.start < to && clipEnd(c) > block.from
+      return c.start < to - beside && clipEnd(c) > block.from + beside
     })
   const lanes = new Map<string, Lane[]>()
   const lies = new Map<string, Lane>()
@@ -234,7 +239,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
       if (!before || !sameCut(before.to, block.from, fps) || !lies.has(before.line) || !lies.has(block.line) || lanesNow.indexOf(lies.get(before.line)!) > lanesNow.indexOf(lies.get(block.line)!)) return []
       const slidesIn = block.row ? block.row.poster.parts[0].comes !== 'cut' : groundOf(clips, block.line)!.transitionIn !== undefined
       // A ground that was cut short by hand is not there to be slid over.
-      const runs = before.row || [before.to, before.to + runsOn(fps)].includes(clipEnd(groundOf(clips, before.line)!))
+      const runs = before.row || asLaid(groundOf(clips, before.line)!, before.to, fps)
       return slidesIn && runs ? [block.line] : []
     })
   )
@@ -266,7 +271,7 @@ function joined(clips: Clip[], blocks: readonly Block[], over: ReadonlySet<strin
     const block = c.poster && stays.get(c.poster.line)
     if (!block) return c
     let next = c
-    if (c.poster!.part === 'ground' && [block.to, block.to + runsOn(fps)].includes(clipEnd(c))) {
+    if (c.poster!.part === 'ground' && asLaid(c, block.to, fps)) {
       const to = block.to + (block.runs ? runsOn(fps) : 0)
       if (to !== clipEnd(c)) next = { ...next, duration: to - next.start }
     }

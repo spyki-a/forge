@@ -8,6 +8,7 @@ import { MOST_POSTERS } from '@shared/posters/pick'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
 import { linesOf } from '@shared/posters/words'
+import { convertFrameRate, FRAME_RATES } from '@shared/project/frameRate'
 import { isClipKey } from '@shared/project/sanitize'
 import { addTrack, clipEnd, emptyProject, MAX_TRACKS, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
@@ -442,6 +443,41 @@ describe('Build again', () => {
       const q: Project = { ...p, clips: [...p.clips, mine] }
       const r = laid(retyped(q, LINES.map((words, i) => (i === 4 ? 'Do not open it yet' : words)), p.posters!.lines.map((pick) => pick.id)))
       expect(of(r, line).map((o) => o.trackId)).toEqual(of(q, line).map((o) => o.trackId))
+    }
+    expect(tried).toBeGreaterThan(0)
+  })
+
+  it('after another frame rate every poster that stays keeps its slides', () => {
+    // An end that is rounded by itself may stand a frame beside its cut.
+    for (const from of FRAME_RATES) {
+      for (const to of FRAME_RATES) {
+        const p = convertFrameRate(laid(project(WORDS, { fps: from })), to)
+        const slides = (r: Project, of: string[]): string[] => r.clips.filter((c) => of.includes(c.poster!.line) && c.transitionIn).map((c) => c.id)
+        expect(slides(p, IDS).length).toBeGreaterThan(9)
+        for (const at of [1, 2, 3, 6]) {
+          const q = laid(retyped(p, Object.assign([...LINES], { [at]: 'Nobody waits for slow' }), [...IDS, null].slice(0, Math.max(6, at + 1))))
+          const others = IDS.filter((_, i) => i !== at)
+          expect(slides(q, others), `${from} to ${to}, line ${at + 1}`).toEqual(slides(p, others))
+          expect(q.tracks.length, `${from} to ${to}, line ${at + 1}`).toBe(p.tracks.length)
+          expect(sound(q).filter((wrong) => wrong.includes('lies')), `${from} to ${to}, line ${at + 1}`).toEqual([])
+        }
+      }
+    }
+  })
+
+  it('and one that ends a frame after it is: a poster that is made again goes round it', () => {
+    const p = laid(project(WORDS))
+    let tried = 0
+    for (const line of IDS.slice(1)) {
+      for (const t of p.tracks.filter((track) => track.kind === 'video')) {
+        const cut = cutOf(p, line)
+        const mine = clip('film-sticker', t.id, cut - 12, 13)
+        const q: Project = { ...p, clips: [...p.clips.filter((c) => c.poster!.line !== line), mine] }
+        if (q.clips.some((c) => c !== mine && c.trackId === t.id && c.start < clipEnd(mine) && clipEnd(c) > mine.start)) continue
+        tried++
+        const r = laid({ ...p, clips: [...p.clips, mine] }, { again: new Set([line]) })
+        expect(of(r, line).filter((c) => c.trackId === t.id && c.start < clipEnd(mine)), `${line} ${t.name}`).toEqual([])
+      }
     }
     expect(tried).toBeGreaterThan(0)
   })
