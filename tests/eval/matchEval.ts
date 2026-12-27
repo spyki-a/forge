@@ -73,11 +73,12 @@ export async function byModel(project: MatchProject, words: Record<string, strin
   const picks = dealt(project, project.photos)
   const lines = linesIn(project)
   const seen = project.photos.flatMap((asset): SeenPhoto[] => (words[asset] ? [{ asset, words: words[asset] }] : []))
-  const about = matchLines(lines, picks)
+  const unseen = new Set(project.photos.filter((name) => !words[name]))
+  const about = matchLines(lines, picks, unseen)
   const got = await matchPhotos(about, seen, async (request) => {
     const answer = answerOf(await askStructured(ask, request))
     return 'value' in answer ? answer.value : null
-  })
+  }, undefined, unseen.size > 0)
   const found = new Map(got.flatMap((one, i) => (one ? [[picks[i].id, { ...one, line: lines[i] }] as const] : [])))
-  return { photos: shown(project, takeMatched(lines, picks, found, settingFor(project.photos))), unread: got.filter((one, i) => one === null && !about[i].stays).length }
+  return { photos: shown(project, takeMatched(lines, picks, found, settingFor(project.photos), unseen)), unread: got.filter((one, i) => one === null && !about[i].stays).length }
 }

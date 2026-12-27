@@ -331,6 +331,8 @@ let model: { chance: () => number; after: number | null } = { chance: () => 0, a
 async function answered({ images, user }: { images?: string[]; user: string }): Promise<object> {
   const { chance, after } = model
   await (after === null ? new Promise(() => undefined) : new Promise((go) => setTimeout(go, after)))
+  // One look in six cannot be read.
+  if (images && chance() < 1 / 6) return { text: 'How nice!', model: 'm', provider: 'ollama', truncated: false }
   const answer = images
     ? { people: 'one', shot: 'close', mood: 'warm', product_visible: 'no', hero: 'usable', words: images[0] }
     : { word: 1, photo: Math.floor(chance() * (user.slice(0, user.indexOf('\n\n')).split('\n').length + 1)) }
@@ -347,6 +349,7 @@ function wrongInMatch(was: { film: Project; list: PosterList; steps: number }): 
     const before = was.list.lines[i]
     if (pick.id !== before.id) return 'Match photos made another line of one'
     if (before.own?.includes('pictures') && JSON.stringify(pick) !== JSON.stringify(before)) return `Match photos changed line ${i + 1}, whose picture was chosen by hand`
+    if (pick !== before && before.pictures?.some((p) => 'asset' in p && photos.has(p.asset) && !now().vision?.[p.asset]?.look)) return `Match photos took away the photo of line ${i + 1}, which the AI did not see`
     if (JSON.stringify([pick.own, pick.built, pick.seconds]) !== JSON.stringify([before.own, before.built, before.seconds])) return `Match photos changed what was chosen for line ${i + 1}`
     if (pick !== before && pick.pictures?.some((p) => 'asset' in p && !photos.has(p.asset))) return `line ${i + 1} got a photo that is not there`
   }

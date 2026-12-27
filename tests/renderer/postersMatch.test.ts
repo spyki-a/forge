@@ -20,7 +20,7 @@ vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
-const { CLEAR_WAITS_MS, MATCH_ALL_ALIKE, MATCH_ALL_YOURS, MATCH_AS_IT_WAS, MATCH_CANNOT_SEE, MATCH_NO_LINE, MATCH_NOT_ANSWERED, MATCH_STOPPED } = await import('../../src/renderer/src/posters')
+const { CLEAR_WAITS_MS, MATCH_ALL_ALIKE, MATCH_ALL_YOURS, MATCH_AS_IT_WAS, MATCH_CANNOT_SEE, MATCH_KEPT, MATCH_NO_LINE, MATCH_NO_USE, MATCH_NOT_ANSWERED, MATCH_SAW_NONE, MATCH_STOPPED } = await import('../../src/renderer/src/posters')
 
 const s = useEditor.getState
 const steps = (): number => s().past.length
@@ -43,13 +43,16 @@ interface Played {
   held: (() => void)[] | null
   /** Thrown at the next look, or the next choice. */
   fails: { look?: string; choice?: string }
+  /** The photos, and the lines, it answers about in prose. */
+  prose: Set<string>
 }
 let main: PlayedMain
 let ai: Played
 const looks = (): string[] => ai.asked.flatMap((r) => (r.images ?? []).map((path) => path.split('/').pop()!.replace('.jpg', '')))
-const choices = (): string[] => ai.asked.filter((r) => !r.images).map((r) => r.user.split('THE LINE:\n')[1].replace(/\[\d+\]/g, ''))
+const lineOf = ({ user }: CompletionRequest): string => user.split('THE LINE:\n')[1].split('\n')[0].replace(/\[\d+\]/g, '')
+const choices = (): string[] => ai.asked.filter((r) => !r.images).map(lineOf)
 function playModel(): void {
-  ai = { asked: [], wrote: { bust: 'a woman alone', couple: 'a couple laughing', hung: 'a man with a camera' }, wants: { [LINES[0]]: 'hung', [LINES[1]]: 'couple', [LINES[2]]: 'bust' }, held: null, fails: {} }
+  ai = { asked: [], wrote: { bust: 'a woman alone', couple: 'a couple laughing', hung: 'a man with a camera' }, wants: { [LINES[0]]: 'hung', [LINES[1]]: 'couple', [LINES[2]]: 'bust' }, held: null, fails: {}, prose: new Set() }
   main.forge.fileKeys = async (paths: string[]) => Object.fromEntries(paths.map((p) => [p, `key ${p}`]))
   main.forge.measurePhotos = vi.fn(async () => ({ measures: [], keys: {} }))
   main.forge.directorComplete = async (request: CompletionRequest) => {
@@ -58,10 +61,12 @@ function playModel(): void {
     const [path] = request.images ?? []
     const fails = path ? ai.fails.look : ai.fails.choice
     if (fails) throw new Error(`Error invoking remote method 'director:complete': Error: ${fails}`)
+    const name = path?.split('/').pop()!.replace('.jpg', '')
+    if (ai.prose.has(name ?? lineOf(request))) return { text: 'What a lovely picture!', model: 'm', provider: 'openai', truncated: false }
     let answer: object
-    if (path) answer = { reasoning: 'r', people: 'one', shot: 'close', mood: 'warm', product_visible: 'no', hero: 'usable', words: ai.wrote[path.split('/').pop()!.replace('.jpg', '')] }
+    if (path) answer = { reasoning: 'r', people: 'one', shot: 'close', mood: 'warm', product_visible: 'no', hero: 'usable', words: ai.wrote[name] }
     else {
-      const wants = ai.wants[request.user.split('THE LINE:\n')[1].replace(/\[\d+\]/g, '')]
+      const wants = ai.wants[lineOf(request)]
       const rows = request.user.slice(0, request.user.indexOf('\n\n')).split('\n').slice(1)
       answer = { word: 1, photo: wants ? rows.findIndex((row) => row.endsWith(`: ${ai.wrote[wants]}`)) + 1 : 0 }
     }
@@ -221,6 +226,93 @@ describe('one press', () => {
     expect(ai.asked).toEqual([])
     expect(said()).toBe(MATCH_ALL_YOURS)
     expect(list()).toBe(before)
+  })
+})
+
+describe('a photo the AI could not look at', () => {
+  it('stays on its line, which is not asked about, and is named: it was not refused', async () => {
+    ai.prose.add('couple')
+    const before = list()
+    await match()
+    expect(shows()).toEqual(['hung', 'couple', 'bust'])
+    expect(pick(1)).toBe(before.lines[1])
+    expect(choices()).toEqual([LINES[0], LINES[2]])
+    expect(said()).toBe('The AI could not look at couple.jpg.')
+  })
+
+  it('and with one that it saw left, no list is all that one', async () => {
+    for (const name of ['couple', 'hung']) ai.prose.add(name)
+    const typed = [...LINES, 'They came back anyway', 'She forgot her umbrella']
+    await open(typed.join('\n'))
+    ai.wants = Object.fromEntries(typed.map((line) => [line, 'bust']))
+    ai.asked = []
+    expect(shows().slice(0, 3)).toEqual(['bust', 'couple', 'hung'])
+    await match()
+    expect(shows()).toEqual(['bust', 'couple', 'hung', 'bust', 'umbrella'])
+    expect(said()).toBe('The AI could not look at couple.jpg and hung.jpg.')
+  })
+
+  it('when no line is left without one, or it saw none, the list is as it was, and that is said', async () => {
+    s().setPosterPictures(pick(0).id, [{ asset: 'asset-bust' }])
+    for (const name of ['couple', 'hung']) ai.prose.add(name)
+    const before = list()
+    await match()
+    expect([choices(), said()]).toEqual([[], 'The AI could not look at couple.jpg and hung.jpg. Your list is as it was.'])
+    ai.prose.add('bust')
+    s().project.vision = undefined
+    await match()
+    expect([choices(), said()]).toEqual([[], MATCH_SAW_NONE])
+    expect(list()).toBe(before)
+  })
+
+  it('and one that is dropped while it chooses stays where it landed', async () => {
+    const LAST = 'They came back anyway'
+    await open([...LINES, LAST].join('\n'))
+    ai.wants[LAST] = 'hung'
+    ai.held = []
+    await rest(CLEAR_WAITS_MS)
+    const done = s().matchPosterPhotos()
+    await rest(0)
+    await answer(3)
+    await s().addPosterPhotos([placeOf('child.jpg')])
+    await rest()
+    expect(shows()[3]).toBe('child')
+    await answer(4)
+    await done
+    expect(shows()).toEqual(['hung', 'couple', 'bust', 'child'])
+    expect(said()).toBeNull()
+  })
+})
+
+describe('what is said at the end is true', () => {
+  it('of a photo that was dropped meanwhile and is on no poster', async () => {
+    await open(LINES.slice(0, 2).join('\n'), ['couple', 'hung'])
+    ai.held = []
+    await rest(CLEAR_WAITS_MS)
+    const done = s().matchPosterPhotos()
+    await rest(0)
+    await answer(2)
+    await s().addPosterPhotos([placeOf('child.jpg')])
+    await rest()
+    await answer(2)
+    await done
+    expect(shows()).toEqual(['hung', 'couple'])
+    expect(said()).toBe('child.jpg is on no poster.')
+  })
+
+  it('and when nothing changed: that it picked what was there only if it did', async () => {
+    ai.held = []
+    await rest(CLEAR_WAITS_MS)
+    const done = s().matchPosterPhotos()
+    await rest(0)
+    await answer(3)
+    ai.wants = { [LINES[0]]: 'bust', [LINES[1]]: 'couple', [LINES[2]]: 'bust' }
+    s().setPosterPictures(pick(2).id, [{ prop: 'camera' }])
+    const before = list()
+    await answer(3)
+    await done
+    expect(list()).toBe(before)
+    expect(said()).toBe(MATCH_KEPT)
   })
 })
 
@@ -384,6 +476,23 @@ describe('no answer', () => {
     await match()
     expect(looks()).toEqual(['bust', 'couple', 'hung'])
     expect(shows()).toEqual(['hung', 'couple', 'bust'])
+  })
+
+  it('an AI that answers every line in prose is not asked thirty times, and is not said to be silent', async () => {
+    const typed = [...LINES, 'They came back anyway', 'Come and see us', 'It rained all day']
+    await open(typed.join('\n'))
+    for (const line of typed) ai.prose.add(line)
+    await nothing(MATCH_NO_USE)
+    // Each is asked twice: the second time for the numbers alone.
+    expect([...new Set(choices())]).toEqual(LINES)
+    // A list shorter than that, and an AI that comes to its senses.
+    await open(LINES[0], ['bust', 'couple'])
+    await nothing(MATCH_NO_USE)
+    await open(typed.join('\n'))
+    for (const line of typed.slice(1)) ai.prose.delete(line)
+    await match()
+    expect(said()).not.toBe(MATCH_NO_USE)
+    expect(shows().slice(0, 3)).toEqual(['bust', 'couple', 'bust'])
   })
 
   it('one that never comes ends it by itself', async () => {

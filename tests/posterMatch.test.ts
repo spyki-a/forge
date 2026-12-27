@@ -115,6 +115,20 @@ describe('a photo for each line', () => {
     expect(await matchPhotos(lines('one'), many, model(null, null, null).ask)).toEqual([null])
   })
 
+  it('nor is it given twice running while a photo is left that the model never saw: that one it has not refused', async () => {
+    const seen = PHOTOS.slice(0, 1)
+    const shows = (line: string, ...pictures: MatchLine['pictures']): MatchLine => ({ line, pictures, stays: false })
+    const mine = stays('mine', 'a')
+    const none = { photo: null }
+    // A line with a prop keeps it. One that showed that very photo gets what it would with none, and the next may have it.
+    expect(await matchPhotos([mine, shows('two', { prop: 'cat' })], seen, model(1).ask, () => undefined, true)).toEqual([null, none])
+    expect(await matchPhotos([mine, shows('two', { asset: 'a' }), shows('three')], seen, model(1, 1).ask, () => undefined, true)).toEqual([null, none, { photo: 'a' }])
+    // The model wants none of the others it saw: the line keeps the one it has.
+    const { asked, ask } = model(1, 0)
+    expect(await matchPhotos([mine, shows('two', { asset: 'b' })], PHOTOS.slice(0, 2), ask, () => undefined, true)).toEqual([null, { photo: 'b' }])
+    expect(asked).toHaveLength(2)
+  })
+
   it('and nobody answering is no answer of the model’s: it is thrown on', async () => {
     await expect(matchPhotos(lines('one', 'two'), PHOTOS, model(1, new Error('gone')).ask)).rejects.toThrow('gone')
   })
@@ -159,6 +173,18 @@ describe('the lines that are asked about', () => {
     expect(shows(all)).toEqual(['bust', 'couple'])
     expect(matchLines(typed.slice(0, 2), all).map((l) => l.stays)).toEqual([false, false])
   })
+})
+
+it('a line whose photo the model did not see is not asked about, and nothing lands on it', () => {
+  const before = filled()
+  const unseen = new Set(['couple'])
+  expect(matchLines(TYPED, before, unseen).map((l) => l.stays)).toEqual([false, true, false, true, false])
+  const after = takeMatched(TYPED, before, found([0, 'child'], [1, 'bust']), setting, unseen)
+  expect(shows(after)).toEqual(['child', 'couple', 'child', '', 'rings'])
+  expect(after[1]).toBe(before[1])
+  // A design that shows none of its pictures shows no photo that was not seen.
+  const hidden: PosterPick = { id: 'x', pictures: [{ asset: 'couple' }], design: 'wall.0' }
+  expect(matchLines(['They came back anyway'], [hidden], unseen)[0].stays).toBe(false)
 })
 
 describe('what comes back lands', () => {

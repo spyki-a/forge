@@ -19,7 +19,7 @@ import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/poster
 import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
 import { designOf } from '@shared/posters/layouts'
 import { FIRST_LOOK } from '@shared/posters/looks'
-import { dealNewPhotos, fillPicks, matchLines, MOST_POSTERS, notShown, notShownNote, NOT_READY, offersFor, onNoPosterNote, placeRow, takeMatched, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
+import { dealNewPhotos, fillPicks, matchLines, MOST_POSTERS, notShown, notShownNote, NOT_READY, notSeenNote, offersFor, onNoPosterNote, photoOn, placeRow, takeMatched, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { photosToDeal } from '@shared/posters/pictures'
 import type { KnownPicture, PrintWant } from '@shared/posters/place'
 import { MOST_ADDED } from '@shared/posters/saved'
@@ -245,6 +245,9 @@ export const MATCH_ALL_ALIKE = 'The AI sees the same thing in all of these photo
 export const MATCH_ALL_YOURS = 'You chose the picture of every line yourself, so nothing was changed.'
 export const MATCH_NO_LINE = 'There is no line left to pick a photo for.'
 export const MATCH_AS_IT_WAS = 'The AI picked the photos that were there already.'
+export const MATCH_KEPT = 'Your list is as it was.'
+export const MATCH_SAW_NONE = `The AI could not look at your photos. ${MATCH_KEPT}`
+export const MATCH_NO_USE = `The answers of this AI could not be used. ${MATCH_KEPT}`
 
 /** A server's refusal of the picture itself. Each says it in words of its own, and they name it. */
 function cannotSee(err: unknown): boolean {
@@ -1050,11 +1053,11 @@ export function createPosters(store: PostersStore): PostersState {
   async function match(signal: AbortSignal): Promise<string | null> {
     const before = await settingSoon(signal)
     if (!before) return null
-    const photos = before.photos.filter((asset) => !notShown(before).includes(asset))
+    const photos = canStand(before)
     const { words, lines: picks } = list()
     const lines = linesOf(words)
-    const asked = matchLines(lines, picks)
-    if (asked.every(({ stays }) => stays)) return picks.slice(0, asked.length).every(({ own }) => own?.includes('pictures')) ? MATCH_ALL_YOURS : MATCH_NO_LINE
+    const open = matchLines(lines, picks)
+    if (open.every(({ stays }) => stays)) return picks.slice(0, open.length).every(({ own }) => own?.includes('pictures')) ? MATCH_ALL_YOURS : MATCH_NO_LINE
 
     await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
     if (signal.aborted) return null
@@ -1063,30 +1066,40 @@ export function createPosters(store: PostersStore): PostersState {
       const wrote = readLook(vision?.[asset]?.look)?.words
       return wrote ? [{ asset, words: wrote }] : []
     })
-    if (seen.length === 0) return MATCH_NOT_ANSWERED
+    if (seen.length === 0) return MATCH_SAW_NONE
     // A server may leave out a picture its model cannot take, and say nothing: the model is then asked the same thing each time, and gives the same answer.
     if (seen.length > 1 && seen.every((photo) => photo.words === seen[0].words)) {
       store.land((p) => withoutLooks(p, photos))
       return MATCH_ALL_ALIKE
     }
 
-    const got = await matchPhotos(asked, seen, (request) => store.askModel(request, signal), (at, of) => void (!signal.aborted && set({ posterMatching: `Choosing photos, ${at} of ${of}` })))
+    const namesOf = (assets: readonly string[]): string[] => assets.flatMap((asset) => get().project.assets.find((a) => a.id === asset)?.name ?? [])
+    const notSeen = (of: readonly string[]): string[] => of.filter((asset) => !seen.some((photo) => photo.asset === asset))
+    const blind = notSeen(photos)
+    const said = (...notes: (string | null)[]): string | null => [notSeenNote(namesOf(blind)), ...notes].filter(Boolean).join(' ') || null
+    const asked = matchLines(lines, picks, new Set(blind))
+    if (asked.every(({ stays }) => stays)) return said(MATCH_KEPT)
+
+    const got = await matchPhotos(asked, seen, (request) => store.askModel(request, signal), (at, of) => void (!signal.aborted && set({ posterMatching: `Choosing photos, ${at} of ${of}` })), blind.length > 0)
     await store.whenFree()
     const now = await settingSoon(signal)
     if (!now) return null
     const found = new Map(got.flatMap((one, i) => (one ? [[picks[i].id, { ...one, line: lines[i] }] as const] : [])))
-    if (found.size === 0) return MATCH_NOT_ANSWERED
+    if (found.size === 0) return MATCH_NO_USE
     let changed = false
     change((l) => {
-      const next = takeMatched(linesOf(l.words), l.lines, found, now)
+      const next = takeMatched(linesOf(l.words), l.lines, found, now, new Set(notSeen(now.photos)))
       changed = next !== l.lines
       return changed ? { ...l, lines: next as PosterPick[] } : l
     })
-    if (!changed) return list().words === words ? MATCH_AS_IT_WAS : null
-    const { project } = get()
-    const shown = shownPhotos(list())
-    return onNoPosterNote(photos.filter((asset) => !shown.has(asset)).flatMap((asset) => project.assets.find((a) => a.id === asset)?.name ?? []))
+    const after = list()
+    if (!changed) return after.words !== words ? null : said(after.lines.every((pick) => !found.has(pick.id) || photoOn(pick) === found.get(pick.id)!.photo) ? MATCH_AS_IT_WAS : MATCH_KEPT)
+    const shown = shownPhotos(after)
+    // Those that are there now: one may have been dropped while it chose.
+    return said(onNoPosterNote(namesOf(canStand(now).filter((asset) => !shown.has(asset) && !blind.includes(asset)))))
   }
+  /** The photos that can be on a poster: not one whose file cannot be read, nor one no design shows. */
+  const canStand = (setting: PosterSetting): string[] => setting.photos.filter((asset) => setting.known({ asset }) !== 'gone' && !notShown(setting).includes(asset))
 
   function cancelMatch(): void {
     if (!matching) return

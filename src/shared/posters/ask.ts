@@ -146,6 +146,9 @@ export function readPhoto(answer: unknown, count: number): number | null {
   return typeof photo === 'number' && Number.isInteger(photo) && photo >= 0 && photo <= count ? photo : null
 }
 
+/** When none of so many first lines got an answer that can be read, no other is asked about. */
+const UNREAD_AT_FIRST = 3
+
 /** What is asked, and the model's answer read as JSON; null when it is none. It throws when nobody answers. */
 export type AskPhoto = (request: CompletionRequest) => Promise<unknown>
 
@@ -171,9 +174,13 @@ async function photoOf(line: string, photos: readonly SeenPhoto[], ask: AskPhoto
  * what was measured never twice was worse (54 % right for 63). Only on two
  * lines running it would look like a poster that did not change: then the
  * model is asked once more without it, and when it wants none of the others it
- * has said what it thinks of them, and the photo stays.
+ * has said what it thinks of them, and the photo stays. `unseen`: there is one
+ * it was not shown, and of that it has said nothing: the line keeps what it
+ * has, or is given none where that is the very photo beside it.
  */
-export async function matchPhotos(lines: readonly MatchLine[], photos: readonly SeenPhoto[], ask: AskPhoto, asking: (at: number, of: number) => void = () => undefined): Promise<(Matched | null)[]> {
+export async function matchPhotos(
+  lines: readonly MatchLine[], photos: readonly SeenPhoto[], ask: AskPhoto, asking: (at: number, of: number) => void = () => undefined, unseen = false
+): Promise<(Matched | null)[]> {
   const out: (Matched | null)[] = lines.map(() => null)
   const open = lines.flatMap(({ stays }, i) => (stays ? [] : [i]))
   const showing = (i: number): (string | null)[] => {
@@ -181,15 +188,18 @@ export async function matchPhotos(lines: readonly MatchLine[], photos: readonly 
     return got ? [got.photo] : (lines[i]?.pictures ?? []).map((p) => ('asset' in p ? p.asset : null))
   }
   for (const [n, i] of open.entries()) {
+    // A model that answers in prose does so for each of thirty lines, and twice.
+    if (n === UNREAD_AT_FIRST && out.every((got) => got === null)) break
     asking(n + 1, open.length)
-    const { line } = lines[i]
+    const { line, pictures } = lines[i]
     out[i] = await photoOf(line, photos, ask)
     // The line after it is asked about next, and then looks at this one; one that stays never does.
     const beside = [...showing(i - 1), ...(lines[i + 1]?.stays ? showing(i + 1) : [])]
+    if (!out[i]?.photo || !beside.includes(out[i]!.photo)) continue
     const others = photos.filter(({ asset }) => !beside.includes(asset))
-    if (!out[i]?.photo || !beside.includes(out[i]!.photo) || others.length === 0) continue
-    const other = await photoOf(line, others, ask)
+    const other = others.length > 0 ? await photoOf(line, others, ask) : null
     if (other?.photo) out[i] = other
+    else if (unseen) out[i] = { photo: pictures.flatMap((p) => ('asset' in p && !beside.includes(p.asset) ? [p.asset] : []))[0] ?? null }
   }
   return out
 }

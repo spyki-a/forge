@@ -148,12 +148,16 @@ export const notShown = (setting: PosterSetting): readonly string[] => setting.p
 export const notShownNote = (names: readonly string[]): string | null =>
   names.length === 0 ? null : names.length === 1 ? `${names[0]} fits no design in this shape of video, so it is not used.` : `${names.length} photos fit no design in this shape of video, so they are not used.`
 
-/** Said after Match photos of those that no line got, by their names: how many they are stands above it. */
-export function onNoPosterNote(names: readonly string[]): string | null {
-  if (names.length < 2) return names.length === 0 ? null : `${names[0]} is on no poster.`
+/** Names as many as a line holds. */
+function named(names: readonly string[]): string {
+  if (names.length < 2) return names.join('')
   const [some, last] = names.length > 3 ? [names.slice(0, 2), `${names.length - 2} more`] : [names.slice(0, -1), names[names.length - 1]]
-  return `${some.join(', ')} and ${last} are on no poster.`
+  return `${some.join(', ')} and ${last}`
 }
+/** Said after Match photos of those that no line got, by their names: how many they are stands above it. */
+export const onNoPosterNote = (names: readonly string[]): string | null => (names.length === 0 ? null : `${named(names)} ${names.length === 1 ? 'is' : 'are'} on no poster.`)
+/** And of those the AI model could not look at: they are where they were. */
+export const notSeenNote = (names: readonly string[]): string | null => (names.length === 0 ? null : `The AI could not look at ${named(names)}.`)
 
 /* ------------------------------------------------------------- a row's design */
 
@@ -405,31 +409,38 @@ export function dealNewPhotos(lines: readonly string[], picks: readonly PosterPi
  * Whether the AI model may choose this line's photo. Not where the person has,
  * or chose a design that shows none; and not where the line has a design made
  * for its words, a number's or an offer's: such a line lets the photos go to
- * the others (`fillPicks`), and a photo would take its design away.
+ * the others (`fillPicks`), and a photo would take its design away. Nor where
+ * it shows a photo the model did not see (`unseen`): that is none it refused.
  */
-function openToMatch(line: string, pick: PosterPick): boolean {
+function openToMatch(line: string, pick: PosterPick, unseen: ReadonlySet<string>): boolean {
   const layout = layoutOf(pick.design)
   if (owns(pick, 'pictures') || (owns(pick, 'design') && layout?.pictures !== 1)) return false
-  return !(layout && forItsWords(layout, kindsOf(line)))
+  if (layout && forItsWords(layout, kindsOf(line))) return false
+  return !shownOf(pick).some((p) => 'asset' in p && unseen.has(p.asset))
 }
+/** The pictures its design shows; of a line that has none yet, all it has. */
+const shownOf = ({ pictures = [], design }: PosterPick): readonly PosterPicture[] => pictures.slice(0, layoutOf(design)?.pictures ?? 3)
+/** The photo of a line, or null for a prop or nothing. */
+export const photoOn = ({ pictures = [] }: PosterPick): string | null => pictures.flatMap((p) => ('asset' in p ? [p.asset] : []))[0] ?? null
+const NONE: ReadonlySet<string> = new Set()
 
 /** The lines a Build makes, as Match photos asks about them (ask.ts). */
-export const matchLines = (lines: readonly string[], picks: readonly PosterPick[]): MatchLine[] =>
-  lines.slice(0, MOST_POSTERS).map((line, i) => ({ line, pictures: (picks[i].pictures ?? []).slice(0, layoutOf(picks[i].design)?.pictures ?? 3), stays: !openToMatch(line, picks[i]) }))
+export const matchLines = (lines: readonly string[], picks: readonly PosterPick[], unseen = NONE): MatchLine[] =>
+  lines.slice(0, MOST_POSTERS).map((line, i) => ({ line, pictures: shownOf(picks[i]), stays: !openToMatch(line, picks[i], unseen) }))
 
 /**
  * The photos the AI model chose, on the lines they were chosen for. `found` is
  * by the line's id, with the words it had when it was asked about: a line that
  * says something else by now, or whose picture the person has chosen
- * meanwhile, is left alone, and so is one that shows that photo already. For a
- * line that none of the photos suits it is as if there were none.
+ * meanwhile, is left alone, and so is one that shows that photo already, or by
+ * now one that was dropped after the model had looked (`unseen`). For a line
+ * that none of the photos suits it is as if there were none.
  */
-export function takeMatched(lines: readonly string[], picks: readonly PosterPick[], found: ReadonlyMap<string, Matched & { line: string }>, setting: PosterSetting): readonly PosterPick[] {
+export function takeMatched(lines: readonly string[], picks: readonly PosterPick[], found: ReadonlyMap<string, Matched & { line: string }>, setting: PosterSetting, unseen = NONE): readonly PosterPick[] {
   const next = picks.map((pick, i) => {
     const got = found.get(pick.id)
-    if (!got || got.line !== lines[i] || !openToMatch(lines[i], pick) || (got.photo !== null && !setting.photos.includes(got.photo))) return pick
-    const has = pick.pictures?.flatMap((p) => ('asset' in p ? [p.asset] : [])) ?? []
-    if (got.photo === null ? has.length === 0 : has[0] === got.photo) return pick
+    if (!got || got.line !== lines[i] || !openToMatch(lines[i], pick, unseen) || (got.photo !== null && !setting.photos.includes(got.photo))) return pick
+    if (photoOn(pick) === got.photo) return pick
     const bare = owns(pick, 'design') ? pick : without(pick, 'design')
     return got.photo === null ? without(bare, 'pictures') : { ...bare, pictures: [{ asset: got.photo }] }
   })
