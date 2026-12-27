@@ -9,7 +9,7 @@ import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, 
 import { laidFrom, LOCKED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
 import { inputsOf, readInputs } from '@shared/posters/inputs'
-import { clearPosters as withoutPosters, layPosters, posterCount, type PosterFiles } from '@shared/posters/lay'
+import { clearPosters as withoutPosters, layPosters, posterCount, standsWhole, type PosterFiles } from '@shared/posters/lay'
 import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/posters/letters'
 import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
 import { designOf } from '@shared/posters/layouts'
@@ -862,8 +862,8 @@ export function createPosters(store: PostersStore): PostersState {
         get().update(() => laid.project)
         set({ posterNote: laid.note })
         saidAt = get().past
-        // At 0 the first poster is a bare background, and there was nothing else to look at. It stands whole with its last part.
-        if (project.clips.length === 0) get().setPlayhead(Math.max(...laid.project.clips.filter((c) => c.poster?.line === now.lines[0].id).map((c) => c.start)))
+        // At 0 the first poster is a bare background, and there was nothing else to look at.
+        if (project.clips.length === 0) get().setPlayhead(standsWhole(laid.project.clips.filter((c) => c.poster?.line === now.lines[0].id), project.settings.fps))
         store.draw(laid.solidClipIds, laid.textClipIds)
         return
       }

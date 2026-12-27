@@ -1,5 +1,6 @@
 import { appPropFile } from '../assets/catalog'
 import { drawsItself } from '../edit/recipes'
+import { animationFrames, piecesOf, textAnimationById } from '../render/textAnimation'
 import { addTrack, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 import { arrange, early, runsOn, slides, type Lane } from './arrange'
 import { planPosters, type PosterRow } from './build'
@@ -158,6 +159,15 @@ export function layPosters(
   const laid = room.blocks.filter((b) => b.row).length
   const note = laid === 0 ? 'The posters are in step with your lines again.' : `${laid} ${laid === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`
   return { project: next, solidClipIds, textClipIds, note, done: true }
+}
+
+/** Where these clips of one poster stand whole: each has come in, by its transition or word by word. In one that ends before that, its last frame. */
+export function standsWhole(clips: readonly Clip[], fps: number): Frames {
+  const still = clips.map(({ start, transitionIn, text }) => {
+    const moves = textAnimationById(text?.animationId)
+    return start + Math.max(transitionIn?.durationFrames ?? 0, moves ? animationFrames(moves, fps, piecesOf(text!.content, moves.scope).length) : 0)
+  })
+  return Math.min(Math.max(...still), Math.min(...clips.map((c) => c.start + c.duration)) - 1)
 }
 
 /**

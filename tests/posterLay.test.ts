@@ -3,7 +3,8 @@ import { early } from '@shared/posters/arrange'
 import { laidFrom, NOTHING_CHANGED, planPosters, readyRows, STAYS } from '@shared/posters/build'
 import { readInputs } from '@shared/posters/inputs'
 import { LAYOUTS } from '@shared/posters/layouts'
-import { clearPosters, layPosters, NOT_PRINTED, posterCount } from '@shared/posters/lay'
+import { clearPosters, layPosters, NOT_PRINTED, posterCount, standsWhole } from '@shared/posters/lay'
+import { STILL, stepAt, textAnimationById } from '@shared/render/textAnimation'
 import { MOST_POSTERS } from '@shared/posters/pick'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
@@ -681,4 +682,15 @@ describe('Clear', () => {
     expect(q.tracks.filter((t) => t.posters).map((t) => t.id)).toEqual([track])
     expect(q.clips.map((c) => c.id)).toEqual(['film-mine'])
   })
+})
+
+it('a poster stands whole once each of its clips has come in, and one that ends before that at its last frame', () => {
+  const clip = (start: number, duration: number, more: object): Clip => ({ start, duration, ...more }) as Clip
+  const ground = clip(10, 60, { transitionIn: { type: 'slide-left', durationFrames: 12 } })
+  expect(standsWhole([ground, clip(12, 58, {})], 30)).toBe(22)
+  const word = clip(20, 50, { text: { content: 'March', animationId: 'zoom-out' } })
+  const whole = standsWhole([ground, word], 30)
+  expect(whole).toBeGreaterThan(22)
+  expect(stepAt(textAnimationById('zoom-out')!, whole - 20, 30, 0, 1)).toEqual(STILL)
+  expect(standsWhole([{ ...ground, duration: 15 }, { ...word, duration: 5 }], 30)).toBe(24)
 })

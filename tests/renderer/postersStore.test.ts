@@ -5,6 +5,7 @@ import { TOO_LONG } from '@shared/posters/place'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { designOf } from '@shared/posters/layouts'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
+import { STILL, stepAt, textAnimationById } from '@shared/render/textAnimation'
 import { WIDE } from '../fixtures/posters'
 import { catalog, FACES, openProject, photoAt, placeOf, playMain, stubPage, type PlayedMain } from './postersMain'
 
@@ -819,9 +820,18 @@ describe('Build', () => {
       expect(s().playhead).toBeGreaterThan(0)
       for (const c of first) {
         expect(s().playhead, design).toBeGreaterThanOrEqual(c.start + (c.transitionIn?.durationFrames ?? 0))
+        // A word that comes in by itself is there too, to its last letter.
+        const moves = textAnimationById(c.text?.animationId)
+        if (moves) expect(stepAt(moves, s().playhead - c.start, 30, 9, 10), design).toEqual(STILL)
         expect(s().playhead, design).toBeLessThan(c.start + c.duration)
       }
     }
+    open()
+    type(THREE)
+    s().setPosterSeconds(pick(0).id, 1)
+    await build()
+    expect(s().playhead).toBeGreaterThan(0)
+    for (const c of of(pick(0).id)) expect(s().playhead).toBeLessThan(c.start + c.duration)
     s().setPlayhead(7)
     type(`${THREE}\nThe end`)
     await build()
