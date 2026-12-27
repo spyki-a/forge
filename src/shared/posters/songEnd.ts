@@ -81,7 +81,8 @@ function repeated(project: Project, whole: Project, { from, to }: { from: Frames
   if (again.once) return { project: withClips(project, whole.clips), said: null, lacks: true }
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
   const own = whole.clips.filter((c) => parts.has(c.id))
-  const made = own.map((c) => (locked.has(c.trackId) ? null : playedAgain(project, whole, c, again, end, () => freshId('song'))))
+  // Of a song that was split the original is muted: with something in its way it stays as it is, and its halves are played again.
+  const made = own.map((c) => (locked.has(c.trackId) ? null : playedAgain(project, whole, c, again, end, () => freshId('song'))) ?? (c.muted ? [c] : null))
   if (made.includes(null)) return null
   const first = new Map(own.map((c, i) => [c.id, made[i]![0]]))
   // In the order they stand in now, or one that stays would look like a change.

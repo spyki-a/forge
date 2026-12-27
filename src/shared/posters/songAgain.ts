@@ -4,7 +4,7 @@ import { valueAt } from '../render/keyframes'
 import { clipSpeed } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project } from '../timeline'
 import { blocksOf } from './arrange'
-import { endedByPosters, fadeGiven, goesOn, isAgain, SONG_AGAIN_RULE, songsWhole, stopsAt } from './songWhole'
+import { endedByPosters, fadeGiven, goesOn, isAgain, SONG_AGAIN_RULE, songOf, songsWhole, stopsAt } from './songWhole'
 import { namedSong, songsFor } from './sounds'
 
 /**
@@ -191,8 +191,6 @@ export function withItsSong(before: Project, after: Project): Project {
   if (before.clips === after.clips || !after.clips.some(isAgain)) return after
   const had = new Map(before.clips.map((c) => [c.id, c]))
   const now = new Map(after.clips.map((c) => [c.id, c]))
-  /** The piece that a time was laid behind: the last one before it. */
-  const songOf = (p: Project, time: Clip): Clip | undefined => p.clips.filter((s) => s.postersEnd && !isAgain(s) && s.trackId === time.trackId && s.assetId === time.assetId && s.start < time.start).sort((a, b) => b.start - a.start)[0]
   let changed = false
   const clips = after.clips.flatMap((c) => {
     const then = isAgain(c) ? had.get(c.id) : undefined

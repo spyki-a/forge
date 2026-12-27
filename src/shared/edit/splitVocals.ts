@@ -25,6 +25,7 @@ import { withWordText, type Transcript } from '../transcript'
 import { clipSourceWindow, clipWords } from './clipIt'
 import { freshId, soundOf } from './recipes'
 import { inStepWith } from './song'
+import { timesOf } from '../posters/songWhole'
 
 /**
  * Split vocals and music: a clip's sound taken apart into the singer and the
@@ -352,12 +353,16 @@ export function landSplit(project: Project, clipId: string, ask: SplitAsk, files
   if (!holds(ask, stretchOf(project, clip, source))) return changed
 
   const fps = project.settings.fps
-  const onTrack = clipsOnTrack(project, clip.trackId)
+  // A song that is played again under the posters: so are its halves, and it does not fade into itself.
+  const times = timesOf(project, clip)
+  const onTrack = clipsOnTrack(project, clip.trackId).filter((c) => !times.includes(c))
   const at = onTrack.findIndex((c) => c.id === clip.id)
   // With its neighbours', which are worked out and not stored: copying the clip's own alone left a crossfade 0.7 dB loud.
   const fades = fadesWithNeighbours(clip, onTrack[at - 1] ?? null, onTrack[at + 1] ?? null)
 
   let next = known
+  const again: Clip[] = []
+  const from = ask.startMs / 1000
   const halves = PARTS.map((part): Clip => {
     let asset = next.assets.find((a) => a.half?.part === part && isHalfOf(a, source.id, ask, fps))
     if (!asset) {
@@ -370,11 +375,15 @@ export function landSplit(project: Project, clipId: string, ask: SplitAsk, files
       next = made.project
       laneId = made.trackId
     }
+    const on = { assetId: asset.id, trackId: laneId }
+    again.push(...times.map((time) => ({ ...time, ...on, id: freshId(part), inPoint: time.inPoint - framesOf(ask.startMs, fps) })))
     return {
-      ...soundOf(clip, { id: freshId(part), assetId: asset.id, trackId: laneId }, fades),
+      ...soundOf(clip, { ...on, id: freshId(part) }, fades),
       inPoint: clip.inPoint - framesOf(ask.startMs, fps),
       // A song Direct shortened: its Clear gives both halves their length back with it, or they end at the ad that is gone.
-      ...(clip.directorTrim ? { directorTrim: clip.directorTrim } : {})
+      ...(clip.directorTrim ? { directorTrim: clip.directorTrim } : {}),
+      // And one the posters ended has its end from them still, in the half's own seconds.
+      ...(clip.postersEnd ? { postersEnd: { at: clip.postersEnd.at - from, was: Math.min(clip.postersEnd.was, ask.endMs / 1000) - from, ...(clip.postersEnd.fade !== undefined ? { fade: clip.postersEnd.fade } : {}) } } : {})
     }
   })
   const [vocals, music] = halves
@@ -387,7 +396,7 @@ export function landSplit(project: Project, clipId: string, ask: SplitAsk, files
       {
         ...next,
         // The song before its singer: what looks for the song takes the first there is (edit/song.ts).
-        clips: [...next.clips.map((c) => (c.id === clipId ? { ...c, ...quiet } : c)), music, vocals]
+        clips: [...next.clips.map((c) => (c.id === clipId ? { ...c, ...quiet } : c)), music, vocals, ...again]
       },
       source.id,
       vocals.assetId,

@@ -12,6 +12,12 @@ import { clipEnd, framesToSeconds, secondsToFrames, type Clip, type Frames, type
 export const SONG_AGAIN_RULE = 'posters.song'
 export const isAgain = (clip: Pick<Clip, 'generatedBy'>): boolean => clip.generatedBy?.rule === SONG_AGAIN_RULE
 
+/** The piece of a song that one of those was laid behind: the last one before it. */
+export const songOf = ({ clips }: Pick<Project, 'clips'>, time: Clip): Clip | undefined =>
+  clips.filter((s) => s.postersEnd && !isAgain(s) && s.trackId === time.trackId && s.assetId === time.assetId && s.start < time.start).sort((a, b) => b.start - a.start)[0]
+/** The other times of a song: with it they are one to the person, and where they cross they are no pile of clips. */
+export const timesOf = (project: Pick<Project, 'clips'>, song: Clip): Clip[] => project.clips.filter((c) => isAgain(c) && songOf(project, c)?.id === song.id)
+
 /** The second of its file a clip stops at. */
 export const stopsAt = (clip: Clip, fps: number): number => framesToSeconds(clip.inPoint + clip.duration * clipSpeed(clip), fps)
 

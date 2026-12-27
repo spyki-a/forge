@@ -3,6 +3,7 @@ import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { NOTHING_CHANGED, planPosters, type PosterPlan } from '@shared/posters/build'
 import { clockOf, type Clock } from '@shared/posters/clock'
 import { copySelection, pasteClipboard } from '@shared/edit/recipes'
+import { landSplit } from '@shared/edit/splitVocals'
 import { clearPosters, sweepPosters, type Laid } from '@shared/posters/lay'
 import { songAgain, timesAgain, type SongAgain } from '@shared/posters/songAgain'
 import { SONG_ENDS, SONG_REPEATS } from '@shared/posters/songEnd'
@@ -380,6 +381,50 @@ describe('what a hand does to it', () => {
     const [music, voice] = ['music', 'vocals'].map((id) => all.filter((c) => c.assetId === id).map(({ start, duration, inPoint }) => [start, duration, inPoint]))
     expect(music.length).toBeGreaterThan(0)
     expect(voice).toEqual(music)
+  })
+})
+
+describe('split into vocals and music', () => {
+  const p = withSong(project(WORDS))
+  const files = { vocals: { path: '/halves/v.wav', size: 1 }, music: { path: '/halves/m.wav', size: 1 } }
+  const split = (q: Project, seconds = SECONDS): Project => {
+    const got = landSplit(q, 'song-1', { sourceId: 'song', startMs: 0, endMs: seconds * 1000 }, files)
+    if (!got.ok) throw new Error(got.why)
+    return sweepPosters(q, got.project)
+  }
+  const half = (q: Project, part: 'vocals' | 'music'): Clip[] => q.clips.filter((c) => q.assets.find((a) => a.id === c.assetId)?.half?.part === part).sort((a, b) => a.start - b.start)
+  const places = (all: readonly Clip[]): number[][] => all.map(({ start, duration, inPoint }) => [start, duration, inPoint])
+
+  it('it is played again as it was, and there is nothing to build', () => {
+    const on = pressed(p)
+    const both = split(on)
+    for (const part of ['vocals', 'music'] as const) {
+      expect(places(half(both, part)), part).toEqual(places([song(on), ...times(on)]))
+      expect(half(both, part).map((c) => c.fadeOut), part).toEqual([undefined, ...times(on).map((c) => c.fadeOut)])
+      expect(half(both, part).some((c) => c.muted), part).toBe(false)
+    }
+    expect(both.clips.filter((c) => c.assetId === 'song').every((c) => c.muted)).toBe(true)
+    expect(planned(both)).toMatchObject({ problem: NOTHING_CHANGED, song: { plays: 'again' } })
+    const cleared = clearPosters(both)
+    expect([half(cleared, 'music'), half(cleared, 'vocals')].map(places)).toEqual([[[0, 300, 0]], [[0, 300, 0]]])
+  })
+
+  it('it is played again though something lies behind the original, which nobody hears', () => {
+    const both = split(p)
+    const got = pressed({ ...both, assets: [...both.assets, audio('bell', 2)], clips: [...both.clips, clip('bell-1', 'a1', 310, 60, { assetId: 'bell' })] })
+    expect(clipEnd(half(got, 'music').at(-1)!)).toBe(lastEnd(got))
+    expect(places(half(got, 'vocals'))).toEqual(places(half(got, 'music')))
+    expect(places(got.clips.filter((c) => c.assetId === 'song'))).toEqual([[0, 300, 0]])
+  })
+
+  it('one that was ended with the posters goes on with them when there are more', () => {
+    const long = { ...change(p, 'song-1', { duration: 1800 }), assets: p.assets.map((a) => (a.id === 'song' ? { ...a, durationFrames: 1800 } : a)) }
+    const few = pressed({ ...long, posters: { ...long.posters!, words: LINES.slice(0, 2).join('\n'), lines: long.posters!.lines.slice(0, 2) } }, null)
+    const both = split(few, 60)
+    const more = pressed({ ...both, posters: { ...both.posters!, words: WORDS, lines: IDS.map((id) => both.posters!.lines.find((l) => l.id === id) ?? { id }) } }, null)
+    expect(lastEnd(more)).toBeGreaterThan(lastEnd(few))
+    for (const part of ['vocals', 'music'] as const) expect(places(half(more, part)), part).toEqual([[0, lastEnd(more), 0]])
+    expect(half(clearPosters(more), 'music').map((c) => [c.duration, c.fadeOut])).toEqual([[1800, undefined]])
   })
 })
 
