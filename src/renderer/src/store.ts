@@ -1163,7 +1163,8 @@ const issuedVersions = new Map<string, number>()
  * by it) — `spec.version + 1` re-issued an undone state's number after an undo.
  */
 function nextPictureVersion(clipId: string, specVersion: number): number {
-  const next = Math.max(specVersion, issuedVersions.get(clipId) ?? 0) + 1
+  // A card a file gave no version would be NaN for ever, the same picture to the preview after every redraw.
+  const next = Math.max(Number.isFinite(specVersion) ? specVersion : 0, issuedVersions.get(clipId) ?? 0) + 1
   issuedVersions.set(clipId, next)
   return next
 }

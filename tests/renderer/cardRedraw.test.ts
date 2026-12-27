@@ -702,6 +702,21 @@ describe('after an undo or a redo', () => {
     await settle()
     expect(renders.map((r) => r.clipId)).toEqual(['ti'])
   })
+
+  it('a card whose file gave it no version is a new picture at each redraw, not the first one for ever', async () => {
+    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map((c) => (c.solid ? { ...c, solid: { ...c.solid, version: undefined as unknown as number } } : c)) } }))
+    const id = state().project.clips.find((c) => c.solid)!.id
+    const seen: (number | undefined)[] = []
+    for (const kind of ['burst', 'brush', 'circle'] as const) {
+      state().setCardShape(id, kind)
+      await settle()
+      finish(renders.at(-1)!)
+      await settle()
+      seen.push(clipNow(id).solid?.version)
+    }
+    expect(seen.every(Number.isFinite), String(seen)).toBe(true)
+    expect(new Set(seen).size).toBe(3)
+  })
 })
 
 describe('a title’s lines (setTitleText)', () => {
