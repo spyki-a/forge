@@ -511,6 +511,7 @@ const clip = obj({
   moment,
   graphic,
   forGraphic: str,
+  propSoundOff: yes,
   generatedBy: obj({ rule: or(str, ''), reason: or(str, '') }),
   directorTrim: obj({ duration: or(num(0), 0), fadeOut: num(0), silenced: yes }),
   motion,
@@ -760,6 +761,8 @@ export function sanitizeProject(raw: Record<string, unknown>): Record<string, un
     if (checked) project.posters = checked
     else delete project.posters
   }
+  // Off is the one thing it can say: absent is on.
+  if (project.propSounds !== undefined && project.propSounds !== false) delete project.propSounds
   if (project.vocabulary !== undefined && typeof project.vocabulary !== 'string') delete project.vocabulary
   if (typeof project.name !== 'string') project.name = 'Untitled'
   return project

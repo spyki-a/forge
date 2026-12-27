@@ -1,0 +1,261 @@
+import { samePath } from '../assetPath'
+import { appPropFile } from '../assets/catalog'
+import { APP_SOUNDS_FOLDER, APP_SOUND_SECONDS, soundOfProp } from '../assets/propSounds'
+import { dirNameOf, joinPath } from '../project/relink'
+import {
+  PROP_SOUND_RULE,
+  addTrack,
+  assetById,
+  clipEnd,
+  isPropSound,
+  overlapsOn,
+  sourceFrameFor,
+  trackLimitReached,
+  type Clip,
+  type Frames,
+  type MediaAsset,
+  type Project,
+  type Track
+} from '../timeline'
+import { shiftedSound, withoutUnusedBrought } from './followers'
+
+/**
+ * The sound one of the app's own props brings when it is placed.
+ *
+ * An ordinary sound clip that belongs to its prop as a graphic's belongs to its
+ * graphic (`Clip.forGraphic`): it starts on the prop's first frame, moves with
+ * it and goes with it, and can be moved, turned down or deleted by itself. The
+ * doors a prop comes in by ask for it (`withPropSounds`); everything that then
+ * happens to the prop is read from the edit itself (`settlePropSounds`), so an
+ * edit that knows nothing of sounds cannot leave one behind.
+ *
+ * Pure: a sound's file is named from its prop's own path, so nothing asks main.
+ */
+
+/** The audio tracks the sounds go on: made when needed, and never one of the person's or of the Director's. */
+export const PROP_SOUND_LANE_NAME = 'Prop sounds'
+
+/**
+ * How loud, for every one of them: the files are levelled alike. Measured in
+ * exports, each of the 52 under speech, its loudest tenth of a second: 7 dB
+ * under a voice recorded at -18.6 LUFS and 12 dB under one at -14 (the middle
+ * one of them, and the loudest 5 and 10), and 11 dB under music at -14.
+ */
+export const PROP_SOUND_GAIN = 0.5
+
+/** Of two props the app placed closer than this, only the first is heard. */
+const APART_SECONDS = 1
+
+const id = (prefix: string): string => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+
+const isLane = (track: Track): boolean => track.kind === 'audio' && !track.director && track.name === PROP_SOUND_LANE_NAME
+
+/** The prop of the app's own a clip shows, or that its print was made from. Never by name alone: a person's own heart.png is their picture. */
+function propShown(project: Project, clip: Clip): MediaAsset | null {
+  const asset = assetById(project, clip.assetId)
+  const shown = asset?.cutout ? assetById(project, asset.cutout.of) : asset
+  return shown?.library && appPropFile(shown.path) ? shown : null
+}
+
+const soundFor = (prop: MediaAsset): keyof typeof APP_SOUND_SECONDS => soundOfProp(appPropFile(prop.path)!)
+
+/** The sound's file as an asset of the project: the one it has already, or a new one, a Library file like the prop itself. */
+function soundAsset(project: Project, prop: MediaAsset): MediaAsset {
+  const sound = soundFor(prop)
+  const path = joinPath(joinPath(dirNameOf(dirNameOf(prop.path)), APP_SOUNDS_FOLDER), `${sound}.wav`)
+  const known = project.assets.find((a) => a.library === true && a.kind === 'audio' && samePath(a.path, path))
+  return known ?? {
+    id: id('prop-sound-file'),
+    path,
+    name: sound.replaceAll('_', ' '),
+    kind: 'audio',
+    // Up, so that the last of a sound is never left out.
+    durationFrames: Math.ceil(APP_SOUND_SECONDS[sound] * project.settings.fps),
+    width: null,
+    height: null,
+    fps: null,
+    hasVideo: false,
+    hasAudio: true,
+    // Any positive size says it is a file, not a drawn card.
+    size: 1,
+    library: true,
+    broughtBy: PROP_SOUND_RULE
+  }
+}
+
+const withAsset = (project: Project, asset: MediaAsset): Project =>
+  project.assets.includes(asset) ? project : { ...project, assets: [...project.assets, asset] }
+
+/**
+ * Where a sound goes: the first of our own tracks that is free there, else a
+ * new one. `here` is the track a sound that moves is on already: one of the
+ * person's, where they put it, is kept while it is free, and a locked one of
+ * ours is not left. Null at the track ceiling.
+ */
+function laneFor(project: Project, sound: Pick<Clip, 'id' | 'start' | 'duration'>, here?: string): { project: Project; trackId: string } | null {
+  const free = (t: Track): boolean => overlapsOn(project, t.id, sound.start, sound.duration, sound.id).length === 0
+  const home = project.tracks.find((t) => t.id === here)
+  if (home && !isLane(home) && free(home)) return { project, trackId: home.id }
+  const ours = project.tracks.find((t) => isLane(t) && (!t.locked || t.id === here) && free(t))
+  if (ours) return { project, trackId: ours.id }
+  if (trackLimitReached(project)) return null
+  const grown = addTrack(project, 'audio', 'top')
+  const added = grown.tracks[grown.tracks.length - 1]
+  return { project: { ...grown, tracks: grown.tracks.map((t) => (t.id === added.id ? { ...t, name: PROP_SOUND_LANE_NAME } : t)) }, trackId: added.id }
+}
+
+/** The clip carries the one before it on: the right part of a split prop has landed already. To a frame, for a project whose rate was changed after. */
+const carriesOn = (project: Project, clip: Clip): boolean =>
+  project.clips.some(
+    (c) => c.id !== clip.id && c.assetId === clip.assetId && c.trackId === clip.trackId && clipEnd(c) === clip.start && Math.abs(sourceFrameFor(c, clip.start) - clip.inPoint) <= 1
+  )
+
+/** A sound of the Director's plays on this frame. */
+const directorSounds = (project: Project, frame: Frames): boolean => {
+  const lanes = new Set(project.tracks.filter((t) => t.kind === 'audio' && t.director).map((t) => t.id))
+  return project.clips.some((c) => lanes.has(c.trackId) && frame >= c.start && frame < clipEnd(c))
+}
+
+/** Another prop is heard less than a second before this frame, or on it. */
+const heardJustBefore = (project: Project, frame: Frames): boolean => {
+  const heard = new Set(project.clips.flatMap((c) => (isPropSound(c) ? [c.forGraphic!] : [])))
+  return project.clips.some((c) => heard.has(c.id) && c.start <= frame && frame - c.start < APART_SECONDS * project.settings.fps)
+}
+
+function withItsSound(project: Project, clip: Clip): Project {
+  const prop = propShown(project, clip)
+  if (!prop || prop.offline || clip.propSoundOff || project.clips.some((c) => isPropSound(c) && c.forGraphic === clip.id)) return project
+  if (carriesOn(project, clip) || directorSounds(project, clip.start)) return project
+  // One placed by hand is always heard.
+  if ((clip.generatedBy || clip.poster) && heardJustBefore(project, clip.start)) return project
+  const asset = soundAsset(project, prop)
+  const sound: Omit<Clip, 'trackId'> = {
+    id: id('prop-sound'),
+    assetId: asset.id,
+    start: clip.start,
+    duration: asset.durationFrames,
+    inPoint: 0,
+    volume: PROP_SOUND_GAIN,
+    transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+    color: { brightness: 0, contrast: 1, saturation: 1 },
+    forGraphic: clip.id,
+    generatedBy: { rule: PROP_SOUND_RULE, reason: `comes with the ${prop.name}` }
+  }
+  const lane = laneFor(project, sound)
+  // No track free and none to add: the prop is there, without its sound.
+  return lane ? withAsset({ ...lane.project, clips: [...lane.project.clips, { ...sound, trackId: lane.trackId }] }, asset) : project
+}
+
+/**
+ * The project with the sound of each of these clips that shows a prop of the
+ * app's own: in time order, at its first frame. A clip that shows anything
+ * else, one that has its sound already, and one that carries the clip before
+ * it on bring nothing; nor does any while the switch is off.
+ */
+export function withPropSounds(project: Project, ids: Iterable<string>): Project {
+  if (project.propSounds === false) return project
+  const wanted = new Set(ids)
+  const clips = project.clips.filter((c) => wanted.has(c.id)).sort((a, b) => a.start - b.start)
+  return clips.reduce(withItsSound, project)
+}
+
+function without(project: Project, sounds: readonly Clip[]): Project {
+  if (sounds.length === 0) return project
+  const gone = new Set(sounds.map((c) => c.id))
+  return withoutUnusedBrought({ ...project, clips: project.clips.filter((c) => !gone.has(c.id)) }, sounds)
+}
+
+/** Without the sounds whose prop is not on the timeline. */
+export function withoutLostSounds(project: Project): Project {
+  const ids = new Set(project.clips.map((c) => c.id))
+  return without(project, project.clips.filter((c) => isPropSound(c) && !ids.has(c.forGraphic!)))
+}
+
+/** `after` without the tracks of ours that a prop's sound stood on in `before` and nothing stands on now. One audio track always stays. */
+export function withoutEmptiedLanes(before: Project, after: Project): Project {
+  const stood = new Set(before.clips.filter(isPropSound).map((c) => c.trackId))
+  const full = new Set(after.clips.map((c) => c.trackId))
+  const tracks = after.tracks.filter((t) => !isLane(t) || !stood.has(t.id) || full.has(t.id))
+  return tracks.length === after.tracks.length || !tracks.some((t) => t.kind === 'audio') ? after : { ...after, tracks }
+}
+
+/**
+ * The "Prop sounds" switch. Off takes every prop's sound away, and its track
+ * stays for the next. On gives each prop on the timeline that has none its
+ * sound, but for those whose sound was deleted by hand.
+ */
+export function setPropSounds(project: Project, on: boolean): Project {
+  if (on === (project.propSounds !== false)) return project
+  if (!on) return { ...without(project, project.clips.filter(isPropSound)), propSounds: false }
+  const { propSounds: _off, ...rest } = project
+  return withPropSounds(rest, rest.clips.map((c) => c.id))
+}
+
+/** The sound of the copied prop `was`, for its copy `clip`: as far from it and as loud as the person left it. None while the switch is off. */
+export function withCopiedSound(project: Project, sound: Clip, file: MediaAsset, was: Clip, clip: Clip): Project {
+  const copy = project.propSounds === false ? null : shiftedSound({ ...sound, id: id('prop-sound'), forGraphic: clip.id }, clip.start - was.start)
+  const lane = copy && laneFor(project, copy)
+  return lane ? withAsset({ ...lane.project, clips: [...lane.project.clips, { ...copy, trackId: lane.trackId }] }, file) : project
+}
+
+/**
+ * What an edit did to the props, done to their sounds: the store's `update`
+ * runs it after every one.
+ *
+ * A prop that is gone takes its sound with it. One that starts elsewhere,
+ * whether it was moved, trimmed at its head or closed up with others, has its
+ * sound as far from it as before, wherever the edit left the sound: the
+ * distance is the person's to change, by moving the sound alone. One that
+ * shows another prop now has that prop's sound. And a prop left without the
+ * sound it had is marked, so that the switch does not bring back what was
+ * deleted by hand; a sound that went with its whole track is not that.
+ */
+export function settlePropSounds(before: Project, after: Project): Project {
+  const had = before.clips.filter(isPropSound)
+  // A new frame rate moves every clip there is, and has moved these.
+  if (before.settings.fps !== after.settings.fps || (had.length === 0 && !after.clips.some(isPropSound))) return after
+  const was = new Map(before.clips.map((c) => [c.id, c]))
+  const clipNow = new Map(after.clips.map((c) => [c.id, c]))
+  let next = withoutUnusedBrought(withoutLostSounds(after), had.filter((c) => !clipNow.has(c.id)))
+  const dropped: Clip[] = []
+  const changed: string[] = []
+  const clips = next.clips.flatMap((sound) => {
+    const [soundWas, clip, clipWas] = [was.get(sound.id), clipNow.get(sound.forGraphic!), was.get(sound.forGraphic!)]
+    if (!isPropSound(sound) || !soundWas || !clip || !clipWas) return [sound]
+    let now: Clip | null = sound
+    if (clip.start !== clipWas.start) now = shiftedSound({ ...sound, start: soundWas.start }, clip.start - clipWas.start)
+    if (now && clip.assetId !== clipWas.assetId) now = asShown(now, clip, clipWas)
+    if (now === sound || (now && now.assetId === sound.assetId && now.start === sound.start && now.duration === sound.duration)) return [sound]
+    if (now) changed.push(now.id)
+    else dropped.push(sound)
+    return now ? [now] : []
+  })
+  if (changed.length > 0 || dropped.length > 0) next = withoutUnusedBrought({ ...next, clips }, dropped)
+
+  /** Another prop in the clip: its own sound, on the same frame and as loud. A picture of the person's has none. */
+  function asShown(sound: Clip, clip: Clip, clipWas: Clip): Clip | null {
+    const [prop, propWas] = [propShown(after, clip), propShown(before, clipWas)]
+    if (!prop) return null
+    if (!propWas || soundFor(prop) === soundFor(propWas)) return sound
+    const asset = soundAsset(next, prop)
+    next = withAsset(next, asset)
+    dropped.push(sound)
+    return { ...sound, assetId: asset.id, inPoint: 0, duration: asset.durationFrames, generatedBy: { rule: PROP_SOUND_RULE, reason: `comes with the ${prop.name}` } }
+  }
+
+  // All of them stand where they go before any looks for room: two that move together are not in each other's way.
+  for (const soundId of changed) {
+    const sound = next.clips.find((c) => c.id === soundId)!
+    const lane = laneFor(next, sound, sound.trackId)
+    if (lane && lane.trackId !== sound.trackId) next = { ...lane.project, clips: next.clips.map((c) => (c === sound ? { ...c, trackId: lane.trackId } : c)) }
+  }
+  // A second track made for a drag past another sound goes again once the drag is past it.
+  if (changed.length > 0 && next.tracks.some((t) => isLane(t) && next.clips.some((c) => c.trackId === t.id))) next = withoutEmptiedLanes(after, next)
+
+  if (before.propSounds === false || after.propSounds === false) return next
+  const sounds = new Set(next.clips.flatMap((c) => (isPropSound(c) ? [c.forGraphic!] : [])))
+  const byHand = new Set(
+    had.filter((s) => !clipNow.has(s.id) && !sounds.has(s.forGraphic!) && after.tracks.some((t) => t.id === s.trackId)).map((s) => s.forGraphic!)
+  )
+  return next.clips.some((c) => byHand.has(c.id)) ? { ...next, clips: next.clips.map((c) => (byHand.has(c.id) ? { ...c, propSoundOff: true } : c)) } : next
+}

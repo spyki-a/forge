@@ -1,0 +1,501 @@
+import { basename } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { APP_PROP_FILES } from '@shared/assets/catalog'
+import { APP_SOUND_SECONDS, soundOfProp } from '@shared/assets/propSounds'
+import { PROP_RULE, clearGenerated, clearProps } from '@shared/automation/apply'
+import {
+  PROP_SOUND_GAIN,
+  PROP_SOUND_LANE_NAME,
+  setPropSounds,
+  settlePropSounds,
+  withPropSounds
+} from '@shared/edit/propSounds'
+import { copySelection, duplicateSelection, moveMany, pasteClipboard, rippleDelete } from '@shared/edit/recipes'
+import { removeWithFollowers, silenceGraphics } from '@shared/graphics/apply'
+import { deserializeProject, serializeProject } from '@shared/project'
+import {
+  MAX_TRACKS,
+  PROP_SOUND_RULE,
+  addTrack,
+  clipEnd,
+  emptyProject,
+  isPropSound,
+  lastClipEnd,
+  projectDuration,
+  splitClip,
+  trimEnd,
+  trimStart,
+  type Clip,
+  type MediaAsset,
+  type Project,
+  type Track
+} from '@shared/timeline'
+
+/*
+ * The sound a prop of the app's own brings (src/shared/edit/propSounds.ts):
+ * which, when, on which track, and what becomes of it when its prop is moved,
+ * trimmed, split, copied, changed for another or deleted. The store's doors
+ * are tests/renderer/propSoundsStore.test.ts, the files propSoundFiles.test.ts,
+ * the export tests/integration/propSounds.int.test.ts.
+ */
+
+const FPS = 30
+const MAC = '/Applications/3dit.app/Contents/Resources/assets'
+const picture = (id: string, over: Partial<MediaAsset> = {}): MediaAsset => ({
+  id, path: `${MAC}/app_props/${id}.png`, name: id, kind: 'image', durationFrames: 300, width: 768, height: 768, fps: null, hasVideo: true, hasAudio: false, size: 10, library: true, ...over
+})
+const talk: MediaAsset = { ...picture('talk'), path: '/v/talk.mov', kind: 'video', durationFrames: 3000, fps: 30, hasAudio: true, library: undefined }
+const clip = (id: string, assetId: string, start: number, over: Partial<Clip> = {}): Clip => ({
+  id, assetId, trackId: 'v2', start, duration: 90, inPoint: 0, volume: 1,
+  transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...over
+})
+const ruled = (id: string, assetId: string, start: number): Clip => clip(id, assetId, start, { generatedBy: { rule: PROP_RULE, reason: 'said' } })
+
+const PROPS = ['camera', 'dog', 'rain_cloud', 'fire', 'umbrella'].map((id) => picture(id))
+const scene = (clips: Clip[], over: Partial<Project> = {}): Project => ({
+  ...emptyProject(), assets: [talk, ...PROPS], clips: [clip('talk', 'talk', 0, { trackId: 'v1', duration: 3000 }), ...clips], ...over
+})
+/** The clips placed as the store's doors place them. */
+const placed = (...clips: Clip[]): Project => withPropSounds(scene(clips), clips.map((c) => c.id))
+
+const sounds = (p: Project): Clip[] => p.clips.filter(isPropSound)
+const soundOf = (p: Project, prop: string): Clip => {
+  const [sound, ...more] = sounds(p).filter((c) => c.forGraphic === prop)
+  expect([prop, sound !== undefined, more.length]).toEqual([prop, true, 0])
+  return sound
+}
+const fileOf = (p: Project, c: Clip): string => basename(p.assets.find((a) => a.id === c.assetId)!.path)
+const lanes = (p: Project): Track[] => p.tracks.filter((t) => t.name === PROP_SOUND_LANE_NAME)
+/** [prop, file, start] of every sound there is, in time. */
+const heard = (p: Project): [string, string, number][] => sounds(p).sort((a, b) => a.start - b.start).map((c) => [c.forGraphic!, fileOf(p, c), c.start])
+/** No two sounds of ours over each other on one track. */
+const apart = (p: Project): boolean => sounds(p).every((a) => sounds(p).every((b) => a === b || a.trackId !== b.trackId || clipEnd(a) <= b.start || clipEnd(b) <= a.start))
+/** The edit `recipe`, as the store's update makes it. */
+const edit = (p: Project, recipe: (p: Project) => Project): Project => settlePropSounds(p, recipe(p))
+const move = (p: Project, id: string, start: number, over: Partial<Clip> = {}): Project => edit(p, (q) => ({ ...q, clips: q.clips.map((c) => (c.id === id ? { ...c, start, ...over } : c)) }))
+const remove = (p: Project, ...ids: string[]): Project => edit(p, (q) => removeWithFollowers(q, ids))
+const full = (p: Project): Project => {
+  while (p.tracks.length < MAX_TRACKS) p = addTrack(p, 'video')
+  return p
+}
+
+describe('a prop that lands', () => {
+  it('brings its own sound, from its first frame, whole, on a track of its own', () => {
+    const p = placed(clip('c', 'camera', 100))
+    const sound = soundOf(p, 'c')
+    expect(sound).toMatchObject({
+      start: 100, inPoint: 0, duration: Math.ceil(APP_SOUND_SECONDS.shutter * FPS), volume: PROP_SOUND_GAIN, forGraphic: 'c',
+      generatedBy: { rule: PROP_SOUND_RULE, reason: 'comes with the camera' }
+    })
+    expect(sound.duration / FPS).toBeGreaterThanOrEqual(APP_SOUND_SECONDS.shutter)
+    expect(p.assets.at(-1)).toMatchObject({ path: `${MAC}/app_sounds/shutter.wav`, name: 'shutter', kind: 'audio', hasAudio: true, hasVideo: false, library: true, broughtBy: PROP_SOUND_RULE, durationFrames: sound.duration })
+    expect(lanes(p)).toEqual([expect.objectContaining({ kind: 'audio', id: sound.trackId, muted: false, locked: false })])
+    // Nothing else of the project is another object.
+    expect(p.clips.slice(0, 2)).toEqual(scene([clip('c', 'camera', 100)]).clips)
+    expect(p.tracks.slice(0, 4)).toEqual(emptyProject().tracks)
+  })
+
+  it('every prop the app ships has one to bring, beside it in the same copy of the app, on both systems', () => {
+    for (const root of [MAC, 'C:\\3dit\\resources\\assets']) {
+      const sep = root.includes('\\') ? '\\' : '/'
+      for (const file of APP_PROP_FILES) {
+        const prop = picture('p', { path: [root, 'app_props', file].join(sep) })
+        const p = withPropSounds({ ...scene([clip('c', 'p', 0)]), assets: [talk, prop] }, ['c'])
+        expect(p.assets.at(-1)!.path).toBe([root, 'app_sounds', `${soundOfProp(file)}.wav`].join(sep))
+      }
+    }
+  })
+
+  it('one file in the project, however often it is heard', () => {
+    const p = placed(clip('a', 'camera', 0), clip('b', 'camera', 200))
+    expect(new Set(sounds(p).map((c) => c.assetId)).size).toBe(1)
+    expect(p.assets).toHaveLength(1 + PROPS.length + 1)
+    // One found again from this computer's own copy is the same file, whoever put it there.
+    const known: MediaAsset = { ...p.assets.at(-1)!, id: 'known', broughtBy: undefined }
+    expect(soundOf(withPropSounds({ ...scene([clip('c', 'camera', 0)]), assets: [talk, ...PROPS, known] }, ['c']), 'c').assetId).toBe('known')
+  })
+
+  it.each<[string, Partial<MediaAsset>]>([
+    ['a person’s own camera.png, though it stands at that very path', { library: undefined }],
+    ['a person’s camera.png in the Library’s own folder', { path: '/Users/me/pack/props/camera.png' }],
+    ['an old pack’s camera', { path: '/Users/me/pack/library/props_3d/camera_3d.png' }],
+    ['a sticker', { path: '/Users/me/pack/library/raster/1f4f7.png' }],
+    ['a prop whose file is not on this computer', { offline: true }]
+  ])('%s brings nothing', (_what, over) => {
+    const before = { ...scene([clip('c', 'camera', 0)]), assets: [talk, picture('camera', over)] }
+    expect(withPropSounds(before, ['c'])).toBe(before)
+  })
+
+  it('nor does a clip nobody asked about: props placed before there were sounds stay as they were', () => {
+    const old = scene([clip('old', 'dog', 0), clip('new', 'camera', 300)])
+    expect(heard(withPropSounds(old, ['new']))).toEqual([['new', 'shutter.wav', 300]])
+    // And an edit of an old project adds nothing.
+    expect(move(old, 'old', 40).clips).toEqual(scene([clip('old', 'dog', 40), clip('new', 'camera', 300)]).clips)
+  })
+
+  it('a print of a prop has the prop’s sound', () => {
+    const print = picture('print', { path: '/data/prints/x.png', cutout: { of: 'dog', cut: 'clear', box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots', dot: 0.01, ink: '#000000', paper: '#ffffff' } } })
+    const p = withPropSounds({ ...scene([clip('c', 'print', 0)]), assets: [talk, ...PROPS, print] }, ['c'])
+    expect(heard(p)).toEqual([['c', 'dog.wav', 0]])
+  })
+
+  it('asked twice, it has one sound', () => {
+    const p = placed(clip('c', 'camera', 0))
+    expect(withPropSounds(p, ['c'])).toBe(p)
+  })
+})
+
+describe('the track', () => {
+  it('two at once are on two tracks, and the first is used again as soon as it is free', () => {
+    const p = placed(clip('a', 'rain_cloud', 0), clip('b', 'dog', 10, { trackId: 'v1' }), clip('c', 'camera', 200))
+    expect(lanes(p)).toHaveLength(2)
+    expect([soundOf(p, 'a').trackId, soundOf(p, 'b').trackId, soundOf(p, 'c').trackId]).toEqual([lanes(p)[0].id, lanes(p)[1].id, lanes(p)[0].id])
+    expect(apart(p)).toBe(true)
+  })
+
+  it('never one of the person’s, the Director’s, the graphics’, or a locked one', () => {
+    const track = (id: string, over: Partial<Track>): Track => ({ id, kind: 'audio', name: PROP_SOUND_LANE_NAME, muted: false, hidden: false, locked: false, ...over })
+    const base = scene([clip('c', 'camera', 0)])
+    const others = [track('mine', { name: 'A3' }), track('graphics', { name: 'Graphic sounds' }), track('ad', { director: true }), track('shut', { locked: true }), track('film', { kind: 'video' })]
+    const p = withPropSounds({ ...base, tracks: [...base.tracks, ...others] }, ['c'])
+    expect(p.tracks).toHaveLength(base.tracks.length + others.length + 1)
+    expect(soundOf(p, 'c').trackId).toBe(p.tracks.at(-1)!.id)
+    // One of ours that is muted is still ours: the person muted these sounds.
+    const muted = withPropSounds({ ...base, tracks: [...base.tracks, track('quiet', { muted: true })] }, ['c'])
+    expect(soundOf(muted, 'c').trackId).toBe('quiet')
+  })
+
+  it('at the most tracks there can be, the prop is there without a sound', () => {
+    const before = full(scene([clip('c', 'camera', 0)]))
+    expect(withPropSounds(before, ['c'])).toBe(before)
+    // Its own track, with something in the way, is no room either.
+    const one = addTrack(scene([clip('a', 'rain_cloud', 0), clip('b', 'dog', 10, { trackId: 'v1' })]), 'video')
+    const p = withPropSounds({ ...full(one), tracks: full(one).tracks.slice(1) }, ['a', 'b'])
+    expect(p.tracks).toHaveLength(MAX_TRACKS)
+    expect(heard(p)).toEqual([['a', 'rain.wav', 0]])
+  })
+})
+
+describe('two close together', () => {
+  it('of those the app placed less than a second apart only the first is heard', () => {
+    const p = placed(ruled('a', 'camera', 0), ruled('b', 'dog', 29), ruled('c', 'fire', 30), ruled('d', 'dog', 40))
+    expect(heard(p).map(([id]) => id)).toEqual(['a', 'c'])
+  })
+
+  it('at the same moment one, and it is the first of them', () => {
+    expect(heard(placed(ruled('a', 'camera', 0), { ...ruled('b', 'dog', 0), trackId: 'v3' })).map(([id]) => id)).toEqual(['a'])
+    // A poster's props land together.
+    const onPoster = (id: string, asset: string, start: number): Clip => clip(id, asset, start, { poster: { line: 'l', part: id } as unknown as Clip['poster'] })
+    expect(heard(placed(onPoster('a', 'camera', 0), onPoster('b', 'dog', 12))).map(([id]) => id)).toEqual(['a'])
+  })
+
+  it('one placed by hand is always heard', () => {
+    expect(heard(placed(ruled('a', 'camera', 0), clip('b', 'dog', 10))).map(([id]) => id)).toEqual(['a', 'b'])
+  })
+
+  it('and a prop nobody hears holds no other back', () => {
+    const p = withPropSounds(scene([clip('old', 'dog', 0), ruled('b', 'camera', 10)]), ['b'])
+    expect(heard(p).map(([id]) => id)).toEqual(['b'])
+  })
+})
+
+describe('where the Director already has a sound', () => {
+  it('on the very frame a prop lands, the prop brings none', () => {
+    const lane: Track = { id: 'ad', kind: 'audio', name: 'Sound design', muted: false, hidden: false, locked: false, director: true }
+    const hit = clip('hit', 'talk', 80, { trackId: 'ad', duration: 21 })
+    const at = (start: number): number => {
+      const base = scene([clip('c', 'camera', start), hit])
+      return sounds(withPropSounds({ ...base, tracks: [...base.tracks, lane] }, ['c'])).length
+    }
+    expect([at(79), at(80), at(100), at(101)]).toEqual([1, 0, 0, 1])
+  })
+})
+
+describe('the end of the video', () => {
+  it('is where its pictures end: a sound that rings on past it makes the video no longer', () => {
+    const p = placed(clip('c', 'umbrella', 2990, { duration: 15 }))
+    expect(clipEnd(soundOf(p, 'c'))).toBe(2990 + 51)
+    expect([projectDuration(p), lastClipEnd(p)]).toEqual([3005, 3041])
+    // Pasted alone it is an ordinary sound, and counts as one.
+    const alone = { ...p, clips: p.clips.map((c) => (isPropSound(c) ? { ...c, forGraphic: undefined } : c)) }
+    expect(projectDuration(alone)).toBe(3041)
+  })
+})
+
+describe('what happens to the prop happens to its sound', () => {
+  it('moved: it goes along, and a move of something else leaves it', () => {
+    const p = placed(clip('a', 'camera', 100), clip('b', 'dog', 400))
+    expect(heard(move(p, 'a', 40))).toEqual([['a', 'shutter.wav', 40], ['b', 'dog.wav', 400]])
+    const other = move(p, 'talk', 20)
+    expect(sounds(other)).toEqual(sounds(p))
+  })
+
+  it('a hundred steps of one drag are the one move', () => {
+    let p = placed(clip('a', 'camera', 100))
+    const whole = move(p, 'a', 0)
+    for (let at = 99; at >= 0; at--) p = move(p, 'a', at)
+    expect(sounds(p)).toEqual(sounds(whole))
+  })
+
+  it('a sound the person moved keeps its distance, and gets its head back when the start of the timeline cut it', () => {
+    const p = placed(clip('a', 'umbrella', 100))
+    const early = move(p, soundOf(p, 'a').id, 90, { volume: 0.2 })
+    expect(soundOf(move(early, 'a', 130), 'a')).toMatchObject({ start: 120, volume: 0.2 })
+    const cut = move(early, 'a', 4)
+    expect(soundOf(cut, 'a')).toMatchObject({ start: 0, inPoint: 6, duration: 51 - 6 })
+    expect(soundOf(move(cut, 'a', 60), 'a')).toMatchObject({ start: 50, inPoint: 0, duration: 51 })
+  })
+
+  it('moved with its sound selected too, or closed up with others by another length, it is as far from it as it was', () => {
+    const p = placed(clip('a', 'camera', 100), clip('b', 'dog', 400))
+    const both = edit(p, (q) => moveMany(q, ['a', soundOf(p, 'a').id], 25))
+    expect(soundOf(both, 'a').start).toBe(125)
+    // An edit that takes the sound's own track back by 5 and its prop by 60.
+    const closed = edit(p, (q) => ({ ...q, clips: q.clips.map((c) => (c.id === 'b' ? { ...c, start: 340 } : c.forGraphic === 'b' ? { ...c, start: 395 } : c)) }))
+    expect(soundOf(closed, 'b').start).toBe(340)
+  })
+
+  it('Ripple delete of a prop closes its own track, and the sounds after it stay with their props', () => {
+    const base = placed(clip('a', 'camera', 100), clip('b', 'dog', 400), clip('c', 'fire', 600, { trackId: 'v1' }))
+    for (const picked of [['a'], ['a', soundOf(base, 'a').id]]) {
+      const p = edit(base, (q) => removeWithFollowers(q, picked, rippleDelete))
+      expect(heard(p)).toEqual([['b', 'dog.wav', 310], ['c', 'match.wav', 600]])
+      expect(p.clips.find((c) => c.id === 'b')!.start).toBe(310)
+    }
+  })
+
+  it('trimmed at its start it is heard where the prop now starts; trimmed at its end it rings on', () => {
+    const p = placed(clip('a', 'umbrella', 100))
+    const trim = (fn: (c: Clip) => Clip): Project => edit(p, (q) => ({ ...q, clips: q.clips.map((c) => (c.id === 'a' ? fn(c) : c)) }))
+    expect(soundOf(trim((c) => trimStart(c, 130, true)), 'a')).toMatchObject({ start: 130, inPoint: 0, duration: 51 })
+    expect(soundOf(trim((c) => trimEnd(c, 110, 9999)), 'a')).toEqual(soundOf(p, 'a'))
+  })
+
+  it('split, the sound is the first part’s alone, and the switch gives the second none', () => {
+    const p = placed(clip('a', 'camera', 100))
+    const cut = edit(p, (q) => ({ ...q, clips: q.clips.flatMap((c) => (c.id === 'a' ? splitClip(c, 140)! : [c])) }))
+    expect(heard(cut)).toEqual([['a', 'shutter.wav', 100]])
+    expect(heard(setPropSounds(setPropSounds(cut, false), true))).toEqual([['a', 'shutter.wav', 100]])
+    // The first part deleted takes the sound with it. The second lands by itself then.
+    const left = remove(cut, 'a')
+    expect(sounds(left)).toEqual([])
+    expect(heard(setPropSounds(setPropSounds(left, false), true)).map(([, file, at]) => [file, at])).toEqual([['shutter.wav', 140]])
+  })
+
+  it('deleted, by any edit: its sound goes, and the file nothing plays any more', () => {
+    const p = placed(clip('a', 'camera', 100), clip('b', 'dog', 400), clip('c', 'camera', 600))
+    const gone = remove(p, 'a')
+    expect(heard(gone)).toEqual([['b', 'dog.wav', 400], ['c', 'shutter.wav', 600]])
+    expect(gone.assets).toEqual(p.assets)
+    const unaware = edit(p, (q) => ({ ...q, clips: q.clips.filter((c) => c.id !== 'b') }))
+    expect(heard(unaware).map(([id]) => id)).toEqual(['a', 'c'])
+    expect(unaware.assets).toEqual(p.assets.filter((a) => a.kind !== 'audio' || a.name !== 'dog'))
+  })
+
+  it('shown as another prop, it has that prop’s sound on the same frame and as loud; as a picture of the person’s, none', () => {
+    const own = { ...picture('own', { path: '/Users/me/dog.png', library: undefined }) }
+    const base = placed(clip('a', 'camera', 100))
+    const p = move({ ...base, assets: [...base.assets, own] }, soundOf(base, 'a').id, 104, { volume: 0.3 })
+    const other = move(p, 'a', 100, { assetId: 'dog' })
+    expect(heard(other)).toEqual([['a', 'dog.wav', 104]])
+    expect(soundOf(other, 'a')).toMatchObject({ volume: 0.3, inPoint: 0, duration: Math.ceil(APP_SOUND_SECONDS.dog * FPS), generatedBy: { reason: 'comes with the dog' } })
+    expect(other.assets.some((a) => a.name === 'shutter')).toBe(false)
+    expect(sounds(move(p, 'a', 100, { assetId: 'own' }))).toEqual([])
+    // Another prop of the same sound: nothing changes.
+    const rain = placed(clip('a', 'umbrella', 100))
+    expect(sounds(move(rain, 'a', 100, { assetId: 'rain_cloud' }))).toEqual(sounds(rain))
+  })
+
+  it('printed, or printed again in another colour, it keeps the sound it has, trimmed as the person trimmed it', () => {
+    const print = (id: string): MediaAsset => picture(id, { path: `/data/prints/${id}.png`, cutout: { of: 'camera', cut: 'clear', box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots', dot: 0.01, ink: '#000000', paper: '#ffffff' } } })
+    const base = placed(clip('a', 'camera', 100))
+    const p = move({ ...base, assets: [...base.assets, print('red'), print('blue')] }, soundOf(base, 'a').id, 100, { volume: 0.1, inPoint: 2, duration: 4 })
+    const red = move(p, 'a', 100, { assetId: 'red' })
+    expect(sounds(red)).toEqual(sounds(p))
+    expect(sounds(move(red, 'a', 100, { assetId: 'blue' }))).toEqual(sounds(p))
+  })
+})
+
+describe('dragged past another prop', () => {
+  it('no two sounds are over each other on one track on the way, and the second track goes again after', () => {
+    let p = placed(clip('a', 'umbrella', 100), clip('b', 'rain_cloud', 200, { trackId: 'v1' }))
+    const most: number[] = []
+    for (let at = 200; at >= 0; at -= 5) {
+      p = move(p, 'b', at)
+      expect(soundOf(p, 'b').start).toBe(at)
+      expect(apart(p), `at ${at}`).toBe(true)
+      most.push(lanes(p).length)
+    }
+    expect([Math.max(...most), lanes(p).length]).toEqual([2, 1])
+  })
+
+  it('at the most tracks there can be it still goes with its prop', () => {
+    const base = placed(clip('a', 'umbrella', 100), clip('b', 'rain_cloud', 200, { trackId: 'v1' }))
+    const p = move(full(base), 'b', 110)
+    expect([soundOf(p, 'b').start, p.tracks.length]).toEqual([110, MAX_TRACKS])
+  })
+
+  it('a sound put on a track of the person’s stays there, until something of theirs is in its way', () => {
+    const base = placed(clip('a', 'camera', 100))
+    const p = move({ ...base, clips: [...base.clips, clip('song', 'talk', 500, { trackId: 'a1' })] }, soundOf(base, 'a').id, 100, { trackId: 'a1' })
+    expect(soundOf(move(p, 'a', 300), 'a')).toMatchObject({ start: 300, trackId: 'a1' })
+    const met = move(p, 'a', 520)
+    expect(soundOf(met, 'a')).toMatchObject({ start: 520, trackId: lanes(met)[0].id })
+    expect(met.clips.find((c) => c.id === 'song')).toMatchObject({ start: 500, trackId: 'a1' })
+  })
+
+  it('a locked track of ours is not left by the sound that is on it', () => {
+    const base = placed(clip('a', 'camera', 100))
+    const p = move({ ...base, tracks: base.tracks.map((t) => (t.name === PROP_SOUND_LANE_NAME ? { ...t, locked: true } : t)) }, 'a', 300)
+    expect([soundOf(p, 'a').start, lanes(p).length]).toEqual([300, 1])
+  })
+})
+
+describe('a sound deleted by hand', () => {
+  it('stays deleted: moving the prop does not bring it back, nor does the switch', () => {
+    const p = placed(clip('a', 'camera', 100), clip('b', 'dog', 400))
+    const quiet = remove(p, soundOf(p, 'a').id)
+    expect(quiet.clips.find((c) => c.id === 'a')!.propSoundOff).toBe(true)
+    expect(quiet.assets.some((a) => a.name === 'shutter')).toBe(false)
+    const after = setPropSounds(setPropSounds(move(quiet, 'a', 200), false), true)
+    expect(heard(after)).toEqual([['b', 'dog.wav', 400]])
+  })
+
+  it('but one that went with its whole track, or by the switch, comes back with the switch', () => {
+    const p = placed(clip('a', 'camera', 100))
+    const lane = soundOf(p, 'a').trackId
+    const noTrack = edit(p, (q) => ({ ...q, tracks: q.tracks.filter((t) => t.id !== lane), clips: q.clips.filter((c) => c.trackId !== lane) }))
+    const off = edit(p, (q) => setPropSounds(q, false))
+    for (const without of [noTrack, off]) {
+      expect(without.clips.some((c) => c.propSoundOff)).toBe(false)
+      expect(heard(setPropSounds(setPropSounds(without, false), true))).toEqual([['a', 'shutter.wav', 100]])
+    }
+  })
+})
+
+describe('copied', () => {
+  it('each copy has a sound of its own, as far from it and as loud as the original’s', () => {
+    const base = placed(clip('a', 'camera', 100), clip('b', 'dog', 130, { trackId: 'v1' }))
+    const p = move(base, soundOf(base, 'a').id, 104, { volume: 0.2 })
+    const { project, ids } = duplicateSelection(p, ['a', 'b'])
+    expect(ids).toHaveLength(2)
+    const [a, b] = ids.map((id) => project.clips.find((c) => c.id === id)!)
+    expect(soundOf(project, a.id)).toMatchObject({ start: a.start + 4, volume: 0.2 })
+    expect(soundOf(project, b.id)).toMatchObject({ start: b.start, volume: PROP_SOUND_GAIN })
+    // The originals keep theirs, and each goes with its own.
+    expect(sounds(project).slice(0, 2)).toEqual(sounds(p))
+    expect(sounds(remove(project, a.id)).map((c) => c.forGraphic)).toEqual(['a', 'b', b.id])
+  })
+
+  it('with its sound selected too it has one, not two', () => {
+    const p = placed(clip('a', 'camera', 100))
+    const { project, ids } = duplicateSelection(p, ['a', soundOf(p, 'a').id])
+    expect(ids).toHaveLength(1)
+    expect(sounds(project)).toHaveLength(2)
+    expect(sounds(project).map((c) => c.forGraphic)).toEqual(['a', ids[0]])
+  })
+
+  it('a silent one has a silent copy, and so has one pasted with the switch off', () => {
+    const p = placed(clip('a', 'camera', 100))
+    const quiet = remove(p, soundOf(p, 'a').id)
+    expect(sounds(duplicateSelection(quiet, ['a']).project)).toEqual([])
+    const board = copySelection(p, ['a'])!
+    expect(sounds(pasteClipboard(setPropSounds(p, false), board, 900).project)).toEqual([])
+  })
+
+  it('pasted after it was cut, its sound and the sound’s file come back with it', () => {
+    const p = placed(clip('a', 'camera', 100))
+    const board = copySelection(p, ['a'])!
+    const cut = remove(p, 'a')
+    expect(cut.assets.some((a) => a.kind === 'audio')).toBe(false)
+    const { project, ids } = pasteClipboard(cut, board, 700)
+    expect(heard(project)).toEqual([[ids[0], 'shutter.wav', 700]])
+  })
+
+  it('a sound pasted without its prop is an ordinary sound: it follows nothing and the switch leaves it', () => {
+    const p = placed(clip('a', 'camera', 100))
+    const { project, ids } = duplicateSelection(p, [soundOf(p, 'a').id])
+    const copy = project.clips.find((c) => c.id === ids[0])!
+    expect([copy.forGraphic, isPropSound(copy), sounds(project).length]).toEqual([undefined, false, 1])
+    expect(setPropSounds(project, false).clips.some((c) => c.id === ids[0])).toBe(true)
+  })
+})
+
+describe('the switch', () => {
+  it('off takes the props’ sounds and no other clip, and brings none until it is on', () => {
+    const p = placed(clip('a', 'camera', 100), clip('mine', 'talk', 0, { trackId: 'a1' }))
+    const off = setPropSounds(p, false)
+    expect(off.propSounds).toBe(false)
+    expect(off.clips).toEqual(p.clips.filter((c) => !isPropSound(c)))
+    expect(off.assets.some((a) => a.name === 'shutter')).toBe(false)
+    expect(withPropSounds(off, ['a'])).toBe(off)
+    expect(setPropSounds(off, false)).toBe(off)
+    const on = setPropSounds(off, true)
+    expect('propSounds' in on).toBe(false)
+    expect(heard(on)).toEqual([['a', 'shutter.wav', 100]])
+    expect(lanes(on)).toHaveLength(1)
+    expect(setPropSounds(on, true)).toBe(on)
+  })
+
+  it('on gives the props of an older project theirs, two too close together one', () => {
+    const old = scene([ruled('a', 'camera', 0), ruled('b', 'dog', 20), clip('c', 'fire', 25, { trackId: 'v1' })])
+    expect(heard(setPropSounds(setPropSounds(old, false), true)).map(([id]) => id)).toEqual(['a', 'c'])
+  })
+
+  it('and "Graphic sounds" is another switch: neither takes the other’s', () => {
+    const base = placed(clip('a', 'camera', 100))
+    const tick = clip('tick', 'talk', 300, { trackId: 'a2', forGraphic: 'chart', generatedBy: { rule: 'clips.graphic', reason: 'tick' } })
+    const p = { ...base, clips: [...base.clips, tick] }
+    expect(silenceGraphics(p).clips.filter((c) => c.forGraphic).map((c) => c.forGraphic)).toEqual(['a'])
+    expect(setPropSounds(p, false).clips.filter((c) => c.forGraphic).map((c) => c.forGraphic)).toEqual(['chart'])
+    // A graphic's sound is its graphic's affair, whatever this module sees.
+    const orphan = settlePropSounds(p, { ...p, clips: p.clips.filter((c) => c.id !== 'a') })
+    expect(orphan.clips.map((c) => c.id)).toEqual(['talk', 'tick'])
+  })
+})
+
+describe('cleared', () => {
+  it('Clear takes the props it placed, their sounds and the emptied track; what is by hand stays, and its sound with it', () => {
+    const p = placed(ruled('a', 'camera', 0), ruled('b', 'dog', 300))
+    const cleared = clearProps(p)
+    expect([cleared.clips.map((c) => c.id), lanes(cleared).length, cleared.assets.some((a) => a.kind === 'audio')]).toEqual([['talk'], 0, false])
+    const mixed = clearProps(placed(ruled('a', 'camera', 0), clip('b', 'dog', 300)))
+    expect(heard(mixed)).toEqual([['b', 'dog.wav', 300]])
+    expect(lanes(mixed)).toHaveLength(1)
+    // Something of the person's on it: the track is theirs too.
+    const shared = { ...p, clips: [...p.clips, clip('mine', 'talk', 900, { trackId: lanes(p)[0].id })] }
+    expect(lanes(clearProps(shared))).toHaveLength(1)
+    // A new press clears first, and finds the track it had.
+    expect(lanes(clearGenerated(p, PROP_RULE))).toEqual(lanes(p))
+  })
+
+  it('never the last audio track there is', () => {
+    const base = scene([ruled('a', 'camera', 0)])
+    const p = withPropSounds({ ...base, tracks: base.tracks.filter((t) => t.kind === 'video') }, ['a'])
+    expect(clearProps(p).tracks.filter((t) => t.kind === 'audio')).toHaveLength(1)
+  })
+})
+
+describe('kept in the project file', () => {
+  const file = (p: Project): Project => deserializeProject(JSON.parse(JSON.stringify(serializeProject(p, { appVersion: '0.1.0' })))).project
+
+  it('the sounds, whose they are, the switch and the mark of one deleted by hand', () => {
+    const base = placed(clip('a', 'camera', 100), clip('b', 'dog', 400))
+    const p = remove(base, soundOf(base, 'b').id)
+    const read = file(p)
+    expect(heard(read)).toEqual([['a', 'shutter.wav', 100]])
+    expect(read.clips.find((c) => c.id === 'b')!.propSoundOff).toBe(true)
+    expect(read.assets.at(-1)).toMatchObject({ library: true, broughtBy: PROP_SOUND_RULE })
+    expect('propSounds' in read).toBe(false)
+    expect(file(setPropSounds(p, false)).propSounds).toBe(false)
+  })
+
+  it.each([true, null, 'no', 0, {}])('a switch that says %j is as if nothing was said', (propSounds) => {
+    expect('propSounds' in file({ ...scene([]), propSounds } as unknown as Project)).toBe(false)
+  })
+
+  it('a mark that is anything but true is none', () => {
+    const p = file(scene([clip('a', 'camera', 0, { propSoundOff: 'yes' as unknown as true })]))
+    expect('propSoundOff' in p.clips.find((c) => c.id === 'a')!).toBe(false)
+  })
+})

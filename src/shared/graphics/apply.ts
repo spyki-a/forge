@@ -11,12 +11,13 @@
  */
 
 import type { Clip, MediaAsset, Project } from '../timeline'
-import { DEFAULT_COLOR, DEFAULT_TRANSFORM } from '../timeline'
+import { DEFAULT_COLOR, DEFAULT_TRANSFORM, isPropSound } from '../timeline'
 import type { ApplyContext } from '../director/apply'
 import type { Problem } from '../director/conforms'
 import { momentSeed } from '../director/apply2'
 import type { SoundPack } from '../director/soundRoles'
 import { drawsItself } from '../edit/recipes'
+import { shiftedSound, withoutUnusedBrought } from '../edit/followers'
 import { firstShownWord } from '../captions/placement'
 import type { Transcript } from '../transcript'
 import { RETIMED_NOTE, graphicBeats, graphicTiming } from './beats'
@@ -762,20 +763,6 @@ export function graphicFollowers(project: Pick<Project, 'clips'>, ids: Iterable<
 }
 
 /**
- * Of the assets the clips `gone` stood on, those the app brought
- * (`broughtBy`) that no clip of `survivors` uses: Clear's sweep (§6.14), for
- * the files a graphic's sounds stood on. A file you imported carries no
- * `broughtBy` and stays; a graphic's drawn asset carries none either.
- */
-function withoutUnusedBrought(project: Project, gone: readonly Clip[]): Project {
-  if (gone.length === 0) return project
-  const used = new Set(project.clips.map((c) => c.assetId))
-  const stood = new Set(gone.map((c) => c.assetId))
-  const assets = project.assets.filter((a) => !(stood.has(a.id) && a.broughtBy !== undefined && !used.has(a.id)))
-  return assets.length === project.assets.length ? project : { ...project, assets }
-}
-
-/**
  * `removeClip` on a graphic, and T2b's `dropGraphic` (§6.14): the clips
  * `ids` (through `removeClips`, a plain filter by default; the store's
  * Delete passes `removeMany`), every clip that follows one of them
@@ -841,29 +828,9 @@ export function followGraphicMoves(before: Project, after: Project, moving: Iter
       continue
     }
     changed = true
-    const start = c.start + shift
-    /*
-     * A sound standing on frame 0 part-way into its file (cut there by an
-     * earlier step of the same drag, or placed there by graphicSounds) gets
-     * its head back when its graphic moves later, up to the frames it was cut:
-     * a drag left and back leaves the sound a fresh placement gives.
-     */
-    const back = shift > 0 && c.start === 0 && c.inPoint > 0 ? Math.min(c.inPoint, shift) : 0
-    if (back > 0) {
-      clips.push({ ...c, start: start - back, inPoint: c.inPoint - back, duration: c.duration + back })
-      continue
-    }
-    if (start >= 0) {
-      clips.push({ ...c, start })
-      continue
-    }
-    // Frames, so integers: the cut is exact, no rounding.
-    const cut = -start
-    if (cut >= c.duration) {
-      dropped.push(c)
-      continue
-    }
-    clips.push({ ...c, start: 0, inPoint: c.inPoint + cut, duration: c.duration - cut })
+    const moved = shiftedSound(c, shift)
+    if (moved) clips.push(moved)
+    else dropped.push(c)
   }
   if (!changed) return after
   return withoutUnusedBrought({ ...after, clips }, dropped)
@@ -899,7 +866,8 @@ export function followRipple(before: Project, after: Project): Project {
  * and no clip follows a graphic.
  */
 export function silenceGraphics(project: Project): Project {
-  const followers = project.clips.filter((c) => c.forGraphic !== undefined)
+  // A prop's sound has a switch of its own.
+  const followers = project.clips.filter((c) => c.forGraphic !== undefined && !isPropSound(c))
   if (project.graphics?.sound === false && followers.length === 0) return project
   const gone = new Set(followers.map((c) => c.id))
   const next: Project = {

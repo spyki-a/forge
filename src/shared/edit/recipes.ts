@@ -22,6 +22,7 @@ import {
   clipEnd,
   findFreeSlot,
   hasHeadroom,
+  isPropSound,
   maxTransitionFrames,
   removeTransition,
   MAX_TRACKS,
@@ -36,6 +37,7 @@ import {
 } from '../timeline'
 import { anySolo, audioRole } from '../render/audibility'
 import { clipSpeed } from '../render/speed'
+import { withCopiedSound } from './propSounds'
 
 /** A fresh id in the shape the rest of the app makes them. */
 export function freshId(prefix: string): string {
@@ -300,7 +302,8 @@ export function removeMany(project: Project, ids: readonly string[]): Project {
  * - **A clip that overlaps something is a LAYER and is never moved.** A grid
  *   piece, a sticker over a face: these share their frames on purpose, and
  *   sliding one to close a gap would tear the arrangement apart. The same
- *   distinction `moveClip` already makes.
+ *   distinction `moveClip` already makes. A prop's sound stands where its prop
+ *   does and moves with that alone (propSounds.ts), so it is never moved either.
  *
  * The incoming half of a transition is NOT a layer (Round 4 item 2): it is the
  * sequence, joined to the clip before it by its own transition's frames, and
@@ -342,7 +345,7 @@ export function rippleDelete(project: Project, ids: readonly string[]): Project 
       const closed = hole.duration - lead
       const moving = new Set(
         clips
-          .filter((c) => c.trackId === trackId && c.start > hole.start && !layered(c, around))
+          .filter((c) => c.trackId === trackId && c.start > hole.start && !layered(c, around) && !isPropSound(c))
           .map((c) => c.id)
       )
       // What each mover was joined to before the shift, and by how much.
@@ -463,6 +466,8 @@ export interface Clipboard {
    * could not be opened again.
    */
   assets: MediaAsset[]
+  /** The sounds the copied props brought, whether they were picked or not: each goes with its prop's copy. */
+  sounds?: Clip[]
   /** Where the earliest of them sat, so relative offsets survive a paste. */
   anchor: Frames
 }
@@ -470,11 +475,17 @@ export interface Clipboard {
 /** Copy, keeping each clip's offset from the earliest one in the set. */
 export function copySelection(project: Project, ids: readonly string[]): Clipboard | null {
   const wanted = new Set(ids)
-  const clips = project.clips.filter((c) => wanted.has(c.id))
+  const sounds = project.clips.filter((c) => isPropSound(c) && wanted.has(c.forGraphic!))
+  const clips = project.clips.filter((c) => wanted.has(c.id) && !sounds.includes(c))
   if (clips.length === 0) return null
-  const shown = new Set(clips.map((c) => c.assetId))
+  const shown = new Set([...clips, ...sounds].map((c) => c.assetId))
   for (const { id, cutout } of project.assets) if (cutout && shown.has(id)) shown.add(cutout.of)
-  return { clips: clips.map((c) => ({ ...c })), assets: project.assets.filter((a) => shown.has(a.id)), anchor: Math.min(...clips.map((c) => c.start)) }
+  return {
+    clips: clips.map((c) => ({ ...c })),
+    assets: project.assets.filter((a) => shown.has(a.id)),
+    ...(sounds.length > 0 ? { sounds } : {}),
+    anchor: Math.min(...clips.map((c) => c.start))
+  }
 }
 
 export interface PasteResult {
@@ -576,6 +587,7 @@ export function pasteClipboard(
        * A pasted sound is an ordinary sound (docs/CLIPS.md §6.14): it no
        * longer follows the graphic it was placed for, so Drop and removeClip
        * on that graphic never take it, and a move of it never shifts it.
+       * A copied prop's own sound is not here but in `sounds`, below.
        */
       forGraphic: undefined
     }
@@ -607,6 +619,13 @@ export function pasteClipboard(
       const to = pastedAs.get(data.clipId)
       return to ? { ...c, graphic: { ...c.graphic!, data: { ...data, clipId: to } } } : c
     })
+  }
+
+  for (const sound of clipboard.sounds ?? []) {
+    const was = clipboard.clips.find((c) => c.id === sound.forGraphic)
+    const copy = was && next.clips.find((c) => c.id === pastedAs.get(was.id))
+    const file = [...next.assets, ...clipboard.assets].find((a) => a.id === sound.assetId)
+    if (was && copy && file) next = withCopiedSound(next, sound, file, was, copy)
   }
 
   return { project: next, ids, toBake }

@@ -1,6 +1,7 @@
 import type { Clip, Project, Track, Transform } from '../timeline'
 import { APP_NAME } from '../appName'
 import { addTrack, clipsOnTrack, framesToSeconds, overlapsOn, projectDuration, secondsToFrames, trackLimitReached } from '../timeline'
+import { withoutEmptiedLanes, withoutLostSounds } from '../edit/propSounds'
 import { matchTriggers, type PropTrigger, type TriggerHit, type TriggerOptions } from './keywords'
 
 /**
@@ -30,10 +31,13 @@ export interface PlannedProp {
  */
 const isReadForProps = (track: Track): boolean => track.kind === 'video' && !track.hidden
 
-/** Remove a rule's previous output, so re-running replaces rather than stacks. */
+/** Remove a rule's previous output, so re-running replaces rather than stacks. A prop's sound goes with its prop. */
 export function clearGenerated(project: Project, rule: string): Project {
-  return { ...project, clips: project.clips.filter((c) => c.generatedBy?.rule !== rule) }
+  return withoutLostSounds({ ...project, clips: project.clips.filter((c) => c.generatedBy?.rule !== rule) })
 }
+
+/** Clear in Place props: the props it placed, their sounds, and the track those stood on when nothing is left there. */
+export const clearProps = (project: Project): Project => withoutEmptiedLanes(project, clearGenerated(project, PROP_RULE))
 
 export function generatedCount(project: Project, rule: string): number {
   return project.clips.filter((c) => c.generatedBy?.rule === rule).length

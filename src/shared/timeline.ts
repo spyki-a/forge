@@ -610,8 +610,14 @@ export interface Clip {
   moment?: MomentSpec
   /** A graphic clip's spec: what it draws, when and where (docs/CLIPS.md §6.1). */
   graphic?: GraphicSpec
-  /** A sound clip's graphic clip id: the sound the app placed for that graphic (docs/CLIPS.md §6.1, §6.14). */
+  /**
+   * A sound clip's graphic clip id: the sound the app placed for that graphic
+   * (docs/CLIPS.md §6.1, §6.14). Or its prop's: the one a prop of the app's own
+   * brought (edit/propSounds.ts), told apart by its rule (`isPropSound`).
+   */
   forGraphic?: string
+  /** A prop whose sound was deleted by hand: turning Prop sounds off and on again does not bring it back. */
+  propSoundOff?: true
   /**
    * Set when an automation rule created this clip.
    *
@@ -1165,6 +1171,8 @@ export interface Project {
   folders?: string[]
   /** The lines typed in Narration and what was chosen for each. Absent until something is typed. */
   posters?: PosterList
+  /** The switch in Library > Props: a prop brings no sound while it is false. Absent is on. */
+  propSounds?: false
 }
 
 /** A project's graphics settings (docs/CLIPS.md §6.1); `sound` is §6.14's switch. */
@@ -1245,6 +1253,13 @@ export function clipCoversFrame(clip: Clip, frame: Frames): boolean {
   return frame >= clip.start && frame < clipEnd(clip)
 }
 
+/** The rule of the sound one of the app's own props brings (edit/propSounds.ts). */
+export const PROP_SOUND_RULE = 'prop.sound'
+
+/** The sound a prop brought. Pasted alone it follows no prop, and is an ordinary sound. */
+export const isPropSound = (clip: Pick<Clip, 'forGraphic' | 'generatedBy'>): boolean =>
+  clip.forGraphic !== undefined && clip.generatedBy?.rule === PROP_SOUND_RULE
+
 /**
  * How long the film is: what the export makes, Play stops at and the timecode
  * counts to.
@@ -1254,13 +1269,16 @@ export function clipCoversFrame(clip: Clip, frame: Frames): boolean {
  * instead of it, and nobody sees or hears it: with the Vocals and the Music
  * trimmed to a 2 s picture, a 6 s song still gave a 6 s file, black and silent
  * to its end. A clip the person muted counts, as it always did.
+ *
+ * And but for a prop's sound, which may ring on after its prop: at the end of
+ * the video the rain of an umbrella held the film on over a second of black.
  */
 export function projectDuration(project: Project): Frames {
   const played = new Set(project.clips.map((c) => c.assetId))
   const split = new Set(project.assets.flatMap((a) => (a.half && played.has(a.id) ? [a.half.of] : [])))
   const quiet = (clip: Clip): boolean =>
     clip.muted === true && split.has(clip.assetId) && project.tracks.find((t) => t.id === clip.trackId)?.kind === 'audio'
-  return project.clips.reduce((max, clip) => (quiet(clip) ? max : Math.max(max, clipEnd(clip))), 0)
+  return project.clips.reduce((max, clip) => (quiet(clip) || isPropSound(clip) ? max : Math.max(max, clipEnd(clip))), 0)
 }
 
 /** Where the last clip on the timeline ends, quiet ones too: how far the timeline is drawn. */
