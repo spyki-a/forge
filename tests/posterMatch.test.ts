@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { conforms, type FlatSchema } from '@shared/director/conforms'
 import type { CompletionRequest } from '@shared/director/provider'
-import { matchPhotos, photoAsk, PHOTOS_AN_ASK, readPhoto, type MatchLine, type SeenPhoto } from '@shared/posters/ask'
+import { matchPhotos, MOST_LOOKED, photoAsk, readPhoto, type MatchLine, type SeenPhoto } from '@shared/posters/ask'
 import { designOf, LAYOUTS } from '@shared/posters/layouts'
 import { fillPicks, matchLines, MOST_POSTERS, onNoPosterNote, placeRow, takeMatched } from '@shared/posters/pick'
 import type { PosterPick } from '@shared/posters/types'
@@ -103,16 +103,8 @@ describe('a photo for each line', () => {
     expect(await matchPhotos([{ line: 'mine', pictures: [{ prop: 'cat' }], stays: true }, ...lines('two')], PHOTOS, model(1).ask)).toEqual([null, { photo: 'a' }])
   })
 
-  it('of more photos than one ask holds: the best of each part, and then of those', async () => {
-    const many = Array.from({ length: 2 * PHOTOS_AN_ASK + 5 }, (_, i): SeenPhoto => ({ asset: `p${i}`, words: `photo ${i}` }))
-    // Whatever is written of them, a part fits the least room a model is loaded with (4,096 tokens).
-    expect(photoAsk(LINE, Array(PHOTOS_AN_ASK).fill('photograph '.repeat(12))).user.length).toBeLessThan(8000)
-    const { asked, ask } = model(3, 0, 5, 2)
-    expect(await matchPhotos(lines('one'), many, ask)).toEqual([{ photo: `p${2 * PHOTOS_AN_ASK + 4}` }])
-    expect(asked.map((user) => listOf(user).length)).toEqual([PHOTOS_AN_ASK, PHOTOS_AN_ASK, 5, 2])
-    expect(listOf(asked[3])).toEqual(['photo 2', `photo ${2 * PHOTOS_AN_ASK + 4}`])
-    expect(await matchPhotos(lines('one'), many, model(0, null, 0).ask)).toEqual([{ photo: null }])
-    expect(await matchPhotos(lines('one'), many, model(null, null, null).ask)).toEqual([null])
+  it('the most photos of one press fit the least room a model is loaded with (4,096 tokens), whatever is written of them', () => {
+    expect(photoAsk(LINE, Array(MOST_LOOKED).fill('photograph '.repeat(12))).user.length).toBeLessThan(8000)
   })
 
   it('nor is it given twice running while a photo is left that the model never saw: that one it has not refused', async () => {

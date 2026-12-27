@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'rea
 import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { modelReady } from '@shared/bestclips/session'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
+import { MOST_LOOKED } from '@shared/posters/ask'
 import { posterCount } from '@shared/posters/lay'
 import { frameShape } from '@shared/posters/layouts'
 import { LOOKS } from '@shared/posters/looks'
@@ -27,6 +28,7 @@ const quiet = 'text-[10.5px] leading-snug text-ink-500'
 const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-300 hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40'
 const BACK = 'Back to the choice. Your lines stay.'
 const MATCH_HINT = 'The AI looks at your photos and picks one for each line. What you picked yourself stays.'
+const matchHint = (here: number): string => (here > MOST_LOOKED ? MATCH_HINT.replace('your photos', `${MOST_LOOKED} of your ${here} photos`) : MATCH_HINT)
 const MATCH_STOP = 'Stop. Your list stays as it is.'
 export const MATCH_FIRST = 'Build waits until the photos are chosen.'
 
@@ -277,7 +279,7 @@ function Photos(): ReactNode {
               press ? `${used === here ? `All ${here}` : `${used || 'None'} of ${here}`} on posters.` : `${here} photos, ${used === here ? 'all' : used || 'none'} on posters.`
             )}
           </p>
-          {press && <Match />}
+          {press && <Match here={here} />}
         </div>
       )}
       {matched && !matching && (
@@ -306,7 +308,7 @@ function Photos(): ReactNode {
 }
 
 /** The AI model picks a photo for each line, and the X that stops it. */
-function Match(): ReactNode {
+function Match({ here }: { here: number }): ReactNode {
   const matching = useEditor((s) => s.posterMatching !== null)
   const busy = useEditor((s) => s.postersBuilding || s.posterWork !== null)
   const { matchPosterPhotos, cancelMatch } = useEditor.getState()
@@ -315,7 +317,7 @@ function Match(): ReactNode {
       <X size={13} />
     </button>
   ) : (
-    <button type="button" data-poster-match="" title={MATCH_HINT} disabled={busy} onClick={once(() => void matchPosterPhotos())} className={`flex shrink-0 items-center gap-1 ${small}`}>
+    <button type="button" data-poster-match="" title={matchHint(here)} disabled={busy} onClick={once(() => void matchPosterPhotos())} className={`flex shrink-0 items-center gap-1 ${small}`}>
       <WandSparkles size={11} />
       Match photos
     </button>

@@ -968,6 +968,36 @@ describe('Match photos', () => {
     expect(status()).toBe('All 3 on posters.')
   })
 
+  it('stops by itself when its photos are gone, a drive pulled out or taken from the project: the X went with them, and Build waited for ever', async () => {
+    const gone = [
+      () => useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => ({ ...a, offline: true })) } }),
+      () => s().posterList().photos!.forEach((id) => s().removeAsset(id))
+    ]
+    for (const [i, go] of gone.entries()) {
+      await open(THREE, NAMES)
+      await rest(CLEAR_WAITS_MS)
+      click(one('data-poster-match'))
+      await rest(0)
+      m.render()
+      expect(all('data-poster-match-stop')).toHaveLength(1)
+      go()
+      m.render()
+      await rest(0)
+      m.render()
+      expect([s().posterMatching, all('data-poster-match-stop').length]).toEqual([null, 0])
+      expect(footSays()).not.toContain(MATCH_FIRST)
+      expect(all('data-poster-matched')).toHaveLength(0)
+      if (i === 1) expect(one('data-poster-build').props.disabled).toBe(false)
+    }
+  })
+
+  it('says before the press how many it looks at when there are more than a person would wait for', async () => {
+    await open(THREE, NAMES)
+    expect(one('data-poster-match').props.title).toBe('The AI looks at your photos and picks one for each line. What you picked yourself stays.')
+    await open(THREE, Array.from({ length: 41 }, (_, i) => `bust-${i}.jpg`))
+    expect(one('data-poster-match').props.title).toBe('The AI looks at 40 of your 41 photos and picks one for each line. What you picked yourself stays.')
+  })
+
   it('waits for a Build', async () => {
     await open(THREE, NAMES)
     useEditor.setState({ postersBuilding: true, posterWork: { line: 'Printing 1 of 3', at: 0, of: 3 } })

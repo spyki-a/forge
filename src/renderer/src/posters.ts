@@ -9,7 +9,7 @@ import { readLook } from '@shared/director/look'
 import type { CompletionRequest } from '@shared/director/provider'
 import { freshId } from '@shared/edit/recipes'
 import { caughtError, unwrapError } from '@shared/errorText'
-import { matchPhotos, type SeenPhoto } from '@shared/posters/ask'
+import { matchPhotos, MOST_LOOKED, type SeenPhoto } from '@shared/posters/ask'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
 import { laidFrom, LOCKED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
@@ -643,6 +643,8 @@ export function createPosters(store: PostersStore): PostersState {
 
   function refreshPosters(opened = false): void {
     openIn = get().projectGeneration
+    // Its photos are gone, a drive pulled out or taken from the project, and the line with the X with them.
+    if (matching && posterPhotos().here === 0) cancelMatch()
     if (opened) {
       faceless.clear()
       soughtTwice.clear()
@@ -1059,12 +1061,15 @@ export function createPosters(store: PostersStore): PostersState {
   async function match(signal: AbortSignal): Promise<string | null> {
     const before = await settingSoon(signal)
     if (!before) return null
-    const photos = canStand(before)
     const { words, lines: picks } = list()
     const lines = linesOf(words)
     const open = matchLines(lines, picks)
     if (open.every(({ stays }) => stays)) return picks.slice(0, open.length).every(({ own }) => own?.includes('pictures')) ? MATCH_ALL_YOURS : MATCH_NO_LINE
 
+    // Those on the lines are looked at in any case, and the next ones after them.
+    const [all, onLines] = [canStand(before), shownPhotos(list())]
+    const looked = new Set([...all.filter((asset) => onLines.has(asset)), ...all.filter((asset) => !onLines.has(asset))].slice(0, MOST_LOOKED))
+    const photos = all.filter((asset) => looked.has(asset))
     try {
       await store.lookAtPhotos(photos, (at, of) => void (!signal.aborted && set({ posterMatching: of > 1 ? `Looking at photo ${at} of ${of}` : 'Looking at your photo' })), signal)
     } catch (err) {
@@ -1087,10 +1092,10 @@ export function createPosters(store: PostersStore): PostersState {
     const notSeen = (of: readonly string[]): string[] => of.filter((asset) => !seen.some((photo) => photo.asset === asset))
     const blind = notSeen(photos)
     const said = (...notes: (string | null)[]): string | null => [notSeenNote(namesOf(blind)), ...notes].filter(Boolean).join(' ') || null
-    const asked = matchLines(lines, picks, new Set(blind))
+    const asked = matchLines(lines, picks, new Set(notSeen(all)))
     if (asked.every(({ stays }) => stays)) return said(MATCH_KEPT)
 
-    const got = await matchPhotos(asked, seen, (request) => store.askModel(request, signal), (at, of) => void (!signal.aborted && set({ posterMatching: `Choosing photos, ${at} of ${of}` })), blind.length > 0)
+    const got = await matchPhotos(asked, seen, (request) => store.askModel(request, signal), (at, of) => void (!signal.aborted && set({ posterMatching: `Choosing photos, ${at} of ${of}` })), all.length > seen.length)
     await store.whenFree()
     const now = await settingSoon(signal)
     if (!now) return null
@@ -1104,6 +1109,7 @@ export function createPosters(store: PostersStore): PostersState {
     })
     const after = list()
     if (!changed) return after.words !== words ? null : said(after.lines.every((pick) => !found.has(pick.id) || photoOn(pick) === found.get(pick.id)!.photo) ? MATCH_AS_IT_WAS : MATCH_KEPT)
+    if (all.length > photos.length) return said(`The AI looked at ${photos.length} of your ${all.length} photos.`)
     const shown = shownPhotos(after)
     // Those that are there now: one may have been dropped while it chose.
     return said(onNoPosterNote(namesOf(canStand(now).filter((asset) => !shown.has(asset) && !blind.includes(asset)))))

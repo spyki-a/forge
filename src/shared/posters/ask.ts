@@ -102,8 +102,8 @@ export interface Matched {
   photo: string | null
 }
 
-/** More photos than these are asked about in parts, and then the best of each: a long list is more than a small model keeps apart, and 200 photos are more than fits one ask. */
-export const PHOTOS_AN_ASK = 40
+/** The photos one press looks at and chooses from. A project may have hundreds: each is seconds of the model and a small copy of it sent to a hosted one, and a longer list is more than fits one ask. */
+export const MOST_LOOKED = 40
 /** Of a text pasted as one line this many words say what it is about. */
 const WORDS_ASKED = 40
 /** As many as a look has (director/look.ts); a project file may hold more. */
@@ -153,19 +153,8 @@ const UNREAD_AT_FIRST = 3
 export type AskPhoto = (request: CompletionRequest) => Promise<unknown>
 
 async function photoOf(line: string, photos: readonly SeenPhoto[], ask: AskPhoto): Promise<Matched | null> {
-  if (photos.length <= PHOTOS_AN_ASK) {
-    const at = readPhoto(await ask(photoAsk(line, photos.map((p) => p.words))), photos.length)
-    return at === null ? null : { photo: at === 0 ? null : photos[at - 1].asset }
-  }
-  const best: SeenPhoto[] = []
-  let answered = false
-  for (let from = 0; from < photos.length; from += PHOTOS_AN_ASK) {
-    const part = photos.slice(from, from + PHOTOS_AN_ASK)
-    const got = await photoOf(line, part, ask)
-    if (got) answered = true
-    best.push(...part.filter((p) => p.asset === got?.photo))
-  }
-  return best.length > 0 ? photoOf(line, best, ask) : answered ? { photo: null } : null
+  const at = readPhoto(await ask(photoAsk(line, photos.map((p) => p.words))), photos.length)
+  return at === null ? null : { photo: at === 0 ? null : photos[at - 1].asset }
 }
 
 /**

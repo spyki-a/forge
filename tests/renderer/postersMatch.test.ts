@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CompletionRequest } from '@shared/director/provider'
-import { PHOTO_WITHIN_MS } from '@shared/posters/ask'
+import { MOST_LOOKED, PHOTO_WITHIN_MS } from '@shared/posters/ask'
 import { designOf } from '@shared/posters/layouts'
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { emptyProject } from '@shared/timeline'
@@ -281,6 +281,25 @@ describe('a photo the AI could not look at', () => {
     await done
     expect(shows()).toEqual(['hung', 'couple', 'bust', 'child'])
     expect(said()).toBeNull()
+  })
+})
+
+describe('more photos than anybody waits for', () => {
+  it('40 are looked at: those on the lines, wherever they stand, and the next ones; and that is said', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => `bust-${i}`)
+    // None was added in the tile: they are the project's.
+    useEditor.setState({ project: openProject(many, { posters: s().project.posters && { ...s().project.posters!, photos: undefined, lines: LINES.map((_, i) => ({ id: `l${i}` })) } }), projectGeneration: s().projectGeneration + 1, past: [], future: [] })
+    s().refreshPosters(true)
+    await rest()
+    s().setPosterPictures('l1', [{ asset: 'asset-bust-59' }])
+    // Chosen by hand it stays, and is looked at all the same: the lines beside it may not get it.
+    ai.wrote = Object.fromEntries(many.map((name) => [name, `a picture of ${name}`]))
+    ai.wants = { [LINES[0]]: 'bust-7', [LINES[2]]: 'bust-9' }
+    await match()
+    expect(looks()).toHaveLength(MOST_LOOKED)
+    expect(looks()).toEqual([...many.slice(0, MOST_LOOKED - 1), 'bust-59'])
+    expect(shows()).toEqual(['bust-7', 'bust-59', 'bust-9'])
+    expect(said()).toBe('The AI looked at 40 of your 60 photos.')
   })
 })
 
