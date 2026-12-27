@@ -50,8 +50,9 @@ export interface OnClock {
   spans?: (PosterSpan | null)[]
   /** By length, though a song or a voice was to set the times: that is not moved. */
   soundStays?: true
-  /** Whether each line is in the recording. */
+  /** Whether each line is in the recording, and which of those that are not is said somewhere else in it. */
   heard?: boolean[]
+  elsewhere?: boolean[]
   /** How many of the last posters are there after the song has ended. */
   short?: number
   /** How long each poster is there, in seconds, as the song or the voice has it. */
@@ -146,5 +147,5 @@ function onVoice(project: Project, rows: readonly PosterRow[], plan: readonly Ro
     // Where it was put is where it belongs: what was moved since, a hand has moved.
     return at?.by === 'voice' && (there(at.from * fps, at.to * fps) || (had !== undefined && there(had.from, had.to))) ? 'keep' : 'time'
   })
-  return { rows: out, spans: out.map((p, i) => (p === 'time' || p === 'make' ? got.spans[i] : null)), heard: got.heard, stays: got.spans.map((s) => s.duration / fps) }
+  return { rows: out, spans: out.map((p, i) => (p === 'time' || p === 'make' ? got.spans[i] : null)), heard: got.heard, elsewhere: got.elsewhere, stays: got.spans.map((s) => s.duration / fps) }
 }

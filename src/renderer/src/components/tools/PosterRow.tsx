@@ -106,6 +106,7 @@ function RowWords({ id, line, big }: { id: string; line: string; big: BigWords |
 
 /** One line that is not in the recording the others are in. */
 const isUnheard = (heard: readonly boolean[] | undefined, at: number): boolean => heard?.[at] === false && heard.includes(true)
+const ELSEWHERE = 'Said in another place. Put the lines in the order you say them.'
 
 /** Build, a new look or Match photos is on its way. */
 const posterBusy = (s: { postersBuilding: boolean; posterWork: unknown; posterMatching: unknown }): boolean => s.postersBuilding || s.posterWork !== null || s.posterMatching !== null
@@ -129,6 +130,7 @@ export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }:
   const shape = useEditor((s) => frameShape(s.project.settings))
   const dividing = useEditor((s) => s.posterDividing.includes(pick.id))
   const unheard = useEditor((s) => isUnheard(s.posterPlan().plan?.heard, at))
+  const elsewhere = useEditor((s) => s.posterPlan().plan?.elsewhere?.[at] === true)
   const openPosterRow = useEditor((s) => s.openPosterRow)
   const divide = useEditor((s) => s.dividePosterLine)
   const free = useEditor((s) => s.freePosterDesign)
@@ -179,7 +181,7 @@ export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }:
           )}
           {unheard && !away && (
             <p data-poster-unheard="" className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
-              Not heard in the recording.
+              {elsewhere ? ELSEWHERE : 'Not heard in the recording.'}
             </p>
           )}
           {!got.ok && !stands && !away && !('waits' in got) && (

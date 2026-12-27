@@ -2922,6 +2922,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'narration-voice-no-model': async () => narrationTimed({ by: 'voice', without: 'model' }),
   'narration-voice-no-helper': async () => narrationTimed({ by: 'voice', without: 'helper' }),
   'narration-voice-listening': async () => narrationTimed({ by: 'voice', listening: true }),
+  'narration-voice-turned': async () => narrationTimed({ by: 'voice', said: [...POSTER_LINES.slice(1), POSTER_LINES[0]] }),
   /* The poster of the first line selected, so the dock stands under the rows. */
   'narration-dock': async (env) =>
     narration({

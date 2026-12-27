@@ -252,3 +252,18 @@ export function linesHeard(lines: readonly string[], bigs: readonly ({ from: num
     return between === 0 ? places[right] : places[left] + 1 + Math.min(between - 1, Math.floor(((at - left - 1) * between) / (right - left - 1)))
   }
 }
+
+/** So much of what a line says has to be there for it to be that line. */
+const MOST_OF_IT = 0.6
+
+/** Which of the lines that are not heard in their turn (`linesHeard`) are said in another place, where no other line is: somebody typed them in another order than they spoke. */
+export function saidElsewhere(lines: readonly string[], said: readonly (LineHeard | null)[], words: readonly HeardWord[]): boolean[] {
+  if (said.every((s) => s !== null)) return lines.map(() => false)
+  const free = tokensOf(words.map((w) => w.text)).filter((t) => !said.some((s) => s && t.word >= s.from && t.word <= s.to))
+  return lines.map((line, i) => {
+    if (said[i]) return false
+    const mine = tokensOf(wordsOf(line).slice(0, MOST_IN_LINE)).filter((t) => worth(t.key) === SAYS)
+    const places = [...matched(mine.map((t) => ({ ...t, line: 0 })), free)].filter((p) => p >= 0).map((p) => free[p].word)
+    return places.length > 0 && places.length >= mine.length * MOST_OF_IT && places[places.length - 1] - places[0] < 2 * wordsOf(line).length
+  })
+}

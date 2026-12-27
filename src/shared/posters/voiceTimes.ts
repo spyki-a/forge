@@ -1,5 +1,5 @@
 import type { Frames } from '../timeline'
-import { linesHeard, type HeardWord } from './heard'
+import { linesHeard, saidElsewhere, type HeardWord } from './heard'
 import { LANDS_SECONDS } from './songTimes'
 import { LAST_HOLDS, LEAST_SECONDS, lineSeconds, type PosterSpan, type TimedLine } from './times'
 
@@ -26,11 +26,14 @@ export interface VoiceTimes {
   spans: PosterSpan[]
   /** Whether each line is in the recording. */
   heard: boolean[]
+  /** Whether one that is not in its turn is said in another place of it. */
+  elsewhere: boolean[]
 }
 
 /** When each line is said. `takes`: the clips of the recording. Null: not one line is in it. */
 export function voiceTimes(lines: readonly TimedLine[], words: readonly HeardWord[], takes: readonly { start: Frames; end: Frames }[], fps: number): VoiceTimes | null {
-  const said = linesHeard(lines.map(({ line }) => line), lines.map(({ big }) => big ?? null), words, fps)
+  const typed = lines.map(({ line }) => line)
+  const said = linesHeard(typed, lines.map(({ big }) => big ?? null), words, fps)
   const frames = (seconds: number): Frames => Math.round(seconds * fps)
   const first = said.findIndex((s) => s !== null)
   if (first < 0) return null
@@ -92,7 +95,7 @@ export function voiceTimes(lines: readonly TimedLine[], words: readonly HeardWor
     const lands = words[s.big].at - start - frames(LANDS_SECONDS)
     return { start, duration, bigAt: Math.max(Math.min(frames(SOONEST / 30), Math.floor(duration / 3)), Math.min(lands, duration - frames(SEEN_SECONDS))) }
   })
-  return { spans, heard: said.map((s) => s !== null) }
+  return { spans, heard: said.map((s) => s !== null), elsewhere: saidElsewhere(typed, said, words) }
 
   /** The lines between two that are heard: after the first is said, by length, and where that leaves no room it gives them some of its own. */
   function missing(a: number, b: number): void {

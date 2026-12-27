@@ -315,6 +315,11 @@ describe('a voice', () => {
     expect(fold()).toContain('None of your lines is heard in take.wav, so the posters go by length.')
   })
 
+  it('a line that is said, but not where it stands in the box, is told apart from one that nobody said', async () => {
+    await open({ ...withVoice(openProject()), transcripts: { take: said('take') } }, { words: [LINES[2], LINES[0], LINES[1], 'Nobody ever spoke this', LINES[3]] })
+    expect(all('data-poster-unheard').map((el) => wordsOf(el).trim())).toEqual(['Said in another place. Put the lines in the order you say them.', 'Not heard in the recording.'])
+  })
+
   it('without the speech model or the helper the posters go by length, and what is missing stands there with its press', async () => {
     const byLength = await length()
     await open(withVoice(openProject()), { model: { present: false, bytes: 464e6, host: 'example.org', model: 'small' } })

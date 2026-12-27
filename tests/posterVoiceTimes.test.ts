@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bigWord, partsOf } from '@shared/posters/words'
-import { linesHeard, wordsHeard, type HeardWord } from '@shared/posters/heard'
+import { linesHeard, saidElsewhere, wordsHeard, type HeardWord } from '@shared/posters/heard'
 import { voiceTimes } from '@shared/posters/voiceTimes'
 import type { TimedLine } from '@shared/posters/times'
 import { segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
@@ -114,7 +114,22 @@ describe('where a line is said', () => {
     linesHeard(many, many.map(bigWord), words, FPS)
     linesHeard(['a '.repeat(20_000)], [null], words, FPS)
     linesHeard(many, many.map(bigWord), [{ text: '1,'.repeat(200_000), at: 0, to: 1 }, { text: '-'.repeat(200_000), at: 1, to: 2 }], FPS)
+    saidElsewhere(many, many.map(() => null), words)
     expect(Date.now() - from).toBeLessThan(4000)
+  })
+
+  it('a line typed in another place than it was said is told from one that nobody said', () => {
+    const elsewhere = (lines: string[], script: string): boolean[] => {
+      const words = heard(script)
+      return saidElsewhere(lines, linesHeard(lines, lines.map(bigWord), words, FPS), words)
+    }
+    const script = 'The light was perfect. | We opened our cafe in March. | She said yes. | It rained all day.'
+    expect(elsewhere([LINES[1], 'It rained all day', LINES[0]], script)).toEqual([false, false, true])
+    expect(elsewhere(LINES, script)).toEqual([false, false, false])
+    // One word of it is, or all of them here and there, or only as what another line is.
+    expect(elsewhere(['The light was perfect', 'Our cafe has a garden', 'She said yes'], script)).toEqual([false, false, false])
+    expect(elsewhere(['It rained all day', 'Perfect weather in the garden'], script)).toEqual([false, false])
+    expect(elsewhere(['She said yes', 'She said yes'], script)).toEqual([false, false])
   })
 })
 

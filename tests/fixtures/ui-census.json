@@ -8778,6 +8778,15 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
+    "label": "Said in another place. Put the lines in the order you say them.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-voice-turned",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 109,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
     "label": "Upload",
     "match": "text",
     "home": "shelf",
