@@ -3,7 +3,7 @@ import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { caughtError } from '@shared/errorText'
 import { blocksOf, postersBegin } from '@shared/posters/arrange'
 import { clockOf, type Clock } from '@shared/posters/clock'
-import { FINEST, soundBegins } from '@shared/posters/head'
+import { FINEST, silentTail, soundBegins } from '@shared/posters/head'
 import { wordsHeard } from '@shared/posters/heard'
 import { followPicks } from '@shared/posters/lines'
 import { boxOf, linesSaid } from '@shared/posters/saidLines'
@@ -127,6 +127,8 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
   /** By file and by the part that was read. */
   const read = new Map<string, MusicAnalysis | null>()
   const failed = new Set<string>()
+  /** By file: the seconds of nothing before the sound of a song and after it. */
+  const silent = new Map<string, { head: number; tail: number }>()
   let asking: { key: string; done: Promise<void> } | null = null
 
   const news = (): void => set({ posterBeats: get().posterBeats + 1 })
@@ -165,11 +167,13 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
       const want = wanted(project, piece)
       if (!want) return null
       const got = read.get(want.key)
-      if (got) return { of: got, fromMs: want.startMs }
+      const quiet = silent.get(want.path)
+      const sounds = quiet && { sounds: { from: quiet.head, to: framesToSeconds(assetOf(project, piece.assetId)!.durationFrames, project.settings.fps) - quiet.tail } }
+      if (got) return { of: got, fromMs: want.startMs, ...sounds }
       // Nobody will find them: it could not be read, it has none, or there is no helper.
       const { helperStatus: helper } = get()
       const never = read.has(want.key) || failed.has(want.key) || (helper !== null && helper.state !== 'starting' && !helperCan(helper, SIDECAR_METHODS.beats))
-      return never ? { of: null, fromMs: want.startMs } : null
+      return never ? { of: null, fromMs: want.startMs, ...sounds } : null
     })
   /** The beats of a song that sets no times are still to be found. */
   const findsSong = (project: Project, helper: Host['helperStatus']): boolean => timingOf(project) !== 'song' && helperCan(helper, SIDECAR_METHODS.beats) && toRead(project) !== undefined
@@ -192,6 +196,21 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
         news()
       })
     return mine.done
+  }
+
+  /** Of a song that nobody can say a good place in: it is played again from its first sound to its last, or a file that opens on silence was a hole in the music each time round. */
+  async function askSilent(): Promise<void> {
+    const { project } = get()
+    for (const { key, path } of wants(project)) {
+      if (silent.has(path) || read.get(key)?.loop) continue
+      try {
+        const drawn = await window.forge.peaks(path, FINEST)
+        silent.set(path, { head: soundBegins(drawn, 'song'), tail: silentTail(drawn) })
+        news()
+      } catch {
+        // It is played again as it is.
+      }
+    }
   }
 
   /** The recordings whose words nobody has read. */
@@ -279,8 +298,9 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
       await job
       // Stopped where it is shown as well, in Upload; or it could not be read, and the posters go by length.
       if (outcome === 'cancelled') return false
-      if (!get().project.transcripts[asset!]) return true
+      if (!get().project.transcripts[asset!]) break
     }
+    await Promise.race([askSilent(), stopped])
     return !signal.aborted
   }
 

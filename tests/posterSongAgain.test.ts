@@ -140,6 +140,16 @@ describe('a song that is over before the posters are', () => {
     expect(clipEnd(times(on).at(-1)!)).toBe(lastEnd(on))
   })
 
+  it('and from its first sound to its last where its file begins or ends with nothing', () => {
+    const p = withSong(project(WORDS))
+    const on = build(p, { clock: clockOf(p, () => ({ of: null, fromMs: 0, sounds: { from: 2, to: 9 } })) }).project
+    const [first] = times(on)
+    expect(clipEnd(song(on))).toBe(270)
+    expect([first.start, first.inPoint]).toEqual([240, 60])
+    // The person had cut more off it than that.
+    expect(songAgain(withSong(project(WORDS), { inPoint: 90, duration: 150 }), () => ({ of: null, fromMs: 0, sounds: { from: 2, to: 9 } }))).toMatchObject({ leaves: 150, back: 120 })
+  })
+
   it('within the part the person kept, between its first and its last bar there', () => {
     const on = pressed(withSong(project(WORDS), { inPoint: 60, duration: 180 }))
     // Bars at 2.5, 4.5 and 6.5 s; it was cut to 2 s to 8.

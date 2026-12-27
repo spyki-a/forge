@@ -553,6 +553,15 @@ describe('the fold', () => {
     const [one_] = now().clips.filter((c) => c.generatedBy?.rule === 'posters.song')
     expect([one_.start, one_.inPoint]).toEqual([5 * FPS, 0])
     expect(s().posterPlan().plan?.problem).toBe(NOTHING_CHANGED)
+    // And of a file with nothing in its first second and a half from where something is heard.
+    main.forge.peaks = async () => ({ values: Array.from({ length: 4000 }, (_, i) => (i < 1000 ? 0 : 0.5)).flatMap((v) => [-v, v]), durationMs: 6000 })
+    useCatalog.setState({ ...useCatalog.getState(), root: `/timing/${(app += 1)}/assets` })
+    const q = withSong(openProject())
+    await open({ ...q, assets: q.assets.map((a) => (a.id === 'song' ? { ...a, durationFrames: 6 * FPS } : a)), clips: q.clips.map((c) => (c.assetId === 'song' ? { ...c, duration: 6 * FPS } : c)) }, { state: { state: 'missing' } })
+    await build()
+    const [late] = now().clips.filter((c) => c.generatedBy?.rule === 'posters.song')
+    expect([late.start, late.inPoint]).toEqual([5 * FPS, 45])
+    expect(s().posterPlan().plan?.problem).toBe(NOTHING_CHANGED)
   })
 
   it('is not there before a line is typed', async () => {

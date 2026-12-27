@@ -47,8 +47,8 @@ export interface SongAgain {
   once?: true
 }
 
-/** What is known of the file this piece of a song plays: its beats from `fromMs` on, or null where they cannot be known. Null itself: not yet. */
-export type SongRead = (piece: Clip) => { of: MusicAnalysis | null; fromMs: number } | null
+/** What is known of the file this piece of a song plays: its beats from `fromMs` on, or null where they cannot be known, and between which seconds of it something is heard. Null itself: not yet. */
+export type SongRead = (piece: Clip) => { of: MusicAnalysis | null; fromMs: number; sounds?: { from: number; to: number } } | null
 
 const soundOf = (project: Project, clip: Clip): Clip[] => project.clips.filter((c) => c.trackId === clip.trackId && c.id !== clip.id)
 
@@ -107,11 +107,11 @@ export function songAgain(project: Project, read: SongRead): SongAgain | 'unread
   if (!got) return 'unread'
 
   const inFile = (seconds: number): number => (seconds * fps - piece.inPoint) / speed
-  const opens = opensAt(whole, piece) / fps
+  const opens = Math.max(opensAt(whole, piece) / fps, got.sounds?.from ?? 0)
   const at = (ms: number): number => (ms + got.fromMs) / 1000
   // The place it is left at is in this piece of it, with room to cross: of one that begins after the song is over there is only its own end.
   const after = (piece.inPoint + CROSSES_SECONDS * fps * speed) / fps
-  const over = got.of?.stopsMs === undefined ? Infinity : at(got.of.stopsMs)
+  const over = Math.min(got.sounds?.to ?? Infinity, got.of?.stopsMs === undefined ? Infinity : at(got.of.stopsMs))
   const stops = Math.min(stopsAt(piece, fps), over < after && opens * fps < piece.inPoint ? Infinity : Math.max(opens, over))
   if (stops - opens < LEAST_SECONDS * speed) return null
   const join = placeIn(got.of, opens, stops, at, after)

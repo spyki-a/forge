@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HeardWord } from '@shared/posters/heard'
-import { soundBegins } from '@shared/posters/head'
+import { silentTail, soundBegins } from '@shared/posters/head'
 import { boxOf, linesSaid } from '@shared/posters/saidLines'
 import { LINE_ROOM, MOST_TYPED } from '@shared/posters/words'
 
@@ -51,6 +51,9 @@ describe('where there is something to hear', () => {
 
   it('a song from its first sound, soft as it may be, and a voice a fifth of a second before it, over the room it is in', () => {
     expect(soundBegins(drawn((t) => (t < 1.4 ? 0 : 0.01 + t / 100)), 'song')).toBeCloseTo(1.4, 1)
+    // And after its last.
+    expect(silentTail(drawn((t) => (t < 17.6 ? 0.01 + t / 100 : 0)))).toBeCloseTo(2.4, 1)
+    expect(silentTail({ durationMs: 20_000, values: Array.from({ length: 4000 }, (_, i) => (i < 3000 ? [0, 0.4] : [0, 0])).flat() })).toBeCloseTo(5, 1)
     for (const room of [0, 0.004, 0.04]) expect(soundBegins(drawn(talks(3, room)), 'voice'), `${room}`).toBeCloseTo(2.8, 1)
   })
 

@@ -40,6 +40,9 @@ export function soundBegins({ values, durationMs }: { values: readonly number[];
   return begins > LEAVES ? begins : 0
 }
 
+/** How many seconds of nothing there are at the end of a song's file. */
+export const silentTail = ({ values, durationMs }: { values: readonly number[]; durationMs: number }): number => soundBegins({ values: values.map((v) => -v).reverse(), durationMs }, 'song')
+
 function share(all: readonly number[], of: number): number {
   return [...all].sort((a, b) => a - b)[Math.floor(of * (all.length - 1))]
 }
