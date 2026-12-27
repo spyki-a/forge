@@ -3,8 +3,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import type { CardGradient } from '@shared/timeline'
+import type { CardGradient, CardShape } from '@shared/timeline'
 import type { glowPainter, RoundMix } from '@shared/render/cardPixels'
+import { CARD_SHAPES, type shapePainter } from '@shared/render/cardShape'
 import { glowColour } from '@shared/render/cardColour'
 import { GLOW_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
 import { buildSolidSvg } from '@shared/render/text'
@@ -37,6 +38,26 @@ vi.mock('@shared/render/cardPixels', async (importOriginal) => {
         row: (y: number) => {
           card.turnAt.push(painted.turns)
           painted.order.push(id)
+          painted.clock++
+          row(y)
+        }
+      }
+    }
+  }
+})
+// A shape's painter is watched the same way.
+vi.mock('@shared/render/cardShape', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@shared/render/cardShape')>()
+  return {
+    ...real,
+    shapePainter: (...asked: Parameters<typeof shapePainter>) => {
+      const card = { size: `${asked[2]}x${asked[3]}`, turnAt: [] as number[] }
+      painted.cards.push(card)
+      const { pixels, row } = real.shapePainter(...asked)
+      return {
+        pixels,
+        row: (y: number) => {
+          card.turnAt.push(painted.turns)
           painted.clock++
           row(y)
         }
@@ -332,4 +353,69 @@ describe('a glow’s grain', () => {
     for (const [width, height] of [[NaN, 1080], [Infinity, 1080], [-1080, -1920]]) await ask(width, height).catch(() => undefined)
     expect(painted.cards).toEqual([])
   }, 60_000)
+})
+
+describe('a card cut to a shape', () => {
+  const shaped = async (o: { shape: CardShape; width: number; height: number; color?: string; opacity?: number; gradient?: CardGradient }): Promise<Picture> => {
+    const { renderSolid } = await import('../src/main/titles')
+    return read(await renderSolid({ color: '#e5281e', opacity: 1, clipId: 'cut', ...o }))
+  }
+
+  it('is the canvas’s size, red inside and clear round it, with the red kept under the clear part', async () => {
+    for (const [width, height] of [[180, 320], [320, 180], [200, 200]]) {
+      const card = await shaped({ shape: CARD_SHAPES.circle, width, height })
+      const r = Math.min(width, height) / 2
+      expect([card.width, card.height]).toEqual([width, height])
+      for (const [x, y] of [[width / 2, height / 2], [width / 2 - r + 2, height / 2], [width / 2, height / 2 + r - 3]]) expect(card.at(x, y), `${x},${y}`).toEqual([229, 40, 30, 255])
+      for (const [x, y] of [[1, 1], [width / 2 - r + 6, height / 2 - r + 6], [width - 1, height - 1]]) expect(card.at(x, y), `${x},${y}`).toEqual([229, 40, 30, 0])
+    }
+  })
+
+  it('has its colours on the shape’s own box: a mix ends in the bar’s corners, and a glow stands in the circle and is round', async () => {
+    // A bar of 300 by 100 with square corners, in the middle of 300 by 400.
+    const bar = await shaped({ shape: { kind: 'round', ratio: 3, radius: 0 }, width: 300, height: 400, color: '#ff0000', gradient: RED_TO_BLUE })
+    const whole = await draw(300, 100, RED_TO_BLUE)
+    for (const [x, y] of [[0, 0], [299, 99], [150, 50], [40, 80]]) expect(bar.at(x, 150 + y), `${x},${y}`).toEqual(whole.at(x, y))
+    expect([bar.at(150, 149)[3], bar.at(150, 250)[3]]).toEqual([0, 0])
+
+    const mix: CardGradient = { to: '#ffffff', angle: 90, round: { x: 0.5, y: 0.5, size: 0.4, centre: 'to' } }
+    const ball = await shaped({ shape: CARD_SHAPES.circle, width: 200, height: 360, color: '#000000', gradient: mix })
+    for (const [dx, dy] of [[0, 0], [40, 0], [0, 40], [-28, 28], [60, 0]]) {
+      const want = glowColour('#000000', mix, Math.hypot(dx + 0.5, dy + 0.5) / (0.4 * 200))
+      expect(Math.abs(ball.at(100 + dx, 180 + dy)[0] - want[0]), `${dx},${dy}`).toBeLessThanOrEqual(2.75)
+    }
+  })
+
+  it('is as see-through as it was asked to be, and at none is clear', async () => {
+    const half = await shaped({ shape: CARD_SHAPES.burst, width: 120, height: 120, opacity: 0.4 })
+    // The colour as a whole card has it at 0.4: librsvg's own rounding, two levels.
+    expect(half.at(60, 60)).toEqual([expect.closeTo(229, -1), expect.closeTo(40, -1), expect.closeTo(30, -1), 102])
+    expect((await shaped({ shape: CARD_SHAPES.burst, width: 120, height: 120, opacity: 0 })).at(60, 60)[3]).toBe(0)
+  })
+
+  it('is a shape whatever the page sends, and the whole card for one that is none', async () => {
+    const card = await shaped({ shape: { kind: 'burst', points: 1e9, deep: NaN } as CardShape, width: 90, height: 90 })
+    expect([card.at(45, 45)[3], card.at(2, 2)[3]]).toEqual([255, 0])
+    expect((await shaped({ shape: { kind: 'heart' } as never, width: 90, height: 90 })).at(0, 0)).toEqual([229, 40, 30, 255])
+  })
+
+  it('is painted in short turns, on a canvas of 4K at most: a larger one is painted smaller, and is its own size and round', async () => {
+    const rows = await rowsATurn(() => shaped({ shape: CARD_SHAPES.brush, width: 3840, height: 2160 }))
+    expect(painted.cards.map((c) => c.size)).toEqual(['3840x2160'])
+    expect(rows.length).toBeGreaterThanOrEqual(3)
+    painted.cards.length = 0
+    const card = await shaped({ shape: CARD_SHAPES.circle, width: 5000, height: 3000 })
+    const [w, h] = painted.cards[0].size.split('x').map(Number)
+    expect(w * h).toBeLessThanOrEqual(9_010_000)
+    expect([card.width, card.height]).toEqual([5000, 3000])
+    const row = (y: number): number => Array.from({ length: 5000 }, (_, x) => card.at(x, y)[3]).filter((a) => a > 127).length
+    const column = Array.from({ length: 3000 }, (_, y) => card.at(2500, y)[3]).filter((a) => a > 127).length
+    expect(Math.abs(row(1500) - 3000)).toBeLessThanOrEqual(4)
+    expect(Math.abs(column - 3000)).toBeLessThanOrEqual(4)
+  }, 60_000)
+
+  it('of a size no picture has is refused before anything is painted', async () => {
+    for (const [width, height] of [[1e6, 1e6], [32_767, 32_767], [NaN, 100]]) await expect(shaped({ shape: CARD_SHAPES.circle, width, height }), `${width}x${height}`).rejects.toThrow()
+    expect(painted.cards).toEqual([])
+  })
 })

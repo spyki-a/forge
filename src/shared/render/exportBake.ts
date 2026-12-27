@@ -25,7 +25,7 @@
  * canvas bakers, and the tests supply fakes that record what was asked for.
  */
 
-import type { Clip, MediaAsset, Project } from '../timeline'
+import type { Clip, MediaAsset, Project, SolidSpec } from '../timeline'
 import type { GraphicSpec } from '../graphics/template'
 import type { GraphicStyle } from '../graphics/style'
 import type { GraphicTargets, Rect } from '../graphics/items'
@@ -34,6 +34,7 @@ import { graphicTargetsAt } from '../graphics/targets'
 import { momentTextures, type MomentTextures } from './momentTextures'
 import type { FootageRequest } from './moment'
 import { isScreenCard, screenCardFootage, screenCardPulledFrames, strikeScreenCardKeys } from '../graphics/screenCard'
+import { cardShape, shapeAsShown } from './cardShape'
 import { followCanvas, identityPlaced } from './plan'
 import { drawsItself } from '../edit/recipes'
 import { ExportStopped, exportKey, isExportId, newExportId, type PrepControl } from './exportId'
@@ -245,8 +246,9 @@ export async function bakeForExport(
           frames: run ? { pattern: run.pattern, count: run.frames } : undefined
         })
       } else if (clip.solid) {
-        const path = await bakers.solid(clip.solid, key, stills.width, stills.height)
-        baked.set(clip.id, { ...asset, path, ...stills })
+        const { spec, width, height } = solidAsShown(clip, clip.solid, stills)
+        const path = await bakers.solid(spec, key, width, height)
+        baked.set(clip.id, { ...asset, path, width, height })
       } else if (clip.title) {
         const path = await bakers.title(clip.title, key, stills.width, stills.height)
         baked.set(clip.id, { ...asset, path, ...stills })
@@ -306,6 +308,21 @@ export async function bakeForExport(
     assets: [...project.assets.map((a) => repointed.get(a.id) ?? a), ...clones],
     clips: withOwnAssets(dropped.size > 0 ? struck.clips.filter((c) => !dropped.has(c.id)) : struck.clips, ownAsset)
   }
+}
+
+/**
+ * The card this export draws, and its size: the canvas's, and for a card cut
+ * to a shape the shape's own box, as large as the clip shows it (cardShape.ts
+ * `shapeAsShown`). What is measured in the canvas-sized picture keeps that
+ * picture: a crop, a camera move, keys that zoom, a box that is filled, and a
+ * card that is another clip's shape, which is stretched whole over that clip.
+ */
+function solidAsShown(clip: Clip, spec: SolidSpec, canvas: Size): { spec: SolidSpec } & Size {
+  const shape = cardShape(spec.shape)
+  const { scale = 1, scaleY = scale, fit } = clip.transform ?? {}
+  if (!shape || clip.crop || clip.matteOnly || clip.motion || clip.keyframes?.zoom?.length || fit === 'cover') return { spec, ...canvas }
+  const shown = shapeAsShown(shape, canvas, Math.min(scale, scaleY))
+  return { spec: { ...spec, shape: shown.shape }, width: shown.width, height: shown.height }
 }
 
 /** The clips, each one in `ownAsset` pointed at its own clone; the very array when there is none. */

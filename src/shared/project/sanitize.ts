@@ -43,6 +43,7 @@ import { isLoudnessTarget } from '../render/loudness'
 import { CAPTION_STYLES } from '../captions/style'
 import { isCaptionColour, isFontFamily } from '../look'
 import { cardGradient, isCardColour, isSixDigitColour } from '../render/cardColour'
+import { cardShape } from '../render/cardShape'
 import { saneShadow } from '../render/shadow'
 import { wordColours } from '../render/wordColour'
 
@@ -357,6 +358,12 @@ const gradientCheck: Check = (value) => {
   return out
 }
 
+/** One that is no shape goes, and the card is whole (render/cardShape.ts, the one door). */
+const shapeCheck: Check = (value) => {
+  const clean = cardShape(value)
+  return clean ? { ...(value as object), ...clean } : INVALID
+}
+
 const text = obj({
   content: or(str, ''),
   font: or(str, 'sans-serif'),
@@ -488,7 +495,7 @@ const clip = obj({
   transitionIn: obj({ id: or(str, ''), durationFrames: or(num(0), 0), anchored: yes }),
   title: obj({ template: or(str, ''), texts: or(list(str), []), version: or(n, 0), pin: yes }),
   text,
-  solid: obj({ color: or(cardColourCheck, '#000000'), opacity: or(n, 1), version: or(n, 0), gradient: gradientCheck }),
+  solid: obj({ color: or(cardColourCheck, '#000000'), opacity: or(n, 1), version: or(n, 0), gradient: gradientCheck, shape: shapeCheck }),
   paper,
   carousel,
   moment,

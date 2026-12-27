@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import sharp from 'sharp'
-import { DEFAULT_TEXT, emptyProject, type CardGradient, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { DEFAULT_TEXT, emptyProject, type CardGradient, type CardShape, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { CARD_SHAPES } from '@shared/render/cardShape'
 
 /*
  * What the app drew for a project, made here when it opens
@@ -377,6 +378,31 @@ describe('the name is made from everything that is drawn', () => {
       project([asset('card', `${GONE}/titles/solid-1.png`, { offline: true })], [clip('solid-1', 'card', glow()), clip('solid-2', 'card', glow({ x: 0.4 }))])
     )
     expect([assetOf(out, 'solid-1').path, assetOf(out, 'solid-2').path]).toEqual([paths[1], paths[2]])
+  })
+
+  it('a shape: a red ground and a red circle, saved and opened, still have two pictures, each its own', async () => {
+    const red = (shape?: CardShape): Partial<Clip> => ({ solid: { color: '#e5281e', opacity: 1, version: 1, ...(shape ? { shape } : {}) } })
+    const looks = [undefined, CARD_SHAPES.circle, CARD_SHAPES.burst, CARD_SHAPES.brush, { ...CARD_SHAPES.brush, seed: 11 }]
+    const out = await drawOwnPictures(
+      project(
+        looks.map((_, i) => asset(`a${i}`, `${GONE}/titles/solid-${i}.png`, { offline: true })),
+        // Both ways round: the pictures of a group are the first clip's.
+        [...looks.map((shape, i) => clip(`solid-${i}`, `a${i}`, red(shape)))].reverse()
+      )
+    )
+    const paths = looks.map((_, i) => assetOf(out, `solid-${i}`).path)
+    expect(new Set(paths).size).toBe(looks.length)
+    expect(at.drawn).toHaveLength(looks.length)
+    // The ground is red to its corner; the circle is clear there, red in the middle, and the canvas's size like every card.
+    const corner = async (path: string): Promise<number[]> => {
+      const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+      expect([info.width, info.height]).toEqual([160, 90])
+      return [data[3], data[(45 * 160 + 80) * 4 + 3]]
+    }
+    expect(await corner(paths[0])).toEqual([255, 255])
+    expect(await corner(paths[1])).toEqual([0, 255])
+    // The ground's name is the one it had before there were shapes.
+    expect(basename(paths[0])).toBe(`${createHash('sha1').update(JSON.stringify([2, 'solid', '#e5281e', 1, 160, 90])).digest('hex')}.png`)
   })
 
   it('a colour card kept before its picture was the canvas’s own size (drawing 1) is drawn again', async () => {

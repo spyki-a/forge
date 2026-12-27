@@ -1,4 +1,5 @@
 import type { CardGradient, CardRound, SolidSpec } from '../timeline'
+import { cardShape } from './cardShape'
 import { gradientVector } from './textStyle'
 
 /**
@@ -114,17 +115,25 @@ export function glowColour(color: string, mix: CardGradient, t: number): [number
   }) as [number, number, number]
 }
 
-type Look = Pick<SolidSpec, 'color' | 'gradient'>
+type Look = Pick<SolidSpec, 'color' | 'gradient' | 'shape'>
 
-/** What a gradient adds to the name of a card's picture (main/openCards.ts): nothing for a flat card, and for a straight mix what it always was. */
-export function lookKey(solid: Pick<SolidSpec, 'gradient'>): (string | number | null)[] {
+/**
+ * What a gradient and a shape add to the name of a card's picture
+ * (main/openCards.ts), and to the key that groups the cards of one picture:
+ * nothing for a flat whole card, and for a mix what it always was. The shape
+ * stands here and not in the name alone, or a red ground and a red circle are
+ * one group on opening, and both clips get the picture of the first.
+ */
+export function lookKey(solid: Pick<SolidSpec, 'gradient' | 'shape'>): (string | number | null)[] {
   const gradient = cardGradient(solid.gradient)
-  if (!gradient) return []
+  const shape = cardShape(solid.shape)
+  const cut = shape ? ['shape', ...Object.values(shape)] : []
+  if (!gradient) return cut
   const { to, via, angle, round } = gradient
-  return [to, via ?? null, angle, ...(round ? ['round', round.x, round.y, round.size, round.centre] : [])]
+  return [to, via ?? null, angle, ...(round ? ['round', round.x, round.y, round.size, round.centre] : []), ...cut]
 }
 
-/** The two draw the same colours: compared by contents, since an equal gradient is usually another object. */
+/** The two draw the same picture: compared by contents, since an equal gradient is usually another object. */
 export function sameLook(a: Look, b: Look): boolean {
   const said = (look: Look): string => JSON.stringify([look.color, ...lookKey(look)]).toLowerCase()
   return said(a) === said(b)

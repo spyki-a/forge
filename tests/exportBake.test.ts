@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { bakeForExport, exportBakeSizes, exportKey, type Bakers } from '@shared/render/exportBake'
 import { buildRenderPlan } from '@shared/render/plan'
 import { ExportStopped } from '@shared/render/exportId'
-import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { emptyProject, type CardShape, type Clip, type MediaAsset, type Project, type SolidSpec } from '@shared/timeline'
+import { CARD_SHAPES } from '@shared/render/cardShape'
 import type { GraphicSpec } from '@shared/graphics/template'
 import type { GraphicTargets } from '@shared/graphics/items'
 import { graphicStyleOf } from '@shared/graphics/style'
@@ -161,6 +162,47 @@ describe('baking for one export', () => {
     // A still caption has no frames — it must not inherit the edit's old ones.
     const words = out.assets.find((a) => a.id === 't')!
     expect(words.frames).toBeUndefined()
+  })
+
+  it('draws a card cut to a shape as large as it is shown and without the clear part round it, and says that size', async () => {
+    const bake = async (shape: CardShape, more: Partial<Clip>): Promise<{ asked: SolidSpec; size: [number, number]; said: (number | null)[] }> => {
+      const { bakers } = fakeBakers()
+      let asked: SolidSpec | null = null
+      let size: [number, number] = [0, 0]
+      bakers.solid = async (spec, key, w, h) => {
+        ;[asked, size] = [spec, [w, h]]
+        return `/cache/${key}.png`
+      }
+      const edit = { ...landscape(), clips: [clip({ id: 'card', assetId: 's', solid: { color: '#ff0000', opacity: 1, version: 1, shape }, ...more })] }
+      const out = await bakeForExport(edit, { width: 1080, height: 1920 }, bakers, undefined, ID)
+      const { width, height } = out.assets.find((a) => a.id === 's')!
+      return { asked: asked!, size, said: [width, height] }
+    }
+    const placed = (scale: number, more: Partial<Clip['transform']> = {}): Partial<Clip> => ({ transform: { x: 0, y: 0, scale, rotation: 0, opacity: 1, ...more } })
+    // The star of the posters, 1.3 times the frame wide: its own pixels, and a little clear above and below.
+    for (const [scale, width] of [[1.3, 1404], [0.5, 540]]) {
+      const { asked, size, said } = await bake(CARD_SHAPES.burst, placed(scale))
+      expect(size[0], `${scale}`).toBe(width)
+      expect(size[1] - width).toBeGreaterThan(0)
+      expect(size[1] - width).toBeLessThanOrEqual(12)
+      expect(said).toEqual(size)
+      expect(asked).toEqual({ color: '#ff0000', opacity: 1, version: 1, shape: CARD_SHAPES.burst })
+    }
+    // Dots keep their step, which is a share of the picture's shorter side.
+    const dots = await bake({ ...CARD_SHAPES.fade, ratio: 6, cell: 0.03 }, placed(1.6))
+    expect((dots.asked.shape as { cell: number }).cell * Math.min(...dots.size)).toBeCloseTo(0.03 * 1080 * 1.6, 6)
+    // What is measured in the canvas-sized picture keeps it.
+    for (const more of [
+      { ...placed(0.5), crop: { x: 0, y: 0, width: 200, height: 200 } },
+      { ...placed(0.5), matteOnly: true },
+      { ...placed(0.5), motion: { kind: 'zoom', direction: 'in', amount: 0.1 } as unknown as Clip['motion'] },
+      { ...placed(0.5), keyframes: { zoom: [{ frame: 0, value: 1, ease: 'linear' }] } } as Partial<Clip>,
+      placed(0.5, { scaleY: 0.2, fit: 'cover' })
+    ]) {
+      const { size, said, asked } = await bake(CARD_SHAPES.circle, more)
+      expect([size, said], JSON.stringify(more)).toEqual([[1080, 1920], [1080, 1920]])
+      expect(asked.shape).toEqual(CARD_SHAPES.circle)
+    }
   })
 
   it('never writes to the edit: the project handed in is unchanged, and its files untouched', async () => {

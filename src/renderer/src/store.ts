@@ -283,6 +283,7 @@ import { LOOK_STRENGTH } from '@shared/render/looks'
 import { DEFAULT_PAPER, paperLookById, type PaperSpec } from '@shared/render/paper'
 import { textForStyle } from '@shared/render/textCards'
 import { cardGradient, sameLook } from '@shared/render/cardColour'
+import { cardShape } from '@shared/render/cardShape'
 import { retyped, typeOn, type TypingRun } from '@shared/render/wordColour'
 import {
   DEFAULT_PIP,
@@ -7244,16 +7245,17 @@ export const useEditor = create<EditorState>((set, get) => ({
    * `inOneStep`), the version is left alone (it names the bytes on disk), and
    * the picture is drawn once the control rests, from the latest spec
    * (`drawCardWhenRests`). A patch that changes nothing writes nothing; a
-   * gradient is compared by its contents, for the same mix is a new object
-   * each time. `gradient: undefined` removes the key, so a card turned back
-   * to one colour is saved as a card that never had two.
+   * gradient and a shape are compared by their contents, for the same mix is a
+   * new object each time. `gradient: undefined` removes the key, so a card
+   * turned back to one colour is saved as a card that never had two; and so
+   * does `shape: undefined`.
    */
   setSolid: (clipId, patch) => {
     const clip = get().project.clips.find((c) => c.id === clipId)
     if (!clip?.solid) return
     const was = clip.solid
     const same = (k: keyof typeof patch): boolean =>
-      k === 'gradient' ? sameLook(was, { color: was.color, gradient: patch.gradient }) : Object.is(was[k], patch[k])
+      k === 'gradient' || k === 'shape' ? sameLook(was, { ...was, [k]: patch[k] }) : Object.is(was[k], patch[k])
     if ((Object.keys(patch) as (keyof typeof patch)[]).every(same)) return
     get().update((p) => ({
       ...p,
@@ -7261,6 +7263,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         if (c.id !== clipId || !c.solid) return c
         const solid = { ...c.solid, ...patch }
         if (!cardGradient(solid.gradient)) delete solid.gradient
+        if (!cardShape(solid.shape)) delete solid.shape
         return { ...c, solid }
       })
     }))

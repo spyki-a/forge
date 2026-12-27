@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest'
+import type { CardShape } from '@shared/timeline'
+import { CARD_SHAPES, cardShape, shapeAsShown, shapeBox, shapePainter } from '@shared/render/cardShape'
+
+/*
+ * A colour card cut to a shape (src/shared/render/cardShape.ts): what a project
+ * file may say of one, the box it stands in, and the drawing itself. The file
+ * main writes of it is tests/cardPicture.test.ts, the export
+ * tests/integration/cardShape.int.test.ts.
+ */
+
+const CANVASES = [[270, 480], [480, 270], [270, 270]] as const
+const SHAPES: [string, CardShape][] = [
+  ['a circle', CARD_SHAPES.circle],
+  ['a bar', CARD_SHAPES.round],
+  ['a tall bar with small corners', { kind: 'round', ratio: 0.4, radius: 0.1 }],
+  ['a star', CARD_SHAPES.burst],
+  ['a stroke', CARD_SHAPES.brush],
+  ['dots', { ...CARD_SHAPES.fade, ratio: 0.9 }]
+]
+const COLOUR = [229, 40, 30]
+
+interface Picture {
+  width: number
+  height: number
+  /** 0 to 1. */
+  alpha: (x: number, y: number) => number
+  colour: (x: number, y: number) => number[]
+}
+
+function draw(shape: CardShape, width: number, height: number, card = [...COLOUR, 255]): Picture {
+  const box = shapeBox(shape, width, height)
+  const { pixels, row } = shapePainter(shape, Uint8Array.from({ length: box.width * box.height * 4 }, (_, i) => card[i % 4]), width, height)
+  for (let y = 0; y < height; y++) row(y)
+  const at = (x: number, y: number): number => (y * width + x) * 4
+  return { width, height, alpha: (x, y) => pixels[at(x, y) + 3] / 255, colour: (x, y) => [...pixels.subarray(at(x, y), at(x, y) + 3)] }
+}
+
+/** Covered pixels of a part of the picture, over its size. */
+function covered(p: Picture, x0 = 0, y0 = 0, x1 = p.width, y1 = p.height): number {
+  let sum = 0
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) sum += p.alpha(x, y)
+  return sum / ((x1 - x0) * (y1 - y0))
+}
+
+describe('a shape as a project file says it', () => {
+  it('comes back as it is, a new object of its known keys', () => {
+    for (const [name, shape] of SHAPES) {
+      const got = cardShape({ ...shape, href: 'http://x' })
+      expect(got, name).toEqual(shape)
+      expect(got).not.toBe(shape)
+    }
+  })
+
+  it('is the whole card for anything that is none', () => {
+    for (const no of [undefined, null, 'circle', 3, [], ['circle'], {}, { kind: 'heart' }, { kind: 'constructor' }, { kind: ['circle'] }]) expect(cardShape(no)).toBeNull()
+  })
+
+  it('holds every number in its bounds, and takes the ready one for what is no number', () => {
+    expect(cardShape({ kind: 'round', ratio: 0, radius: 9 })).toEqual({ kind: 'round', ratio: 0.05, radius: 0.5 })
+    expect(cardShape({ kind: 'round', ratio: '3', radius: NaN })).toEqual(CARD_SHAPES.round)
+    expect(cardShape({ kind: 'burst', points: 1e9, deep: -1 })).toEqual({ kind: 'burst', points: 60, deep: 0.1 })
+    expect(cardShape({ kind: 'burst', points: 12.4, deep: Infinity })).toEqual({ kind: 'burst', points: 12, deep: CARD_SHAPES.burst.deep })
+    expect(cardShape({ kind: 'brush', ratio: 1e6, seed: -4 })).toEqual({ kind: 'brush', ratio: 20, seed: 0 })
+    expect(cardShape({ kind: 'brush', ratio: 5, seed: 1e30 })).toEqual({ kind: 'brush', ratio: 5, seed: 0xffffffff })
+    expect(cardShape({ kind: 'fade', ratio: 2, cell: 0, from: -9, to: 9, way: 'round' })).toEqual({ kind: 'fade', ratio: 2, cell: 0.004, from: -1, to: 2, way: 'down' })
+    expect(cardShape({ kind: 'fade' })).toEqual(CARD_SHAPES.fade)
+  })
+})
+
+describe('the box a shape stands in', () => {
+  it('is the largest of its ratio the picture holds, in the middle, in whole pixels', () => {
+    for (const [width, height] of [...CANVASES, [1080, 1920], [1921, 1081], [7, 900]] as const) {
+      for (const [name, shape] of SHAPES) {
+        const box = shapeBox(shape, width, height)
+        const ratio = 'ratio' in shape ? shape.ratio : 1
+        const said = `${name} on ${width}x${height}: ${JSON.stringify(box)}`
+        expect(Object.values(box).every(Number.isInteger), said).toBe(true)
+        expect([2 * box.x + box.width, 2 * box.y + box.height], said).toEqual([width, height])
+        expect(Math.min(box.x, box.y), said).toBe(0)
+        // Within the pixel that whole numbers cost on either side.
+        expect(Math.abs(box.width - Math.min(width, height * ratio)), said).toBeLessThanOrEqual(1)
+        expect(Math.abs(box.height - Math.min(height, width / ratio)), said).toBeLessThanOrEqual(1)
+        expect(Math.min(box.width, box.height), said).toBeGreaterThan(0)
+      }
+    }
+  })
+})
+
+describe('the drawing', () => {
+  for (const [width, height] of CANVASES) {
+    it(`a circle at ${width}x${height} is one: as far out in every direction, and as wide as the shorter side`, () => {
+      const p = draw(CARD_SHAPES.circle, width, height)
+      const r = Math.min(width, height) / 2
+      // How far out its edge is, by what is covered along a ray.
+      const out = (angle: number): number => {
+        let far = 0
+        for (let d = 0; d < Math.hypot(width, height) / 2; d += 0.25) {
+          const [x, y] = [Math.floor(width / 2 + Math.cos(angle) * d), Math.floor(height / 2 + Math.sin(angle) * d)]
+          if (x >= 0 && y >= 0 && x < width && y < height) far += 0.25 * p.alpha(x, y)
+        }
+        return far
+      }
+      for (let i = 0; i < 16; i++) expect(Math.abs(out((i * Math.PI) / 8) - r), `at ${i * 22.5} degrees`).toBeLessThan(1)
+      expect(covered(p)).toBeCloseTo((Math.PI * r * r) / (width * height), 3)
+    })
+  }
+
+  it('a bar is as wide by its height as it says, with corners of its own height’s share', () => {
+    const p = draw({ kind: 'round', ratio: 3, radius: 0.5 }, 300, 200)
+    // 300 by 100 from y 50: straight along the top between the two half circles, and nothing in the corners.
+    expect([p.alpha(150, 49), p.alpha(150, 50), p.alpha(52, 50), p.alpha(8, 58)]).toEqual([0, 1, expect.closeTo(1, 1), 0])
+    expect(covered(p)).toBeCloseTo((200 * 100 + Math.PI * 50 * 50) / (300 * 200), 3)
+    const square = draw({ kind: 'round', ratio: 3, radius: 0 }, 300, 200)
+    expect(square.alpha(0, 50)).toBe(1)
+    // One taller than wide: its corners are held to half its width.
+    expect(covered(draw({ kind: 'round', ratio: 0.4, radius: 0.5 }, 80, 100))).toBeCloseTo((40 * 60 + Math.PI * 20 * 20) / 8000, 2)
+  })
+
+  it('a star has the points it says, one upright, and notches as deep', () => {
+    const p = draw({ kind: 'burst', points: 20, deep: 0.82 }, 400, 400)
+    /** The covered share of a ring at `share` of the way out, and how often it goes in and out. */
+    const ring = (share: number): { filled: number; points: number } => {
+      const on = Array.from({ length: 1440 }, (_, i) => p.alpha(Math.floor(200 + Math.sin((i * Math.PI) / 720) * 200 * share), Math.floor(200 - Math.cos((i * Math.PI) / 720) * 200 * share)) > 0.5)
+      return { filled: on.filter(Boolean).length / 1440, points: on.filter((v, i) => v && !on.at(i - 1)).length }
+    }
+    expect(ring(0.79)).toEqual({ filled: 1, points: 0 })
+    expect(ring(0.9).points).toBe(20)
+    expect(ring(0.9).filled).toBeGreaterThan(0.35)
+    expect(ring(0.9).filled).toBeLessThan(0.6)
+    expect(p.alpha(200, 6)).toBe(1)
+    expect(p.alpha(200 + Math.round(Math.sin(Math.PI / 20) * 190), 200 - Math.round(Math.cos(Math.PI / 20) * 190))).toBe(0)
+  })
+
+  it('a stroke starts blunt, is full to its middle and runs out in long bristles', () => {
+    const p = draw(CARD_SHAPES.brush, 810, 150)
+    const tenth = Array.from({ length: 10 }, (_, i) => covered(p, i * 81, 0, (i + 1) * 81))
+    // Read off the approved poster's own picture of this stroke, 1750 by 324.
+    const approved = [0.697, 0.885, 0.883, 0.901, 0.901, 0.896, 0.894, 0.84, 0.717, 0.239]
+    tenth.forEach((v, i) => expect(Math.abs(v - approved[i]), `${tenth.map((t) => t.toFixed(3))}`).toBeLessThan(0.012))
+    /** How many bristles stand side by side in a column. */
+    const bristles = (x: number): number => Array.from({ length: 150 }, (_, y) => p.alpha(x, y) > 0.5).filter((on, y, all) => on && !all[y - 1]).length
+    expect(bristles(300)).toBeLessThan(5)
+    expect(bristles(735)).toBeGreaterThan(8)
+    // Long ones: a pixel of paint has paint beside it far more often than under it.
+    let [along, down, all] = [0, 0, 0]
+    for (let y = 20; y < 130; y++) {
+      for (let x = 650; x < 760; x++) {
+        if (p.alpha(x, y) <= 0.5) continue
+        all++
+        if (p.alpha(x + 8, y) > 0.5) along++
+        if (p.alpha(x, y + 8) > 0.5) down++
+      }
+    }
+    expect(along / all).toBeGreaterThan(down / all + 0.15)
+  })
+
+  it('a stroke is its seed’s: the same again, and another for another', () => {
+    const one = draw(CARD_SHAPES.brush, 270, 50)
+    const apart = (other: Picture): number => {
+      let sum = 0
+      for (let y = 0; y < 50; y++) for (let x = 0; x < 270; x++) sum += Math.abs(one.alpha(x, y) - other.alpha(x, y))
+      return sum
+    }
+    expect(apart(draw(CARD_SHAPES.brush, 270, 50))).toBe(0)
+    expect(apart(draw({ ...CARD_SHAPES.brush, seed: 11 }, 270, 50))).toBeGreaterThan(200)
+  })
+
+  it('dots begin as nothing and grow along the way they go', () => {
+    const shape = { kind: 'fade', ratio: 1, cell: 0.05, from: 0, to: 1 } as const
+    for (const way of ['down', 'up', 'right', 'left'] as const) {
+      const p = draw({ ...shape, way }, 200, 200)
+      const bands = Array.from({ length: 10 }, (_, i) => {
+        const [a, b] = [i * 20, i * 20 + 20]
+        return way === 'down' || way === 'up' ? covered(p, 0, a, 200, b) : covered(p, a, 0, b, 200)
+      })
+      if (way === 'up' || way === 'left') bands.reverse()
+      const said = `${way}: ${bands.map((b) => b.toFixed(2))}`
+      expect(bands[0], said).toBeLessThan(0.06)
+      expect(bands[9], said).toBeGreaterThan(0.94)
+      bands.slice(1).forEach((b, i) => expect(b, said).toBeGreaterThan(bands[i]))
+    }
+  })
+
+  it('dots are a step apart, a share of the shorter side whatever the canvas’s shape', () => {
+    for (const [width, height] of [[200, 400], [400, 200], [200, 200]]) {
+      const p = draw({ kind: 'fade', ratio: width / height, cell: 0.1, from: 0.3, to: 0.3, way: 'down' }, width, height)
+      // A dot stands at the corner, and the next ones along the diagonals: along a row they are a step and its root apart.
+      const row = Array.from({ length: width }, (_, x) => p.alpha(x, 0) > 0.5)
+      const starts = row.flatMap((on, x) => (on && !row[x - 1] && x > 0 ? [x] : []))
+      const step = (starts.at(-1)! - starts[0]) / (starts.length - 1)
+      expect(Math.abs(step - 20 * Math.SQRT2), `${width}x${height}: ${starts}`).toBeLessThan(0.6)
+    }
+  })
+
+  it('keeps the card’s colour under its clear part, for ffmpeg scales colour and alpha apart', () => {
+    for (const [name, shape] of SHAPES) {
+      const p = draw(shape, 90, 160)
+      let clear = 0
+      for (let y = 0; y < 160; y++) {
+        for (let x = 0; x < 90; x++) {
+          expect(p.colour(x, y), `${name} at ${x},${y}`).toEqual(COLOUR)
+          if (p.alpha(x, y) === 0) clear++
+        }
+      }
+      expect(clear, name).toBeGreaterThan(0)
+    }
+  })
+
+  it('is as see-through as its card', () => {
+    expect(draw(CARD_SHAPES.circle, 90, 160, [...COLOUR, 102]).alpha(45, 80)).toBeCloseTo(0.4, 5)
+  })
+})
+
+describe('the export’s own picture of a shape', () => {
+  const PLACED: [string, CardShape, number][] = [
+    ['the star of the posters', CARD_SHAPES.burst, 1.3],
+    ['a long stroke', CARD_SHAPES.brush, 1.62],
+    ['a small full stop', CARD_SHAPES.circle, 0.052],
+    ['a circle', CARD_SHAPES.circle, 0.96],
+    ['a bar', { kind: 'round', ratio: 2.18, radius: 0.21 }, 0.91],
+    ['the seam of two halves', { kind: 'fade', ratio: 5.86, cell: 0.015, from: 0, to: 1.05, way: 'down' }, 1.6],
+    ['dots of nearly the frame’s own shape', { kind: 'fade', ratio: 0.5662, cell: 0.034, from: 0, to: 1, way: 'down' }, 0.8]
+  ]
+
+  it('is as large as the clip shows it, and stands where the canvas-sized one stood', () => {
+    for (const canvas of [{ width: 1080, height: 1920 }, { width: 1920, height: 1080 }, { width: 1080, height: 1080 }, { width: 2160, height: 3840 }]) {
+      for (const [name, shape, scale] of PLACED) {
+        const shown = shapeAsShown(shape, canvas, scale)
+        const said = `${name} on ${canvas.width}x${canvas.height}: ${JSON.stringify(shown)}`
+        // The clip's box, as plan.ts measures it, and the picture fitted into it: one side is the box's own, so ffmpeg scales nothing.
+        const box = { width: Math.round((canvas.width * scale) / 2) * 2, height: Math.round((canvas.height * scale) / 2) * 2 }
+        expect(shown.width === box.width || shown.height === box.height, said).toBe(true)
+        const pad = [box.width - shown.width, box.height - shown.height]
+        // Even on each side: half of an odd one is half a pixel, and one that is not even puts the colour a pixel off.
+        for (const p of pad) expect([p >= 0, p % 4], said).toEqual([true, 0])
+        // Never within a hundredth of the box's shape without being it: ffmpeg would fill the box with it and cut its sides.
+        const off = Math.abs(shown.width / shown.height / (box.width / box.height) - 1)
+        expect(off === 0 || off >= 0.01, said).toBe(true)
+        // The shape itself, against the canvas-sized picture's enlarged.
+        const own = shapeBox(shown.shape, shown.width, shown.height)
+        const canvasBox = shapeBox(shape, canvas.width, canvas.height)
+        expect(Math.abs(own.width - canvasBox.width * scale), said).toBeLessThanOrEqual(2)
+        expect(Math.abs(own.height - canvasBox.height * scale), said).toBeLessThanOrEqual(2)
+        if (shape.kind === 'fade' && shown.shape.kind === 'fade') {
+          const [step, was] = [shown.shape.cell * Math.min(shown.width, shown.height), shape.cell * Math.min(canvas.width, canvas.height) * scale]
+          expect(step / was, said).toBeCloseTo(1, 9)
+        }
+      }
+    }
+  })
+
+  it('leaves out most of the clear part: a stroke across the frame is a tenth of the frame’s own pixels', () => {
+    const { width, height } = shapeAsShown(CARD_SHAPES.brush, { width: 1080, height: 1920 }, 1.62)
+    expect(width * height).toBeLessThan(0.12 * 1080 * 1.62 * 1920 * 1.62)
+  })
+
+  it('is never more pixels than a 4K picture and a little, however large it is shown', () => {
+    for (const scale of [1.3, 4]) {
+      const { width, height } = shapeAsShown(CARD_SHAPES.burst, { width: 3840, height: 2160 }, scale)
+      expect(width * height, `${scale}`).toBeLessThanOrEqual(9_100_000)
+      expect(Math.min(width, height)).toBeGreaterThan(2800)
+    }
+  })
+})

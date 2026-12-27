@@ -2,11 +2,12 @@ import { readFile, writeFile, mkdir, rm, stat } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { buildSolidSvg, buildTextSvg } from '@shared/render/text'
 import { cardGradient } from '@shared/render/cardColour'
-import { glowPainter, type RoundMix } from '@shared/render/cardPixels'
-import type { CardGradient, TextSpec } from '@shared/timeline'
+import { glowPainter, type CardPainter } from '@shared/render/cardPixels'
+import { cardShape, shapeBox, shapePainter } from '@shared/render/cardShape'
+import type { CardGradient, CardShape, TextSpec } from '@shared/timeline'
 import { dirname, extname, join, relative, resolve, isAbsolute } from 'node:path'
 import { app } from 'electron'
-import sharp from 'sharp'
+import sharp, { type Sharp } from 'sharp'
 import { assetsRoot, bundledAssetsRoot, resolveAssetFile } from './assets/scan'
 import { isLocalAbsolutePath } from '@shared/localPath'
 import { isClipKey } from '@shared/project/sanitize'
@@ -274,19 +275,20 @@ const PAINT_MS = 4
 
 /** A glow of 4K and a little more is painted, and none with a row too long to paint in one go. Past that, and for a size that is not one, it is the SVG's, which sharp draws or refuses on a thread of its own. */
 const PAINTED_PIXELS = 9_000_000
+const PAINTED_SIDE = 8192
 const canPaint = (width: number, height: number): boolean =>
-  [width, height].every((side) => Number.isInteger(side) && side > 0 && side <= 8192) && width * height <= PAINTED_PIXELS
+  [width, height].every((side) => Number.isInteger(side) && side > 0 && side <= PAINTED_SIDE) && width * height <= PAINTED_PIXELS
 
 /** The rest of the app's turn. */
 const giveWay = (): Promise<void> => new Promise((done) => setImmediate(done))
 
-/** One glow at a time, each begun on a turn of its own: several side by side (openCards.ts draws four) would each take their time out of the same turn. */
+/** One glow or one shape at a time, each begun on a turn of its own: several side by side (openCards.ts draws four) would each take their time out of the same turn. */
 let painting: Promise<void> = Promise.resolve()
 
-function glowPixels(color: string, opacity: number, mix: RoundMix, width: number, height: number): Promise<Uint8Array> {
+function inTurns(painter: () => CardPainter, height: number): Promise<Uint8Array> {
   const painted = painting.then(async () => {
     let until = performance.now() + PAINT_MS
-    const { pixels, row } = glowPainter(color, opacity, mix, width, height)
+    const { pixels, row } = painter()
     for (let y = 0; y < height; y++) {
       if (performance.now() >= until) {
         await giveWay()
@@ -301,31 +303,50 @@ function glowPixels(color: string, opacity: number, mix: RoundMix, width: number
   return painted
 }
 
+interface CardDrawing {
+  color: string
+  opacity: number
+  gradient?: CardGradient
+  width: number
+  height: number
+}
+
+/** A card that fills its picture. */
+async function wholeCard({ color, opacity, gradient, width, height }: CardDrawing): Promise<Sharp> {
+  const mix = cardGradient(gradient)
+  const round = mix?.round
+  return round && canPaint(width, height)
+    ? sharp(await inTurns(() => glowPainter(color, opacity, { ...mix, round }, width, height), height), { raw: { width, height, channels: 4 } })
+    : sharp(Buffer.from(buildSolidSvg(color, opacity, width, height, gradient)), { density: 72 })
+}
+
+/** The card, drawn whole at the size of the shape's box, cut to it. A canvas too large to paint is painted smaller and enlarged, and one sharp would not open is refused as it refuses a whole card. */
+async function cutCard(shape: CardShape, card: CardDrawing): Promise<Sharp> {
+  const asked = { width: card.width, height: card.height }
+  if (!(asked.width * asked.height <= 2 ** 28)) throw new Error('A colour card is too large to draw')
+  const k = Math.min(1, Math.sqrt(PAINTED_PIXELS / (asked.width * asked.height)), PAINTED_SIDE / Math.max(asked.width, asked.height))
+  const [width, height] = [asked.width, asked.height].map((side) => Math.max(1, Math.round(side * k)))
+  const box = shapeBox(shape, width, height)
+  const whole = await (await wholeCard({ ...card, width: box.width, height: box.height })).ensureAlpha().raw().toBuffer()
+  const cut = sharp(await inTurns(() => shapePainter(shape, whole, width, height), height), { raw: { width, height, channels: 4 } })
+  return k < 1 ? cut.resize({ ...asked, fit: 'fill' }) : cut
+}
+
 /**
  * A card of colour, flat or mixed, as a PNG so it is an ordinary clip like any
- * other. A glow is painted here, with grain (render/cardPixels.ts); every
- * other card is its SVG, and its bytes are what they always were.
+ * other. A glow is painted here, with grain (render/cardPixels.ts), and so is
+ * a shape (render/cardShape.ts), clear round it; every other card is its SVG,
+ * and its bytes are what they always were.
  *
  * At density 72, an SVG's own, so the file is EXACTLY the size asked for: the
  * edit records that size, and the preview cuts its source in recorded pixels.
  * At 96 it was a third too large, and the preview of a mixed card never
  * reached its last colour (tests/cardPicture.test.ts).
  */
-export async function renderSolid(options: {
-  color: string
-  opacity: number
-  gradient?: CardGradient
-  clipId: string
-  width: number
-  height: number
-}): Promise<string> {
-  const { color, opacity, gradient, clipId, width, height } = options
-  const target = titleFile(clipId, '.png')
-  const mix = cardGradient(gradient)
-  const picture =
-    mix?.round && canPaint(width, height)
-      ? sharp(await glowPixels(color, opacity, { ...mix, round: mix.round }, width, height), { raw: { width, height, channels: 4 } })
-      : sharp(Buffer.from(buildSolidSvg(color, opacity, width, height, gradient)), { density: 72 })
+export async function renderSolid(options: CardDrawing & { shape?: CardShape; clipId: string }): Promise<string> {
+  const target = titleFile(options.clipId, '.png')
+  const shape = cardShape(options.shape)
+  const picture = await (shape ? cutCard(shape, options) : wholeCard(options))
 
   await mkdir(cacheDir(), { recursive: true })
   await writeFile(target, await picture.png().toBuffer())

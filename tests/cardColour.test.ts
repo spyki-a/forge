@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cardColour, cardGradient, glowColour, glowFrom, gradientEnds, isCardColour, lookKey, sameLook, secondColour } from '@shared/render/cardColour'
 import { GLOW_COLOURS, MIXED_COLOURS } from '@shared/render/cardColours'
+import { CARD_SHAPES } from '@shared/render/cardShape'
 import { gradientVector } from '@shared/render/textStyle'
 import type { CardGradient, CardRound } from '@shared/timeline'
 
@@ -151,6 +152,15 @@ describe('sameLook', () => {
   })
 })
 
+describe('sameLook and a shape', () => {
+  it('tells a ground from a circle of its colour, and one stroke from another', () => {
+    const red = { color: '#e5281e' }
+    expect(sameLook(red, { ...red, shape: CARD_SHAPES.circle })).toBe(false)
+    expect(sameLook({ ...red, shape: CARD_SHAPES.brush }, { ...red, shape: { ...CARD_SHAPES.brush, seed: 4 } })).toBe(false)
+    expect(sameLook({ ...red, shape: CARD_SHAPES.burst }, { ...red, shape: { ...CARD_SHAPES.burst } })).toBe(true)
+  })
+})
+
 describe('glowFrom', () => {
   const light = (hex: string): number => 0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)
   /** The Trimmer's own two writes, without the rest of the dock (colourCardDock.test.tsx presses the buttons). */
@@ -238,6 +248,19 @@ describe('lookKey', () => {
   it('and for a glow where it is, how far it reaches and which end is in the middle', () => {
     expect(lookKey({ gradient: { to: '#0000ff', angle: 90, round: { x: 0.25, y: 0, size: 1.4, centre: 'from' } } })).toEqual(['#0000ff', null, 90, 'round', 0.25, 0, 1.4, 'from'])
     expect(new Set(GLOW_COLOURS.map((c) => JSON.stringify([c.color, ...lookKey(c)]))).size).toBe(GLOW_COLOURS.length)
+  })
+
+  it('and for a shape its kind and every number of it, after the colours', () => {
+    expect(lookKey({ shape: { kind: 'circle' } })).toEqual(['shape', 'circle'])
+    expect(lookKey({ gradient: { to: '#0000ff', angle: 45 }, shape: { kind: 'brush', ratio: 5, seed: 3 } })).toEqual(['#0000ff', null, 45, 'shape', 'brush', 5, 3])
+    // A shape that is none is the whole card, under the name it always had.
+    expect(lookKey({ shape: { kind: 'heart' } as never })).toEqual([])
+    const dots = CARD_SHAPES.fade
+    const each = [
+      undefined, CARD_SHAPES.circle, CARD_SHAPES.round, { ...CARD_SHAPES.round, ratio: 2 }, { ...CARD_SHAPES.round, radius: 0.2 }, CARD_SHAPES.burst, { ...CARD_SHAPES.burst, points: 12 }, { ...CARD_SHAPES.burst, deep: 0.7 },
+      CARD_SHAPES.brush, { ...CARD_SHAPES.brush, ratio: 4 }, { ...CARD_SHAPES.brush, seed: 11 }, dots, { ...dots, ratio: 2 }, { ...dots, cell: 0.02 }, { ...dots, from: 0.1 }, { ...dots, to: 0.5 }, { ...dots, way: 'up' as const }
+    ]
+    expect(new Set(each.map((shape) => JSON.stringify(lookKey({ shape })))).size).toBe(each.length)
   })
 })
 

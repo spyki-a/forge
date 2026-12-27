@@ -105,9 +105,9 @@ const isCard = (c: Clip): boolean => drawsItself(c) && !LIVE_DRAWN_FIELDS.some((
 /** A title's or a colour card's picture, as titles.ts draws it for the editor (store.ts drawCardNow): the same words at the same size. */
 async function cardPicture(clip: Clip, width: number, height: number): Promise<Kept> {
   if (clip.solid) {
-    const { color, opacity, gradient } = clip.solid
+    const { color, opacity, gradient, shape } = clip.solid
     return kept(['solid', color, opacity, width, height, ...lookKey(clip.solid)], (clipId) =>
-      renderSolid({ color, opacity, gradient, clipId, width, height })
+      renderSolid({ color, opacity, gradient, shape, clipId, width, height })
     )
   }
   const { template, texts, pin } = clip.title!

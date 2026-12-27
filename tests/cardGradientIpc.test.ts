@@ -90,6 +90,14 @@ describe("'titles:solid' and a card's gradient", () => {
     expect(electron.asked).toEqual([{ ...FLAT, gradient: { to: '#0000ff', angle: 45, round: { x: 0.25, y: 0.5, size: 2, centre: 'from' } } }])
   })
 
+  it('and a shape, as the numbers it has, each held inside its bounds; one that is none is the whole card', async () => {
+    const call = await channel()
+    await call({ ...FLAT, shape: { kind: 'burst', points: 1e9, deep: '"/>', href: 'http://x' } })
+    await call({ ...FLAT, shape: { kind: 'heart' } })
+    await call({ ...FLAT, shape: 'circle' })
+    expect(electron.asked).toEqual([{ ...FLAT, shape: { kind: 'burst', points: 60, deep: 0.82 } }, FLAT, FLAT])
+  })
+
   it('is drawn at a whole number of pixels that a picture can have, whatever size was sent', async () => {
     const call = await channel()
     const sizes: [unknown, unknown, number, number][] = [

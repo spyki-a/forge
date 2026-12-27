@@ -119,6 +119,8 @@ describe('which clips cast', () => {
     expect(card({ scale: 1, scaleY: 0.5 })).toBe(true)
     expect(card({ scale: 1 }, reveal)).toBe(true)
     expect(card({ scale: 1 }, defaultMask('blur'))).toBe(false)
+    // A circle has room round it at any size.
+    expect(canCast(clip('c', { solid: { color: '#123456', opacity: 1, version: 1, shape: { kind: 'circle' } } }, { scale: 1, scaleY: undefined }), photo, track)).toBe(true)
     // One that has a look keeps the row at any size, its strength at nought too: the look is drawn, and nowhere else changes it or takes it off.
     for (const look of [SHADOW, GLOW, { ...GLOW, opacity: 0 }]) expect(card({ scale: 1, x: 0.5 }, undefined, look)).toBe(true)
   })

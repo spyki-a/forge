@@ -18,7 +18,7 @@ export const liveBakers: Bakers = {
   textSequence: (spec, key, width, height, fps, maxFrames, asShape) =>
     bakeTextSequence(spec, key, width, height, fps, maxFrames, asShape),
   solid: (spec, key, width, height) =>
-    window.forge.renderSolid({ color: spec.color, opacity: spec.opacity, gradient: spec.gradient, clipId: key, width, height }),
+    window.forge.renderSolid({ color: spec.color, opacity: spec.opacity, gradient: spec.gradient, shape: spec.shape, clipId: key, width, height }),
   title: (spec, key, width, height) =>
     window.forge.renderTitle({ template: spec.template, texts: spec.texts, clipId: key, width, height, pin: spec.pin === true }),
   paper: (spec, key, width, height, frames) => bakePaperSequence(spec, key, width, height, frames),

@@ -1,6 +1,7 @@
-import type { CardGradient, MediaAsset } from '@shared/timeline'
+import type { CardGradient, CardShape, MediaAsset } from '@shared/timeline'
 import { HELD_PACK_IDS, PACK_HELD, type PackListing } from '@shared/assets/pack'
 import { LOOKS, cubeFor } from '@shared/render/looks'
+import { cardShape, shapeBox, shapePainter } from '@shared/render/cardShape'
 import { buildSolidSvg } from '@shared/render/text'
 import { LOOK_EXPORT_FAILED, LOOK_EXTENSION, lookFileBase, lookSizeRefusal, parseLook, readLookText, serializeLook, type LookRead } from '@shared/look'
 import type { Job } from '@shared/types'
@@ -1905,22 +1906,31 @@ export function installHarnessBridge(): void {
      * not by sharp: a rectangle of this file's own showed a mixed card flat.
      * A glow is main's in its colours and its shape, without the grain that
      * main paints into it (cardPixels.ts): its rings are this page's alone.
+     * A shape is cut out by main's own painter (cardShape.ts), so it is one.
      * The exact size is this canvas's; that main's file is that size too is
      * tests/cardPicture.test.ts's.
      */
-    renderSolid: async (options: { width: number; height: number; color: string; opacity: number; gradient?: CardGradient }) => {
+    renderSolid: async (options: { width: number; height: number; color: string; opacity: number; gradient?: CardGradient; shape?: CardShape }) => {
       const { color, opacity, width, height, gradient } = options
+      const shape = cardShape(options.shape)
+      const card = shape ? shapeBox(shape, width, height) : { width, height }
       const image = new Image()
       const loaded = new Promise<void>((resolve, reject) => {
         image.onload = () => resolve()
         image.onerror = () => reject(new Error('The colour card could not be drawn'))
       })
-      image.src = `data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, opacity, width, height, gradient))}`
+      image.src = `data:image/svg+xml,${encodeURIComponent(buildSolidSvg(color, opacity, card.width, card.height, gradient))}`
       await loaded
       const canvas = document.createElement('canvas')
       canvas.width = width
       canvas.height = height
-      canvas.getContext('2d')!.drawImage(image, 0, 0, width, height)
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0, card.width, card.height)
+      if (shape) {
+        const { pixels, row } = shapePainter(shape, ctx.getImageData(0, 0, card.width, card.height).data, width, height)
+        for (let y = 0; y < height; y++) row(y)
+        ctx.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0)
+      }
       const url = canvas.toDataURL('image/png')
       made.set(url, { width: options.width, height: options.height })
       return url

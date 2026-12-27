@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyProject, type CardGradient, type Clip, type MediaAsset } from '@shared/timeline'
+import { emptyProject, type CardGradient, type CardShape, type Clip, type MediaAsset } from '@shared/timeline'
 import { GRAPHIC_TRIM_REBAKE_MS, inOneStep, useEditor } from '../../src/renderer/src/store'
 import { caughtError } from '@shared/errorText'
 
@@ -97,8 +97,8 @@ beforeEach(() => {
   vi.stubGlobal('window', {
     forge: {
       // A gradient is named only where there is one: a flat card that was sent one would read otherwise below.
-      renderSolid: (o: { clipId: string; color: string; opacity: number; width: number; gradient?: CardGradient }) =>
-        render(o.clipId, `${o.color}@${o.opacity}${'gradient' in o ? mixed(o.gradient) : ''}`, o.width),
+      renderSolid: (o: { clipId: string; color: string; opacity: number; width: number; gradient?: CardGradient; shape?: CardShape }) =>
+        render(o.clipId, `${o.color}@${o.opacity}${'gradient' in o ? mixed(o.gradient) : ''}${'shape' in o ? ` cut ${Object.values(o.shape ?? {})}` : ''}`, o.width),
       renderTitle: (o: { clipId: string; texts: string[]; width: number }) => render(o.clipId, o.texts.join('|'), o.width),
       placeAsset: async (file: string) => ({ ...drawnAsset(`asset-${file.split('/').pop()!.replace('.png', '')}`), path: file })
     }
@@ -223,6 +223,55 @@ describe('the colour card (setSolid)', () => {
     expect(state().project.assets.find((a) => a.id === copy.assetId)?.path).toBe(`/drawn/${copy.id}.png`)
     state().undo()
     expect(state().project.clips.some((c) => c.id === copy.id)).toBe(false)
+  })
+})
+
+describe('a colour card cut to a shape', () => {
+  const STAR: CardShape = { kind: 'burst', points: 20, deep: 0.82 }
+  const star = (): void =>
+    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map((c) => (c.id === 's' ? { ...c, solid: { ...c.solid!, shape: STAR } } : c)) } }))
+
+  it('the same shape, or the same mix on it, as another object writes nothing; every number of it is a change', async () => {
+    star()
+    const before = state().project
+    state().setSolid('s', { shape: { ...STAR } })
+    state().setSolid('s', { gradient: undefined })
+    expect(state().project).toBe(before)
+    for (const shape of [{ ...STAR, points: 12 }, { ...STAR, points: 12, deep: 0.7 }, { kind: 'circle' }] as CardShape[]) {
+      const steps = state().past.length
+      state().setSolid('s', { shape })
+      expect(clipNow('s').solid?.shape).toEqual(shape)
+      expect(state().past, JSON.stringify(shape)).toHaveLength(steps + 1)
+    }
+    await rest()
+    expect(renders.map((r) => r.what)).toEqual(['#000000@1 cut circle'])
+  })
+
+  it('keeps its shape through another colour, and is drawn with it', async () => {
+    star()
+    state().setSolid('s', { color: '#e5281e', gradient: { to: '#ffb35c', angle: 90 } })
+    await rest()
+    expect(renders.map((r) => r.what)).toEqual([`#e5281e@1${mixed({ to: '#ffb35c', angle: 90 })} cut burst,20,0.82`])
+    finish(renders[0])
+    await settle()
+    expect(clipNow('s').solid?.shape).toEqual(STAR)
+  })
+
+  it('without one, or given what is none, it is saved as a card that never had one', () => {
+    star()
+    state().setSolid('s', { shape: undefined })
+    expect(clipNow('s').solid).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
+    star()
+    state().setSolid('s', { shape: { kind: 'heart' } as never })
+    expect(clipNow('s').solid).toStrictEqual({ color: '#000000', opacity: 1, version: 1 })
+  })
+
+  it('a change of the video’s shape draws it again at the new size, as the same shape', async () => {
+    star()
+    useEditor.setState((s) => ({ project: { ...s.project, settings: { ...s.project.settings, width: 1920, height: 1080 } } }))
+    state().setAspect('9:16')
+    for (let i = 0; i < 5 && !renders.some((r) => r.clipId === 's'); i++) await settle()
+    expect(renders.filter((r) => r.clipId === 's').map((r) => [r.what, r.width])).toEqual([['#000000@1 cut burst,20,0.82', 1080]])
   })
 })
 

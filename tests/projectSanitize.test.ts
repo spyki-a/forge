@@ -6,6 +6,7 @@ import { GRAPHIC_SPECS, boundaryProject, richProject } from './fixtures/richProj
 import { buildAss } from '@shared/captions/ass'
 import { DEFAULT_CAPTION_STYLE, resolveStyle } from '@shared/captions/style'
 import { segmentIntoSentences, type Word } from '@shared/transcript'
+import { CARD_SHAPES } from '@shared/render/cardShape'
 
 const WORDS: Word[] = [['Our', 0, 400], ['day', 400, 900], ['began.', 900, 1500]].map(([text, startMs, endMs], index) => ({ index, text: text as string, startMs: startMs as number, endMs: endMs as number, confidence: 0.9 }))
 const SEGMENTS = segmentIntoSentences(WORDS)
@@ -72,7 +73,7 @@ function projectLeaves(file: ProjectFile, kinds: string[]): Leaf[] {
 }
 
 /** The fields whose words are a fixed set (each of these keys holds one in the rich project). */
-const CHOICE_KEYS = new Set(['fit', 'kind', 'direction', 'anchor', 'mode', 'ease', 'align', 'position', 'reveal', 'depth', 'template', 'third', 'id', 'planes', 'placement', 'looks', 'part', 'centre'])
+const CHOICE_KEYS = new Set(['fit', 'kind', 'direction', 'anchor', 'mode', 'ease', 'align', 'position', 'reveal', 'depth', 'template', 'third', 'id', 'planes', 'placement', 'looks', 'part', 'centre', 'way'])
 
 describe('a string where a number goes (B3)', () => {
   it('never comes out of the loader: every number of a project holding everything is a number again, or gone', () => {
@@ -378,6 +379,20 @@ describe('a colour card’s colours (UI round 1)', () => {
 
   it('a flat card gains nothing', () => {
     expect(Object.keys(read(FLAT).solid).sort()).toEqual(['color', 'opacity', 'version'])
+  })
+
+  it('its shape comes back as it was, with what a newer build put in it; a bad number is held, and one that is no shape goes', () => {
+    for (const shape of [...Object.values(CARD_SHAPES), { kind: 'burst', points: 12, deep: 0.7, later: 1 }]) {
+      const once = read({ ...FLAT, shape })
+      expect(once.solid).toEqual({ ...FLAT, shape })
+      const again = deserializeProject(JSON.parse(JSON.stringify(serializeProject(once.file.project))))
+      expect(again.project.clips.find((c) => c.solid)!.solid).toEqual({ ...FLAT, shape })
+    }
+    expect(read({ ...FLAT, shape: { kind: 'burst', points: 1e12, deep: '0,metadata=mode=print' } }).solid).toEqual({ ...FLAT, shape: { kind: 'burst', points: 60, deep: 0.82 } })
+    for (const shape of ['circle', 7, null, [], {}, { kind: 'heart' }, { kind: '../circle' }]) {
+      const { solid } = read({ ...FLAT, shape })
+      expect(Object.keys(solid).sort(), JSON.stringify(shape)).toEqual(['color', 'opacity', 'version'])
+    }
   })
 })
 

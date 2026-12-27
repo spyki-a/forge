@@ -70,6 +70,7 @@ import { outputInUse, releasesTemporaries, startRender, sweepTemporaries, type R
 import { heldPreparations, removeOtherPreparations, removePreparation, sweepPreparations, takeEnded } from './render/exportPrep'
 import { isExportId } from '@shared/render/exportId'
 import { cardGradient } from '@shared/render/cardColour'
+import { cardShape } from '@shared/render/cardShape'
 import { probeEncoders } from './render/encoders'
 import { keyDistanceScale } from './render/keyScale'
 import type { EncodeSpec } from '@shared/render/encode'
@@ -899,7 +900,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   })
 
   ipcMain.handle('titles:solid', async (_e, payload: unknown) => {
-    const { color, opacity, gradient, clipId, width, height } = (payload ?? {}) as Record<string, unknown>
+    const { color, opacity, gradient, shape, clipId, width, height } = (payload ?? {}) as Record<string, unknown>
     if (typeof clipId !== 'string') throw new Error('A colour card needs a clip')
     // A whole number of pixels that sharp will take, whatever was sent: before, any number was passed on as it came.
     const side = (value: unknown, otherwise: number): number =>
@@ -908,6 +909,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
       color: typeof color === 'string' ? color : '#000000',
       opacity: typeof opacity === 'number' ? opacity : 1,
       gradient: cardGradient(gradient) ?? undefined,
+      shape: cardShape(shape) ?? undefined,
       clipId,
       width: side(width, 1920),
       height: side(height, 1080)
