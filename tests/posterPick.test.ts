@@ -38,6 +38,18 @@ describe('a pick stays', () => {
     expect(fillPicks(lines, [...picks], setting).every((p, i) => p === picks[i])).toBe(true)
   })
 
+  it('and so is one with a line that no design holds: whoever watches the list would else see it change for ever', () => {
+    const LONG = ['one two three '.repeat(20).trim(), 'Antidisestablishmentarianismistically', '...', 'We opened our cafe in March', '🌿🌿🌿', 'First, second and third '.repeat(9)]
+    for (const canvas of [TALL, SQUARE, WIDE]) {
+      for (const photos of [[], ['bust', 'hung', 'couple'], ['side']]) {
+        const all = settingOf(photos, canvas)
+        const once = fillPicks([...LONG, ...LINES], picksOf([...LONG, ...LINES]), all)
+        expect(once.some((p) => !p.design)).toBe(true)
+        expect(fillPicks([...LONG, ...LINES], once, all)).toBe(once)
+      }
+    }
+  })
+
   it('a line put in anywhere, one taken away, or one more photo changes no other line\'s', () => {
     for (const at of [0, 4, 9]) {
       const more = [...lines.slice(0, at), 'Nobody waits for slow', ...lines.slice(at)]

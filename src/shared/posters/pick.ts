@@ -316,7 +316,8 @@ export function fillPicks(all: readonly string[], picks: readonly PosterPick[], 
   })
   const lists = listsIn(lines)
   const put = (at: number, pick: PosterPick): void => {
-    if (pick !== rows[at].pick) rows[at] = { ...rows[at], pick }
+    // A line that no design holds is looked at each time and gets the same nothing: that is no change.
+    if (pick !== rows[at].pick && JSON.stringify(pick) !== JSON.stringify(rows[at].pick)) rows[at] = { ...rows[at], pick }
   }
   for (let at = 0; at < rows.length; at++) {
     const members = lists[at] < 0 ? [] : lists.flatMap((f, i) => (f === lists[at] ? [i] : []))
