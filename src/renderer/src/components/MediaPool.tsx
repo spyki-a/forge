@@ -19,6 +19,7 @@ import { speechFetchText, transcribeGate, type TranscribeGate } from '@shared/si
 import { assetClipCount, assetClipsGoing } from '@shared/edit/removeAssets'
 import { MENU_WIDTH, MenuDivider, MenuItem, MenuShell, SUBMENU_WIDTH, Submenu, swallowSecondClick, useMenuDismiss } from './ui/Menu'
 import { FOLDER_NAME_MAX, cleanFolderName, folderList, folderNameProblem } from '@shared/edit/folders'
+import { madeForPosters } from '@shared/posters/lay'
 import { madeElsewhereNote, madeInAppFolder } from '@shared/project/relink'
 
 const ICON = { video: Film, audio: Music, image: ImageIcon }
@@ -543,8 +544,9 @@ export function MediaPool(): ReactNode {
   useEffect(() => {
     if (canTranscribe && speechModel === null) void refreshSpeechModel()
   }, [canTranscribe, speechModel, refreshSpeechModel])
-  // A prop's sound is the app's own and comes and goes with its prop: nothing here to look at, to find or to transcribe.
-  const pool = project.assets.filter((a) => a.broughtBy !== PROP_SOUND_RULE)
+  // A prop's sound and the pieces of a poster are the app's own and come and go with it: nothing here to find or to transcribe.
+  const forPosters = madeForPosters(project)
+  const pool = project.assets.filter((a) => a.broughtBy !== PROP_SOUND_RULE && !forPosters.has(a.id))
   // A printed picture is no file to find while the project knows its photo: it is made from that.
   const offline = pool.filter((a) => a.offline && !(a.cutout && printedFrom(project, a)))
   // Files kept in the app's own folder: the bar says where to copy them from, or that a split makes its halves again.
@@ -885,7 +887,7 @@ export function MediaPool(): ReactNode {
         onDrop={dropInto(null)}
         className={`flex-1 overflow-y-auto ${dropOn === '' && folders.length > 0 ? 'bg-accent-500/5' : ''}`}
       >
-        {project.assets.length === 0 && folders.length === 0 && folderEdit === null ? (
+        {pool.length === 0 && folders.length === 0 && folderEdit === null ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
             <div className="text-xs text-ink-400">Drop your photos and clips here</div>
             <div className="text-[11px] leading-relaxed text-ink-600">

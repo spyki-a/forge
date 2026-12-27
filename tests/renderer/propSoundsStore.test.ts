@@ -137,7 +137,7 @@ describe('the doors, counted in the source', () => {
       'edit/recipes.ts': 'a copy has its original’s; a take; the sound of a shot',
       'edit/splitVocals.ts': 'halves of a sound',
       'graphics/apply.ts': 'draws itself',
-      'posters/arrange.ts': 'in no door yet: whoever lays the posters gives their props theirs with withPropSounds',
+      'posters/arrange.ts': 'the store’s Build asks for them (postersStore.test.ts)',
       'timeline.ts': 'a freeze frame, of a video'
     }
     const shared = join(ROOT, 'src/shared')
@@ -151,8 +151,8 @@ describe('the doors, counted in the source', () => {
     const counts = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((f) => /\.tsx?$/.test(f) && /tracks\.length[^\n]*MAX_TRACKS/.test(readFileSync(join(src, f), 'utf8')))
       .map((f) => f.split('\\').join('/'))
-    // The sounds themselves stop at it. The posters' own count is mended where the two builds are joined: one press of theirs asks for several tracks.
-    expect(counts.filter((f) => f !== 'shared/posters/arrange.ts')).toEqual(['shared/edit/propSounds.ts'])
+    // The sounds themselves stop at it.
+    expect(counts).toEqual(['shared/edit/propSounds.ts'])
   })
 
   it('every edit goes through the store’s one update, which settles the sounds', () => {

@@ -1,4 +1,4 @@
-import { clipEnd, MAX_TRACKS, type Clip, type Frames, type Project } from '../timeline'
+import { clipEnd, MAX_TRACKS, trackCount, type Clip, type Frames, type Project } from '../timeline'
 import type { MadeRow, PosterRow, RowPlan } from './build'
 import { spansByLength, type PosterSpan } from './times'
 
@@ -246,7 +246,8 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
       return slidesIn && runs ? [block.line] : []
     })
   )
-  const full = project.tracks.length + added > MAX_TRACKS ? { has: project.tracks.length, needs: added } : null
+  const has = trackCount(project)
+  const full = has + added > MAX_TRACKS ? { has, needs: added } : null
   if (full && under) return arrange(project, rows, plan, given, false)
   return {
     clips: joined(clips, blocks, over, fps), removed, blocks, lanes, moves, order: lanesNow, over, spans, full,

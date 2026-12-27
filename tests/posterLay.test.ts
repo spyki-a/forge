@@ -11,7 +11,7 @@ import type { PosterPick } from '@shared/posters/types'
 import { linesOf } from '@shared/posters/words'
 import { convertFrameRate, FRAME_RATES } from '@shared/project/frameRate'
 import { isClipKey } from '@shared/project/sanitize'
-import { addTrack, clipEnd, emptyProject, MAX_TRACKS, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { addTrack, clipEnd, emptyProject, MAX_TRACKS, PROP_SOUND_LANE_NAME, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { settingOf, SQUARE, TALL, WIDE } from './fixtures/posters'
 import { build, clip, filled, IDS, laid, LINES, newId, of, part, photo, project, rowsOf, WORDS } from './fixtures/posters/laid'
 
@@ -265,6 +265,10 @@ describe('the first Build', () => {
     const needs = Math.max(...rowsOf({ ...p, posters: { ...p.posters!, lines: filled(p) } }).map((r) => r.poster.parts.length))
     expect(needs).toBeGreaterThan(5)
     expect(plan(p).problem).toBe(`There is no room for the posters: the timeline already has 9 tracks and they need ${needs - 2} more. Remove a track, or start a new project.`)
+    // The tracks of the props' sounds take no room from them.
+    const heard = { ...p, tracks: p.tracks.map((t) => (t.kind === 'audio' ? { ...t, name: PROP_SOUND_LANE_NAME } : t)) }
+    expect([trackCount(p), trackCount(heard)]).toEqual([9, 2])
+    expect(plan(heard).problem).toBeNull()
     expect(build(p)).toMatchObject({ done: false, project: { clips: [] } })
     const barred = (more: object): string => part(laid({ ...project(WORDS), tracks: emptyProject().tracks.map((t) => (t.id === 'v1' ? { ...t, ...more } : t)) }), 'l0', 'ground').trackId
     expect(barred({})).toBe('v1')

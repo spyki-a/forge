@@ -245,5 +245,20 @@ function withoutPrints(project: Project): Project {
   return assets.length === project.assets.length ? project : { ...project, assets }
 }
 
+/**
+ * What the app made for the posters, by its asset: their cards and words, their
+ * prints, and the app's props those were printed from. Upload does not show
+ * them: ten posters are sixty tiles, and between them the person's own photos
+ * are not found. One that is used for anything else as well is the person's.
+ */
+export function madeForPosters({ assets, clips }: Pick<Project, 'assets' | 'clips'>): Set<string> {
+  const theirs = new Set(clips.flatMap((c) => (c.poster ? [] : [c.assetId])))
+  const library = new Set(assets.flatMap((a) => (a.library ? [a.id] : [])))
+  const made = new Set(clips.flatMap((c) => (c.poster && !theirs.has(c.assetId) && (drawsItself(c) || library.has(c.assetId)) ? [c.assetId] : [])))
+  const from = new Set(assets.flatMap((a) => (made.has(a.id) && a.cutout ? [a.cutout.of] : [])))
+  for (const a of assets) if (from.has(a.id) && !theirs.has(a.id) && library.has(a.id) && appPropFile(a.path)) made.add(a.id)
+  return made
+}
+
 /** How many posters stand on the timeline. */
 export const posterCount = (project: Pick<Project, 'clips'>): number => new Set(project.clips.flatMap((c) => (c.poster ? [c.poster.line] : []))).size

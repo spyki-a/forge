@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyProject, type Clip, type Project } from '@shared/timeline'
+import { emptyProject, PROP_SOUND_RULE, type Clip, type Project } from '@shared/timeline'
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { TOO_LONG } from '@shared/posters/place'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
@@ -631,6 +631,38 @@ describe('Build', () => {
     expect(notices()).toEqual([])
     // What was found is kept.
     expect(list().lines.every((p) => p.design)).toBe(true)
+  })
+
+  it('gives each prop on a poster its sound, in the same undo step, and a line made again has one and not two', async () => {
+    type('The camera never lies\nWe drank coffee till noon\nThe light was perfect')
+    await rest()
+    s().setPosterPictures(pick(0).id, [{ prop: 'camera' }])
+    s().setPosterPictures(pick(1).id, [{ prop: 'coffee cup' }])
+    s().setPosterPictures(pick(2).id, [])
+    const before = steps()
+    await build()
+    const sounds = (): Clip[] => s().project.clips.filter((c) => c.generatedBy?.rule === PROP_SOUND_RULE)
+    const shows = (sound: Clip): string => s().project.clips.find((c) => c.id === sound.forGraphic)!.poster!.line
+    const lanes = (): number => s().project.tracks.filter((t) => t.name === 'Prop sounds').length
+    expect(steps()).toBe(before + 1)
+    expect(sounds().map(shows)).toEqual([pick(0).id, pick(1).id])
+    for (const sound of sounds()) expect(sound.start).toBe(s().project.clips.find((c) => c.id === sound.forGraphic)!.start)
+    const [first, second] = sounds()
+    // The second line is another one: its poster is made again, the first keeps its very own.
+    type('The camera never lies\nWe drank coffee till very late\nThe light was perfect')
+    await rest()
+    s().setPosterPictures(pick(1).id, [{ prop: 'coffee cup' }])
+    await build()
+    expect(sounds()).toHaveLength(2)
+    expect(sounds()[0].id).toBe(first.id)
+    expect(sounds()[1].id).not.toBe(second.id)
+    expect(lanes()).toBe(1)
+    s().clearPosters()
+    await rest(CLEAR_WAITS_MS + 100)
+    s().clearPosters()
+    expect([sounds().length, lanes()]).toEqual([0, 0])
+    s().undo()
+    expect(sounds()).toHaveLength(2)
   })
 
   it('stopped while it prints it places nothing, and Clear hears no press for half a second', async () => {

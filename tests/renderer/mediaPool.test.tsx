@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PLAIN_HELPER_STOPPED } from '@shared/errorText'
 import { createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { PROP_SOUND_RULE, emptyProject, type MediaAsset } from '@shared/timeline'
+import { PROP_SOUND_RULE, emptyProject, type Clip, type MediaAsset } from '@shared/timeline'
 import { NEEDS_SPEECH_MODEL, SPEECH_MODEL_BUSY, SPEECH_MODEL_NOT_DOWNLOADED, STOP_SPEECH_MODEL, speechModelLabel, speechModelPin, type SpeechModelName, type SpeechModelStatus } from '@shared/asr/speechModel'
 import { SIDECAR_METHODS, type HelloResult } from '@shared/sidecar/protocol'
 import type { SidecarStatus } from '@shared/sidecar/status'
@@ -119,6 +119,41 @@ describe('the sound of a prop', () => {
   it('and none to find when this copy of the app does not have it', () => {
     expect(pool([CAMERA, { ...SHUTTER, offline: true }])).toBe(pool([CAMERA]))
     expect(pool([CAMERA, { ...SHUTTER, offline: true, broughtBy: undefined }])).toContain('missing')
+  })
+})
+
+describe('what was made for the posters', () => {
+  const photo: MediaAsset = { ...TALK, id: 'photo', path: '/w/bride.jpg', name: 'bride.jpg', kind: 'image', fps: null, hasAudio: false }
+  const prop: MediaAsset = { ...photo, id: 'prop', path: '/app/app_props/camera.png', name: 'camera', library: true }
+  const print = (id: string, of: string): MediaAsset => ({ ...photo, id, path: `/cut/${id}.png`, name: `${id} (printed dots)`, library: true, cutout: { of } as MediaAsset['cutout'] })
+  const words: MediaAsset = { ...photo, id: 'words', path: '/drawn/words.png', name: 'She said yes' }
+  const clip = (id: string, assetId: string, more: Partial<Clip> = {}): Clip => ({
+    id, assetId, trackId: 'v1', start: 0, duration: 60, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 },
+    poster: { line: 'a', part: 'lead', design: 'x', of: 'y' } as Clip['poster'], ...more
+  })
+  const shown = (clips: Clip[], assets = [photo, prop, print('photo-print', 'photo'), print('prop-print', 'prop'), words]): string[] => {
+    show(ready([SIDECAR_METHODS.transcribe]), { ...SPEECH })
+    useEditor.setState({ project: { ...emptyProject(), assets, clips } })
+    const html = render()
+    return assets.flatMap((a) => (html.includes(`>${a.name}<`) ? [a.id] : []))
+  }
+  const built = [clip('1', 'words', { text: { content: 'She said yes' } as Clip['text'] }), clip('2', 'photo-print'), clip('3', 'prop-print')]
+
+  it('is not between the person’s photos', () => {
+    expect(shown(built)).toEqual(['photo'])
+    // A poster may show the photo itself: it is theirs all the same.
+    expect(shown([...built, clip('4', 'photo')])).toEqual(['photo'])
+  })
+
+  it('but there as soon as the person uses it for something of their own', () => {
+    expect(shown([...built, clip('4', 'photo-print', { poster: undefined }), clip('5', 'prop', { poster: undefined })])).toEqual(['photo', 'prop', 'photo-print'])
+    expect(shown([])).toHaveLength(5)
+  })
+
+  it('and with nothing else in the project it says where the photos go', () => {
+    show(ready([SIDECAR_METHODS.transcribe]), { ...SPEECH })
+    useEditor.setState({ project: { ...emptyProject(), assets: [words], clips: [built[0]] } })
+    expect(render()).toContain('Drop your photos and clips here')
   })
 })
 
