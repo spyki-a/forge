@@ -294,6 +294,16 @@ function writeSong(path: string, seconds: number, ends: 'again' | 'silence' | 'n
   return (total / sr) * 1000
 }
 
+/** A chorus made by copying: eight seconds of the loud of `writeSong` three times over, each with .4 s of nothing at its end. */
+function writeCopied(path: string): void {
+  writeSong(path, 24, 'nothing')
+  const file = readFileSync(path)
+  const second = 44100 * 2
+  const round = Buffer.from(file.subarray(44 + 8.5 * second, 44 + 16.5 * second)).fill(0, 7.6 * second)
+  for (const at of [0, 8, 16]) round.copy(file, 44 + at * second)
+  writeFileSync(path, file)
+}
+
 describeWithVenv('audio.beats', () => {
   it('advertises the capability', async () => {
     const hello = await client.start()
@@ -460,6 +470,15 @@ describeWithVenv('audio.beats', () => {
       // Four bars are one round of its chords: any other number of them changes the chord in the middle of one.
       expect(Math.round((toMs - fromMs) / 2000), ends).toBe(4)
     }
+  }, 300_000)
+
+  it('does not take a rest in a song for its end, though the beginning comes again after it', async () => {
+    await client.start()
+    const path = join(dir, 'copied.wav')
+    writeCopied(path)
+    const { stopsMs, loop } = await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })
+    expect(Math.abs(stopsMs! - 23_600)).toBeLessThanOrEqual(30)
+    expect(loop!.toMs).toBeGreaterThan(16_000)
   }, 300_000)
 
   it('says nothing of it for what is too short, or silent', async () => {

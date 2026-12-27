@@ -42,6 +42,9 @@ def song_stops(samples: "Any", rate: int) -> float:
     beginning: it had begun again before the recorder was stopped. In a real
     one of 14.3 s the sound stops at 13.49, 160 ms are nothing at all, and what
     comes then is what stood at 1.83. And a file may end in seconds of silence.
+    A song has rests of its own, and a drum machine has nothing between two hits:
+    so that is looked for in the last fifth alone, and all that comes after it has
+    to be the beginning.
     """
     import librosa
     import numpy as np
@@ -54,24 +57,26 @@ def song_stops(samples: "Any", rate: int) -> float:
     seconds = hop / rate
     first, last = int(heard[0]), int(heard[-1]) + 1
     gaps = [(int(a) + 1, int(b)) for a, b in zip(heard[:-1], heard[1:]) if b - a - 1 >= GAP_SECONDS * 100]
-    gaps = [gap for gap in gaps if gap[0] - first >= 0.2 * (last - first)]
+    gaps = [gap for gap in gaps if gap[0] - first >= 0.8 * (last - first)]
     if not gaps:
         return min(last * seconds, samples.size / rate)
 
     mel = librosa.power_to_db(librosa.feature.melspectrogram(y=samples, sr=rate, n_fft=1024, hop_length=hop, n_mels=40), top_db=60)
+
+    def alike(a: int, b: int, long: int) -> float:
+        x, y = (part - part.mean() for part in (mel[:, a : a + long], mel[:, b : b + long]))
+        return float((x * y).sum() / (np.linalg.norm(x) * np.linalg.norm(y) + 1e-9))
+
     for ends, begins in gaps:
         # The first of it is the recorder's and the player's own, and the least that tells one sound from another is a sixth of a second.
-        piece = mel[:, begins + 3 : min(last, begins + 103)]
-        if piece.shape[1] < 16:
+        after = begins + 3
+        long = last - after
+        if long < 16:
             continue
-        a = piece - piece.mean()
-        best = 0.0
-        for at in range(first, min(first + BEGINNING_SECONDS * 100, ends - piece.shape[1])):
-            b = mel[:, at : at + piece.shape[1]]
-            b = b - b.mean()
-            best = max(best, float((a * b).sum() / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9)))
-        if best >= ALIKE:
-            return ends * seconds
+        for at in range(first, min(first + BEGINNING_SECONDS * 100, ends - long)):
+            # A second of it first: all of it at every place takes minutes in a long song.
+            if alike(after, at, min(long, 100)) >= ALIKE and alike(after, at, long) >= ALIKE:
+                return ends * seconds
     return min(last * seconds, samples.size / rate)
 
 
