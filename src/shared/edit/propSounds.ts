@@ -40,7 +40,8 @@ import { shiftedSound, withoutUnusedBrought } from './followers'
 /**
  * How loud, for every one of them as it lands: the files are levelled alike.
  * What it is heard with then says how loud (propSoundLevel.ts), and with
- * nothing else in the film to hear it stays so.
+ * nothing else in the film to hear it stays so. A level the fader can never be
+ * left at by hand, so a sound at it is one nobody has touched.
  */
 export const PROP_SOUND_GAIN = 0.5
 

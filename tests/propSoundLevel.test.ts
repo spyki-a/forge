@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { levelPropSounds, recordedPeak } from '@shared/edit/propSoundLevel'
 import { PROP_SOUND_GAIN, withPropSounds } from '@shared/edit/propSounds'
+import { gainAtPosition } from '@shared/render/audibility'
 import { emptyProject, isPropSound, type Clip, type MediaAsset, type Project, type Track } from '@shared/timeline'
 
 /*
@@ -101,6 +102,8 @@ describe('the level of a prop’s sound', () => {
   })
 
   it('is given once: one the person has set is as they left it, in either direction', () => {
+    // Told by its number: none of the fader's thousand places is the one it lands with.
+    for (let place = 0; place <= 1000; place++) expect(gainAtPosition(place / 1000)).not.toBe(PROP_SOUND_GAIN)
     const p = levelPropSounds(scene([talk], [asset('talk')]), () => 0.06).project
     expect(levelPropSounds(p, () => 0.9).project).toBe(p)
     const theirs = { ...p, clips: p.clips.map((c) => (isPropSound(c) ? { ...c, volume: 0.8 } : c)) }
