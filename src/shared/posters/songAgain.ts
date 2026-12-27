@@ -63,6 +63,11 @@ export const overBefore = (ends: Frames, from: Frames, fps: number): boolean => 
 /** What else is on its track where it would be played again. */
 export const standsBehind = (project: Project, piece: Clip, { leaves }: SongAgain): Clip[] => soundOf(project, piece).filter((c) => c.start > piece.start && clipEnd(c) > piece.start + leaves && !isAgain(c))
 
+/** How loud a piece is there, by its line where one is drawn. */
+const levelAt = (piece: Clip, frame: Frames): number => clipLevelAt({ ...piece, muted: false }, frame, (keys, at, long) => valueAt(keys, at, long, 1))
+/** Its end is a fade that a hand gave it, or a line drawn down to next to nothing there. */
+const fadedOut = (piece: Clip): boolean => !!piece.fadeOut || levelAt(piece, piece.duration) <= Math.max(...(piece.keyframes?.volume ?? []).map((key) => key.value)) / 10
+
 /** How long a piece is heard: its own sound ends there though the clip goes on. */
 export const heardFor = ({ leaves, rest }: SongAgain): Frames => leaves + rest
 
@@ -75,7 +80,7 @@ export function songAgain(project: Project, read: SongRead): SongAgain | 'unread
   const { fps } = project.settings
   const whole = songsWhole(project)
   const piece = songsFor(whole).at(-1)
-  if (!piece || !namedSong(whole, piece) || piece.fadeOut || project.tracks.find((t) => t.id === piece.trackId)?.locked) return null
+  if (!piece || !namedSong(whole, piece) || fadedOut(piece) || project.tracks.find((t) => t.id === piece.trackId)?.locked) return null
   const now = project.clips.find((c) => c.id === piece.id)
   const laid = project.clips.filter((c) => isAgain(c) && c.trackId === piece.trackId && c.assetId === piece.assetId).sort((a, b) => a.start - b.start)
   // A hand has cut what the posters had ended, and nothing was to come after it.
@@ -158,7 +163,7 @@ export function playedAgain(project: Project, whole: Project, piece: Clip, again
   const { keyframes, fadeIn, postersEnd, directorTrim, transitionIn, ...sound } = bare
   const { volume: __, ...others } = keyframes ?? {}
   // A line that was drawn on it is for the first time: the others go on at the level it is left with.
-  const level = clipLevelAt({ ...piece, muted: false }, again.leaves, (keys, frame, long) => valueAt(keys, frame, long, 1))
+  const level = levelAt(piece, again.leaves)
   return [
     { ...first, postersEnd: { ...piece.postersEnd, was, at: stopsAt(first, fps) } },
     ...times.map((time, i): Clip => ({

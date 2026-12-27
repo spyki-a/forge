@@ -218,6 +218,7 @@ describe('is not played again', () => {
   it.each([
     ['one that nobody has called a song', { ...p, posters: project(WORDS).posters }],
     ['one that a hand has faded out', change(p, 'song-1', { fadeOut: 40 })],
+    ['one whose line a hand has drawn down to nothing at its end', change(p, 'song-1', { keyframes: { volume: [{ frame: 0, value: 0.8 }, { frame: 240, value: 0.8 }, { frame: 299, value: 0.02 }] } })],
     ['on a locked track', { ...p, tracks: p.tracks.map((t) => (t.id === 'a1' ? { ...t, locked: true } : t)) }],
     ['one with something behind it on its track', { ...p, assets: [...p.assets, audio('bell', 2)], clips: [...p.clips, clip('bell-1', 'a1', 320, 40, { assetId: 'bell' })] }],
     ['one that was over before the posters begin', withSong(project(WORDS, { clips: [clip('film-1', 'v1', 0, 400)] }))],
