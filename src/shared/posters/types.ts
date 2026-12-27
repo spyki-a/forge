@@ -1,0 +1,79 @@
+/**
+ * "My words, my photos" (the Narration tile): lines the person typed, a poster
+ * for each. A poster is ordinary clips; these are the few facts the project
+ * keeps so a poster can be laid again. Imports nothing: timeline.ts reads it.
+ */
+
+/** A colour of the look, by what it is for. A layout names roles, never colours. */
+export type PosterRole = 'paper' | 'accent' | 'ink' | 'light'
+
+/** What a clip is in its poster. */
+export type PosterPartName = 'ground' | 'shape' | 'picture' | 'over' | 'lead' | 'big' | 'tail'
+
+/** The big words of a line, counted at its spaces as the text painter counts them. */
+export interface BigWords {
+  from: number
+  count: 1 | 2 | 3
+}
+
+/** A picture for a line: one of the project's, or one of the app's own props by its name. */
+export type PosterPicture = { asset: string } | { prop: string }
+
+/** What can be chosen for a line, by 3dit or by the person. */
+export type PosterChoice = 'big' | 'pictures' | 'design' | 'seconds'
+
+/**
+ * One line's choices. They are made once, when the line first gets them, and
+ * stay: a line put in above it, or one more photo, never changes this one.
+ */
+export interface PosterPick {
+  id: string
+  big?: BigWords
+  /** Absent: not chosen yet. Empty: words only. */
+  pictures?: PosterPicture[]
+  /** A row of the table (posters/layouts.ts) and, after a dot, one of its colourings. */
+  design?: string
+  /** How long it stays. Absent: by the length of the line, the song or the voice. */
+  seconds?: number
+  /** What the person chose. The rest is 3dit's suggestion, and only that may be replaced by itself. */
+  own?: PosterChoice[]
+  /** What its poster was last laid from (`Clip.poster.of`). A line that has it and no clips had them deleted by hand. */
+  built?: string
+}
+
+/** The look all the posters share. */
+export interface PosterLook {
+  id: 'dots'
+  /** '#rrggbb' each; the light one is made from `paper` when it is absent. */
+  paper: string
+  accent: string
+  ink: string
+  light?: string
+  /** The dot's step, as a share of the canvas's shorter side. */
+  dot: number
+  /** The big word in tall capitals, or in letters as typed. What is stored is always what was typed. */
+  letters: 'capitals' | 'typed'
+}
+
+export interface PosterList {
+  /** Exactly what was typed; one line is one poster. */
+  words: string
+  lines: PosterPick[]
+  look: PosterLook
+  /** What sets the times. Absent: the voice, else the song, else the length of each line. */
+  timing?: 'song' | 'voice' | 'length'
+}
+
+/** The mark on each clip a poster is made of. */
+export interface PosterPart {
+  /** The line's id. */
+  line: string
+  part: PosterPartName
+  design: string
+  /** The line's inputs as one string: words, big words, pictures, design, seconds, the video's shape. The same string: the poster is kept. */
+  of: string
+  /** Its colour's role, so a change of the look finds it. */
+  role?: PosterRole
+  /** The role of the line round its letters. */
+  edge?: PosterRole
+}

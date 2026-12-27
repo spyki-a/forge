@@ -15,6 +15,8 @@ import type { AssetVision } from './director/eyes'
 import type { SubjectTrack } from './reframe/types'
 import type { HalfOffsets } from './reframe/path'
 import type { GraphicSpec } from './graphics/template'
+import type { Cutout } from './cutout'
+import type { PosterList, PosterPart } from './posters/types'
 /*
  * A value import, unlike every other one above, and safe: `render/speed.ts`
  * takes only TYPES from this file, so the edge is one-way at runtime. It is
@@ -219,6 +221,9 @@ export interface MediaAsset {
    * once the project is on another computer, and its name is the person's.
    */
   half?: AssetHalf
+
+  /** A printed picture, and what it was printed from (cutout.ts). Never one of the person's photos: it is `library` too. */
+  cutout?: Cutout
 }
 
 /** Which half of a split sound. */
@@ -728,6 +733,8 @@ export interface Clip {
    * it by deleting a clip. See docs/AUTOMATION.md §6.
    */
   planes?: 'background' | 'front'
+  /** One of a poster's clips (posters/types.ts). A pasted copy has none, so Build again and Clear never take it. */
+  poster?: PosterPart
 }
 
 /** `Clip.follow` — what the user asked of a followed crop, on top of the file's measured track. */
@@ -840,6 +847,8 @@ export interface TextSpec {
    */
   offsetX?: number
   offsetY?: number
+  /** From one row to the next, as a part of the size. Absent: LINE_HEIGHT (render/textLayout.ts). */
+  leading?: number
   /** Bumped on every edit — the path stays the same, the bytes do not. */
   version: number
 }
@@ -875,7 +884,25 @@ export interface SolidSpec {
   version: number
   /** Absent on a flat card, never null: a build that does not know it draws the flat colour. */
   gradient?: CardGradient
+  /** Absent on a card that fills its frame. */
+  shape?: CardShape
 }
+
+/**
+ * A colour card that is not the whole card: the largest one of this shape the
+ * canvas holds, in the middle, clear round it, so `transform.scale` is its size
+ * and it stays itself when the video's shape changes.
+ */
+export type CardShape =
+  | { kind: 'circle' }
+  /** A bar with round ends. `ratio`: width by height. `radius`: a share of the height, .5 at most. */
+  | { kind: 'round'; ratio: number; radius: number }
+  /** A star with many points. `deep`: how far in the notches come, as a share of the radius. */
+  | { kind: 'burst'; points: number; deep: number }
+  /** One stroke of a dry brush, left to right. The same `seed` is the same stroke. */
+  | { kind: 'brush'; ratio: number; seed: number }
+  /** Printed dots that grow from none to the full colour. `cell`: their step, as a share of the canvas's shorter side. */
+  | { kind: 'fade'; ratio: number; cell: number; from: number; to: number; way: 'down' | 'up' | 'right' | 'left' }
 
 export const DEFAULT_TEXT: Omit<TextSpec, 'version'> = {
   content: 'YOUR TEXT',
@@ -1066,6 +1093,8 @@ export interface Track {
    * voice-over is recorded into. See `audioRole`.
    */
   dialogue?: boolean
+  /** Made for posters; goes with the last of them. */
+  posters?: true
 }
 
 export interface Project {
@@ -1134,6 +1163,8 @@ export interface Project {
    * unknown field.
    */
   folders?: string[]
+  /** The lines typed in Narration and what was chosen for each. Absent until something is typed. */
+  posters?: PosterList
 }
 
 /** A project's graphics settings (docs/CLIPS.md §6.1); `sound` is §6.14's switch. */
