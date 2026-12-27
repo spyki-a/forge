@@ -81,6 +81,12 @@ const apart = (p: Project): boolean => sounds(p).every((a) => sounds(p).every((b
 const edit = (p: Project, recipe: (p: Project) => Project): Project => settlePropSounds(p, recipe(p))
 const move = (p: Project, id: string, start: number, over: Partial<Clip> = {}): Project => edit(p, (q) => ({ ...q, clips: q.clips.map((c) => (c.id === id ? { ...c, start, ...over } : c)) }))
 const remove = (p: Project, ...ids: string[]): Project => edit(p, (q) => removeWithFollowers(q, ids))
+/** Every clip there `of` which is cut in two at that frame, as S cuts it: the second halves are `half-<frame>` and, of a sound, `sound-<frame>`. */
+const cutAt = (p: Project, at: number, of: (c: Clip) => boolean): Project =>
+  edit(p, (q) => ({ ...q, clips: q.clips.flatMap((c) => {
+    const halves = of(c) ? splitClip(c, at) : null
+    return halves ? [halves[0], { ...halves[1], id: `${isPropSound(c) ? 'sound' : 'half'}-${at}` }] : [c]
+  }) }))
 const full = (p: Project): Project => {
   while (p.tracks.length < MAX_TRACKS) p = addTrack(p, 'video')
   return p
@@ -644,9 +650,13 @@ describe('the switch', () => {
     const p = move(base, soundOf(base, 'a').id, 90, { volume: 0.2 })
     expect(soundOf(offAndOn(p, (q) => move(q, 'a', 300)), 'a')).toMatchObject({ start: 290, inPoint: 0, duration: 51, volume: 0.2 })
     expect(soundOf(offAndOn(p, (q) => move(q, 'a', 4)), 'a')).toMatchObject({ start: 0, inPoint: 6, duration: 45, volume: 0.2 })
-    // Of one the person cut in two, the first piece.
-    const pieces = edit(p, (q) => ({ ...q, clips: q.clips.flatMap((c) => (isPropSound(c) ? splitClip(c, 100)! : [c])) }))
-    expect(sounds(offAndOn(pieces)).map((c) => [c.start, c.duration])).toEqual([[90, 10]])
+    // One that was cut in pieces is heard for as long as they all were; of what was cut off it nothing comes back.
+    const fading = edit(p, (q) => ({ ...q, clips: q.clips.map((c) => (isPropSound(c) ? { ...c, fadeOut: 6 } : c)) }))
+    const pieces = [100, 120].reduce((q, at) => cutAt(q, at, isPropSound), fading)
+    expect(sounds(pieces).map((c) => [c.start, c.duration])).toEqual([[90, 10], [100, 20], [120, 21]])
+    expect(sounds(offAndOn(pieces)).map((c) => [c.start, c.duration, c.fadeOut, c.volume])).toEqual([[90, 51, 6, 0.2]])
+    expect(sounds(offAndOn(remove(pieces, 'sound-120'))).map((c) => [c.start, c.duration])).toEqual([[90, 30]])
+    expect(sounds(offAndOn(remove(pieces, 'sound-100'))).map((c) => [c.start, c.duration])).toEqual([[90, 10]])
     // One at the very start whose sound the person had trimmed there stays trimmed.
     const first = placed(clip('a', 'umbrella', 0))
     const cut = move(first, soundOf(first, 'a').id, 8, { inPoint: 8, duration: 43 })
@@ -742,6 +752,25 @@ describe('a poster made again', () => {
     const alone = placed(clip('a', 'umbrella', 100, on('l')))
     const ducked = { ...alone, tracks: alone.tracks.map((t) => (t === lanes(alone)[0] ? { ...t, duck: true } : t)) }
     expect(again(ducked, [clip('new', 'umbrella', 160, on('l'))]).tracks).toEqual(ducked.tracks)
+  })
+
+  it('of a poster that was cut with S, the sound is whole again, and as loud as its first piece; one that was trimmed stays so', () => {
+    const base = placed(clip('a', 'umbrella', 100, on('l')))
+    const quiet = move(base, soundOf(base, 'a').id, 100, { volume: 0.11 })
+    const remade = (p: Project): Pick<Clip, 'start' | 'duration' | 'volume'>[] => sounds(again(p, [clip('new', 'umbrella', 160, on('l'))])).map(({ start, duration, volume }) => ({ start, duration, volume }))
+    // Everything under the playhead: the prop, and its sound with it.
+    const both = cutAt(quiet, 110, (c) => c.id === 'a' || isPropSound(c))
+    expect([sounds(both).map((c) => [c.start, c.duration]), both.clips.filter((c) => c.poster).length]).toEqual([[[100, 10], [110, 41]], 2])
+    expect(remade(both)).toEqual([{ start: 160, duration: 51, volume: 0.11 }])
+    // The prop alone: its first part has the sound. The sound alone, its second piece louder: the first one says it.
+    expect(remade(cutAt(quiet, 110, (c) => c.id === 'a'))).toEqual([{ start: 160, duration: 51, volume: 0.11 }])
+    const louder = cutAt(quiet, 110, isPropSound)
+    expect(remade(move(louder, 'sound-110', 110, { volume: 0.33 }))).toEqual([{ start: 160, duration: 51, volume: 0.11 }])
+    // What the person took off the end of it is off, though the rest was cut in two since; and so is a piece they moved away.
+    const trimmed = move(quiet, soundOf(quiet, 'a').id, 100, { duration: 30 })
+    expect(remade(cutAt(trimmed, 110, (c) => c.id === 'a' || isPropSound(c)))).toEqual([{ start: 160, duration: 30, volume: 0.11 }])
+    expect(remade(remove(both, 'sound-110'))).toEqual([{ start: 160, duration: 10, volume: 0.11 }])
+    expect(remade(move(both, 'sound-110', 140))).toEqual([{ start: 160, duration: 10, volume: 0.11 }])
   })
 
   it('one that was deleted by hand stays deleted, and no other prop on that poster is heard in its place', () => {

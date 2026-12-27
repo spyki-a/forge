@@ -183,6 +183,18 @@ function laid(project: Project, sound: Omit<Clip, 'trackId'>, file: MediaAsset, 
   return lane ? withAsset({ ...lane.project, clips: [...lane.project.clips, { ...sound, trackId: lane.trackId }] }, file) : project
 }
 
+/**
+ * The sound a prop has, whole. One that was cut in pieces, as S cuts all there
+ * is under the playhead, is the first of them and every one that plays on
+ * where the one before it ends: kept with the prop it was heard for no longer
+ * than that first piece. What was cut off it by hand stays off.
+ */
+function soundWhole(project: Project, prop: Clip): Clip | undefined {
+  const pieces = project.clips.filter((c) => isPropSound(c) && c.forGraphic === prop.id).sort((a, b) => a.start - b.start)
+  const playsOn = (a: Clip, b: Clip): boolean => a.assetId === b.assetId && (a.speed ?? 1) === (b.speed ?? 1) && b.start === clipEnd(a) && Math.abs(sourceFrameFor(a, clipEnd(a)) - b.inPoint) <= 1
+  return pieces.length === 0 ? undefined : pieces.reduce((a, b) => (playsOn(a, b) ? { ...a, duration: a.duration + b.duration, fadeOut: b.fadeOut } : a))
+}
+
 /** What the switch keeps of a prop's sound as it takes it away. */
 function kept(project: Project, sound: Clip, clip: Clip): PropSoundWas {
   const { trackId, duration, inPoint, volume, muted, fadeIn, fadeOut, speed, voice, keyframes, propSoundLevel } = sound
@@ -262,9 +274,10 @@ export function setPropSounds(project: Project, on: boolean): Project {
   if (on === (project.propSounds !== false)) return project
   if (!on) {
     const sounds = project.clips.filter(isPropSound)
-    // Of one that was cut in two, the first piece.
-    const of = new Map([...sounds].sort((a, b) => b.start - a.start).map((s) => [s.forGraphic!, s]))
-    const clips = project.clips.map((c) => (of.has(c.id) ? { ...c, propSoundWas: kept(project, of.get(c.id)!, c) } : c))
+    const clips = project.clips.map((c) => {
+      const sound = soundWhole(project, c)
+      return sound ? { ...c, propSoundWas: kept(project, sound, c) } : c
+    })
     return { ...without({ ...project, clips }, sounds), propSounds: false }
   }
   const { propSounds: _off, ...rest } = project
@@ -295,7 +308,7 @@ export function withRemadeSounds(before: Project, after: Project): Project {
     const old = file && gone.find((c) => c.poster!.line === clip.poster!.line && fileOf(before, c) === file)
     if (!old) return clip
     if (old.propSoundOff) return { ...clip, propSoundOff: true as const }
-    const sound = before.clips.filter((c) => isPropSound(c) && c.forGraphic === old.id).sort((a, b) => a.start - b.start)[0]
+    const sound = soundWhole(before, old)
     const propSoundWas = sound ? kept(before, sound, old) : old.propSoundWas
     return propSoundWas ? { ...clip, propSoundWas } : clip
   })
