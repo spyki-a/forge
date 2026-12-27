@@ -26,6 +26,8 @@ UP = 0.6
 
 BESIDE_SECONDS = 0.08
 """So far from a beat of the tracker's its sound can be."""
+CLEARLY = 0.1
+"""So much liker the sound has to be there."""
 
 
 def _levels(samples: "Any", rate: int) -> "Any":
@@ -109,8 +111,9 @@ def _in_step(samples: "Any", rate: int, stops: float, leaves: float, takes: floa
     parts = [taken[i : i + left.size] for i in range(taken.size - left.size + 1)]
     like = [float(left @ part / (np.linalg.norm(left) * np.linalg.norm(part) + 1e-9)) for part in parts]
     best = int(np.argmax(like))
-    # Two places with little in common have no such place.
-    return max(0.0, takes - BESIDE_SECONDS + best * step / rate) if like[best] > 0.5 else takes
+    # Two places with little in common have no such place, and where one is hardly liker than the beat itself it is chance: in soft music all of them are alike.
+    here = like[min(int(round(BESIDE_SECONDS * rate / step)), len(like) - 1)]
+    return max(0.0, takes - BESIDE_SECONDS + best * step / rate) if like[best] > max(0.5, here + CLEARLY) else takes
 
 
 def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: float, hits: list[float]) -> tuple[float, float] | None:

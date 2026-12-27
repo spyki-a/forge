@@ -1,4 +1,5 @@
 import { it, expect, beforeAll, afterAll } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -493,6 +494,17 @@ describeWithVenv('audio.beats', () => {
     expect(loop!.toMs).toBeGreaterThan(16_300)
     // At 21 s it is half as loud.
     expect(loop!.toMs).toBeLessThan(21_000)
+  }, 300_000)
+
+  it('leaves the place on its beat where the sound says nothing clear: in hiss any place is a little liker by chance', () => {
+    // Asked of the module itself: what the tracker makes of hiss would be no beat to hold it to.
+    const asked = [
+      'import numpy as np',
+      'from forge_sidecar import again',
+      'print([again._in_step((np.random.default_rng(seed).standard_normal(22050 * 20) * 0.1).astype("float32"), 22050, 20.0, 15.0, 5.0, 0.5) for seed in range(6)])'
+    ].join('\n')
+    const out = execFileSync(VENV_PYTHON, ['-B', '-c', asked], { cwd: SIDECAR_DIR, env: { ...process.env, NUMBA_CACHE_DIR: dir }, encoding: 'utf8' })
+    expect(JSON.parse(out)).toEqual(Array(6).fill(5))
   }, 300_000)
 
   it('says nothing of it for what is too short, or silent', async () => {
