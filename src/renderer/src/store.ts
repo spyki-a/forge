@@ -257,6 +257,7 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
+import { DIVIDE_WITHIN_MS, divideAsk, readDivision } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
@@ -8787,7 +8788,18 @@ export const useEditor = create<EditorState>((set, get) => ({
       return other === null ? null : buildWaitsLine(other)
     },
     draw: (solidClipIds, textClipIds) => void drawLaid(solidClipIds, textClipIds),
-    askDivision: async () => null
+    askDivision: async (line) => {
+      const request = divideAsk(line)
+      if (!request) return null
+      const late = new AbortController()
+      const timer = setTimeout(() => late.abort(), DIVIDE_WITHIN_MS)
+      try {
+        const answer = answerOf(await askStructured(stoppableComplete(late.signal), request))
+        return 'value' in answer ? readDivision(line, answer.value) : null
+      } finally {
+        clearTimeout(timer)
+      }
+    }
   }),
 
   splitting: null,

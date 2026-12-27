@@ -371,6 +371,63 @@ describe('Divide it', () => {
     await again
     expect(list().words).toBe(`${LONG} now`)
   })
+
+  /** The AI model, played: its answers one after the other, and what it was asked. */
+  const model = (...answers: (string | Error | null)[]): { user: string }[] => {
+    const asked: { user: string }[] = []
+    main.forge.directorComplete = async (request: { user: string }) => {
+      asked.push(request)
+      const answer = answers.shift() ?? null
+      if (answer instanceof Error) throw answer
+      if (answer === null) await new Promise(() => undefined)
+      return { text: answer, model: 'm', provider: 'ollama', truncated: false }
+    }
+    return asked
+  }
+  const PARTS = ['so last summer i was working on this one small idea', 'for a really long time', 'and nobody wanted it']
+  /** The rule's own cut of it. */
+  const byRule = async (): Promise<string> => {
+    delete main.forge.directorComplete
+    type(LONG)
+    await s().dividePosterLine(pick(0).id)
+    const cut = list().words
+    type('')
+    await rest()
+    return cut
+  }
+
+  it('is where the AI model cut it, and the model is asked at the press alone', async () => {
+    const asked = model(JSON.stringify({ posters: PARTS }))
+    type(LONG)
+    await rest()
+    expect(asked).toEqual([])
+    await s().dividePosterLine(pick(0).id)
+    expect(list().words).toBe(PARTS.join('\n'))
+    expect(asked).toHaveLength(1)
+    expect(asked[0].user).toContain(LONG)
+  })
+
+  it('is the rule’s when the model changes a letter, fails, or has not answered in ten seconds, with no word about it', async () => {
+    const cut = await byRule()
+    expect(cut).not.toBe(PARTS.join('\n'))
+    for (const answer of [JSON.stringify({ posters: PARTS.map((part) => part.replace('nobody', 'Nobody')) }), new Error('No AI running')]) {
+      model(answer)
+      type(LONG)
+      await s().dividePosterLine(pick(0).id)
+      expect(list().words).toBe(cut)
+      type('')
+    }
+    model(null)
+    type(LONG)
+    const done = s().dividePosterLine(pick(0).id)
+    await rest(9_000)
+    expect(list().words).toBe(LONG)
+    await rest(1_100)
+    await done
+    expect(list().words).toBe(cut)
+    expect(notices()).toEqual([])
+    expect(console.error).not.toHaveBeenCalled()
+  })
 })
 
 describe('Build', () => {

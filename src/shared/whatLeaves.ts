@@ -66,13 +66,13 @@ const REPORT: LeavesRow = {
   words: 'When you press Send, it sends what you wrote, your email if you give it, the version, your system and the last lines of the log to 3dit.meme.'
 }
 
-/** What the model is asked with (director/prompt.ts and its kin, bestclips/prompt.ts; the photos are main/director.ts `encodeImages`). */
-const AI_THINGS = 'your brief, the words spoken in your clips, the names of your files, your notes on them, and small copies of your photos.'
+/** What the model is asked with (director/prompt.ts and its kin, bestclips/prompt.ts, posters/ask.ts; the photos are main/director.ts `encodeImages`). */
+const AI_THINGS = 'your brief, the line you divide, the words spoken in your clips, the names of your files, your notes on them, and small copies of your photos.'
 
-const AI_GETS = `When it works for Direct, Best clips or Find graphics it gets what they need: ${AI_THINGS}`
+const AI_GETS = `When it works for Direct, Best clips, Find graphics or Divide it in Narration, it gets what they need: ${AI_THINGS}`
 
 /** Where first, since the list is of what goes out. And all 3dit knows: what that program then does with it is not 3dit's to say. */
-const AI_HERE = `3dit sends this only to the AI program on this computer, for Direct, Best clips and Find graphics: ${AI_THINGS}`
+const AI_HERE = `3dit sends this only to the AI program on this computer, for Direct, Best clips, Find graphics and Divide it in Narration: ${AI_THINGS}`
 
 /** What the phone's asks carry (shared/talkPrompts.ts): the title and the whole talk, each time. */
 const AI_PHONE = 'For your phone it gets the title and the words of the video you sent, again with each question, and what you ask.'
