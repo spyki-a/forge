@@ -447,10 +447,12 @@ describe('an edit of the prop', () => {
     expect([heard(), rain().duration, lanes().length]).toEqual([start, 5 * long, 2])
     expect(sounds().filter((c) => c.trackId === rain().trackId).map((c) => c.start)).toEqual([100, 400])
     undone()
+    // A gap between them closes nothing, so it is no step, and that is said.
+    const before = [project(), state().past.length, state().dirty, state().notices.length] as const
     state().selectGapAt(tracks[0], 250)
     state().deleteSelection()
-    expect(heard()).toEqual(start)
-    undone()
+    expect([project() === before[0], state().past.length, state().dirty, state().selectedGap]).toEqual([true, before[1], before[2], null])
+    expect(state().notices.slice(before[3]).map((n) => [n.text, n.tone])).toEqual([['The sound of a prop stays with its prop. Drag it to move it by itself.', 'info']])
     // One that is asked for a sound itself moves that one, and not the ones after it.
     const second = sounds().find((c) => c.start === 300)!.id
     const others = (): number[] => sounds().filter((c) => c.id !== second).map((c) => c.start).sort((a, b) => a - b)

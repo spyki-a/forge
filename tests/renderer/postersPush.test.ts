@@ -248,6 +248,24 @@ it('the speed slider wears nothing off a word that was moved ahead of its poster
   expect(p().clips.map((c) => [c.id, c.start, c.duration])).toEqual(before.clips.map((c) => [c.id, c.start, c.duration]))
 })
 
+it('a gap that does not close makes no step, and it is said why', async () => {
+  await open()
+  const big = part(lines()[1], 'big')
+  for (const press of [() => s().deleteSelection(), () => s().rippleDeleteSelection()]) {
+    const [before, steps, dirty, said] = [p(), s().past.length, s().dirty, s().notices.length]
+    s().selectGapAt(big.trackId, big.start - 2)
+    expect(s().selectedGap).not.toBeNull()
+    press()
+    expect([p() === before, s().past.length, s().dirty, s().selectedGap]).toEqual([true, steps, dirty, null])
+    expect(s().notices.slice(said).map((n) => [n.text, n.tone])).toEqual([['The parts of a poster stay with their poster. Drag one to move it by itself.', 'info']])
+  }
+  // With a clip of the person's behind them on that track there is something to close.
+  s().update((q) => ({ ...q, clips: [...q.clips, shot('mine', big.trackId, 2000, 30)] }))
+  const said = s().notices.length
+  inOneUndo(() => (s().selectGapAt(big.trackId, big.start - 2), s().deleteSelection()))
+  expect([at('mine').start < 2000, at(big.id).start, s().notices.length]).toEqual([true, big.start, said])
+})
+
 describe('what is moved by hand', () => {
   it('some words of two posters dragged or nudged together go exactly as far, and nothing else does', async () => {
     await open()

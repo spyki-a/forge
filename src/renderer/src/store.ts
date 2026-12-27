@@ -9680,7 +9680,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     // and pressing Delete means close the hole.
     if (selectedGap) {
       // The sounds of the graphics that move up go with them (Round 10, 10.3).
-      push((p) => followRipple(p, closeGap(p, selectedGap)))
+      if (!push((p) => followRipple(p, closeGap(p, selectedGap)))) get().notify(gapStays(get().project, selectedGap.trackId), 'info')
       set({ selectedGap: null })
       return
     }
@@ -9693,7 +9693,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const { selectedClipIds, selectedGap } = get()
     if (selectedGap) {
       // The sounds of the graphics that move up go with them (Round 10, 10.3).
-      push((p) => followRipple(p, closeGap(p, selectedGap)))
+      if (!push((p) => followRipple(p, closeGap(p, selectedGap)))) get().notify(gapStays(get().project, selectedGap.trackId), 'info')
       set({ selectedGap: null })
       return
     }
@@ -10472,15 +10472,30 @@ function joinsRun(past: Project[]): boolean {
  * worked out from where the drag found the posters: what stood in a part's way
  * halfway leaves no trace of itself. And the props' sounds on that track stay
  * with their props, but for the clip the edit is `about`.
+ *
+ * False when everything it pushed stayed with its poster or its prop: that is
+ * no edit, and no undo step.
  */
-function push(edit: (project: Project) => Project, about?: string): void {
-  const { past, update } = useEditor.getState()
+function push(edit: (project: Project) => Project, about?: string): boolean {
+  const { past, project, update } = useEditor.getState()
   const found = pendingSnapshot === null && joinsRun(past) ? past[past.length - 1] : null
   update((p) => {
     const pushed = edit(p)
-    return pushed === p ? p : postersFollow(found ?? p, withSoundsLeft(p, pushed, about))
+    const settled = pushed === p ? p : postersFollow(found ?? p, withSoundsLeft(p, pushed, about))
+    return settled.tracks === p.tracks && settled.clips.length === p.clips.length && settled.clips.every((c, i) => sameFields(c, p.clips[i])) ? p : settled
   })
+  return useEditor.getState().project !== project
 }
+
+/** Whether two records hold the very same things. */
+const sameFields = <T extends object>(a: T, b: T): boolean =>
+  a === b || (Object.keys(a).length === Object.keys(b).length && (Object.keys(a) as (keyof T)[]).every((key) => key in b && a[key] === b[key]))
+
+/** Said when a gap on this track does not close, because all that comes after it belongs to a poster or a prop. */
+const gapStays = (project: Project, trackId: string): string =>
+  project.tracks.some((t) => t.id === trackId && isPropSoundLane(t))
+    ? 'The sound of a prop stays with its prop. Drag it to move it by itself.'
+    : 'The parts of a poster stay with their poster. Drag one to move it by itself.'
 
 /** An update just pushed a step: the history moved, and a run (if one is writing) now owns that step. */
 function startedStep(past: Project[]): void {
