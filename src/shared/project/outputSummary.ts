@@ -26,10 +26,15 @@ export function outputSummary(project: Pick<Project, 'settings' | 'captions' | '
   return [rate, loudness, captions].join(' · ')
 }
 
-/** Under the Loudness row: what its choice does to the file. */
+/**
+ * Under the Loudness row: what its choice does to the file. Of a film of props
+ * alone it says no more than that it is not lifted: the export plays a mono
+ * file, as every one of their sounds is, 3 dB under the window's (docs/EFFECTS.md
+ * §33), so "as loud as they play here" was not true.
+ */
 export function loudnessLine(project: Pick<Project, 'settings' | 'clips' | 'tracks' | 'assets'>): string {
   const lufs = project.settings.loudness ?? undefined
   if (lufs === undefined) return 'Two exports can land at noticeably different levels.'
-  if (hearsOnlyProps(project)) return 'Only the sounds of props are heard in this video, so they are exported as loud as they play here.'
+  if (hearsOnlyProps(project)) return 'Only the sounds of props are heard in this video, so they are not made louder in the export.'
   return `Every export measured to ${lufs} LUFS, so one is as loud as the next.`
 }

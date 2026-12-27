@@ -107,6 +107,8 @@ describe('what the window says of its loudness', () => {
     const talk = film([clip('talk', 'v1', 400)])
     expect([outputSummary(talk), loudnessLine(talk)]).toEqual(['30 fps · -14 LUFS · captions on', 'Every export measured to -14 LUFS, so one is as loud as the next.'])
     for (const line of [outputSummary(film()), loudnessLine(film())]) expect(line).not.toMatch(/LUFS|\d\d dB/)
+    // Nor that it is as loud as here: the file plays each of them 3 dB under the window.
+    expect(loudnessLine(film())).not.toMatch(/as loud|here/)
     const off = (p: Project): Project => ({ ...p, settings: { ...p.settings, loudness: undefined } })
     for (const say of [outputSummary, loudnessLine]) expect(say(off(film()))).toBe(say(off(talk)))
   })

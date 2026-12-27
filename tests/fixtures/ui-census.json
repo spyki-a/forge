@@ -3053,7 +3053,7 @@
     "needs": "none",
     "part": true,
     "file": "src/shared/project/outputSummary.ts",
-    "line": 34,
+    "line": 39,
     "newHome": "output strip"
   },
   {
@@ -4802,16 +4802,16 @@
     "home": "output",
     "needs": "loudness-off",
     "file": "src/shared/project/outputSummary.ts",
-    "line": 32,
+    "line": 37,
     "newHome": "output strip"
   },
   {
-    "label": "Only the sounds of props are heard in this video, so they are exported as loud as they play here.",
+    "label": "Only the sounds of props are heard in this video, so they are not made louder in the export.",
     "match": "text",
     "home": "output",
     "needs": "prop-sound",
     "file": "src/shared/project/outputSummary.ts",
-    "line": 33,
+    "line": 38,
     "newHome": "output strip"
   },
   {
