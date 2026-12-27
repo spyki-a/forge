@@ -320,6 +320,18 @@ describe('what a hand does to it', () => {
     expect(clearPosters(again).clips).toEqual([{ ...song(p), duration: 230 }])
   })
 
+  it('cut with S and left where it was, it is one song still, and as it was; with a second of it taken out it is not', () => {
+    for (const at of [40, 170, 220]) {
+      const { duration } = song(on)
+      const cut = (inPoint: number): Project => ({ ...on, clips: [...on.clips.map((c) => (c.id === 'song-1' ? { ...c, duration: at } : c)), { ...song(on), id: 'song-2', start: at, inPoint, duration: duration - inPoint }] })
+      expect(times(press(cut(at)).project), `${at}`).toEqual(times(on))
+      expect(planned(cut(at)), `${at}`).toMatchObject({ problem: NOTHING_CHANGED, song: { plays: 'again' } })
+    }
+    const { duration } = song(on)
+    const without = { ...on, clips: [...on.clips.map((c) => (c.id === 'song-1' ? { ...c, duration: 180 } : c)), { ...song(on), id: 'song-2', start: 180, inPoint: 215, duration: duration - 215 }] }
+    expect(times(pressed(without))).toEqual([])
+  })
+
   it('a copy of one of them is the person’s own', () => {
     const [first] = times(on)
     const { project: more, ids } = pasteClipboard(on, copySelection(on, [first.id])!, lastEnd(on) + 100)
