@@ -23,6 +23,7 @@ import {
   findFreeSlot,
   hasHeadroom,
   isPropSound,
+  isPropSoundLane,
   maxTransitionFrames,
   removeTransition,
   MAX_TRACKS,
@@ -781,6 +782,7 @@ export function detachAudio(project: Project, clipId: string): DetachResult {
   let lane = next.tracks.find(
     (t) =>
       t.kind === 'audio' &&
+      !isPropSoundLane(t) &&
       !t.locked &&
       !t.muted &&
       (!soloing || (t.solo === true) === soloed) &&

@@ -8,7 +8,7 @@ import {
   lastClipEnd,
   projectDuration,
   nearestTransitionTarget,
-  MAX_TRACKS
+  trackLimitReached
 } from '@shared/timeline'
 import { gapAt } from '@shared/edit/recipes'
 import { clipKind, kindsPresent, styleFor } from '@shared/edit/clipKind'
@@ -532,7 +532,7 @@ export function Timeline(): ReactNode {
             <div className="flex gap-0.5">
               <button
                 onClick={() => addTrack('video')}
-                disabled={project.tracks.length >= MAX_TRACKS}
+                disabled={trackLimitReached(project)}
                 title="Add a video track"
                 className="flex items-center rounded px-1 text-[9.5px] text-ink-400 hover:bg-ink-800 hover:text-ink-200 disabled:opacity-30"
               >
@@ -540,7 +540,7 @@ export function Timeline(): ReactNode {
               </button>
               <button
                 onClick={() => addTrack('audio')}
-                disabled={project.tracks.length >= MAX_TRACKS}
+                disabled={trackLimitReached(project)}
                 title="Add an audio track"
                 className="flex items-center rounded px-1 text-[9.5px] text-ink-400 hover:bg-ink-800 hover:text-ink-200 disabled:opacity-30"
               >

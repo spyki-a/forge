@@ -37,7 +37,7 @@ export function clearGenerated(project: Project, rule: string): Project {
 }
 
 /** Clear in Place props: the props it placed, their sounds, and the track those stood on when nothing is left there. */
-export const clearProps = (project: Project): Project => withoutEmptiedLanes(project, clearGenerated(project, PROP_RULE))
+export const clearProps = (project: Project): Project => withoutEmptiedLanes(clearGenerated(project, PROP_RULE), project.clips)
 
 export function generatedCount(project: Project, rule: string): number {
   return project.clips.filter((c) => c.generatedBy?.rule === rule).length

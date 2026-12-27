@@ -12,6 +12,7 @@ import {
   hasSound,
   overlapsOn,
   secondsToFrames,
+  trackCount,
   type AssetHalf,
   type Clip,
   type Frames,
@@ -175,7 +176,7 @@ export function splitOffer(project: Project, clipId: string): SplitOffer | null 
   if (clip.hold || clipRamp(clip)) return { ok: false, why: SPLIT_NO_SOUND }
   if (clipMuted(clip)) return { ok: false, why: SPLIT_MUTED }
   const lanes = PARTS.filter((part) => !laneFor(project, clip, part)).length
-  if (project.tracks.length + lanes > MAX_TRACKS) return { ok: false, why: noRoom(lanes) }
+  if (trackCount(project) + lanes > MAX_TRACKS) return { ok: false, why: noRoom(lanes) }
   return { ok: true, ask: { ...ask, ...windowFor(project, clip, source), again: false } }
 }
 

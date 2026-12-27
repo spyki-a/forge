@@ -1260,6 +1260,19 @@ export const PROP_SOUND_RULE = 'prop.sound'
 export const isPropSound = (clip: Pick<Clip, 'forGraphic' | 'generatedBy'>): boolean =>
   clip.forGraphic !== undefined && clip.generatedBy?.rule === PROP_SOUND_RULE
 
+/** The audio tracks those sounds go on: made when needed, and never one of the person's or of the Director's. */
+export const PROP_SOUND_LANE_NAME = 'Prop sounds'
+
+export const isPropSoundLane = (track: Track): boolean => track.kind === 'audio' && !track.director && track.name === PROP_SOUND_LANE_NAME
+
+/**
+ * The tracks counted against MAX_TRACKS: all but the props' sounds'. A press
+ * that asks for a picture brought those with it, and with them counted a few
+ * props on one word left no track for the next picture, which then landed
+ * seconds after the frame it was aimed at.
+ */
+export const trackCount = (project: Pick<Project, 'tracks'>): number => project.tracks.filter((t) => !isPropSoundLane(t)).length
+
 /**
  * How long the film is: what the export makes, Play stops at and the timecode
  * counts to.
@@ -1507,7 +1520,7 @@ export function stackedSlot(
 
 /** True when the project cannot hold another track. */
 export function trackLimitReached(project: Project): boolean {
-  return project.tracks.length >= MAX_TRACKS
+  return trackCount(project) >= MAX_TRACKS
 }
 
 /**
@@ -1763,7 +1776,7 @@ export function addTrack(
   kind: Track['kind'],
   where: 'top' | 'bottom' | { below: string } = 'top'
 ): Project {
-  if (project.tracks.length >= MAX_TRACKS) return project
+  if (trackLimitReached(project)) return project
   if (typeof where === 'object' && !project.tracks.some((t) => t.id === where.below && t.kind === kind)) return project
 
   const track: Track = {

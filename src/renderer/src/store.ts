@@ -134,7 +134,7 @@ import {
   type Clipboard,
   type PasteResult
 } from '@shared/edit/recipes'
-import { setPropSounds, settlePropSounds, withPropSounds, withoutEmptiedLanes } from '@shared/edit/propSounds'
+import { setPropSounds, settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
 import { SONG_MUTED, songClip, songMuted, vocalsOf } from '@shared/edit/song'
 import { SPLIT_LANDED, SPLIT_LANDED_AGAIN, correctWord, landSplit, playingTooLine, quietBySplit, splitOffer, type SplitAsk, type SplitFiles } from '@shared/edit/splitVocals'
 import { SPLIT_BUSY, SPLIT_NOT_FETCHED, type SplitProgress } from '@shared/splitModel'
@@ -242,7 +242,6 @@ import {
   maxCrossfadeFrames,
   findFreeSlot,
   overlapsOn,
-  MAX_TRACKS,
   stackedSlot,
   trackLimitReached,
   transitionBase,
@@ -6520,10 +6519,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
 
       // Rebuilt from the project as it is after those waits, for the same reason: what landed meanwhile stays.
-      const held = get().project
-      const rest = clearGenerated(held, PROP_RULE)
-      // The track their sounds stood on stays for the new ones, muted if it was; at the track ceiling a picture needs it more.
-      const now = trackLimitReached(rest) ? clearProps(held) : rest
+      const now = clearGenerated(get().project, PROP_RULE)
       const lane = overlayTrackFor(now)
       if (!lane) {
         notify('There is no video track to place props on', 'info')
@@ -6590,9 +6586,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       // Only the pictures that were placed join the pool.
       const used = new Set(clips.map((c) => c.assetId))
-      get().update(() =>
-        withoutEmptiedLanes(held, withPropSounds({ ...working, assets: [...now.assets, ...added.filter((a) => used.has(a.id))] }, clips.map((c) => c.id)))
-      )
+      get().update(() => withPropSounds({ ...working, assets: [...now.assets, ...added.filter((a) => used.has(a.id))] }, clips.map((c) => c.id)))
       notify(`Placed ${clips.length} prop${clips.length === 1 ? '' : 's'}`, 'info')
     } catch (err) {
       if (!left()) notify(caughtError(err))
@@ -7594,7 +7588,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * exact failure this is avoiding. Leaving it where it is at least keeps
        * both visible.
        */
-      if (p.tracks.length >= MAX_TRACKS) return p
+      if (trackLimitReached(p)) return p
       const grown = addTrackTo(p, 'video', 'bottom')
       const floor = grown.tracks.filter((t) => t.kind === 'video')[0]
       if (!floor) return p
@@ -7614,7 +7608,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       if (free && !top.locked) {
         return { ...p, clips: p.clips.map((c) => (c.id === clipId ? { ...c, trackId: top.id } : c)) }
       }
-      if (p.tracks.length >= MAX_TRACKS) return p
+      if (trackLimitReached(p)) return p
       const grown = addTrackTo(p, 'video', 'top')
       const lanes = grown.tracks.filter((t) => t.kind === 'video')
       const ceiling = lanes[lanes.length - 1]

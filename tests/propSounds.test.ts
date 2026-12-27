@@ -5,16 +5,16 @@ import { APP_SOUND_SECONDS, soundOfProp } from '@shared/assets/propSounds'
 import { PROP_RULE, clearGenerated, clearProps } from '@shared/automation/apply'
 import {
   PROP_SOUND_GAIN,
-  PROP_SOUND_LANE_NAME,
   setPropSounds,
   settlePropSounds,
   withPropSounds
 } from '@shared/edit/propSounds'
-import { copySelection, duplicateSelection, moveMany, pasteClipboard, rippleDelete } from '@shared/edit/recipes'
+import { copySelection, detachAudio, duplicateSelection, moveMany, pasteClipboard, rippleDelete } from '@shared/edit/recipes'
 import { removeWithFollowers, silenceGraphics } from '@shared/graphics/apply'
 import { deserializeProject, serializeProject } from '@shared/project'
 import {
   MAX_TRACKS,
+  PROP_SOUND_LANE_NAME,
   PROP_SOUND_RULE,
   addTrack,
   clipEnd,
@@ -23,6 +23,8 @@ import {
   lastClipEnd,
   projectDuration,
   splitClip,
+  trackCount,
+  trackLimitReached,
   trimEnd,
   trimStart,
   type Clip,
@@ -173,6 +175,63 @@ describe('the track', () => {
     const p = withPropSounds({ ...full(one), tracks: full(one).tracks.slice(1) }, ['a', 'b'])
     expect(p.tracks).toHaveLength(MAX_TRACKS)
     expect(heard(p)).toEqual([['a', 'rain.wav', 0]])
+  })
+
+  it('and never is it the person’s that is counted full for them: two of ours at the most, beside as many of theirs as there were ever room for', () => {
+    const p = placed(...['camera', 'dog', 'rain_cloud', 'fire'].map((asset, i) => clip(asset, asset, 300, { trackId: `v${i + 2}` })))
+    // Two together are heard, and the others are there without a sound.
+    expect(heard(p).map(([id]) => id)).toEqual(['camera', 'dog'])
+    expect(lanes(p)).toHaveLength(2)
+    expect(trackLimitReached(p)).toBe(false)
+    let most = p
+    while (!trackLimitReached(most)) most = addTrack(most, 'video')
+    expect(most.tracks.filter((t) => !lanes(p).includes(t))).toHaveLength(MAX_TRACKS)
+    expect(addTrack(most, 'video')).toBe(most)
+    // A track of the Director's of that name, or a picture's, is theirs.
+    const named: Track = { ...lanes(p)[0], id: 'x', director: true }
+    expect(trackCount({ tracks: [named, { ...named, director: undefined, kind: 'video' }, lanes(p)[0]] })).toBe(2)
+  })
+
+  it('a second one is heard as the first is: muted by the person, or alone', () => {
+    const base = placed(clip('a', 'umbrella', 300))
+    for (const set of [{ muted: true }, { solo: true }] as const) {
+      const as = { ...base, tracks: base.tracks.map((t) => (t === lanes(base)[0] ? { ...t, ...set } : t)) }
+      const p = withPropSounds({ ...as, clips: [...as.clips, clip('b', 'dog', 305, { trackId: 'v1' })] }, ['b'])
+      expect(lanes(p).map((t) => ({ muted: t.muted, solo: t.solo }))).toEqual([1, 2].map(() => ({ muted: 'muted' in set, solo: 'solo' in set ? true : undefined })))
+      // And one moved over it, which needs the second then.
+      const far = { ...as, clips: [...as.clips, clip('b', 'dog', 900, { trackId: 'v1' })] }
+      const moved = move(withPropSounds(far, ['b']), 'b', 305)
+      expect(lanes(moved)).toHaveLength(2)
+      expect(new Set(lanes(moved).map((t) => `${t.muted} ${t.solo}`)).size).toBe(1)
+    }
+  })
+
+  it('goes with the last sound on it, so that nothing else lands on it, but one the person muted waits for the next', () => {
+    const p = placed(clip('a', 'camera', 300), clip('b', 'dog', 300, { trackId: 'v1' }))
+    expect(lanes(p)).toHaveLength(2)
+    const one = remove(p, 'b')
+    expect(lanes(one)).toEqual([lanes(p)[0]])
+    expect(remove(p, 'a', 'b').tracks).toEqual(emptyProject().tracks)
+    expect(remove(one, soundOf(one, 'a').id).tracks).toEqual(emptyProject().tracks)
+    expect(edit(p, (q) => setPropSounds(q, false)).tracks).toEqual(emptyProject().tracks)
+    const muted = { ...p, tracks: p.tracks.map((t) => (lanes(p).includes(t) ? { ...t, muted: true } : t)) }
+    const quiet = remove(muted, 'a', 'b')
+    expect(lanes(quiet)).toEqual([lanes(muted)[0]])
+    const next = withPropSounds({ ...quiet, clips: [...quiet.clips, clip('c', 'fire', 50)] }, ['c'])
+    expect([soundOf(next, 'c').trackId, lanes(next).length]).toEqual([lanes(muted)[0].id, 1])
+    // One a person's own sound stands on is theirs too.
+    const shared = { ...one, clips: [...one.clips, clip('mine', 'talk', 900, { trackId: lanes(one)[0].id })] }
+    expect(lanes(remove(shared, 'a'))).toHaveLength(1)
+  })
+
+  it('and Detach audio never puts a voice on it', () => {
+    const base = placed(clip('a', 'camera', 300))
+    const [lane] = lanes(base)
+    // Emptied by hand: its sound dragged off to a track of theirs.
+    const p = { ...base, tracks: base.tracks.filter((t) => t.kind === 'video' || t === lane), clips: base.clips.filter((c) => !isPropSound(c)) }
+    const out = detachAudio(p, 'talk')
+    expect(out.ok && out.project.clips.find((c) => c.id === out.audioClipId)!.trackId).not.toBe(lane.id)
+    expect(out.ok && out.project.tracks.find((t) => t.id === lane.id)).toEqual(lane)
   })
 })
 
@@ -329,6 +388,13 @@ describe('dragged past another prop', () => {
     expect([Math.max(...most), lanes(p).length]).toEqual([2, 1])
   })
 
+  it('over two at once, it is on a third, which goes again', () => {
+    const p = placed(clip('a', 'umbrella', 100), clip('b', 'dog', 110, { trackId: 'v1' }), clip('c', 'fire', 400))
+    const over = move(p, 'c', 112)
+    expect([lanes(over).length, apart(over)]).toEqual([3, true])
+    expect(lanes(move(over, 'c', 500))).toHaveLength(2)
+  })
+
   it('at the most tracks there can be it still goes with its prop', () => {
     const base = placed(clip('a', 'umbrella', 100), clip('b', 'rain_cloud', 200, { trackId: 'v1' }))
     const p = move(full(base), 'b', 110)
@@ -347,7 +413,7 @@ describe('dragged past another prop', () => {
   it('a locked track of ours is not left by the sound that is on it', () => {
     const base = placed(clip('a', 'camera', 100))
     const p = move({ ...base, tracks: base.tracks.map((t) => (t.name === PROP_SOUND_LANE_NAME ? { ...t, locked: true } : t)) }, 'a', 300)
-    expect([soundOf(p, 'a').start, lanes(p).length]).toEqual([300, 1])
+    expect([soundOf(p, 'a').start, lanes(p).map((t) => [t.id, t.locked])]).toEqual([300, [[soundOf(base, 'a').trackId, true]]])
   })
 })
 

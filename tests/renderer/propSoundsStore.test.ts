@@ -3,8 +3,7 @@ import { basename, join, relative, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG_VERSION, type CatalogEntry } from '@shared/assets/catalog'
 import { PROP_RULE } from '@shared/automation/apply'
-import { PROP_SOUND_LANE_NAME } from '@shared/edit/propSounds'
-import { MAX_TRACKS, addTrack, emptyProject, isPropSound, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { MAX_TRACKS, PROP_SOUND_LANE_NAME, addTrack, emptyProject, isPropSound, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
 import { useEditor } from '../../src/renderer/src/store'
 
@@ -146,6 +145,15 @@ describe('the doors, counted in the source', () => {
     expect(adds.map((f) => relative(shared, join(shared, f)).split('\\').join('/')).sort()).toEqual(Object.keys(PURE).sort())
   })
 
+  it('and nobody counts the sounds’ tracks against the most there can be', () => {
+    const src = join(ROOT, 'src')
+    const counts = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.tsx?$/.test(f) && /tracks\.length[^\n]*MAX_TRACKS/.test(readFileSync(join(src, f), 'utf8')))
+      .map((f) => f.split('\\').join('/'))
+    // The sounds themselves stop at it. The posters' own count is mended where the two builds are joined: one press of theirs asks for several tracks.
+    expect(counts.filter((f) => f !== 'shared/posters/arrange.ts')).toEqual(['shared/edit/propSounds.ts'])
+  })
+
   it('every edit goes through the store’s one update, which settles the sounds', () => {
     const source = readFileSync(join(ROOT, 'src/renderer/src/store.ts'), 'utf8')
     expect([...source.matchAll(/settlePropSounds\(before, /g)]).toHaveLength(1)
@@ -187,6 +195,21 @@ describe('a prop comes in', () => {
     expect([project().clips.length, sounds().length, project().tracks.length]).toEqual([4, 0, 5])
   })
 
+  it.each([0, 6, 15])('nine of them %d frames apart, and a photo of the person’s after them: each lands on the frame it was aimed at, as before there were sounds', async (gap) => {
+    scene({ assets: [talk, song, picture('mine', '/Users/me/mine.png', { library: undefined })] })
+    const names = ['camera', 'dog', 'cat', 'phone', 'siren', 'plant', 'cake', 'gift']
+    for (const [i, name] of names.entries()) await state().placeLibraryAsset(`${APP}/${name}.png`, name, 'v2', 300 + i * gap)
+    state().placePoolAsset('mine', 'v2', 300 + names.length * gap)
+    expect(project().clips.filter((c) => c.id !== 'c-talk' && !isPropSound(c)).map((c) => c.start)).toEqual([...names, 'mine'].map((_, i) => 300 + i * gap))
+    // Two sounds at a moment at the most, on two tracks of their own.
+    expect(heard().slice(0, 2)).toEqual([['camera.png', 'shutter.wav', 300], ['dog.png', 'dog.wav', 300 + gap]])
+    expect(lanes()).toHaveLength(2)
+    // Deleted, they leave only the tracks the pictures needed.
+    state().selectMany(project().clips.filter((c) => c.id !== 'c-talk' && !isPropSound(c)).map((c) => c.id))
+    state().deleteSelection()
+    expect([sounds().length, lanes().length]).toEqual([0, 0])
+  })
+
   it('at the most tracks there can be it lands without one, and nothing is said', async () => {
     let p: Project = emptyProject()
     while (p.tracks.length < MAX_TRACKS) p = addTrack(p, 'video')
@@ -224,7 +247,7 @@ describe('Place props', () => {
     expect(empty()).toEqual([0, 0, ['song']])
   })
 
-  it('at the most tracks there can be the sounds’ own track gives way to a picture that needs one', async () => {
+  it('at the most tracks there can be the pictures have the tracks they need, and the sounds keep theirs', async () => {
     // Two tracks short of the most: the first press takes one for the props and one for the sounds.
     let p: Project = emptyProject()
     while (p.tracks.length < MAX_TRACKS - 2) p = addTrack(p, 'audio')
@@ -236,7 +259,19 @@ describe('Place props', () => {
     state().update((q) => ({ ...q, clips: [...q.clips.filter((c) => c.generatedBy?.rule !== PROP_RULE), clip('logo', 'talk', props, 0, { duration: 3600 }), ...q.clips.filter((c) => c.generatedBy?.rule === PROP_RULE)] }))
     await state().applyPropRule()
     expect(project().clips.filter((c) => c.generatedBy?.rule === PROP_RULE).map((c) => c.start)).toEqual([30, 630, 1230])
-    expect(sounds()).toEqual([])
+    expect(heard()).toHaveLength(3)
+    expect(project().tracks.filter((t) => t.name !== PROP_SOUND_LANE_NAME)).toHaveLength(MAX_TRACKS)
+  })
+
+  it('pressed again on fewer words, a second track of theirs goes with the sound that needed it', async () => {
+    scene()
+    // An umbrella placed by hand: its rain rings on over the rocket, 35 frames later.
+    await state().placeLibraryAsset(`${APP}/umbrella.png`, 'umbrella', 'v2', 595)
+    await state().applyPropRule()
+    expect([heard().length, lanes().length]).toEqual([4, 2])
+    state().update((p) => ({ ...p, transcripts: { talk: said('camera') } }))
+    await state().applyPropRule()
+    expect([heard().length, lanes().length]).toEqual([2, 1])
   })
 })
 
