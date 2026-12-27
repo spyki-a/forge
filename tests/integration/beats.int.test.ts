@@ -481,6 +481,20 @@ describeWithVenv('audio.beats', () => {
     expect(loop!.toMs).toBeGreaterThan(16_000)
   }, 300_000)
 
+  it('leaves a song that fades out before it does', async () => {
+    await client.start()
+    const path = join(dir, 'fades.wav')
+    writeSong(path, 24.5, 'nothing')
+    const file = readFileSync(path)
+    // Its last five seconds.
+    for (let at = 19.5 * 44100; 46 + at * 2 <= file.length; at++) file.writeInt16LE(Math.round(file.readInt16LE(44 + at * 2) * (1 - (at / 44100 - 19.5) / 5) ** 1.5), 44 + at * 2)
+    writeFileSync(path, file)
+    const { loop } = await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })
+    expect(loop!.toMs).toBeGreaterThan(16_300)
+    // At 21 s it is half as loud.
+    expect(loop!.toMs).toBeLessThan(21_000)
+  }, 300_000)
+
   it('says nothing of it for what is too short, or silent', async () => {
     await client.start()
     const [brief, still] = [join(dir, 'brief.wav'), join(dir, 'still.wav')]

@@ -110,9 +110,13 @@ def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: 
 
     sound, notes = by_beat(mel), by_beat(chroma)
     level = np.array([float(np.sqrt(np.mean(np.square(samples[int(a * rate) : int(b * rate)]))) if b > a else 0.0) for a, b in zip(beats[: last - 1], beats[1:last])])
-    # Where it is up: the first beat that begins a bar in which no beat is quiet beside most of the song.
+    # Where it is up: from the first beat that begins a bar in which no beat is quiet beside most of the song, to the end of the last such bar.
     bars = np.array([level[i : i + 4].min() for i in range(level.size - 3)])
-    up = int(np.flatnonzero(bars >= UP * np.median(level))[0]) if (bars >= UP * np.median(level)).any() else 0
+    loud = np.flatnonzero(bars >= UP * np.median(level))
+    up, down = (int(loud[0]), int(loud[-1]) + 4) if loud.size else (0, last - 1)
+    # It is not left before its last third, nor after it has begun to fade: it would come in again out of nothing.
+    least = max(8, last * 2 // 3)
+    ends = down if down >= least else last - 1
 
     def alike(leaves: int, takes: int) -> float:
         """A bar before the two places and a bar after them, beat beside beat."""
@@ -120,8 +124,8 @@ def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: 
         return float(np.mean([0.5 * sound[:, a] @ sound[:, b] + 0.5 * notes[:, a] @ notes[:, b] for a, b in pairs]))
 
     best: tuple[float, int, int] | None = None
-    # It is not left before its last third, and what is left out at the end is no more than sixteen beats of it.
-    for leaves in range(max(8, last - 17, last * 2 // 3), last):
+    # What is left out of the loud of it is no more than sixteen beats.
+    for leaves in range(max(least, ends - 16), ends + 1):
         for takes in range(leaves - 8, up - 1, -4):
             if any(beats[takes] + 0.05 < hit < beats[takes + 1] for hit in hits):
                 continue
