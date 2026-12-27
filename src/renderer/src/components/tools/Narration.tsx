@@ -386,7 +386,7 @@ function Foot(): ReactNode {
   const building = useEditor((s) => s.postersBuilding)
   const work = useEditor((s) => s.posterWork)
   const dressing = useEditor((s) => s.posterLook !== null)
-  const note = useEditor((s) => s.posterNote)
+  const note = useEditor((s) => s.posterSaid())
   const other = useEditor((s) => buildRunning(s, 'narration'))
   const { buildPosters, cancelPosters, clearPosters } = useEditor.getState()
   const busy = building || dressing

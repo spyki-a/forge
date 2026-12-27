@@ -3293,10 +3293,10 @@ function leftWithTheProject(): {
   posterOpen: null
   posterNote: null
   posterDropNote: null
-  posterDividing: null
+  posterDividing: readonly string[]
 } {
   // The photos picked in One photo and Grid split are files of the project being closed (Round 7, item 20).
-  return { playing: false, importing: 0, splitting: null, printedWhole: {}, printBefore: {}, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {}, posterDraft: null, posterOpen: null, posterNote: null, posterDropNote: null, posterDividing: null }
+  return { playing: false, importing: 0, splitting: null, printedWhole: {}, printBefore: {}, volumePart: null, directBrief: DIRECT_BRIEF_DEFAULT, slotNotes: {}, lastDirection: null, clipboard: null, chosenPhoto: {}, posterDraft: null, posterOpen: null, posterNote: null, posterDropNote: null, posterDividing: [] }
 }
 
 /**
@@ -4666,6 +4666,8 @@ export const useEditor = create<EditorState>((set, get) => ({
    */
   undo: () => {
     get().settlePosters(true)
+    // While posters are printed, the press that began them is the last thing done, and it is what this takes back.
+    if (get().interruptPosters()) return
     const held = closeGroup()
     const { past, project, future } = get()
     if (past.length > 0) {
@@ -4689,6 +4691,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   redo: () => {
     get().settlePosters(true)
+    get().interruptPosters()
     const held = closeGroup()
     const { future, project, past } = get()
     if (future.length > 0) {

@@ -117,7 +117,7 @@ export interface PosterRowProps {
 export const PosterRow = memo(function PosterRow({ line, pick, at, last, open }: PosterRowProps): ReactNode {
   const got = useEditor((s) => s.posterRow(line, pick))
   const shape = useEditor((s) => frameShape(s.project.settings))
-  const dividing = useEditor((s) => s.posterDividing === pick.id)
+  const dividing = useEditor((s) => s.posterDividing.includes(pick.id))
   const openPosterRow = useEditor((s) => s.openPosterRow)
   const divide = useEditor((s) => s.dividePosterLine)
   const free = useEditor((s) => s.freePosterDesign)

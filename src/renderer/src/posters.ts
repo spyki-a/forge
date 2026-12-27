@@ -6,7 +6,7 @@ import { isPhoto } from '@shared/edit/photos'
 import { freshId } from '@shared/edit/recipes'
 import { caughtError } from '@shared/errorText'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
-import { planPosters, readyRows, type PosterPlan } from '@shared/posters/build'
+import { LOCKED, planPosters, postersLocked, readyRows, type PosterPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
 import { readInputs } from '@shared/posters/inputs'
 import { clearPosters as withoutPosters, layPosters, posterCount, type PosterFiles } from '@shared/posters/lay'
@@ -69,8 +69,8 @@ export interface PostersState {
   posterNote: string | null
   /** What became of the last things dropped here that are no pictures. */
   posterDropNote: string | null
-  /** The line that is being divided. */
-  posterDividing: string | null
+  /** The lines that are to be divided, the one the AI model is asked about now first. */
+  posterDividing: readonly string[]
 
   /** The tile is on screen, or something it reads has changed: faces, outlines and small prints are asked for. `opened`: it has just come up, and what could not be read is tried once more. */
   refreshPosters: (opened?: boolean) => void
@@ -101,6 +101,8 @@ export interface PostersState {
   remakePoster: (line: string) => Promise<void>
   /** Stops Build or a new look: nothing of it lands. */
   cancelPosters: () => void
+  /** Undo or Redo was pressed while posters are printed: they stop, for landing later they would write over what it brings back. True: nothing was done after the press that began them, and that press is what the Undo takes back. */
+  interruptPosters: () => boolean
   /** The posters off the timeline. The lines stay. */
   clearPosters: () => void
   /** A project is closed: nothing goes on for it. */
@@ -127,10 +129,13 @@ export interface PostersState {
   posterPlan: () => { count: number; problem: string | null; plan: PosterPlan | null }
   /** The sentence for photos that no design can show. */
   posterNotShown: () => string | null
+  /** What the last Build did, for as long as nothing was done after it: an Undo of it must not leave the sentence standing. */
+  posterSaid: () => string | null
 }
 
 interface Host extends PostersState {
   project: Project
+  shelfTool: string | null
   projectGeneration: number
   dirty: boolean
   past: Project[]
@@ -189,6 +194,8 @@ export const VIDEOS_LATER = 'Videos in posters come later. What you dropped is i
 export const NO_PICTURE = 'Only pictures go on posters. What you dropped is in Upload.'
 export const PICTURE_GONE = 'A picture is missing. Press it and choose another one.'
 export const LINES_TAKEN_BACK = 'Undo took back your lines in Narration. Redo brings them back.'
+export const BUILD_STOPPED = 'The posters were stopped. Nothing was placed.'
+export const LOOK_STOPPED = 'The new look was stopped. The posters are as they were.'
 
 /** What main said of a picture. */
 type Known = { facts: KnownPicture['facts']; cut: FoundPicture extends infer F ? (F extends { cut: infer C } ? C : never) : never; because?: WholeBecause } | 'gone'
@@ -205,6 +212,8 @@ export function createPosters(store: PostersStore): PostersState {
   const faces = new Map<string, string>()
   /** Prints that could not be made: not asked for again before something changes. */
   const faceless = new Set<string>()
+  /** Photos whose outline was found once more because it had left the disk: a disk that keeps none would have it found for ever. */
+  const foundAgain = new Set<string>()
   let visit: object = {}
   /** The line that is being written for the first time, until the hand goes to another one or leaves the box. */
   let writing: string | null = null
@@ -213,7 +222,9 @@ export function createPosters(store: PostersStore): PostersState {
   /** The one that finds a photo's person or thing now. */
   let looking: { id: string; path: string } | null = null
   let waiters: (() => void)[] = []
-  let run: { stop: AbortController; id: string } | null = null
+  let run: { stop: AbortController; id: string; past: readonly Project[] } | null = null
+  /** The undo steps there were when `posterNote` was said. */
+  let saidAt: readonly Project[] | null = null
   let dressing: { to: PosterLook; key: object; version: number } | null = null
   let endedAt = -CLEAR_WAITS_MS
 
@@ -437,6 +448,7 @@ export function createPosters(store: PostersStore): PostersState {
       for (let paths = propsWanted(); paths.length > 0; paths = propsWanted()) {
         await find(paths, PROPS, freshId('posters'))
         landed()
+        facesSoon()
       }
     } finally {
       propsAsked = false
@@ -464,6 +476,7 @@ export function createPosters(store: PostersStore): PostersState {
       if (looking !== mine) return
       looking = null
       landed()
+      facesSoon()
     }
     if (get().posterCutting) set({ posterCutting: null })
   }
@@ -493,6 +506,10 @@ export function createPosters(store: PostersStore): PostersState {
     return picture ? { picture, cut: want.cut, box: want.box, look: want.look, shown: want.shown * k, side: want.side * k } : null
   }
   let printing: string | null = null
+  const facesSoon = (): void => {
+    clearTimeout(rested)
+    rested = setTimeout(() => void printFaces(), FACE_REST_MS)
+  }
   async function printFaces(): Promise<void> {
     if (printing) return
     try {
@@ -507,17 +524,25 @@ export function createPosters(store: PostersStore): PostersState {
         if (some.length === 0) continue
         printing = freshId('posters')
         const made = await window.forge.printCutouts({ id: printing, for: 'posters-rows', prints: some.map(({ ask }) => ask) })
+        const cutLost: string[] = []
         made.forEach((file, i) => {
           if ('path' in file) faces.set(some[i].want.key, file.path)
+          else if (file.missing === 'cut' && !foundAgain.has(some[i].ask.picture)) cutLost.push(some[i].ask.picture)
           else {
             faceless.add(some[i].want.key)
-            // Its outline was taken off the disk meanwhile: it is found again.
-            if (file.missing === 'cut') known.delete(some[i].ask.picture)
-            else known.set(some[i].ask.picture, 'gone')
+            if (file.missing === 'picture') known.set(some[i].ask.picture, 'gone')
           }
         })
+        // Their outlines were taken off the disk meanwhile: they are found again, and then printed.
+        for (const path of cutLost) {
+          foundAgain.add(path)
+          known.delete(path)
+        }
         news('posterPrints')
-        if (made.some((file) => 'missing' in file)) landed()
+        if (made.some((file) => 'missing' in file)) {
+          landed()
+          lookOn()
+        }
       }
     } catch {
       // A small picture less. The row shows the photo itself.
@@ -540,14 +565,14 @@ export function createPosters(store: PostersStore): PostersState {
     }
     void lookAtProps()
     void lookAtPhotos()
-    clearTimeout(rested)
-    rested = setTimeout(() => void printFaces(), FACE_REST_MS)
+    facesSoon()
   }
 
   function refreshPosters(opened = false): void {
     openIn = get().projectGeneration
     if (opened) {
       faceless.clear()
+      foundAgain.clear()
       // A photo whose file could not be read may be there again, and so may what cuts them out.
       for (const [path, found] of known) if (found === 'gone') known.delete(path)
       if (cutAgain(['finder', 'helper'])) return
@@ -724,7 +749,7 @@ export function createPosters(store: PostersStore): PostersState {
 
   /** Runs `work` as the one thing the tile is doing. Whatever happens, the timeline has all of it or none. */
   async function working(work: (mine: NonNullable<typeof run>, still: () => boolean) => Promise<void>, building: boolean): Promise<void> {
-    const mine = { stop: new AbortController(), id: freshId('posters') }
+    const mine = { stop: new AbortController(), id: freshId('posters'), past: get().past }
     const generation = get().projectGeneration
     run = mine
     if (building) set({ postersBuilding: true })
@@ -790,6 +815,7 @@ export function createPosters(store: PostersStore): PostersState {
         if (!laid.done) continue
         get().update(() => laid.project)
         set({ posterNote: laid.note })
+        saidAt = get().past
         store.draw(laid.solidClipIds, laid.textClipIds)
         return
       }
@@ -809,11 +835,19 @@ export function createPosters(store: PostersStore): PostersState {
       change((l) => ({ ...l, look: to }), key, true)
       return
     }
+    if (saysLocked()) return
     if (dressing) Object.assign(dressing, { to, key, version: dressing.version + 1 })
     else dressing = { to, key, version: 0 }
     set({ posterLook: to, posterNote: null })
     news('posterNews')
     if (!run) void working(dress, false)
+  }
+
+  /** Says it, when a poster stands on a locked track: no press here changes it, or takes it away. */
+  const saysLocked = (): boolean => {
+    const locked = postersLocked(get().project)
+    if (locked) get().notify(LOCKED, 'info')
+    return locked
   }
 
   async function dress(mine: NonNullable<typeof run>, still: () => boolean): Promise<void> {
@@ -834,9 +868,10 @@ export function createPosters(store: PostersStore): PostersState {
         }
         const prints = await printAll(dressPrints(get().project, to, asked), mine)
         await store.whenFree()
-        // An Undo of the look before it: what was on its way is not wanted either.
+        // Another look was written meanwhile, with no poster there for a moment: what was on its way is not wanted either.
         if (!still() || get().project.posters?.look !== before) return
         if (changed() || !prints) continue
+        if (saysLocked()) return
         settlePosters(true)
         const got = dressPosters(get().project, to, setting()!, prints)
         // The posters were changed meanwhile, and one of them needs another print.
@@ -846,9 +881,12 @@ export function createPosters(store: PostersStore): PostersState {
         return
       }
     } finally {
-      dressing = null
-      set({ posterLook: null })
-      news('posterNews')
+      // Stopped, it took its wish with it, and the one there is now is another run's.
+      if (run === mine) {
+        dressing = null
+        set({ posterLook: null })
+        news('posterNews')
+      }
     }
   }
 
@@ -862,6 +900,27 @@ export function createPosters(store: PostersStore): PostersState {
     set({ postersBuilding: false, posterWork: null, posterLook: null })
     void window.forge.cancelCutouts({ id }).catch(() => undefined)
     lookOn()
+  }
+
+  async function divide(line: string, still: () => boolean): Promise<void> {
+    settlePosters(true)
+    const textOf = (): { at: number; text: string } | null => {
+      const now = list()
+      const at = now.lines.findIndex((pick) => pick.id === line)
+      const text = linesOf(now.words)[at]
+      return text === undefined ? null : { at, text }
+    }
+    const asked = textOf()
+    if (!asked) return
+    const parts = await store.askDivision(asked.text).catch(() => null)
+    if (!still()) return
+    const now = textOf()
+    // Typed on meanwhile: the answer is about words that are not there any more.
+    if (!now || now.text !== asked.text) return
+    change((l) => {
+      const words = divideLine(l.words, now.at, parts ?? undefined)
+      return words === l.words ? l : { ...l, words, lines: followPicks(linesOf(l.words), linesOf(words), l.lines) }
+    })
   }
 
   const wholeFor = (picture: PosterPicture): WholeBecause | null => {
@@ -882,7 +941,7 @@ export function createPosters(store: PostersStore): PostersState {
     posterWork: null,
     posterNote: null,
     posterDropNote: null,
-    posterDividing: null,
+    posterDividing: [],
 
     refreshPosters,
     typePosterWords,
@@ -900,27 +959,17 @@ export function createPosters(store: PostersStore): PostersState {
     setPosterSeconds: (line, seconds) => changePick(line, (pick) => withSeconds(pick, seconds)),
     setPosterLook,
     dividePosterLine: async (line) => {
-      if (get().posterDividing !== null) return
-      settlePosters(true)
-      const textOf = (): { at: number; text: string } | null => {
-        const now = list()
-        const at = now.lines.findIndex((pick) => pick.id === line)
-        const text = linesOf(now.words)[at]
-        return text === undefined ? null : { at, text }
+      const waiting = get().posterDividing
+      if (waiting.includes(line)) return
+      set({ posterDividing: [...waiting, line] })
+      // One after the other: the model answers one at a time, and whoever asks for the first goes on with these.
+      if (waiting.length > 0) return
+      const generation = get().projectGeneration
+      for (let next: string | undefined = line; next !== undefined; next = get().posterDividing[0]) {
+        await divide(next, () => get().projectGeneration === generation)
+        if (get().projectGeneration !== generation) return
+        set({ posterDividing: get().posterDividing.slice(1) })
       }
-      const asked = textOf()
-      if (!asked) return
-      set({ posterDividing: line })
-      const parts = await store.askDivision(asked.text).catch(() => null)
-      if (get().posterDividing !== line) return
-      set({ posterDividing: null })
-      const now = textOf()
-      // Typed on meanwhile: the answer is about words that are not there any more.
-      if (!now || now.text !== asked.text) return
-      change((l) => {
-        const words = divideLine(l.words, now.at, parts ?? undefined)
-        return words === l.words ? l : { ...l, words, lines: followPicks(linesOf(l.words), linesOf(words), l.lines) }
-      })
     },
     openPosterRow: (line) => {
       set({ posterOpen: line })
@@ -936,8 +985,16 @@ export function createPosters(store: PostersStore): PostersState {
     buildPosters: () => build(),
     remakePoster: (line) => build(new Set([line])),
     cancelPosters,
+    interruptPosters: () => {
+      if (!run) return false
+      const alone = run.past === get().past
+      // With the tile closed nobody sees it stop.
+      if (get().shelfTool !== 'narration') get().notify(get().postersBuilding ? BUILD_STOPPED : LOOK_STOPPED, 'info')
+      cancelPosters()
+      return alone
+    },
     clearPosters: () => {
-      if (run || Date.now() - endedAt < CLEAR_WAITS_MS) return
+      if (run || Date.now() - endedAt < CLEAR_WAITS_MS || saysLocked()) return
       settlePosters(true)
       get().update(withoutPosters)
       set({ posterNote: null })
@@ -978,6 +1035,7 @@ export function createPosters(store: PostersStore): PostersState {
       planned = { setting, lines: now.lines, news, plan: { count: lines.length, problem: waits ? null : problem, plan: problem ? null : planPosters(project, rows) } }
       return planned.plan
     },
+    posterSaid: () => (get().past === saidAt ? get().posterNote : null),
     posterNotShown: () => {
       const { project } = get()
       const setting = settingOf(project, list())

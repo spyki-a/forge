@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type Clip, type Project } from '@shared/timeline'
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { TOO_LONG } from '@shared/posters/place'
-import { NOTHING_CHANGED } from '@shared/posters/build'
+import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { designOf } from '@shared/posters/layouts'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { WIDE } from '../fixtures/posters'
@@ -22,7 +22,7 @@ vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { saveTheOpen } = await import('../../src/renderer/src/store')
-const { CLEAR_WAITS_MS, LINES_TAKEN_BACK, TYPED_REST_MS, VIDEOS_LATER, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
+const { BUILD_STOPPED, CLEAR_WAITS_MS, LINES_TAKEN_BACK, LOOK_STOPPED, TYPED_REST_MS, VIDEOS_LATER, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
 
 const s = useEditor.getState
 const steps = (): number => s().past.length
@@ -463,9 +463,9 @@ describe('Divide it', () => {
     expect(s().posterRow(LONG, pick(0))).toEqual({ ok: false, why: TOO_LONG })
     const { id } = pick(0)
     const done = s().dividePosterLine(id)
-    expect(s().posterDividing).toBe(id)
+    expect(s().posterDividing).toEqual([id])
     await done
-    expect(s().posterDividing).toBeNull()
+    expect(s().posterDividing).toEqual([])
     expect(linesOf(list().words).length).toBeGreaterThan(1)
     expect(list().words.replace(/\n/g, ' ')).toBe(LONG)
     expect(steps()).toBe(2)
@@ -511,6 +511,50 @@ describe('Divide it', () => {
     expect(list().words).toBe(PARTS.join('\n'))
     expect(asked).toHaveLength(1)
     expect(asked[0].user).toContain(LONG)
+  })
+
+  it('pressed on several lines, one after the other: each says so, none is forgotten, and a project that is closed ends it', async () => {
+    const [a, b, c] = ['we opened our cafe in march and the light was perfect and she said yes', 'my grandmother danced till midnight and then she asked for one more song', LONG]
+    let answer: (text: string) => void = () => undefined
+    const asked: string[] = []
+    main.forge.directorComplete = ({ user }: { user: string }) => {
+      asked.push(user)
+      return new Promise((go) => (answer = (text) => go({ text, model: 'm', provider: 'ollama', truncated: false })))
+    }
+    type([a, b, c].join('\n'))
+    s().settlePosters(true)
+    const ids = list().lines.map((p) => p.id)
+    const done = ids.map((id) => s().dividePosterLine(id))
+    void s().dividePosterLine(ids[1])
+    expect(s().posterDividing).toEqual(ids)
+    await rest(0)
+    expect(asked).toHaveLength(1)
+    // The second is taken out of the box while the first is asked about.
+    type([a, c].join('\n'))
+    answer(JSON.stringify({ posters: ['we opened our cafe in march', 'and the light was perfect', 'and she said yes'] }))
+    await rest(0)
+    expect(asked).toHaveLength(2)
+    expect(asked[1]).toContain(LONG)
+    expect(s().posterDividing).toEqual([ids[2]])
+    answer(JSON.stringify({ posters: PARTS }))
+    await Promise.all(done)
+    expect(linesOf(list().words)).toEqual(['we opened our cafe in march', 'and the light was perfect', 'and she said yes', ...PARTS])
+    expect(s().posterDividing).toEqual([])
+
+    type([a, b].join('\n'))
+    s().settlePosters(true)
+    for (const { id } of list().lines) void s().dividePosterLine(id)
+    await rest(0)
+    s().loadProject({ ...emptyProject('other'), id: 'other', posters: { words: a, lines: list().lines.slice(0, 1), look: list().look } }, '/x/other.forge', [])
+    expect(s().posterDividing).toEqual([])
+    // Asked for there too, before the old answer comes.
+    const old = answer
+    void s().dividePosterLine(pick(0).id)
+    await rest(0)
+    old(JSON.stringify({ posters: ['we opened our cafe in march', 'and the light was perfect', 'and she said yes'] }))
+    await rest(0)
+    expect(list().words).toBe(a)
+    expect(s().posterDividing).toEqual([pick(0).id])
   })
 
   it('is the rule’s when the model changes a letter, fails, or has not answered in ten seconds, with no word about it', async () => {
@@ -638,6 +682,113 @@ describe('Build', () => {
     await done
     expect(of(pick(0).id).some((c) => c.text?.color === '#123456')).toBe(false)
     expect(of(pick(1).id).every((c, i) => c === others[i])).toBe(true)
+  })
+
+  /** Pressed and printing, until `go`. */
+  const printing = async (press: () => unknown): Promise<() => Promise<void>> => {
+    let go = (): void => undefined
+    main.printGate = new Promise((r) => (go = r))
+    press()
+    await rest()
+    expect(s().posterWork?.line).toMatch(/^Printing/)
+    return async () => {
+      main.printGate = null
+      go()
+      await rest(3000)
+    }
+  }
+
+  it('an Undo while it prints takes the press back and nothing before it, and what was typed or dropped is not lost', async () => {
+    s().undo()
+    s().redo()
+    const [was, words] = [s().project, list().words]
+    let go = await printing(() => void s().buildPosters())
+    s().undo()
+    expect(s().postersBuilding).toBe(false)
+    await go()
+    expect(s().project).toBe(was)
+    // The next one takes back what was done before the press, and Redo has it.
+    go = await printing(() => void s().buildPosters())
+    s().undo()
+    s().undo()
+    await go()
+    expect(s().project.clips).toEqual([])
+    expect(list().words).toBe('')
+    s().redo()
+    expect(list().words).toBe(words)
+
+    // Typed while it printed: that goes, and the posters do not come in over it.
+    go = await printing(() => void s().buildPosters())
+    type(`${words}\nThe end`)
+    s().undo()
+    expect(list().words).toBe(words)
+    await go()
+    expect(s().project.clips).toEqual([])
+    s().redo()
+    expect(list().words).toBe(`${words}\nThe end`)
+    expect(notices()).toEqual([])
+
+    // A Redo stops it too, or what it was to bring back next would be gone.
+    s().undo()
+    go = await printing(() => void s().buildPosters())
+    s().redo()
+    await go()
+    expect(s().project.clips).toEqual([])
+    expect(list().words).toBe(`${words}\nThe end`)
+  })
+
+  it('stopped by an Undo while another tool is open, it says so', async () => {
+    const go = await printing(() => void s().buildPosters())
+    s().setShelfTool('text')
+    s().undo()
+    await go()
+    expect(notices()).toEqual([BUILD_STOPPED])
+    expect(s().project.clips).toEqual([])
+    expect(list().words).toBe(THREE)
+  })
+
+  it('what it says when it is done goes with the next thing that is done', async () => {
+    const DONE = '3 posters placed, as ordinary clips.'
+    await build()
+    expect(s().posterSaid()).toBe(DONE)
+    s().undo()
+    expect(s().posterSaid()).toBeNull()
+    await build()
+    expect(s().posterSaid()).toBe(DONE)
+    s().selectMany(of(pick(1).id).map((c) => c.id))
+    s().deleteSelection()
+    expect(s().posterSaid()).toBeNull()
+    s().undo()
+    expect(s().posterSaid()).toBeNull()
+    await rest(CLEAR_WAITS_MS)
+    s().clearPosters()
+    await build()
+    s().setAspect('16:9')
+    expect(s().posterSaid()).toBeNull()
+  })
+
+  it('posters on a locked track are not changed, made again or taken away by any press, and it says why', async () => {
+    await build()
+    await rest(CLEAR_WAITS_MS)
+    useEditor.setState({ project: { ...s().project, tracks: s().project.tracks.map((t) => ({ ...t, locked: true })) } })
+    const was = s().project
+    main.prints = []
+    s().setPosterLook({ paper: '#112233' })
+    await rest(3000)
+    expect(main.prints).toEqual([])
+    s().clearPosters()
+    void s().remakePoster(pick(0).id)
+    await rest()
+    expect(s().project).toBe(was)
+    expect(s().posterLook).toBeNull()
+    expect(notices()).toEqual([LOCKED, LOCKED, LOCKED])
+    // Locked while the new look prints.
+    useEditor.setState({ project: { ...was, tracks: was.tracks.map((t) => ({ ...t, locked: false })) }, notices: [] })
+    const go = await printing(() => s().setPosterLook({ ink: '#112233' }))
+    useEditor.setState({ project: was })
+    await go()
+    expect(s().project).toBe(was)
+    expect(notices()).toEqual([LOCKED])
   })
 
   it('what is typed while it prints is not lost, and is the next Build’s', async () => {
@@ -822,6 +973,51 @@ describe('Look', () => {
     s().cancelPosters()
   })
 
+  it('an Undo while it prints takes the wish back, and not the Build or a line that was typed before it', async () => {
+    await build()
+    type(`${THREE}\nThe end`)
+    s().settlePosters(true)
+    const was = s().project
+    main.printGate = new Promise(() => undefined)
+    s().setPosterLook({ ink: '#0f1230' })
+    await rest()
+    s().undo()
+    expect(s().posterLook).toBeNull()
+    main.printGate = null
+    await rest(3000)
+    expect(s().project).toBe(was)
+    expect(notices()).toEqual([])
+    s().setPosterLook({ ink: '#0f1230' })
+    s().setShelfTool('text')
+    s().undo()
+    await rest(3000)
+    expect(s().project).toBe(was)
+    expect(notices()).toEqual([LOOK_STOPPED])
+  })
+
+  it('one that is chosen right after a Stop lands, though the stopped one has not ended yet', async () => {
+    await build()
+    let end = (): void => undefined
+    const { cancelCutouts } = main.forge
+    // A computer that takes its time to stop.
+    main.forge.cancelCutouts = async (ask: { id: string }) => {
+      await new Promise<void>((go) => (end = go))
+      return (cancelCutouts as (ask: { id: string }) => Promise<void>)(ask)
+    }
+    main.printGate = new Promise(() => undefined)
+    s().setPosterLook({ ink: '#0f1230' })
+    await rest()
+    s().cancelPosters()
+    main.printGate = null
+    s().setPosterLook({ ink: '#2442e6' })
+    end()
+    await rest(50)
+    expect(s().posterLook?.ink).toBe('#2442e6')
+    await rest(3000)
+    expect(s().posterLook).toBeNull()
+    expect(saved().look.ink).toBe('#2442e6')
+  })
+
   it('a Stop leaves the posters as they were', async () => {
     await build()
     const was = s().project
@@ -860,5 +1056,31 @@ describe('the small prints', () => {
     s().refreshPosters()
     await rest()
     expect(main.prints).toHaveLength(again)
+  })
+
+  it('a photo whose outline has left the disk is found again and printed; one time, where the disk keeps none', async () => {
+    // In colours of its own: the prints of the tests before this one are still known.
+    s().setPosterLook({ ink: '#010203' })
+    await drop('bust', 'couple')
+    main.uncut.add('bust')
+    type('She said yes\nWe cried')
+    await rest(100)
+    main.holding.add('bust')
+    await rest(3000)
+    main.held.get('bust')!()
+    await rest(3000)
+    const small = (i: number): boolean => {
+      const row = s().posterRow(linesOf(list().words)[i], pick(i))
+      return row.ok && row.poster.prints.every((want) => s().posterPrint(want) !== null)
+    }
+    expect([small(0), small(1)]).toEqual([true, true])
+    const finds = (name: string): number => main.finds.filter((f) => f.pictures.includes(placeOf(`${name}.jpg`))).length
+    expect(finds('bust')).toBe(2)
+    const always = { delete: (name: string) => name === 'couple' }
+    main.uncut = always as unknown as Set<string>
+    s().setPosterLook({ ink: '#010204' })
+    await rest(20_000)
+    expect(finds('couple')).toBe(2)
+    expect(s().posterRow('We cried', pick(1)).ok).toBe(true)
   })
 })

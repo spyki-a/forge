@@ -79,6 +79,12 @@ export const STAYS = 'What you changed on the timeline stays.'
 export const LOCKED = 'The posters are on a locked track. Unlock it first.'
 const TRACKS = 'Remove a track, or start a new project.'
 
+/** Whether a poster stands on a locked track: then nothing here moves, changes or takes one. */
+export function postersLocked(project: Pick<Project, 'clips' | 'tracks'>): boolean {
+  const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
+  return project.clips.some((c) => c.poster && locked.has(c.trackId))
+}
+
 /** What each poster on the timeline was laid from, by its line. */
 export function laidFrom(project: Pick<Project, 'clips'>): Map<string, string> {
   const made = new Map<string, string>()
@@ -134,9 +140,8 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   const work = plan.some((p) => p === 'make' || p === 'time') || gone > 0 || moved(project, rows)
   if (work && ((stays && !said) || timed.length > 0)) notes.push(STAYS)
 
-  const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
   if (!work) return { rows: plan, gone, notes, problem: NOTHING_CHANGED }
-  if (project.clips.some((c) => c.poster && locked.has(c.trackId))) return { rows: plan, gone, notes, problem: LOCKED }
+  if (postersLocked(project)) return { rows: plan, gone, notes, problem: LOCKED }
   const { full } = arrange(project, rows, plan, spans)
   return {
     rows: plan, gone, notes,
