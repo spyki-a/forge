@@ -1,5 +1,5 @@
 import { it, expect, beforeAll, afterAll } from 'vitest'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -244,6 +244,54 @@ interface BeatResult {
   drops: { ms: number; score: number; hitMs?: number }[]
   buildups: { startMs: number; endMs: number; towardsMs: number }[]
   sections: number[]
+  stopsMs?: number
+  loop?: { fromMs: number; toMs: number }
+}
+
+/**
+ * A song of `seconds`, 120 a minute from .5 s on: four bars of soft ticks and a
+ * chord, and from 8.5 s the same four bars over and over with a kick and a
+ * bass, no two of them alike. `ends`: what comes after it, as a phone records
+ * the end of a reel: a sixth of a second of nothing, and its beginning again.
+ * `alike`: the first four bars are the others, only quiet.
+ */
+function writeSong(path: string, seconds: number, ends: 'again' | 'silence' | 'nothing', alike = false): number {
+  const sr = 44100
+  const roots = [220, 174.6, 261.6, 196]
+  const tone = (hz: number, t: number): number => Math.sin(2 * Math.PI * hz * t)
+  const at = (t: number): number => {
+    if (t < 0.5) return 0
+    const beat = Math.floor((t - 0.5) * 2)
+    const phase = (t - 0.5) % 0.5
+    const root = roots[Math.floor(beat / 4) % 4]
+    const chord = (tone(root, t) + tone(root * 1.26, t) + tone(root * 1.5, t)) * 0.05
+    const tick = phase < 0.03 ? tone(1800, t) * (1 - phase / 0.03) * 0.15 : 0
+    if (t < 8.5 && !alike) return chord + tick
+    const kick = phase < 0.09 ? tone(55, phase) * (1 - phase / 0.09) * (beat % 4 === 0 ? 0.5 : 0.25) : 0
+    return (chord * 1.6 + tick + kick + tone(root / 4, t) * 0.2) * (t < 8.5 ? 0.12 : 1)
+  }
+  const more = ends === 'again' ? 0.16 + 0.63 : ends === 'silence' ? 3 : 0
+  const total = Math.floor(sr * (seconds + more))
+  const data = Buffer.alloc(44 + total * 2)
+  data.write('RIFF', 0)
+  data.writeUInt32LE(36 + total * 2, 4)
+  data.write('WAVEfmt ', 8)
+  data.writeUInt32LE(16, 16)
+  data.writeUInt16LE(1, 20)
+  data.writeUInt16LE(1, 22)
+  data.writeUInt32LE(sr, 24)
+  data.writeUInt32LE(sr * 2, 28)
+  data.writeUInt16LE(2, 32)
+  data.writeUInt16LE(16, 34)
+  data.write('data', 36)
+  data.writeUInt32LE(total * 2, 40)
+  for (let i = 0; i < total; i++) {
+    const t = i / sr
+    const value = t < seconds ? at(t) : ends === 'again' && t >= seconds + 0.16 ? at(t - seconds - 0.16 + 0.9) : 0
+    data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, value)) * 32767), 44 + i * 2)
+  }
+  writeFileSync(path, data)
+  return (total / sr) * 1000
 }
 
 describeWithVenv('audio.beats', () => {
@@ -393,6 +441,35 @@ describeWithVenv('audio.beats', () => {
       expect(Math.abs(drop.ms - enters * 1000)).toBeGreaterThan(100)
       expect(Math.abs(drop.hitMs! - enters * 1000), `${enters}`).toBeLessThanOrEqual(15)
     }
+  }, 300_000)
+
+  it('says where a song is over that a phone recorded with its beginning after it, or silence, and where it can be played again', async () => {
+    await client.start()
+    for (const [ends, over, alike] of [['again', 21_100], ['silence', 21_100], ['nothing', undefined], ['silence', 21_100, true]] as const) {
+      const path = join(dir, `song-${ends}.wav`)
+      writeSong(path, 21.1, ends, alike)
+      const { beats, downbeats, stopsMs, loop } = await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })
+      if (over === undefined) expect(stopsMs, ends).toBeUndefined()
+      else expect(Math.abs(stopsMs! - over), ends).toBeLessThanOrEqual(30)
+      const { fromMs, toMs } = loop!
+      // On beats, whole bars apart, begun on one, in the loud of it, and not past its end.
+      expect([beats.includes(fromMs), beats.includes(toMs), downbeats.includes(fromMs)], ends).toEqual([true, true, true])
+      expect((beats.indexOf(toMs) - beats.indexOf(fromMs)) % 4, ends).toBe(0)
+      expect(fromMs, ends).toBeGreaterThanOrEqual(8400)
+      expect(toMs, ends).toBeLessThanOrEqual(21_120)
+      // Four bars are one round of its chords: any other number of them changes the chord in the middle of one.
+      expect(Math.round((toMs - fromMs) / 2000), ends).toBe(4)
+    }
+  }, 300_000)
+
+  it('says nothing of it for what is too short, or silent', async () => {
+    await client.start()
+    const [brief, still] = [join(dir, 'brief.wav'), join(dir, 'still.wav')]
+    writeClickTrack(brief, 120, 3)
+    writeClickTrack(still, 120, 6)
+    const file = readFileSync(still)
+    writeFileSync(still, file.fill(0, 44))
+    for (const path of [brief, still]) expect((await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })).loop).toBeUndefined()
   }, 300_000)
 
   it('finds the build-up leading into the drop', async () => {

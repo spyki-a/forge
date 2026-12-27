@@ -497,9 +497,57 @@ describe('the fold', () => {
     expect(posters()).toEqual(before)
     expect(footSays()).toEqual(['Build again to put them on the song.', STAYS])
     click(one('data-poster-time', 'length'))
-    expect(footSays()).toEqual([NOTHING_CHANGED])
+    expect(footSays()).toEqual(['The song will end with the last poster.'])
     s().undo()
     expect(s().posterTimes().by).toBe('song')
+  })
+
+  it('a song that is over too soon is listened to under a voice and by length too, and a Build waits for it', async () => {
+    const short = (p: Project): Project => ({ ...withSong(p), assets: withSong(p).assets.map((a) => (a.id === 'song' ? { ...a, durationFrames: 6 * FPS } : a)), clips: withSong(p).clips.map((c) => (c.assetId === 'song' ? { ...c, duration: 6 * FPS } : c)) })
+    const again = (): Clip[] => now().clips.filter((c) => c.assetId === 'song' && c.generatedBy?.rule === 'posters.song')
+    for (const by of ['voice', 'length'] as const) {
+      let tell = (_: MusicAnalysis | null): void => undefined
+      helper.answer = () => new Promise((yes) => (tell = yes))
+      helper.beats = []
+      const p = by === 'voice' ? withVoice(short(openProject())) : short(openProject())
+      await open({ ...p, transcripts: { take: said('take') }, posters: { ...p.posters!, timing: by } })
+      expect(helper.beats.map(({ path }) => path)).toEqual([`/sound/${app}/song.wav`])
+      expect(s().posterPlan().plan).toBeNull()
+      void s().buildPosters()
+      await rest()
+      expect([s().posterWork?.line, posters().length]).toEqual(['Finding the beats of the song…', 0])
+      tell({ ...beatsOf(6), loop: { fromMs: 500, toMs: 4500 } })
+      await rest(5000)
+      m.render()
+      expect(s().posterSaid()).toMatch(/The song repeats to the end\.$/)
+      expect(again().length).toBeGreaterThan(0)
+      expect(again()[0].start).toBe(135 - 3)
+      if (all('data-poster-song-once').length === 0) unfold()
+      expect(fold()).toContain('song.wav is shorter than the posters, so it repeats.')
+      const steps = s().past.length
+      click(one('data-poster-song-once', 'on'))
+      expect(fold()).toContain('song.wav is over before the posters are.')
+      expect([footSays()[0], s().past.length]).toEqual(['The song will play once.', steps + 1])
+      await build()
+      expect(again()).toEqual([])
+      click(one('data-poster-song-once', 'off'))
+      expect(footSays()[0]).toBe('The song will repeat to the end.')
+      useCatalog.setState({ ...useCatalog.getState(), root: `/timing/${(app += 1)}/assets` })
+    }
+    // Long enough for all there is to say, it is not listened to.
+    helper.beats = []
+    const long = withVoice(withSong(openProject()))
+    await open({ ...long, transcripts: { take: said('take') } })
+    expect([s().posterTimes().by, helper.beats]).toEqual(['voice', []])
+  })
+
+  it('without the helper it is played again from its beginning', async () => {
+    const p = withSong(openProject())
+    await open({ ...p, assets: p.assets.map((a) => (a.id === 'song' ? { ...a, durationFrames: 6 * FPS } : a)), clips: p.clips.map((c) => (c.assetId === 'song' ? { ...c, duration: 6 * FPS } : c)) }, { state: { state: 'missing' } })
+    await build()
+    const [one_] = now().clips.filter((c) => c.generatedBy?.rule === 'posters.song')
+    expect([one_.start, one_.inPoint]).toEqual([5 * FPS, 0])
+    expect(s().posterPlan().plan?.problem).toBe(NOTHING_CHANGED)
   })
 
   it('is not there before a line is typed', async () => {

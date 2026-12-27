@@ -38,6 +38,7 @@ import {
 } from '../timeline'
 import { anySolo, audioRole } from '../render/audibility'
 import { clipSpeed } from '../render/speed'
+import { isAgain } from '../posters/songWhole'
 import { joined } from './joined'
 import { withCopiedSound } from './propSounds'
 
@@ -675,8 +676,10 @@ export function pasteClipboard(
       /*
        * A copy of a poster's clip is the person's own: with the mark, Build
        * again and Clear took it away with the poster it was copied from.
+       * And so is one of the times a song is played again under them.
        */
-      poster: undefined
+      poster: undefined,
+      ...(isAgain(source) ? { generatedBy: undefined } : {})
     }
 
     if (generated) toBake.push({ clipId: id, from: source })

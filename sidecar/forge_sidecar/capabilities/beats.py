@@ -16,7 +16,7 @@ import os
 import subprocess
 from typing import Any
 
-from .. import media
+from .. import again, media
 from ..rpc import Context, Server, Unavailable
 
 ANALYSIS_RATE = 22050
@@ -350,6 +350,21 @@ def _downbeat_phase(samples: "Any", beats: list[float], onset_env: "Any") -> int
     return best_phase
 
 
+def _again(samples: "Any", beats: list[float], phase: int, drops: list[dict[str, Any]]) -> dict[str, Any]:
+    """Where the song is over, when the file is not, and what of it can follow on itself (again.py)."""
+    try:
+        length = samples.size / ANALYSIS_RATE
+        stops = again.song_stops(samples, ANALYSIS_RATE)
+        loop = again.song_loop(samples, ANALYSIS_RATE, beats, phase, stops, [d["hitMs"] / 1000 for d in drops if "hitMs" in d])
+    except Exception:
+        # As the sections are: the beats are what a cut needs, and a song that is played again without this crosses into its own beginning.
+        return {}
+    return {
+        **({"stopsMs": int(round(stops * 1000))} if length - stops > 0.1 else {}),
+        **({} if loop is None else {"loop": {"fromMs": int(round(loop[0] * 1000)), "toMs": int(round(loop[1] * 1000))}}),
+    }
+
+
 def register(server: Server) -> None:
     try:
         import librosa  # noqa: F401
@@ -446,6 +461,7 @@ def register(server: Server) -> None:
             # deliberately does not.
             "windowStartMs": int(round(start_ms)),
             **structure,
+            **_again(samples, snapped, phase, structure["drops"]),
         }
 
     server.register("audio.beats", analyse)

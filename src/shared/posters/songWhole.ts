@@ -8,6 +8,10 @@ import { clipEnd, framesToSeconds, secondsToFrames, type Clip, type Frames, type
  * reads how long that is.
  */
 
+/** The clips a song that is too short is played again with (songAgain.ts), by their rule. */
+export const SONG_AGAIN_RULE = 'posters.song'
+export const isAgain = (clip: Pick<Clip, 'generatedBy'>): boolean => clip.generatedBy?.rule === SONG_AGAIN_RULE
+
 /** The second of its file a clip stops at. */
 export const stopsAt = (clip: Clip, fps: number): number => framesToSeconds(clip.inPoint + clip.duration * clipSpeed(clip), fps)
 
@@ -25,14 +29,16 @@ export const fadedByHand = ({ fadeOut = 0, duration }: Clip, fps: number): boole
  * that came after it, at the speed it has now. What was put behind it on its
  * track meanwhile is not lain upon: it goes on as far as there is room, and
  * the rest waits on. On a locked track nothing changes. `all`: the pieces come
- * back though a hand has moved that end, for the posters are gone.
+ * back though a hand has moved that end, for the posters are gone. Where it was
+ * played again for want of its own length, those times are none of the person's.
  */
 export function songsWhole(project: Project, all = false): Project {
   const { fps } = project.settings
-  if (!project.clips.some((c) => c.postersEnd)) return project
+  if (!project.clips.some((c) => c.postersEnd || isAgain(c))) return project
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
   const files = new Set(project.assets.map((a) => a.id))
-  let { clips } = project
+  const own = project.clips.filter((c) => !isAgain(c) || locked.has(c.trackId))
+  let clips = own.length === project.clips.length ? project.clips : own
   // Of a song that was cut in two after its end was set both halves have the mark: the one that has the end comes first.
   for (const clip of [...clips].sort((a, b) => Number(endedByPosters(b, fps)) - Number(endedByPosters(a, fps)))) {
     const ours = endedByPosters(clip, fps)
@@ -47,8 +53,8 @@ export function songsWhole(project: Project, all = false): Project {
       if (duration > clip.duration) clips = clips.map((c) => (c === clip ? { ...clip, duration, postersEnd: { ...clip.postersEnd!, at: stopsAt({ ...clip, duration }, fps) } } : c))
       continue
     }
-    const own = ours && !fadedByHand(clip, fps) ? fade && secondsToFrames(fade, fps) : fadeOut
-    clips = [...clips.map((c) => (c === clip ? { ...bare, duration: long, ...(own ? { fadeOut: own } : {}) } : c)), ...pieces]
+    const fades = ours && !fadedByHand(clip, fps) ? fade && secondsToFrames(fade, fps) : fadeOut
+    clips = [...clips.map((c) => (c === clip ? { ...bare, duration: long, ...(fades ? { fadeOut: fades } : {}) } : c)), ...pieces]
   }
   return clips === project.clips ? project : { ...project, clips }
 }

@@ -1,0 +1,182 @@
+import type { MusicAnalysis } from '../automation/cutPlan'
+import { clipLevelAt } from '../render/audibility'
+import { valueAt } from '../render/keyframes'
+import { clipSpeed } from '../render/speed'
+import { clipEnd, type Clip, type Frames, type Project } from '../timeline'
+import { endedByPosters, fadeGiven, isAgain, SONG_AGAIN_RULE, songsWhole, stopsAt } from './songWhole'
+import { namedSong, songsFor } from './sounds'
+
+/**
+ * A song that is over before the posters are, or before somebody has said
+ * their last word, is played again: more clips of the same file behind it on
+ * its own track, as Best clips lays its music (bestclips/music.ts), whose
+ * overlap is a crossfade in the preview and in the file.
+ *
+ * WHERE is what the AI helper hears (`loop` beside the beats): from one bar
+ * line to another whose sound is like it, never back to a quiet opening. What
+ * a phone recorded of a reel ends with the reel's beginning, and that is not
+ * the song's any more (`stopsMs`). With no beat known the whole of it is
+ * played again, from its first sound on, and the two cross for a second.
+ */
+
+const REASON = 'your song again, to the end of the posters'
+/** The join is on a beat, and this much of the sound before it is the last time's still: a cut there is heard as a click. */
+const CROSSES_SECONDS = 0.1
+/** With no beat to join it on. */
+const SOFT_SECONDS = 1
+/** Less of a song than this is not played over and over. */
+const LEAST_SECONDS = 3
+/** So little without the song is no hole. */
+export const LACKS_SECONDS = 0.25
+/** What is as long as this many times is not laid. */
+const MOST_TIMES = 400
+
+/** Where a song is left and taken up again. In frames, from the first of the piece of it that is played last. */
+export interface SongAgain {
+  /** That piece. */
+  clip: string
+  /** The frame of it at which the next time takes over. */
+  leaves: Frames
+  /** So many frames of its file earlier it goes on. */
+  back: Frames
+  /** So long it could be played past that place: the last time it is. */
+  rest: Frames
+  crosses: Frames
+  /** The person wants it once. */
+  once?: true
+}
+
+/** What is known of the file this piece of a song plays: its beats from `fromMs` on, or null where they cannot be known. Null itself: not yet. */
+export type SongRead = (piece: Clip) => { of: MusicAnalysis | null; fromMs: number } | null
+
+const soundOf = (project: Project, clip: Clip): Clip[] => project.clips.filter((c) => c.trackId === clip.trackId && c.id !== clip.id)
+
+/** How long a piece is heard: its own sound ends there though the clip goes on. */
+export const heardFor = ({ leaves, rest }: SongAgain): Frames => leaves + rest
+
+/**
+ * How the song there is would be played again, or null: there is none that
+ * somebody has called one, its end is one that a hand gave it, or it is too
+ * short. 'unread': its beats are still being found.
+ */
+export function songAgain(project: Project, read: SongRead): SongAgain | 'unread' | null {
+  const { fps } = project.settings
+  const whole = songsWhole(project)
+  const piece = songsFor(whole).at(-1)
+  if (!piece || !namedSong(whole, piece) || piece.fadeOut || project.tracks.find((t) => t.id === piece.trackId)?.locked) return null
+  const now = project.clips.find((c) => c.id === piece.id)
+  const laid = project.clips.filter((c) => isAgain(c) && c.trackId === piece.trackId && c.assetId === piece.assetId).sort((a, b) => a.start - b.start)
+  // A hand has cut what the posters had ended, and nothing was to come after it.
+  if (piece.postersEnd && laid.length === 0) return null
+  const once = project.posters?.songOnce ? { once: true as const } : {}
+  const speed = clipSpeed(piece)
+  const got = read(piece)
+  // Its beats are not to be had now, and were when these were laid: they are right as they stand.
+  if (!got?.of && now && laid.length > 0 && endedByPosters(now, fps)) {
+    const crosses = clipEnd(now) - laid[0].start
+    const back = Math.round(now.inPoint + (laid[0].start - now.start) * speed) - laid[0].inPoint
+    const last = laid[laid.length - 1]
+    return crosses >= 0 && back > 0 ? { clip: piece.id, leaves: now.duration, back, crosses, rest: Math.max(0, last.duration - crosses - Math.round(back / speed)), ...once } : null
+  }
+  if (!got) return 'unread'
+
+  const inFile = (seconds: number): number => (seconds * fps - piece.inPoint) / speed
+  const opens = piece.inPoint / fps
+  const at = (ms: number): number => (ms + got.fromMs) / 1000
+  const stops = Math.min(stopsAt(piece, fps), got.of?.stopsMs === undefined ? Infinity : Math.max(opens, at(got.of.stopsMs)))
+  if (stops - opens < LEAST_SECONDS * speed) return null
+  const join = placeIn(got.of, opens, stops, at)
+  const soft = join === null
+  const crosses = Math.round((soft ? SOFT_SECONDS : CROSSES_SECONDS) * fps)
+  const [from, to] = join ?? [opens + (crosses * speed) / fps, stops]
+  const leaves = Math.round(inFile(to))
+  return {
+    clip: piece.id, leaves, back: Math.round((to - from) * fps), rest: Math.max(0, Math.floor(inFile(stops)) - leaves),
+    // Its beginning has nothing before it to cross with.
+    crosses: Math.max(0, Math.min(crosses, Math.floor((from * fps) / speed))), ...once
+  }
+}
+
+/** From where to where of the file it is played over and over, in seconds. What the helper heard, where the person has kept that much of the song; else its first and last bar line of what they have. */
+function placeIn(of: MusicAnalysis | null, opens: number, stops: number, at: (ms: number) => number): [from: number, to: number] | null {
+  if (!of) return null
+  const near = 0.05
+  if (of.loop && at(of.loop.fromMs) >= opens - near && at(of.loop.toMs) <= stops + near) return [at(of.loop.fromMs), Math.min(stops, at(of.loop.toMs))]
+  const bars = of.downbeats.filter(Number.isFinite).map(at).filter((s) => s >= opens - near && s <= stops + near).sort((a, b) => a - b)
+  const [first, last] = [bars[0], bars[bars.length - 1]]
+  return bars.length > 1 && last - first >= LEAST_SECONDS && last >= opens + (stops - opens) / 2 ? [first, last] : null
+}
+
+/** The times after the first, until `end`: where each stands and what it plays. */
+export function timesAgain(piece: Clip, { leaves, back, rest, crosses }: SongAgain, end: Frames): Pick<Clip, 'start' | 'duration' | 'inPoint'>[] {
+  const speed = clipSpeed(piece)
+  const long = Math.max(1, Math.round(back / speed))
+  const inPoint = Math.max(0, Math.round(piece.inPoint + (leaves - crosses) * speed) - back)
+  const times: Pick<Clip, 'start' | 'duration' | 'inPoint'>[] = []
+  for (let at = piece.start + leaves; at < end && times.length < MOST_TIMES; at += long) {
+    const start = at - crosses
+    const last = at + long + rest >= end
+    times.push({ start, inPoint, duration: last ? end - start : long + crosses })
+    if (last) break
+  }
+  return times
+}
+
+/** This piece of the song left where it is to be, and the others after it. Null: something of the person's stands there. `was`: how it stands now, which stays the very same where nothing is another. */
+export function playedAgain(project: Project, whole: Project, piece: Clip, again: SongAgain, end: Frames, newId: () => string): Clip[] | null {
+  const { fps } = project.settings
+  if (soundOf(whole, piece).some((c) => clipEnd(c) > piece.start + again.leaves && c.start < end && c.start > piece.start)) return null
+  const now = project.clips.find((c) => c.id === piece.id)
+  const laid = project.clips.filter((c) => isAgain(c) && c.trackId === piece.trackId).sort((a, b) => a.start - b.start)
+  const times = timesAgain(piece, again, end)
+  const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1.01 * Math.max(1, clipSpeed(piece))
+  const same = now?.postersEnd !== undefined && near(now.duration, again.leaves) && laid.length === times.length
+    && laid.every((c, i) => c.assetId === piece.assetId && near(c.start, times[i].start) && near(clipEnd(c), times[i].start + times[i].duration) && near(c.inPoint, times[i].inPoint))
+  if (same) return [now, ...laid]
+  const { fadeOut: _, ...bare } = piece
+  const first: Clip = { ...bare, duration: again.leaves }
+  // An end that a hand gave it since is what the person had.
+  const was = piece.postersEnd && endedByPosters(piece, fps) ? piece.postersEnd.was : stopsAt(piece, fps)
+  const { keyframes, fadeIn, postersEnd, directorTrim, transitionIn, ...sound } = bare
+  const { volume: __, ...others } = keyframes ?? {}
+  // A line that was drawn on it is for the first time: the others go on at the level it is left with.
+  const level = clipLevelAt({ ...piece, muted: false }, again.leaves, (keys, frame, long) => valueAt(keys, frame, long, 1))
+  return [
+    { ...first, postersEnd: { ...piece.postersEnd, was, at: stopsAt(first, fps) } },
+    ...times.map((time, i): Clip => ({
+      ...sound, ...(Object.keys(others).length > 0 ? { keyframes: others } : {}), id: newId(), volume: level, ...time,
+      ...(i === times.length - 1 ? { fadeOut: fadeGiven(time.duration, fps) } : {}), generatedBy: { rule: SONG_AGAIN_RULE, reason: REASON }
+    }))
+  ]
+}
+
+/**
+ * What an edit did to a song, done to its other times: they are one song to
+ * the person. Deleted, they go too; moved, louder, muted or with another
+ * voice, so are they. One that the edit changed itself stays as it left it.
+ */
+export function withItsSong(before: Project, after: Project): Project {
+  if (before.clips === after.clips || !after.clips.some(isAgain)) return after
+  const had = new Map(before.clips.map((c) => [c.id, c]))
+  const now = new Map(after.clips.map((c) => [c.id, c]))
+  /** The piece that a time was laid behind: the last one before it. */
+  const songOf = (p: Project, time: Clip): Clip | undefined => p.clips.filter((s) => s.postersEnd && !isAgain(s) && s.trackId === time.trackId && s.assetId === time.assetId && s.start < time.start).sort((a, b) => b.start - a.start)[0]
+  let changed = false
+  const clips = after.clips.flatMap((c) => {
+    const then = isAgain(c) ? had.get(c.id) : undefined
+    const was = then && songOf(before, then)
+    if (!then || !was) return [c]
+    const song = now.get(was.id)
+    if (!song) {
+      changed = true
+      return []
+    }
+    if (then !== c || song === was) return [c]
+    const by = song.duration === was.duration && song.inPoint === was.inPoint ? song.start - was.start : 0
+    if (by === 0 && song.trackId === was.trackId && song.volume === was.volume && song.muted === was.muted && song.voice === was.voice) return [c]
+    changed = true
+    const { muted: _, voice: __, ...rest } = c
+    return [{ ...rest, start: Math.max(0, c.start + by), trackId: song.trackId, volume: was.volume === song.volume ? c.volume : song.volume, ...(song.muted ? { muted: true as const } : {}), ...(song.voice ? { voice: song.voice } : {}) }]
+  })
+  return changed ? { ...after, clips } : after
+}

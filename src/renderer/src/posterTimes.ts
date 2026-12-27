@@ -1,21 +1,22 @@
 import { samePath } from '@shared/assetPath'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { caughtError } from '@shared/errorText'
-import { postersBegin } from '@shared/posters/arrange'
+import { blocksOf, postersBegin } from '@shared/posters/arrange'
 import { clockOf, type Clock } from '@shared/posters/clock'
 import { FINEST, soundBegins } from '@shared/posters/head'
 import { wordsHeard } from '@shared/posters/heard'
 import { followPicks } from '@shared/posters/lines'
 import { boxOf, linesSaid } from '@shared/posters/saidLines'
 import { songsWhole } from '@shared/posters/songWhole'
-import { silentIn, songsFor, timingOf, unnamed, voicesOf, withNamed, withPicked, type Timing } from '@shared/posters/sounds'
+import { namedSong, silentIn, songsFor, timingOf, unnamed, voicesOf, withNamed, withPicked, type Timing } from '@shared/posters/sounds'
+import { secondsOf } from '@shared/posters/times'
 import type { PosterList } from '@shared/posters/types'
 import { linesOf } from '@shared/posters/words'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { transcribeGate } from '@shared/sidecar/row'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { framesToSeconds, secondsToFrames, type Clip, type Frames, type MediaAsset, type Project } from '@shared/timeline'
+import { clipEnd, framesToSeconds, secondsToFrames, type Clip, type Frames, type MediaAsset, type Project } from '@shared/timeline'
 
 /**
  * When the posters of "My words, my photos" come: the store's half of the
@@ -46,6 +47,8 @@ export interface PosterTimes {
   from?: number
   /** A sound that nobody has said the name of, and the times hang on it: a song, or somebody's voice. */
   asks?: { asset: string; name: string }
+  /** The beats of a song that sets no times are being found: it may be over too soon, and is played again on its bars. */
+  finding?: true
 }
 
 export interface PosterTimesState {
@@ -57,6 +60,8 @@ export interface PosterTimesState {
   setPosterTiming: (timing: Timing) => void
   /** A file is chosen, brought in as Upload brings one, and laid on an audio track of its own from where the posters begin. */
   addPosterSound: (kind: 'song' | 'voice') => Promise<void>
+  /** Whether a song that is over before the posters are is played again. Nothing moves before the next Build. */
+  setPosterSongOnce: (once: boolean) => void
   /** What a sound on the timeline is, as the person says it. */
   namePosterSound: (asset: string, kind: 'song' | 'voice') => void
   /** The words of the recordings that were never read, one file after the other. */
@@ -139,15 +144,34 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
     const endMs = whole ? ms(asset.durationFrames) : Math.min(ms(asset.durationFrames), startMs + WHOLE_UP_TO_MS)
     return { key: `${asset.path}|${startMs}-${endMs}`, path: asset.path, startMs, endMs }
   }
-  /** The song's pieces as the person has them, when a song sets the times. */
-  const pieces = (project: Project): Clip[] => (timingOf(project) === 'song' ? songsFor(songsWhole(project)) : [])
+  /** Where the posters and the recordings may be over, and a little more. */
+  function reaches(project: Project): Frames {
+    const { settings: { fps }, posters } = project
+    const typed = linesOf(posters?.words ?? '').reduce((sum, line, i, all) => sum + secondsOf(line, posters?.lines[i], i === all.length - 1), 0)
+    return Math.max(postersBegin(project) + typed * fps, ...blocksOf(project.clips, fps).map((b) => b.to), ...voicesOf(project).map(clipEnd)) + 2 * fps
+  }
+  /** The song's pieces as the person has them, whose beats are wanted: all when a song sets the times, else the last one where it may be over too soon. */
+  function pieces(project: Project): Clip[] {
+    const all = songsFor(songsWhole(project))
+    if (timingOf(project) === 'song') return all
+    const last = all.at(-1)
+    return last && namedSong(project, last) && !project.posters?.songOnce && clipEnd(last) < reaches(project) ? [last] : []
+  }
   const wants = (project: Project): Want[] => pieces(project).flatMap((piece) => wanted(project, piece) ?? [])
   const toRead = (project: Project): Want | undefined => wants(project).find(({ key }) => !read.has(key) && !failed.has(key))
   const clockNow = (project: Project): Clock =>
     clockOf(project, (piece) => {
       const want = wanted(project, piece)
-      return want && read.has(want.key) ? { of: read.get(want.key)!, fromMs: want.startMs } : null
+      if (!want) return null
+      const got = read.get(want.key)
+      if (got) return { of: got, fromMs: want.startMs }
+      // Nobody will find them: it could not be read, it has none, or there is no helper.
+      const { helperStatus: helper } = get()
+      const never = read.has(want.key) || failed.has(want.key) || (helper !== null && helper.state !== 'starting' && !helperCan(helper, SIDECAR_METHODS.beats))
+      return never ? { of: null, fromMs: want.startMs } : null
     })
+  /** The beats of a song that sets no times are still to be found. */
+  const findsSong = (project: Project, helper: Host['helperStatus']): boolean => timingOf(project) !== 'song' && helperCan(helper, SIDECAR_METHODS.beats) && toRead(project) !== undefined
 
   function askBeats(): Promise<void> {
     const want = toRead(get().project)
@@ -177,7 +201,7 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
     const { project, helperStatus, speechModel, transcribing, posterBeats } = get()
     if (last?.project === project && last.helper === helperStatus && last.speech === speechModel && last.transcribing === transcribing && last.beats === posterBeats && last.asking === asking) return last.got
     const asked = unnamed(project)
-    const made = { ...timesIn(project, helperStatus, speechModel, transcribing), ...(asked ? { asks: { asset: asked, name: assetOf(project, asked)?.name ?? '' } } : {}) }
+    const made = { ...timesIn(project, helperStatus, speechModel, transcribing), ...(asked ? { asks: { asset: asked, name: assetOf(project, asked)?.name ?? '' } } : {}), ...(findsSong(project, helperStatus) ? { finding: true as const } : {}) }
     // The same object while it says the same: the page asks in a selector.
     const got = last && JSON.stringify(last.got) === JSON.stringify(made) ? last.got : made
     last = { project, helper: helperStatus, speech: speechModel, transcribing, beats: posterBeats, asking, got }
@@ -211,26 +235,28 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
     return about((!words && gone ? gone : voices[0]).assetId, words ? null : gone ? 'missing' : 'wordless', files)
   }
 
-  let timed: { project: Project; beats: number; clock: Clock } | null = null
+  let timed: { project: Project; beats: number; helper: unknown; clock: Clock } | null = null
   function clock(): Clock {
-    const { project, posterBeats } = get()
-    if (timed?.project === project && timed.beats === posterBeats) return timed.clock
+    const { project, posterBeats, helperStatus } = get()
+    if (timed?.project === project && timed.beats === posterBeats && timed.helper === helperStatus) return timed.clock
     const made = clockNow(project)
-    timed = { project, beats: posterBeats, clock: made }
+    timed = { project, beats: posterBeats, helper: helperStatus, clock: made }
     return made
   }
 
   const canHear = (): boolean => transcribeGate(get().helperStatus, get().speechModel) === 'ready'
+  /** Its words are being read, or will be. */
+  const hears = (lacks: TimesLack | null): boolean => lacks === 'listening' || (lacks === 'unheard' && canHear())
   function waits(): boolean {
-    const { lacks } = posterTimes()
-    return lacks === 'reading' || lacks === 'listening' || (lacks === 'unheard' && canHear())
+    const { lacks, finding } = posterTimes()
+    return lacks === 'reading' || hears(lacks) || finding === true
   }
 
   async function ready(signal: AbortSignal, say: (line: string, share: number) => void): Promise<boolean> {
     const stopped = new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }))
     while (!signal.aborted && waits()) {
       const { lacks, asset } = posterTimes()
-      if (lacks === 'reading') {
+      if (!hears(lacks)) {
         say('Finding the beats of the song…', 0)
         await Promise.race([askBeats(), stopped])
         continue
@@ -356,6 +382,8 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
       posterBeats: 0,
       posterTimes,
       setPosterTiming: (timing) => change((now) => (now.timing === timing ? now : { ...now, timing })),
+      setPosterSongOnce: (once) =>
+        change(({ songOnce: _, ...now }) => ({ ...now, ...(once ? { songOnce: true as const } : {}) })),
       addPosterSound,
       namePosterSound,
       hearPosterVoice,

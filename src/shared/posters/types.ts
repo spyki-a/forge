@@ -68,6 +68,8 @@ export interface PosterList {
   timing?: 'song' | 'voice' | 'length'
   /** The files the person has said are songs, by their assets: only such a one is ended with the last poster. */
   songs?: string[]
+  /** A song that is over before the posters are is not played again. */
+  songOnce?: true
 }
 
 /** The mark on each clip a poster is made of. */

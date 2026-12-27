@@ -1,0 +1,130 @@
+"""Where a song can be played again, when it is shorter than what it is under.
+
+Two answers, both in seconds of the samples: where the song itself is over, and
+a stretch of it that can follow on itself. Only numpy and librosa, imported
+when they are asked for, as the beats are (capabilities/beats.py).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+NOTHING_DB = 50
+"""So much under the loud of it a moment is nothing at all."""
+
+GAP_SECONDS = 0.06
+"""A stop of a phone's recorder. A song that takes a breath is quiet and not silent."""
+
+ALIKE = 0.9
+"""How alike what comes after a gap has to be to the beginning, to be the beginning."""
+
+BEGINNING_SECONDS = 3
+"""It is looked for this far after the first sound: a drum that plays one bar over and over is like itself everywhere."""
+
+UP = 0.6
+"""A beat that is less than this beside most of the song is not in the loud of it."""
+
+
+def _levels(samples: "Any", rate: int) -> "Any":
+    """The level of each hundredth of a second or so (`rate // 100` samples), in dB under the loud of it."""
+    import numpy as np
+
+    step = rate // 100
+    power = np.square(samples[: samples.size // step * step].astype(np.float64)).reshape(-1, step).mean(axis=1)
+    loud = float(np.percentile(power, 95)) if power.size else 0.0
+    return 10 * np.log10(np.maximum(power, 1e-12) / max(loud, 1e-12))
+
+
+def song_stops(samples: "Any", rate: int) -> float:
+    """The second at which the song is over.
+
+    The sound of a reel recorded off a phone's screen ends with the reel's
+    beginning: it had begun again before the recorder was stopped. In a real
+    one of 14.3 s the sound stops at 13.49, 160 ms are nothing at all, and what
+    comes then is what stood at 1.83. And a file may end in seconds of silence.
+    """
+    import librosa
+    import numpy as np
+
+    levels = _levels(samples, rate)
+    heard = np.flatnonzero(levels > -NOTHING_DB)
+    if heard.size == 0:
+        return samples.size / rate
+    hop = rate // 100
+    seconds = hop / rate
+    first, last = int(heard[0]), int(heard[-1]) + 1
+    gaps = [(int(a) + 1, int(b)) for a, b in zip(heard[:-1], heard[1:]) if b - a - 1 >= GAP_SECONDS * 100]
+    gaps = [gap for gap in gaps if gap[0] - first >= 0.2 * (last - first)]
+    if not gaps:
+        return min(last * seconds, samples.size / rate)
+
+    mel = librosa.power_to_db(librosa.feature.melspectrogram(y=samples, sr=rate, n_fft=1024, hop_length=hop, n_mels=40), top_db=60)
+    for ends, begins in gaps:
+        # The first of it is the recorder's and the player's own, and the least that tells one sound from another is a sixth of a second.
+        piece = mel[:, begins + 3 : min(last, begins + 103)]
+        if piece.shape[1] < 16:
+            continue
+        a = piece - piece.mean()
+        best = 0.0
+        for at in range(first, min(first + BEGINNING_SECONDS * 100, ends - piece.shape[1])):
+            b = mel[:, at : at + piece.shape[1]]
+            b = b - b.mean()
+            best = max(best, float((a * b).sum() / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-9)))
+        if best >= ALIKE:
+            return ends * seconds
+    return min(last * seconds, samples.size / rate)
+
+
+def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: float, hits: list[float]) -> tuple[float, float] | None:
+    """From where to where the song is played over and over, or None.
+
+    `phase`: the first beat that begins a bar. `hits`: when the sound of each
+    drop comes in; a beat it comes in the middle of is still the quiet before it.
+
+    Whole bars, so that the count goes on; not back to a quiet opening, or a
+    voice would lose the music under it each time round; and of all those the
+    one whose two ends sound alike, for there the ear goes on without a stop.
+    """
+    import librosa
+    import numpy as np
+
+    last = sum(1 for beat in beats if beat <= stops + 0.02)
+    if last < 9:
+        return None
+    hop = 512
+    frames = [int(round(beat * rate / hop)) for beat in beats[:last]]
+    mel = librosa.power_to_db(librosa.feature.melspectrogram(y=samples, sr=rate, hop_length=hop, n_mels=48), top_db=60)
+    chroma = librosa.feature.chroma_stft(y=samples, sr=rate, hop_length=hop)
+
+    def by_beat(curve: "Any") -> "Any":
+        """One column a beat, from each beat to the next that is heard whole."""
+        parts = [curve[:, a : max(a + 1, b)].mean(axis=1) for a, b in zip(frames[:-1], frames[1:])]
+        table = np.stack(parts, axis=1)
+        table = table - table.mean(axis=0, keepdims=True)
+        return table / (np.linalg.norm(table, axis=0, keepdims=True) + 1e-9)
+
+    sound, notes = by_beat(mel), by_beat(chroma)
+    level = np.array([float(np.sqrt(np.mean(np.square(samples[int(a * rate) : int(b * rate)]))) if b > a else 0.0) for a, b in zip(beats[: last - 1], beats[1:last])])
+    # Where it is up: the first beat that begins a bar in which no beat is quiet beside most of the song.
+    bars = np.array([level[i : i + 4].min() for i in range(level.size - 3)])
+    up = int(np.flatnonzero(bars >= UP * np.median(level))[0]) if (bars >= UP * np.median(level)).any() else 0
+
+    def alike(leaves: int, takes: int) -> float:
+        """A bar before the two places and a bar after them, beat beside beat."""
+        pairs = [(leaves + d, takes + d) for d in range(-4, 4) if takes + d >= 0 and leaves + d < last - 1]
+        return float(np.mean([0.5 * sound[:, a] @ sound[:, b] + 0.5 * notes[:, a] @ notes[:, b] for a, b in pairs]))
+
+    best: tuple[float, int, int] | None = None
+    # It is not left before its last third, and what is left out at the end is no more than sixteen beats of it.
+    for leaves in range(max(8, last - 17, last * 2 // 3), last):
+        for takes in range(leaves - 8, up - 1, -4):
+            if any(beats[takes] + 0.05 < hit < beats[takes + 1] for hit in hits):
+                continue
+            seconds = beats[leaves] - beats[takes]
+            # The longer it is the later it is heard for the same: up to half a minute that is worth as much as being alike.
+            score = alike(leaves, takes) + 0.3 * min(1.0, seconds / 30) - 0.1 * (stops - beats[leaves]) / max(stops, 1e-6)
+            # Two places as good as one another: the one that begins a bar.
+            score += 0.03 * ((takes - phase) % 4 == 0)
+            if best is None or score > best[0] + 1e-9:
+                best = (score, leaves, takes)
+    return None if best is None else (beats[best[2]], beats[best[1]])

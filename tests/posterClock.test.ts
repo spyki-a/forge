@@ -302,7 +302,7 @@ describe('the end of the song', () => {
   const song = (p: Project): Clip => p.clips.find((c) => c.id === 'song-1')!
   const lastEnd = (p: Project): number => endOf(p, p.posters!.lines[p.posters!.lines.length - 1].id)
 
-  it('is with the last poster, faded, and Clear and By length give it back', () => {
+  it('is with the last poster, faded, by length too, and Clear gives it back', () => {
     const p = withSong(project(WORDS))
     const got = press(p)
     expect(got.note).toBe(`6 posters placed, as ordinary clips. ${SONG_ENDS}`)
@@ -310,7 +310,9 @@ describe('the end of the song', () => {
     expect(song(got.project).fadeOut).toBe(Math.round(MUSIC_FADE_SECONDS * FPS))
     expect(song(clearPosters(got.project))).toEqual(song(p))
     expect(clearPosters(got.project).posters!.lines.some((l) => l.at || l.built)).toBe(false)
-    expect(song(pressed(by(got.project, 'length')))).toEqual(song(p))
+    const length = pressed(by(got.project, 'length'))
+    expect([clipEnd(song(length)), song(length).fadeOut]).toEqual([lastEnd(length), song(got.project).fadeOut])
+    expect(song(clearPosters(length))).toEqual(song(p))
     // The beats past that end are the song's still: a poster more is on them, and the song goes on with it.
     const wish = retyped(got.project, [...LINES, 'Come and see us'], [...IDS, 'new'])
     expect(planned(wish).short).toBeUndefined()
@@ -374,8 +376,9 @@ describe('the end of the song', () => {
     expect(['song-1', 'song-v', 'song-m'].map((id) => clipEnd(on.clips.find((c) => c.id === id)!))).toEqual([lastEnd(on), lastEnd(on), lastEnd(on)])
   })
 
-  it('before the last posters is said, and they go on at the same beat', () => {
-    const p = withSong(project(WORDS), { duration: 240 })
+  it('before the last posters is said where it has no room to be played again, and they go on at the same beat', () => {
+    const base = withSong(project(WORDS), { duration: 240 })
+    const p = { ...base, clips: [...base.clips, clip('jingle', 'a1', 240, 30, { assetId: 'bell' })], assets: [...base.assets, audio('bell', 3)] }
     const plan = planned(p, analysis(8))
     expect(plan.notes).toEqual([`The song ends before the last ${plan.short} posters.`])
     expect(plan.short).toBeGreaterThan(1)
@@ -410,7 +413,9 @@ describe('a song that a hand has changed after its end was set', () => {
     const jingle = clip('jingle', 'a1', clipEnd(song(on)) + 90, 120, { assetId: 'song' })
     const back = clearPosters({ ...on, clips: [...on.clips, jingle] })
     expect(clipEnd(song(back))).toBe(jingle.start)
-    expect(song(pressed(by({ ...back, clips: back.clips.filter((c) => c.id !== 'jingle') }, 'length')))).toEqual(song(p))
+    const again = pressed({ ...back, clips: back.clips.filter((c) => c.id !== 'jingle') })
+    expect(clipEnd(song(again))).toBe(lastEnd(again))
+    expect(song(clearPosters(again))).toEqual(song(p))
   })
 
   it('keeps the fade a hand gave its end, or none, and only the end moves', () => {

@@ -1,0 +1,277 @@
+import { describe, expect, it } from 'vitest'
+import type { MusicAnalysis } from '@shared/automation/cutPlan'
+import { NOTHING_CHANGED, planPosters, type PosterPlan } from '@shared/posters/build'
+import { clockOf } from '@shared/posters/clock'
+import { copySelection, pasteClipboard } from '@shared/edit/recipes'
+import { clearPosters, sweepPosters, type Laid } from '@shared/posters/lay'
+import { songAgain, timesAgain, type SongAgain } from '@shared/posters/songAgain'
+import { SONG_ENDS, SONG_REPEATS } from '@shared/posters/songEnd'
+import { isAgain } from '@shared/posters/songWhole'
+import { withNamed } from '@shared/posters/sounds'
+import type { PosterList } from '@shared/posters/types'
+import { deserializeProject, serializeProject } from '@shared/project'
+import { convertFrameRate } from '@shared/project/frameRate'
+import { segmentIntoSentences, type Word } from '@shared/transcript'
+import { clipEnd, type Clip, type MediaAsset, type Project, type Track } from '@shared/timeline'
+import { build, clip, filled, IDS, LINES, project, rowsOf, WORDS } from './fixtures/posters/laid'
+
+/*
+ * A song that is over before the posters are, played again until they end
+ * (songAgain.ts, songEnd.ts, clock.ts): on its bars, never back to its quiet
+ * beginning, by clips that are the app's and go when the posters do.
+ */
+const FPS = 30
+/** The song: a beat every half second from .5 s on, a quiet first five seconds, over at 9.4 s of a file of 10. */
+const SECONDS = 10
+const beats = Array.from({ length: 19 }, (_, i) => 500 + i * 500)
+const heard = (more: Partial<MusicAnalysis> = {}): MusicAnalysis => ({
+  bpm: 120, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 2), drops: [], buildups: [], sections: [], durationMs: SECONDS * 1000, stopsMs: 9400, loop: { fromMs: 4500, toMs: 8500 }, ...more
+})
+const audio = (id: string, seconds: number): MediaAsset => ({ id, path: `/sound/${id}.wav`, name: `${id}.wav`, kind: 'audio', durationFrames: seconds * FPS, width: null, height: null, fps: null, hasVideo: false, hasAudio: true, size: 9 })
+const withSong = (p: Project, more: Partial<Clip> = {}): Project => ({
+  ...p, posters: { ...p.posters!, songs: ['song'] }, assets: [...p.assets, audio('song', SECONDS)], clips: [...p.clips, clip('song-1', 'a1', 0, SECONDS * FPS, { assetId: 'song', ...more })]
+})
+const SPEECH = { id: 'speech', kind: 'audio', name: 'Voice', muted: false, hidden: false, locked: false, dialogue: true } as Track
+/** Each line said once, a word every .3 s and a second between two. */
+const talk = (lines: readonly string[]): Word[] => {
+  let at = 600
+  return lines.flatMap((line) => {
+    const words = line.split(' ').map((text): Word => ({ index: 0, text, startMs: (at += 300) - 300, endMs: at - 20, confidence: 0.9 }))
+    at += 1000
+    return words
+  }).map((w, index) => ({ ...w, index }))
+}
+const withVoice = (p: Project): Project => {
+  const words = talk(LINES)
+  return {
+    ...p, assets: [...p.assets, audio('take', 40)], tracks: [...p.tracks, SPEECH], clips: [...p.clips, clip('take-1', 'speech', 0, 26 * FPS, { assetId: 'take' })],
+    transcripts: { take: { assetId: 'take', language: 'en', model: 'made up', durationMs: 40_000, words, segments: segmentIntoSentences(words) } }
+  }
+}
+const by = (p: Project, timing: PosterList['timing']): Project => ({ ...p, posters: { ...p.posters!, timing } })
+const once = (p: Project, on = true): Project => {
+  const { songOnce: _, ...posters } = p.posters!
+  return { ...p, posters: { ...posters, ...(on ? { songOnce: true as const } : {}) } }
+}
+
+const press = (p: Project, of: MusicAnalysis | null = heard()): Laid => build(p, { clock: clockOf(p, () => ({ of, fromMs: 0 })) })
+const planned = (p: Project, of: MusicAnalysis | null = heard()): PosterPlan => {
+  const ready = { ...p, posters: { ...p.posters!, lines: filled(p) } }
+  return planPosters(ready, rowsOf(ready), { clock: clockOf(ready, () => ({ of, fromMs: 0 })) })
+}
+const pressed = (p: Project, of: MusicAnalysis | null = heard()): Project => {
+  const got = press(p, of)
+  expect(got.done, got.note).toBe(true)
+  return got.project
+}
+const change = (p: Project, id: string, to: Partial<Clip>): Project => ({ ...p, clips: p.clips.map((c) => (c.id === id ? { ...c, ...to } : c)) })
+const song = (p: Project): Clip => p.clips.find((c) => c.id === 'song-1')!
+const times = (p: Project): Clip[] => p.clips.filter(isAgain).sort((a, b) => a.start - b.start)
+const lastEnd = (p: Project): number => Math.max(...p.clips.filter((c) => c.poster).map(clipEnd))
+/** The second of the file that is heard at a frame, by the clip that began last. */
+const plays = (p: Project, frame: number): number => {
+  const c = [song(p), ...times(p)].filter((one) => one.start <= frame && frame < clipEnd(one)).at(-1)!
+  return (c.inPoint + (frame - c.start) * (c.speed ?? 1)) / FPS
+}
+
+describe('a song that is over before the posters are', () => {
+  it('is played again until they end, on its bars, from where it is loud, and fades there; by a song, a voice and by length', () => {
+    for (const p of [withSong(project(WORDS)), withVoice(withSong(project(WORDS))), by(withSong(project(WORDS)), 'length')]) {
+      const got = press(p)
+      expect(got.note).toContain(SONG_REPEATS)
+      const on = got.project
+      const all = times(on)
+      expect(all.length).toBeGreaterThan(1)
+      // Left at 8.5 s of itself, and taken up at 4.5 s each time.
+      expect(clipEnd(song(on))).toBe(255)
+      all.forEach((c, i) => {
+        const seam = 255 + i * 120
+        expect([c.start, c.inPoint]).toEqual([seam - 3, 135 - 3])
+        expect(plays(on, seam)).toBeCloseTo(4.5)
+        expect(clipEnd(c)).toBe(i === all.length - 1 ? Math.max(lastEnd(on), clipEnd(c)) : seam + 120)
+        expect(c).toMatchObject({ assetId: 'song', trackId: 'a1', volume: 1 })
+      })
+      expect(all.map((c) => c.fadeOut)).toEqual([...all.slice(1).map(() => undefined), 18])
+      expect(planned(on)).toMatchObject({ problem: NOTHING_CHANGED, notes: [], song: { name: 'song.wav', plays: 'again' } })
+      // As the person had it.
+      const cleared = clearPosters(on)
+      expect(cleared.clips).toEqual(p.clips)
+    }
+  })
+
+  it('ends with the last word when somebody speaks on after the posters, and with the last poster else', () => {
+    const p = withVoice(withSong(project(WORDS)))
+    const words = talk([...LINES, 'and there is a lot more to say', 'and more'])
+    const longer = pressed({ ...p, transcripts: { take: { ...p.transcripts.take, words, segments: segmentIntoSentences(words) } } })
+    expect(Math.abs(clipEnd(times(longer).at(-1)!) - Math.round((words.at(-1)!.endMs / 1000) * FPS) - FPS)).toBeLessThanOrEqual(1)
+    const on = pressed(withSong(project(WORDS)))
+    expect(clipEnd(times(on).at(-1)!)).toBe(lastEnd(on))
+  })
+
+  it('has posters on its beats when it is heard the second time too', () => {
+    // The loop is 3.8 s: beats that went on as they were would be a fifth of a second beside what is heard.
+    const odd = heard({ loop: { fromMs: 4700, toMs: 8500 } })
+    const on = pressed(withSong(project(WORDS)), odd)
+    const ends = on.posters!.lines.map(({ at }) => Math.round(at!.to * FPS)).slice(0, -1).filter((f) => f > 270)
+    expect(ends.length).toBeGreaterThan(1)
+    for (const f of ends) {
+      const off = (plays(on, f) * 2) % 1
+      expect(Math.min(off, 1 - off) * 15, `${f}`).toBeLessThanOrEqual(1.1)
+    }
+    expect(planned(on, odd).problem).toBe(NOTHING_CHANGED)
+  })
+
+  it('is played on to its own end the last time, and is not taken up for the little that is left', () => {
+    const again: SongAgain = { clip: 'song-1', leaves: 255, back: 120, rest: 27, crosses: 3 }
+    const one = clip('song-1', 'a1', 0, 300, { assetId: 'song' })
+    expect(timesAgain(one, again, 255 + 120 + 20)).toEqual([{ start: 252, inPoint: 132, duration: 143 }])
+    expect(timesAgain(one, again, 255 + 120 + 28)).toHaveLength(2)
+    // Twice as fast, each time is half as long and begins at the same place.
+    const fast = timesAgain({ ...one, speed: 2, duration: 150 }, { ...again, leaves: 127 }, 300)
+    expect(fast.map((t) => t.start)).toEqual([124, 184, 244])
+    expect(fast[0].inPoint).toBe((127 - 3) * 2 - 120)
+  })
+
+  it('with no beat to join it on begins again at its first sound, and the two cross for a second', () => {
+    const on = pressed(withSong(project(WORDS), { inPoint: 30, duration: 270 }), null)
+    const [first] = times(on)
+    expect(clipEnd(song(on))).toBe(270)
+    expect([first.start, first.inPoint]).toEqual([240, 30])
+    expect(clipEnd(times(on).at(-1)!)).toBe(lastEnd(on))
+  })
+
+  it('within the part the person kept, between its first and its last bar there', () => {
+    const on = pressed(withSong(project(WORDS), { inPoint: 60, duration: 180 }))
+    // Bars at 2.5, 4.5 and 6.5 s; it was cut to 2 s to 8.
+    expect(clipEnd(song(on))).toBe(135)
+    expect(times(on)[0].inPoint).toBe(75 - 3)
+    expect(clearPosters(on).clips).toEqual([clip('song-1', 'a1', 0, 180, { assetId: 'song', inPoint: 60 })])
+  })
+
+  it('is over where the helper says it is, though its file goes on', () => {
+    const goes = (more: Partial<MusicAnalysis>): SongAgain => songAgain(withSong(project(WORDS)), () => ({ of: heard(more), fromMs: 0 })) as SongAgain
+    expect(goes({})).toMatchObject({ leaves: 255, back: 120, rest: 27 })
+    expect(goes({ stopsMs: undefined })).toMatchObject({ rest: 45 })
+    // What was read is a part of a longer file.
+    expect(songAgain(withSong(project(WORDS)), () => ({ of: heard({ stopsMs: 7400, loop: { fromMs: 2500, toMs: 6500 } }), fromMs: 2000 }))).toMatchObject({ leaves: 255, back: 120, rest: 27 })
+  })
+})
+
+describe('is not played again', () => {
+  const p = withSong(project(WORDS))
+  it.each([
+    ['one that nobody has called a song', { ...p, posters: project(WORDS).posters }],
+    ['one that a hand has faded out', change(p, 'song-1', { fadeOut: 40 })],
+    ['on a locked track', { ...p, tracks: p.tracks.map((t) => (t.id === 'a1' ? { ...t, locked: true } : t)) }],
+    ['one with something behind it on its track', { ...p, assets: [...p.assets, audio('bell', 2)], clips: [...p.clips, clip('bell-1', 'a1', 320, 40, { assetId: 'bell' })] }],
+    ['one that was over before the posters begin', withSong(project(WORDS, { clips: [clip('film-1', 'v1', 0, 400)] }))],
+    ['one of two seconds', change(p, 'song-1', { duration: 60 })]
+  ])('%s', (_, q: Project) => {
+    const on = pressed(q)
+    expect(times(on)).toEqual([])
+    expect(song(on)).toBe(song(q))
+  })
+
+  it('when the person wants it once, which Build does and undoes, and says so', () => {
+    const on = pressed(p)
+    const wish = once(on)
+    expect(planned(wish)).toMatchObject({ problem: null, notes: ['The song will play once.'], song: { plays: 'once' } })
+    const quiet = pressed(wish)
+    expect(quiet.clips.filter((c) => c.assetId === 'song')).toEqual(p.clips)
+    expect(planned(quiet)).toMatchObject({ problem: NOTHING_CHANGED, notes: [], song: { plays: 'once' } })
+    expect(planned(once(quiet, false)).notes).toEqual(['The song will repeat to the end.'])
+    expect(times(pressed(once(quiet, false))).length).toBe(times(on).length)
+  })
+
+  it('while its beats are still being found nothing is said of it, and what is there stays', () => {
+    const on = pressed(p)
+    const wait = (q: Project): PosterPlan => {
+      const ready = { ...q, posters: { ...q.posters!, lines: filled(q) } }
+      return planPosters(ready, rowsOf(ready), { clock: clockOf(ready, () => null) })
+    }
+    const length = by(p, 'length')
+    expect(songAgain(length, () => null)).toBe('unread')
+    expect(wait(length).song).toBeUndefined()
+    // The helper is gone since: the bars it was laid on are read off the clips.
+    for (const q of [on, pressed(length)]) expect(songAgain(q, () => null)).toMatchObject({ clip: 'song-1', leaves: 255, back: 120, crosses: 3 })
+    expect(wait(pressed(length)).problem).toBe(NOTHING_CHANGED)
+  })
+})
+
+describe('what a hand does to it', () => {
+  const p = withSong(project(WORDS))
+  const on = pressed(p)
+
+  it('all of it is louder, muted, or gone with the song, in the same edit', () => {
+    const after = (q: Project): Project => sweepPosters(on, q)
+    expect(times(after(change(on, 'song-1', { volume: 0.4 }))).map((c) => c.volume)).toEqual(times(on).map(() => 0.4))
+    expect(times(after(change(on, 'song-1', { muted: true }))).every((c) => c.muted)).toBe(true)
+    expect(times(after({ ...on, clips: on.clips.filter((c) => c.id !== 'song-1') }))).toEqual([])
+    // Moved, or on another track.
+    expect(times(after(change(on, 'song-1', { start: 40, trackId: 'a2' }))).map((c) => [c.start, c.trackId])).toEqual(times(on).map((c) => [c.start + 40, 'a2']))
+    // Its head trimmed they stay.
+    expect(times(after(change(on, 'song-1', { start: 20, inPoint: 20, duration: song(on).duration - 20 })))).toEqual(times(on))
+    // One of them alone.
+    const [first] = times(on)
+    const one = after(change(on, first.id, { volume: 0.2 }))
+    expect(times(one).map((c) => c.volume)).toEqual([0.2, ...times(on).slice(1).map(() => 1)])
+    // And it is still so when only a word was changed.
+    expect(planned(one).problem).toBe(NOTHING_CHANGED)
+  })
+
+  it('a line more or less moves its end, and enough of them gone leaves the song itself, faded', () => {
+    const retyped = (words: string[], ids: string[]): Project => ({ ...on, posters: { ...on.posters!, words: words.join('\n'), lines: ids.map((id) => on.posters!.lines.find((l) => l.id === id) ?? { id }) } })
+    const more = pressed(retyped([...LINES, 'Come and see us', 'We are open every day'], [...IDS, 'n1', 'n2']))
+    expect(clipEnd(times(more).at(-1)!)).toBe(lastEnd(more))
+    expect(lastEnd(more)).toBeGreaterThan(lastEnd(on))
+    const got = press(retyped(LINES.slice(0, 2), IDS.slice(0, 2)))
+    expect(got.note).toContain(SONG_ENDS)
+    expect(times(got.project)).toEqual([])
+    expect([clipEnd(song(got.project)), song(got.project).fadeOut]).toEqual([lastEnd(got.project), 18])
+    expect(clearPosters(got.project).clips).toEqual(p.clips)
+  })
+
+  it('cut shorter, it is played again up to there, and stays so', () => {
+    const cut = change(on, 'song-1', { duration: 230 })
+    const again = pressed(cut)
+    // Its bars up to 7.66 s: .5, 2.5, 4.5 and 6.5.
+    expect(clipEnd(song(again))).toBe(195)
+    expect(planned(again).problem).toBe(NOTHING_CHANGED)
+    expect(clearPosters(again).clips).toEqual([{ ...song(p), duration: 230 }])
+  })
+
+  it('a copy of one of them is the person’s own', () => {
+    const [first] = times(on)
+    const { project: more, ids } = pasteClipboard(on, copySelection(on, [first.id])!, lastEnd(on) + 100)
+    const copy = more.clips.find((c) => c.id === ids[0])!
+    expect([isAgain(copy), copy.assetId]).toEqual([false, 'song'])
+    expect(sweepPosters(on, more).clips).toContain(copy)
+    expect(clearPosters(more).clips.map((c) => c.id)).toEqual(['song-1', copy.id])
+  })
+
+  it('the voice of a split song is played again with its music', () => {
+    const vocals = { ...SPEECH, id: 'va', dialogue: undefined } as unknown as Track
+    const half = (part: 'vocals' | 'music'): MediaAsset => ({ ...audio(part, SECONDS), half: { of: 'song', part, fromMs: 0, toMs: SECONDS * 1000 } }) as MediaAsset
+    const split: Project = { ...p, tracks: [...p.tracks, vocals], assets: [...p.assets, half('vocals'), half('music')], clips: [clip('song-m', 'a1', 0, 300, { assetId: 'music' }), clip('song-v', 'va', 0, 300, { assetId: 'vocals' })] }
+    const all = pressed(split).clips.filter(isAgain)
+    const [music, voice] = ['music', 'vocals'].map((id) => all.filter((c) => c.assetId === id).map(({ start, duration, inPoint }) => [start, duration, inPoint]))
+    expect(music.length).toBeGreaterThan(0)
+    expect(voice).toEqual(music)
+  })
+})
+
+describe('in a project’s file', () => {
+  it('it is what it was, at another frame rate too, and a wish that is none is gone', () => {
+    const on = pressed(withSong(project(WORDS)))
+    const back = deserializeProject(JSON.parse(JSON.stringify(serializeProject(on)))).project
+    expect(back.clips.filter(isAgain)).toEqual(times(on))
+    for (const fps of [24, 60, 25]) expect(planned(convertFrameRate(on, fps)).problem, `${fps}`).toBe(NOTHING_CHANGED)
+    const wish = (songOnce: unknown): unknown => deserializeProject(JSON.parse(JSON.stringify(serializeProject({ ...on, posters: { ...on.posters!, songOnce } } as Project)))).project.posters!.songOnce
+    expect([true, 'yes', 1, null].map(wish)).toEqual([true, undefined, undefined, undefined])
+  })
+
+  it('called a voice, it is no song any more: the next Build takes its times away', () => {
+    const on = pressed(withSong(project(WORDS)))
+    expect(times(pressed(withNamed(on, 'song', 'voice')!))).toEqual([])
+  })
+})

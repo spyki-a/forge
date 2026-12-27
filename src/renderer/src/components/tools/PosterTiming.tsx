@@ -34,7 +34,7 @@ export function PosterTiming(): ReactNode {
   const { setPosterTiming, readPosterBeats } = useEditor.getState()
   const [open, setOpen] = useState(false)
   useEffect(() => {
-    if (times.lacks === 'reading') readPosterBeats()
+    if (times.lacks === 'reading' || times.finding) readPosterBeats()
   }, [times, readPosterBeats])
   // Without a line there is nothing to time: only what a sound is, and what is in the way of hearing its words.
   if (count === 0 && !times.asks && (words !== null || times.by !== 'voice' || times.lacks === null)) return null
@@ -66,6 +66,7 @@ export function PosterTiming(): ReactNode {
           )}
           {times.asks && <WhatIsIt {...times.asks} />}
           {(open || lacks) && (times.by === 'song' ? <OnSong /> : times.by === 'voice' ? <OnVoice unsaid={unsaid} /> : <OnLength />)}
+          {open && <TooShort />}
         </div>
       )}
     </div>
@@ -104,6 +105,26 @@ function WhatIsIt({ asset, name }: { asset: string; name: string }): ReactNode {
         </button>
       </div>
     </div>
+  )
+}
+
+/** A song that is over before the posters are is played again until they end; or once, for somebody who wants the end quiet. */
+function TooShort(): ReactNode {
+  const name = useEditor((s) => s.posterPlan().plan?.song?.name)
+  const once = useEditor((s) => s.posterPlan().plan?.song?.plays === 'once')
+  const busy = useEditor((s) => s.postersBuilding)
+  const { setPosterSongOnce } = useEditor.getState()
+  if (name === undefined) return null
+  return (
+    <Says
+      press={
+        <button type="button" data-poster-song-once={once ? 'off' : 'on'} disabled={busy} onClick={() => setPosterSongOnce(!once)} className={small}>
+          {once ? 'Repeat it' : 'Play it once'}
+        </button>
+      }
+    >
+      {once ? `${name} is over before the posters are.` : `${name} is shorter than the posters, so it repeats.`}
+    </Says>
   )
 }
 

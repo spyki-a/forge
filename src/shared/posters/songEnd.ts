@@ -1,9 +1,11 @@
 import { clipSpeed } from '../render/speed'
 import { clipsHeard } from '../render/audibility'
 import { cameWithPicture, songClipIds } from '../edit/song'
+import { freshId } from '../edit/recipes'
 import { clipEnd, framesToSeconds, type Clip, type Frames, type Project } from '../timeline'
 import { wordsHeard } from './heard'
-import { endedByPosters, fadedByHand, fadeGiven, songsWhole, stopsAt } from './songWhole'
+import { heardFor, LACKS_SECONDS, playedAgain, type SongAgain } from './songAgain'
+import { endedByPosters, fadedByHand, fadeGiven, isAgain, songsWhole, stopsAt } from './songWhole'
 import { namedSong, songsFor, voicesOf } from './sounds'
 import { LAST_HOLDS } from './times'
 
@@ -13,12 +15,13 @@ import { LAST_HOLDS } from './times'
  * was a film of three minutes, black but for its beginning. Only one that
  * somebody has said is a song (`namedSong`): a talk of forty seconds that was
  * taken for one lost thirty of them. It gets its end back when there is
- * something after the posters, when they go, and when no song sets their
- * times (songWhole.ts).
+ * something after the posters and when they go (songWhole.ts). And one that is
+ * over before them is played again until they are (songAgain.ts).
  */
 
 export const SONG_ENDS = 'The song ends with them.'
 export const SONG_ENDS_LATER = 'The song ends after your last word.'
+export const SONG_REPEATS = 'The song repeats to the end.'
 
 /** It plays to the end of its file, with no fade: nobody chose where it ends. */
 function endsByItself(project: Project, clip: Clip): boolean {
@@ -55,10 +58,49 @@ function talkEnds(project: Project, end: Frames, song: ReadonlySet<string>): Fra
   return last > end ? last + Math.round(LAST_HOLDS * fps) : end
 }
 
-/** `last`: where the last poster ends, or null where the posters end no song. `said`: what became of the song, in words. */
-export function songEnded(project: Project, last: Frames | null): { project: Project; said: string | null } {
+export interface SongEnded {
+  project: Project
+  /** What became of the song, in words. */
+  said: string | null
+  /** The song by itself is over before the posters are, or before the last word. */
+  lacks?: true
+}
+
+/** The very same project where that is what these clips are. */
+const withClips = (project: Project, clips: Clip[]): Project => (clips.length === project.clips.length && clips.every((c, i) => c === project.clips[i]) ? project : { ...project, clips })
+
+/** The song under the posters played again until they end, `from` the first of them on; null where it is long enough, or is not to be. */
+function repeated(project: Project, whole: Project, { from, to }: { from: Frames; to: Frames }, again: SongAgain): SongEnded | null {
+  const { fps } = project.settings
+  const song = whole.clips.find((c) => c.id === again.clip)
+  if (!song) return null
+  const over = song.start + heardFor(again)
+  const parts = songClipIds(whole, song.id).all
+  const end = talkEnds(whole, to, parts)
+  // One that was over before the first of them came is not theirs.
+  if (over >= end - LACKS_SECONDS * fps || over < from + fps || song.start >= to) return null
+  if (again.once) return { project: withClips(project, whole.clips), said: null, lacks: true }
+  const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
+  const own = whole.clips.filter((c) => parts.has(c.id))
+  const made = own.map((c) => (locked.has(c.trackId) ? null : playedAgain(project, whole, c, again, end, () => freshId('song'))))
+  if (made.includes(null)) return null
+  const first = new Map(own.map((c, i) => [c.id, made[i]![0]]))
+  // In the order they stand in now, or one that stays would look like a change.
+  const laid = new Set(made.flatMap((all) => all!.slice(1)))
+  const stay = project.clips.filter((c) => laid.has(c))
+  const clips = stay.length === laid.size && whole.clips.length + laid.size === project.clips.length
+    ? project.clips.map((c) => first.get(c.id) ?? c)
+    : [...whole.clips.map((c) => first.get(c.id) ?? c), ...laid]
+  return { project: withClips(project, clips), said: SONG_REPEATS, lacks: true }
+}
+
+/** `posters`: where they begin and end, or null where they end no song. `again`: how it would be played again. */
+export function songEnded(project: Project, posters: { from: Frames; to: Frames } | null, again: SongAgain | null = null): SongEnded {
   const { fps } = project.settings
   const whole = songsWhole(project)
+  const more = posters && again && repeated(project, whole, posters, again)
+  if (more) return more
+  const last = posters && posters.to
   const run = last === null ? [] : runOver(whole, last)
   if (run.length === 0) return { project: whole, said: null }
   const parts = new Set(run.flatMap((c) => [...songClipIds(whole, c.id).all]))
@@ -91,12 +133,13 @@ export function songEnded(project: Project, last: Frames | null): { project: Pro
     const one = made.get(c.id)
     return one === undefined ? [c] : one ? [one] : []
   })
-  return { project: { ...project, clips: clips.length === project.clips.length && clips.every((c, i) => c === project.clips[i]) ? project.clips : clips }, said: end > last! ? SONG_ENDS_LATER : SONG_ENDS }
+  return { project: withClips(project, clips), said: end > last! ? SONG_ENDS_LATER : SONG_ENDS }
 
   /** This piece ended there, with what comes after it kept. */
   function endedAt(piece: Clip, at: Frames, after: readonly Clip[]): Clip {
     const now = before.get(piece.id)
-    const ours = now !== undefined && endedByPosters(now, fps)
+    // One that was played again had its end without a fade.
+    const ours = now !== undefined && endedByPosters(now, fps) && !project.clips.some((c) => isAgain(c) && c.trackId === piece.trackId)
     const duration = Math.min(piece.duration, Math.max(1, at - piece.start))
     // It had no room to be whole, and what it was is still written on it.
     const still = after.length === 0 && endedByPosters(piece, fps) ? piece.postersEnd : undefined

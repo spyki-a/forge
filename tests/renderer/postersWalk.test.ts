@@ -5,7 +5,7 @@ import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount
 import { joined } from '@shared/edit/joined'
 import { PROP_SOUND_GAIN } from '@shared/edit/propSounds'
 import { early } from '@shared/posters/arrange'
-import { endedByPosters, songsWhole } from '@shared/posters/songWhole'
+import { endedByPosters, isAgain, songsWhole } from '@shared/posters/songWhole'
 import { namedSong, songsFor, voicesOf } from '@shared/posters/sounds'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterList } from '@shared/posters/types'
@@ -149,7 +149,8 @@ function tornBetween(before: Project, after: Project, name: string): string | nu
   // How exactly those of a group go is told by tests/renderer/postersPush.test.ts.
   if (name === 'some clips nudged') return null
   if (name.endsWith(' moved')) {
-    const went = after.clips.filter((c) => !isPropSound(c) && was.has(c.id) && was.get(c.id)!.start !== c.start)
+    // A song goes with all its times.
+    const went = after.clips.filter((c) => !isPropSound(c) && !(name === 'their sound moved' && isAgain(c)) && was.has(c.id) && was.get(c.id)!.start !== c.start)
     return went.length > (name === 'a sound moved' ? 0 : 1) ? `${went.length} clips went where one was moved` : null
   }
   const stood = standing(before)
@@ -382,7 +383,10 @@ const SAID: Transcript = (() => {
 })()
 const BEATS = Array.from({ length: 119 }, (_, i) => 500 + i * 500)
 const soundFile = (id: string, seconds: number): MediaAsset => ({ ...photoAt(id), id, path: `/walk/${id}.wav`, name: `${id}.wav`, kind: 'audio', durationFrames: seconds * 30, width: null, height: null, hasVideo: false, hasAudio: true })
-const theirs = (p: Project): Clip[] => p.clips.filter((c) => c.assetId === 'song' || c.assetId === 'take')
+const theirs = (p: Project): Clip[] => p.clips.filter((c) => (c.assetId === 'song' || c.assetId === 'take') && !isAgain(c))
+/** In three walks of five the song is over after nine seconds, half a second before its file is, and is played again from a bar at 4.5 s on, or where it can be. */
+const shortSong = (seed: number): boolean => seed % 5 > 1
+const SHORT = 9
 let picks = ''
 /** How many presses wait for the words of a recording. */
 let hearing = 0
@@ -407,6 +411,13 @@ const BY_SOUND: typeof HANDS = {
     const id = a < 0.5 ? 'song' : 'take'
     if (!theirs(now()).some((c) => c.assetId === id)) s().addAssetToTimeline(id)
   }],
+  'the song once, or again': [2, () => s().setPosterSongOnce(!list().songOnce)],
+  'a time of the song again changed': [2, (a, b) => {
+    const time = oneOf(now().clips.filter(isAgain), a)
+    if (time && b < 0.4) s().setClipVolume(time.id, b)
+    else if (time && b < 0.7) s().removeClip(time.id)
+    else if (time) s().trimClipEnd(time.id, clipEnd(time) - 20)
+  }],
   'a sound named': [5, (a) => {
     const { asks } = s().posterTimes()
     if (asks) s().namePosterSound(asks.asset, a < 0.6 ? 'song' : 'voice')
@@ -422,6 +433,22 @@ const BY_SOUND: typeof HANDS = {
 const soundsAsHad = (p: Project, all = false): string =>
   theirs(songsWhole(p, all)).map(({ id, trackId, start, inPoint, duration, speed = 1, muted = false }) => JSON.stringify([id, trackId, start, inPoint, duration, speed, muted])).sort().join()
 
+/** What is not right about the times a song is played again: none without the song, and after a Build no hole in it and none past the posters. */
+function wrongAgain(p: Project, built: boolean): string | null {
+  for (const time of p.clips.filter(isAgain)) {
+    const before = p.clips.filter((c) => c !== time && c.trackId === time.trackId && c.assetId === time.assetId && c.start < time.start).sort((a, b) => clipEnd(b) - clipEnd(a))[0]
+    if (!p.clips.some((c) => c.assetId === time.assetId && !isAgain(c))) return 'a song is played again that is not there'
+    if (!p.clips.some((c) => c.poster)) return 'a song is played again with no poster to be there for'
+    if (built && (!before || clipEnd(before) < time.start)) return 'there is a hole in the song that is played again'
+    if (built && p.clips.some((c) => c !== time && c.trackId === time.trackId && !isAgain(c) && c.start < clipEnd(time) && c.start > time.start)) return 'a song is played again over another sound'
+  }
+  if (!built) return null
+  const last = Math.max(0, ...p.clips.filter((c) => c.poster).map(clipEnd))
+  const ends = Math.max(0, ...p.clips.filter(isAgain).map(clipEnd))
+  if (ends > last + 1 && !theirs(p).some((c) => c.assetId === 'take')) return `a song is played again until ${ends} and the posters are over at ${last}`
+  return null
+}
+
 /** What a Build may not do with a song or a voice there. `by`: what set the times when it was pressed. */
 function wrongOnSound(before: Project, after: Project, by: string): string | null {
   // It was refused, for want of a track.
@@ -436,6 +463,8 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
   const long = theirs(after).filter((c) => endedByPosters(c, 30) && clipEnd(c) > last + 1)
   // But for a voice, which may still be heard, or a piece that a hand put after them.
   if (long.length > 0 && !theirs(after).some((c) => c.assetId === 'take' || (c.start >= last && !endedByPosters(c, 30)))) return 'a song that was ended with the posters goes on after them'
+  const wrong = wrongAgain(after, !after.tracks.some((t) => t.locked))
+  if (wrong) return wrong
   if (by === 'length') return null
   // It went by length: the song has nothing to go by, or not one line is heard.
   if (!s().posterPlan().plan?.spans) return null
@@ -443,7 +472,7 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
   const placed = after.posters?.lines ?? []
   if (by === 'song') {
     // One of a second and a half may have no two beats, and is a hole then.
-    const all = songsFor(songsWhole(before))
+    const all = after.clips.some(isAgain) ? songsFor(after) : songsFor(songsWhole(before))
     const pieces = all.filter((c) => all.length === 1 || c.duration * (c.speed ?? 1) > 46)
     // A ground that a hand has moved takes the cut with it, and the one before it.
     const byHand = before.clips.some((c) => {
@@ -535,9 +564,11 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       if (chance() < 0.12) throw new Error('not to be read')
       return what
     }
-    project = { ...project, assets: [...project.assets, soundFile('song', 60), soundFile('take', 40)] }
+    const short = shortSong(seed)
+    const beats = BEATS.filter((ms) => !short || ms < SHORT * 1000)
+    project = { ...project, assets: [...project.assets, soundFile('song', short ? SHORT : 60), soundFile('take', 40)] }
     Object.assign(main.forge, {
-      analyseBeats: () => found({ bpm: 120, beats: BEATS, downbeats: BEATS.filter((_, i) => i % 4 === 0), tiers: BEATS.map(() => 2), drops: [], buildups: [], sections: [], durationMs: 60_000 }),
+      analyseBeats: () => found({ bpm: 120, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 2), drops: [], buildups: [], sections: [], durationMs: (short ? SHORT : 60) * 1000, ...(short ? { stopsMs: 8600, ...(seed % 5 > 2 ? { loop: { fromMs: 4500, toMs: 8500 } } : {}) } : {}) }),
       transcribe: () => found(SAID),
       pickMedia: async () => [picks]
     })
@@ -569,6 +600,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
 
       const wrong =
         wrongIn(after) ??
+        (sounds ? wrongAgain(after, false) : null) ??
         (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
         (back ? null : (wrongBetween(before, after, hand === 'all' ? hand : new Set(hand)) ?? tornBetween(before, after, name))) ??
         (sounds && name === 'Clear' && after !== before && soundsAsHad(before, true) !== soundsAsHad(after) ? 'after Clear the sounds are not as they were' : null) ??

@@ -26,6 +26,10 @@ export interface MusicAnalysis {
   buildups: { startMs: number; endMs: number; towardsMs: number }[]
   sections: number[]
   durationMs: number
+  /** Where the song is over, when what was read goes on: a phone's recording of a reel ends with the reel's beginning, and a file with silence. */
+  stopsMs?: number
+  /** From where to where it can be played over and over, on the bar and with both ends alike. */
+  loop?: { fromMs: number; toMs: number }
 }
 
 export type CutReason = 'grid' | 'section' | 'drop' | 'buildup-end' | 'lyric'

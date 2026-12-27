@@ -3,10 +3,10 @@ import { drawsItself } from '../edit/recipes'
 import { animationFrames, piecesOf, textAnimationById } from '../render/textAnimation'
 import { addTrack, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 import { arrange, early, runsOn, slides, type Lane } from './arrange'
-import { planPosters, type PosterRow } from './build'
+import { planPosters, songUnder, type PosterRow } from './build'
 import type { Clock } from './clock'
 import type { PlacedPart, PrintWant } from './place'
-import { songEnded } from './songEnd'
+import { withItsSong } from './songAgain'
 import { songsWhole } from './songWhole'
 import { bigAt, tailAt } from './times'
 
@@ -173,10 +173,10 @@ export function layPosters(
     next = { ...next, posters: { ...next.posters, lines } }
   }
   next = withoutEmpty(sweep(next, project, room.removed))
-  const ended = songEnded(next, (by && room.blocks[room.blocks.length - 1]?.to) ?? null)
-  next = ended.project
+  const ended = clock && songUnder(next, room.blocks, clock)
+  if (ended) next = ended.project
   const laid = room.blocks.filter((b) => b.row).length
-  const note = `${laid === 0 ? IN_STEP[by ?? 'length'] : `${laid} ${laid === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`}${ended.said ? ` ${ended.said}` : ''}`
+  const note = `${laid === 0 ? IN_STEP[by ?? 'length'] : `${laid} ${laid === 1 ? 'poster' : 'posters'} placed${room.after ? ' after your video' : ''}, as ordinary clips.`}${ended?.said ? ` ${ended.said}` : ''}`
   return { project: next, solidClipIds, textClipIds, note, done: true }
 }
 
@@ -246,7 +246,8 @@ export function sweep(project: Project, before: Pick<Project, 'assets'>, removed
  * deleted by hand came back into Upload as fifty tiles, and the cards and words
  * among them could only be taken out one by one.
  */
-export function sweepPosters(before: Project, after: Project): Project {
+export function sweepPosters(before: Project, edited: Project): Project {
+  const after = withItsSong(before, edited)
   if (before.clips === after.clips || !before.clips.some((c) => c.poster)) return after
   const now = new Set(after.clips.map((c) => c.id))
   const gone = before.clips.filter((c) => c.poster && !now.has(c.id))

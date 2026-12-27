@@ -5,7 +5,7 @@ import { alikeBut, inputsOf, shapeIn } from './inputs'
 import { frameShape } from './layouts'
 import { GONE, MOST_POSTERS, NO_WORDS, placeRow, type PosterSetting, type RowPoster } from './pick'
 import { TOO_LONG, type PlacedPoster, type PrintWant } from './place'
-import { SONG_ENDS, songEnded } from './songEnd'
+import { SONG_ENDS, SONG_REPEATS, songEnded, type SongEnded } from './songEnd'
 import type { PosterChoice, PosterPick } from './types'
 
 /**
@@ -81,6 +81,8 @@ export interface PosterPlan extends OnClock {
   notes: string[]
   /** Why there is nothing to press, or null. */
   problem: string | null
+  /** The song by itself is over before the posters are: it is played again until they end, or is not, as the person wants it. */
+  song?: { name: string; plays: 'again' | 'once' }
 }
 
 export const NOTHING_CHANGED = 'Nothing has changed since the last Build.'
@@ -89,6 +91,8 @@ export const LOCKED = 'The posters are on a locked track. Unlock it first.'
 const TRACKS = 'Remove a track, or start a new project.'
 const SONG_WILL_END = 'The song will end with the last poster.'
 const SONG_GOES_ON = 'The song will go on after the last poster.'
+const SONG_WILL_REPEAT = 'The song will repeat to the end.'
+const SONG_PLAYS_ONCE = 'The song will play once.'
 const AGAIN_ON = { song: 'Build again to put them on the song.', voice: 'Build again to put them on your voice.', length: 'Build again to give each its own length.' }
 
 /** Whether a poster stands on a locked track: then nothing here moves, changes or takes one. */
@@ -158,25 +162,41 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   if (away.length > 0) notes.push(say(away, 'has no poster: it was deleted on the timeline.', 'have no posters: they were deleted on the timeline.'))
   let work = plan.some((p) => p === 'make' || p === 'time') || gone > 0 || moved(project, rows)
   if (work && ((stays && !said) || plan.includes('time'))) notes.push(STAYS)
-  if (!work && stays && !postersLocked(project)) {
-    // The posters stand as they are to, and the song under them does not: a logo was put behind them, or somebody has said that it is one.
-    const last = blocksOf(project.clips, project.settings.fps).at(-1)!.to
-    const { project: with_, said: ends } = songEnded(project, on.spans && clock.by !== 'length' ? last : null)
-    work = with_.clips !== project.clips
-    if (work) notes.push(ends === SONG_ENDS ? SONG_WILL_END : SONG_GOES_ON)
-  }
-  if (on.short) notes.push(on.short === 1 ? 'The song ends before the last poster.' : `The song ends before the last ${on.short} posters.`)
-
-  if (!work) return { ...on, gone, notes, problem: NOTHING_CHANGED }
-  if (postersLocked(project)) return { ...on, gone, notes, problem: LOCKED }
+  const locked = postersLocked(project)
   // It stood when the rows were made ready, and was deleted since.
   const unplaced = rows.findIndex((row, i) => plan[i] === 'make' && !row.poster)
-  if (unplaced >= 0) return { ...on, gone, notes, problem: `Line ${unplaced + 1}: ${GONE[0].toLowerCase()}${GONE.slice(1)}.` }
-  const { full } = arrange(project, rows, plan, on)
-  return {
-    ...on, gone, notes,
-    problem: full && `There is no room for the posters: the timeline already has ${count(full.has, 'track', 'tracks')} and they need ${full.needs} more. ${TRACKS}`
+  const room = work && !locked && unplaced < 0 ? arrange(project, rows, plan, on) : null
+  const under = songUnder(project, room?.blocks ?? blocksOf(project.clips, project.settings.fps), clock)
+  if (!work && stays && !locked && under) {
+    // The posters stand as they are to, and the song under them does not: a logo was put behind them, or somebody has said that it is one.
+    work = under.project.clips !== project.clips
+    if (work) notes.push(under.said === SONG_REPEATS ? SONG_WILL_REPEAT : under.said === SONG_ENDS ? SONG_WILL_END : under.lacks ? SONG_PLAYS_ONCE : SONG_GOES_ON)
   }
+  const song = under?.lacks && clock.again && clock.again !== 'unread' ? { name: songName(project, clock.again.clip), plays: clock.again.once ? ('once' as const) : ('again' as const) } : undefined
+  const { short, ...times } = on
+  // Where it is played again, or the person wants it once, that is said by itself.
+  if (short && !song) notes.push(short === 1 ? 'The song ends before the last poster.' : `The song ends before the last ${short} posters.`)
+  const all = { ...times, ...(short && !song ? { short } : {}), gone, notes, ...(song ? { song } : {}) }
+
+  if (!work) return { ...all, problem: NOTHING_CHANGED }
+  if (locked) return { ...all, problem: LOCKED }
+  if (unplaced >= 0) return { ...all, problem: `Line ${unplaced + 1}: ${GONE[0].toLowerCase()}${GONE.slice(1)}.` }
+  // Null where only the song under them is another one.
+  const full = room?.full
+  return {
+    ...all,
+    problem: full ? `There is no room for the posters: the timeline already has ${count(full.has, 'track', 'tracks')} and they need ${full.needs} more. ${TRACKS}` : null
+  }
+}
+
+/** What becomes of the song under posters that stand like this. Null: there is nobody to say, for its beats are still being found. */
+export function songUnder(project: Project, blocks: readonly { from: number; to: number }[], { again }: Clock): SongEnded | null {
+  if (again === 'unread') return null
+  return songEnded(project, blocks.length > 0 ? { from: blocks[0].from, to: blocks[blocks.length - 1].to } : null, again)
+}
+const songName = (project: Project, clipId: string): string => {
+  const { assetId } = project.clips.find((c) => c.id === clipId) ?? {}
+  return project.assets.find((a) => a.id === assetId)?.name ?? ''
 }
 
 /** Whether the posters stand in another order than their lines. */
