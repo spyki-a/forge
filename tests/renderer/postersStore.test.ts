@@ -3,6 +3,7 @@ import { emptyProject, type Clip, type Project } from '@shared/timeline'
 import type { PosterList, PosterPick } from '@shared/posters/types'
 import { TOO_LONG } from '@shared/posters/place'
 import { NOTHING_CHANGED } from '@shared/posters/build'
+import { designOf } from '@shared/posters/layouts'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { WIDE } from '../fixtures/posters'
 import { catalog, FACES, openProject, placeOf, playMain, stubPage, type PlayedMain } from './postersMain'
@@ -238,6 +239,12 @@ describe('the photos', () => {
     await rest()
     await drop('couple', 'couple')
     expect(list().photos).toEqual(['asset-couple'])
+    // In the order dropped, whatever order Upload has them in.
+    s().undo()
+    await drop('couple', 'hung', 'bust')
+    expect(list().photos).toEqual(['asset-couple', 'asset-hung', 'asset-bust'])
+    s().undo()
+    await drop('couple')
     expect(s().project.assets).toHaveLength(2)
   })
 
@@ -265,17 +272,21 @@ describe('the photos', () => {
     await rest()
     expect(pick(2).pictures![0]).toHaveProperty('prop')
 
-    // A line that goes leaves its photo free, and no other line turns into another poster for it.
-    const others = [pick(1), pick(2), pick(3)]
-    type(linesOf(list().words).slice(1).join('\n'))
+    // Lines that go leave their photo free, and no other line turns into another poster for it.
+    const others = [pick(1), pick(2)]
+    type('We cried\nBest day ever')
     s().settlePosters(true)
     s().refreshPosters()
     await rest()
     expect(list().lines).toEqual(others)
 
-    // Where some were added here, the others are only offered.
+    // Where some were added here, the others are only offered: one line after these has no photo yet.
+    type('We cried\nBest day ever\nWe danced till four\nThank you all')
+    await rest()
+    expect(list().lines.filter((p) => 'prop' in p.pictures![0]).length).toBeGreaterThan(2)
     await drop('couple')
     await rest()
+    expect(list().lines.filter((p) => !p.own && 'prop' in p.pictures![0]).length).toBeGreaterThan(0)
     const now = list().lines
     await upload('hung')
     expect(list().lines).toEqual(now)
@@ -365,6 +376,18 @@ describe('what is chosen in a row', () => {
     await rest()
     expect(pick(0).design).not.toBe(mine)
     expect(s().posterRow('The light was perfect', pick(0)).ok).toBe(true)
+  })
+
+  it('pictures side by side get a design that shows all of them, and one of them alone its own', async () => {
+    const { id } = pick(0)
+    s().setPosterPictures(id, [{ asset: 'asset-bust' }, { asset: 'asset-couple' }])
+    await rest()
+    expect(designOf(pick(0).design!)!.layout.pictures).toBe(3)
+    const row = s().posterRow('The light was perfect', pick(0))
+    expect(row.ok && row.poster.prints).toHaveLength(2)
+    s().setPosterPictures(id, [{ asset: 'asset-couple' }])
+    await rest()
+    expect(designOf(pick(0).design!)!.layout.pictures).toBe(1)
   })
 
   it('the picture of a line the project has not got any more is another one, and one that was chosen is said to be missing', async () => {
@@ -653,6 +676,23 @@ describe('Build', () => {
     expect(lines.every((line, i) => s().posterRow(line, saved().lines[i]).ok)).toBe(true)
     expect(s().posterPlan().plan!.notes[0]).toContain('The video is 16:9 now')
   })
+
+  it('a design that was chosen gives way too where the new shape cannot hold it, with the tile closed as well', async () => {
+    const line = linesOf(THREE)[0]
+    s().setAspect('16:9')
+    // Its letters stand in front of the photo, wider than a tall video.
+    const mine = 'front.0'
+    s().setPosterDesign(pick(0).id, mine)
+    expect(s().posterRow(line, pick(0)).ok).toBe(true)
+    s().setShelfTool('text')
+    const before = steps()
+    s().setAspect('9:16')
+    expect(steps()).toBe(before + 1)
+    expect(saved().lines[0].design).not.toBe(mine)
+    expect(s().posterRow(line, saved().lines[0]).ok).toBe(true)
+    s().undo()
+    expect(saved().lines[0].design).toBe(mine)
+  })
 })
 
 describe('Look', () => {
@@ -727,6 +767,7 @@ describe('Look', () => {
     s().setPosterLook({ ink: '#0f1230' })
     await rest()
     s().cancelPosters()
+    expect(s().posterLook).toBeNull()
     main.printGate = null
     await rest()
     expect(s().project).toBe(was)

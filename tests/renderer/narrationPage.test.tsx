@@ -33,14 +33,15 @@ vi.mock('@shared/posters/letters', async (original) => {
   return { ...(await original<typeof import('@shared/posters/letters')>()), measureWith: () => measure }
 })
 vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
-/** Which picture files are there to be drawn. */
-const here = vi.hoisted(() => ({ files: new Set<string>(), wanted: [] as string[] }))
+/** Which picture files are there to be drawn, and what was drawn last. */
+const here = vi.hoisted(() => ({ files: new Set<string>(), wanted: [] as string[], drawn: '' }))
 vi.mock('../../src/renderer/src/posterCanvas', () => ({
-  pictureAt: (path: string) => (here.files.has(path) ? {} : null),
+  pictureAt: (path: string) => (here.files.has(path) ? { path } : null),
   wantPictures: (paths: string[]) => (here.wanted.push(...paths), () => undefined),
-  drawPoster: () => null,
-  drawPicture: () => undefined
+  drawPoster: ({ parts }: { parts: { text?: { content: string } }[] }) => ({ path: `poster ${parts.map((p) => p.text?.content ?? '').join(' ').trim()}` }),
+  drawPicture: (_: unknown, picture: { path: string }) => (here.drawn = picture.path)
 }))
+vi.mock('../../src/renderer/src/components/ui/CardCanvas', () => ({ CardCanvas: (face: object) => createElement('canvas', { 'data-face': face }) }))
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
@@ -387,6 +388,37 @@ describe('a row', () => {
     await rest()
     m.render()
     expect(here.wanted.filter((path) => path.startsWith('/prints/')).length).toBeGreaterThan(0)
+  })
+
+  it('draws the photo first, then the poster, which stays while the line is typed on, and never another picture’s', async () => {
+    main.holding.add('bust')
+    await open('She said yes', ['bust.jpg', 'couple.jpg'])
+    const face = (): { drawKey: string; draw: (context: object, w: number, h: number) => void } => (m.render(), all('data-face')[0].props['data-face'] as never)
+    const shows = (): string => {
+      here.drawn = ''
+      face().draw({ drawImage: (picture: { path: string }) => (here.drawn = picture.path) }, 9, 16)
+      return here.drawn
+    }
+    here.files.add(placeOf('bust.jpg'))
+    expect(shows()).toBe(placeOf('bust.jpg'))
+    main.holding.clear()
+    main.held.get('bust')!()
+    await rest()
+    expect(shows()).toBe(placeOf('bust.jpg'))
+    const before = face().drawKey
+    here.wanted.filter((path) => path.startsWith('/prints/')).forEach((path) => here.files.add(path))
+    // Its canvas is painted anew only when the key is another one.
+    expect(face().drawKey).not.toBe(before)
+    expect(shows().toLowerCase()).toBe('poster she said yes')
+
+    const { posterPrint } = s()
+    useEditor.setState({ posterPrint: () => null })
+    s().typePosterWords('She said yes today')
+    expect(shows().toLowerCase()).toBe('poster she said yes')
+    here.files.add(placeOf('couple.jpg'))
+    s().setPosterPictures(pick(0).id, [{ asset: 'asset-couple' }])
+    expect(shows()).toBe(placeOf('couple.jpg'))
+    useEditor.setState({ posterPrint })
   })
 })
 
