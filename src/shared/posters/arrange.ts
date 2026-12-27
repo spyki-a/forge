@@ -95,10 +95,13 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
   const old = blocksOf(clips, fps)
   let blocks = old
 
-  /** All that begins at a cut or after it moves with the posters there: they, and what the person put with them. On a track where that would lay two of their clips on one another nothing of theirs moves. */
-  const move = (from: Frames, by: Frames): void => {
+  /**
+   * All that begins at a cut or after it moves with the posters there: they, and what the person put with them. On a track where that would lay two of their clips on one another nothing of theirs moves.
+   * `but`: the poster whose end this is. It stays, though it began at that very cut: with its ground deleted and the rest closed up the next one begins where it does.
+   */
+  const move = (from: Frames, by: Frames, but?: string): void => {
     if (by === 0) return
-    const stays = new Set(blocks.filter((b) => b.from < from).map((b) => b.line))
+    const stays = new Set(blocks.filter((b) => b.from < from || b.line === but).map((b) => b.line))
     // A song or a logo that begins with the first poster and lasts longer than it is there for all of them.
     const whole = (c: Clip): boolean => stays.size === 0 && blocks.length > 0 && c.start <= from + early(fps) && clipEnd(c) > blocks[0].to
     const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : c.start >= from - early(fps) && !whole(c) && !locked.has(c.trackId))
@@ -109,7 +112,7 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     }
     const tracks = new Set(project.tracks.filter((t) => by < 0 && stuck(t.id)).map((t) => t.id))
     clips = clips.map((c) => (goes(c) && (c.poster || !tracks.has(c.trackId)) ? { ...c, start: c.start + by } : c))
-    blocks = blocks.map((b) => (b.from >= from ? { ...b, from: b.from + by, to: b.to + by } : b))
+    blocks = blocks.map((b) => (stays.has(b.line) ? b : { ...b, from: b.from + by, to: b.to + by }))
   }
   const own = (line: string): Clip[] => clips.filter((c) => c.poster?.line === line)
   const blockOf = (line: string): Block | undefined => blocks.find((b) => b.line === line)
@@ -154,8 +157,12 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
     const now = blockOf(line)!
     const to = now.from + span.duration
     if (plan[i] !== 'keep') {
-      move(now.to, to - now.to)
-      if (plan[i] === 'time') clips = clips.map((c) => (c.poster?.line === line ? timed(c, now, to, row.of, fps) : c))
+      move(now.to, to - now.to, line)
+      if (plan[i] === 'time') {
+        // One the next poster begins with ended with its own clips.
+        const was = now.to > now.from ? now : { ...now, to: Math.max(...own(line).map(clipEnd)) }
+        clips = clips.map((c) => (c.poster?.line === line ? timed(c, was, to, row.of, fps) : c))
+      }
       blocks = blocks.map((b) => (b.line === line ? { ...b, to, ...(plan[i] === 'make' ? { row: row as MadeRow } : {}) } : b))
     }
   })
@@ -281,7 +288,8 @@ function joined(clips: Clip[], blocks: readonly Block[], over: ReadonlySet<strin
     }
     if (!block.slides && next.transitionIn && next.start < block.from) {
       const { transitionIn: _, ...rest } = next
-      next = { ...rest, start: block.from, duration: clipEnd(next) - block.from }
+      // One that ends before its poster begins was moved there, and has no frame left beside it.
+      next = clipEnd(next) > block.from ? { ...rest, start: block.from, duration: clipEnd(next) - block.from } : rest
     }
     // A word that was moved to begin long before its poster has no place before the first frame.
     return next.start < 0 ? { ...next, start: 0, duration: Math.max(1, clipEnd(next)) } : next

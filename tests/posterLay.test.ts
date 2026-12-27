@@ -5,6 +5,7 @@ import { readInputs } from '@shared/posters/inputs'
 import { LAYOUTS } from '@shared/posters/layouts'
 import { clearPosters, layPosters, NOT_PRINTED, posterCount, standsWhole } from '@shared/posters/lay'
 import { STILL, stepAt, textAnimationById } from '@shared/render/textAnimation'
+import { rippleDelete } from '@shared/edit/recipes'
 import { MOST_POSTERS } from '@shared/posters/pick'
 import { spansByLength } from '@shared/posters/times'
 import type { PosterPick } from '@shared/posters/types'
@@ -400,6 +401,38 @@ describe('Build again', () => {
     // and on a locked track nothing of theirs moves
     const locked = laid({ ...next, tracks: next.tracks.map((t) => (t.id === 'a1' ? { ...t, locked: true } : t)) })
     expect(locked.clips.find((c) => c.id === 'song-whoosh')!.start).toBe(cut - 1)
+  })
+
+  it('no clip is ever shorter than a frame: a part that was moved to end before its poster begins keeps its length when the line before goes', () => {
+    const p = addTrack(laid(project(WORDS, { clips: [clip('film-1', 'v1', 0, 200)] })), 'video')
+    const free = p.tracks.filter((t) => t.kind === 'video').at(-1)!.id
+    const sliding = of(p, 'l1').filter((c) => c.poster!.part !== 'ground' && c.transitionIn)
+    expect(sliding.length).toBeGreaterThan(1)
+    for (const moved of sliding) {
+      const start = cutOf(p, 'l1') - moved.duration - 8
+      const q = laid(retyped({ ...p, clips: p.clips.map((c) => (c === moved ? { ...c, start, trackId: free } : c)) }, LINES.slice(1), IDS.slice(1)))
+      const by = cutOf(p, 'l1') - 200
+      expect(q.clips.find((c) => c.id === moved.id)).toEqual({ ...without(moved, 'transitionIn'), start: start - by, trackId: free })
+      expect(q.clips.filter((c) => c.duration < 1)).toEqual([])
+    }
+    // Whatever a project was saved with: one with no length at all makes ffmpeg give up the film.
+    const none = { ...p, clips: p.clips.map((c) => (c === part(p, 'l4', 'big') ? { ...c, duration: -18 } : c)) }
+    expect(laid(retyped(none, LINES.slice(1), IDS.slice(1))).clips.filter((c) => c.duration < 1)).toEqual([])
+  })
+
+  it('a poster whose ground was deleted, the rest closed up over it, is made again whole and in its place; and one that stays gets its time', () => {
+    const p = laid(project(WORDS))
+    const [was, next] = [cutOf(p, 'l1'), cutOf(p, 'l2')]
+    // The one after it begins where it does now.
+    const closed = rippleDelete(p, [part(p, 'l1', 'ground').id])
+    expect(part(closed, 'l2', 'ground').start).toBe(part(p, 'l1', 'ground').start)
+    const chosen = (pick: Partial<PosterPick>): Project => laid({ ...closed, posters: { ...closed.posters!, lines: closed.posters!.lines.map((l) => (l.id === 'l1' ? { ...l, ...pick } : l)) } })
+    const q = chosen({ pictures: [{ prop: 'umbrella' }], design: undefined, own: ['pictures'] })
+    expect([cutOf(q, 'l1'), Math.max(...of(q, 'l1').filter((c) => c.poster!.part !== 'ground').map(clipEnd)), part(q, 'l2', 'ground').start]).toEqual([was, next, part(p, 'l2', 'ground').start])
+    expect(of(q, 'l1').every((c) => c.duration >= 20)).toBe(true)
+    const r = chosen({ seconds: 5, own: ['seconds'] })
+    expect([Math.max(...of(r, 'l1').map(clipEnd)), part(r, 'l2', 'ground').start]).toEqual([was + 150, was + 150])
+    expect(of(r, 'l1').map((c) => c.id)).toEqual(of(closed, 'l1').map((c) => c.id))
   })
 
   it('a poster made again goes round what the person has put there, and slides in over the one before it as it did', () => {

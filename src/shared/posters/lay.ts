@@ -153,7 +153,8 @@ export function layPosters(
   const built = new Map(room.blocks.flatMap((b) => (b.row ? [[b.line, b.row.of] as const] : [])))
   // One that only got another time was laid from those inputs too.
   rows.forEach((row, i) => plan.rows[i] === 'time' && built.set(row.pick.id, row.of))
-  next = { ...next, assets: assets.list, clips }
+  // Nothing is ever shorter than a frame, whatever stood here: one such clip and ffmpeg makes no film at all.
+  next = { ...next, assets: assets.list, clips: clips.map((c) => (c.duration >= 1 ? c : { ...c, duration: 1 })) }
   if (next.posters) next = { ...next, posters: { ...next.posters, lines: next.posters.lines.map((pick) => (built.has(pick.id) && pick.built !== built.get(pick.id) ? { ...pick, built: built.get(pick.id)! } : pick)) } }
   next = withoutEmpty(sweep(next, project, room.removed))
   const laid = room.blocks.filter((b) => b.row).length
