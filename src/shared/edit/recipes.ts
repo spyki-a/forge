@@ -456,9 +456,10 @@ export function closeGap(
 export interface Clipboard {
   clips: Clip[]
   /**
-   * What those clips show, as it was: a file can leave the project between the
-   * copy and the paste (Remove from project, an Undo of its import). A clip
-   * pasted without it could not be exported, and a project saved with one
+   * What those clips show, as it was, and the photo of a printed picture: a
+   * file can leave the project between the copy and the paste (Remove from
+   * project, an Undo of its import), and a print does with its next colour. A
+   * clip pasted without it could not be exported, and a project saved with one
    * could not be opened again.
    */
   assets: MediaAsset[]
@@ -472,6 +473,7 @@ export function copySelection(project: Project, ids: readonly string[]): Clipboa
   const clips = project.clips.filter((c) => wanted.has(c.id))
   if (clips.length === 0) return null
   const shown = new Set(clips.map((c) => c.assetId))
+  for (const { id, cutout } of project.assets) if (cutout && shown.has(id)) shown.add(cutout.of)
   return { clips: clips.map((c) => ({ ...c })), assets: project.assets.filter((a) => shown.has(a.id)), anchor: Math.min(...clips.map((c) => c.start)) }
 }
 
@@ -550,9 +552,11 @@ export function pasteClipboard(
      */
     const generated = drawsItself(source)
     // Its record as the project has it now, or as it was copied when it has gone since.
-    const asset = [...next.assets, ...clipboard.assets].find((a) => a.id === source.assetId)
+    const recordOf = (assetId: string | undefined): MediaAsset | undefined => [...next.assets, ...clipboard.assets].find((a) => a.id === assetId)
+    const asset = recordOf(source.assetId)
     const ownAsset = asset ? ownAssetFor({ assets: [asset] }, source) : null
-    const shows = ownAsset ?? asset
+    const shows = [ownAsset ?? asset, recordOf(asset?.cutout?.of)]
+    const back = shows.filter((a): a is MediaAsset => a !== undefined && !next.assets.includes(a))
 
     const copy: Clip = {
       ...source,
@@ -580,7 +584,7 @@ export function pasteClipboard(
 
     next = {
       ...next,
-      assets: shows && !next.assets.includes(shows) ? [...next.assets, shows] : next.assets,
+      assets: back.length > 0 ? [...next.assets, ...back] : next.assets,
       clips: [...next.clips, copy]
     }
     ids.push(id)

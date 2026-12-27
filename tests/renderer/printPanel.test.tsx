@@ -4,6 +4,8 @@ import { CUTS_LEFT_BEHIND, CUTTING_FAILED, CUT_NOT_HERE, MAKE_THEM_AGAIN, NEEDS_
 import { wholePicture } from '@shared/cutoutFacts'
 import { PLAIN_FILE_GONE } from '@shared/errorText'
 import { FIRST_LOOK } from '@shared/edit/print'
+import { deserializeProject, serializeProject } from '@shared/project'
+import { buildRenderPlan } from '@shared/render/plan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { DEFAULT_COLOR, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
@@ -545,6 +547,34 @@ describe('cut-outs left on another computer', () => {
 })
 
 describe('a photo and its prints', () => {
+  it.each<[string, () => Promise<void> | void]>([
+    ['another colour', () => printed({ ink: '#0000ff' })],
+    ['Photo', () => press('Photo')],
+    ['Undo', () => state().undo()],
+    ['Remove from project', () => {
+      state().removeAsset('photo')
+      state().confirmRemoveAsset()
+    }]
+  ])('a print that was copied is pasted as it was after %s, with its photo, in a project that exports, saves and opens', async (_what, change) => {
+    await printed({ ink: '#c00000' })
+    const copied = shown()
+    state().copySelection()
+    await change()
+    expect(state().project.assets).not.toContain(copied)
+    const before = steps()
+    state().setPlayhead(200)
+    await state().pasteClipboard()
+    expect(steps()).toBe(before + 1)
+    const pasted = state().selectedClipIds[0]
+    expect(shown(pasted)).toBe(copied)
+    expect(state().project.assets.filter((a) => a.id === 'photo')).toEqual([photo])
+    expect(() => buildRenderPlan({ project: state().project, outputPath: '/x/o.mp4' })).not.toThrow()
+    expect(deserializeProject(JSON.parse(JSON.stringify(serializeProject(state().project, { appVersion: '0' })))).project.clips.map((c) => c.id)).toContain(pasted)
+    // And it is a print like any other: its photo is one press away.
+    await state().setPrintedDots(pasted, null)
+    expect(now(pasted).assetId).toBe('photo')
+  })
+
   it('missing together, they are one file to find, and one that is found', async () => {
     open([clip({ assetId: 'aa' })])
     useEditor.setState((s) => ({ project: { ...s.project, assets: [{ ...photo, offline: true }, standIn('aa', { offline: true, path: '/Users/x/prints/0123456789abcdef-1274.png' })] } }))
