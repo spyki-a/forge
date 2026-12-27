@@ -223,9 +223,9 @@ export function withoutLostSounds(project: Project): Project {
   return without(project, project.clips.filter((c) => isPropSound(c) && !ids.has(c.forGraphic!)))
 }
 
-/** Without the tracks of ours that the sounds `left` stood on and nothing stands on now, but for `kept`. One audio track always stays. */
+/** Without the tracks of ours that the clips `left` stood on and nothing stands on now, but for `kept`. One audio track always stays. */
 export function withoutEmptiedLanes(project: Project, left: readonly Clip[], kept?: Track): Project {
-  const stood = new Set(left.filter(isPropSound).map((c) => c.trackId))
+  const stood = new Set(left.map((c) => c.trackId))
   const full = new Set(project.clips.map((c) => c.trackId))
   const tracks = project.tracks.filter((t) => t === kept || !isPropSoundLane(t) || !stood.has(t.id) || full.has(t.id))
   return tracks.length === project.tracks.length || !tracks.some((t) => t.kind === 'audio') ? project : { ...project, tracks }
@@ -282,11 +282,13 @@ export function withCopiedSound(project: Project, sound: Clip, file: MediaAsset,
  */
 export function settlePropSounds(before: Project, after: Project): Project {
   const had = before.clips.filter(isPropSound)
-  // A new frame rate moves every clip there is, and has moved these.
-  if (before.settings.fps !== after.settings.fps || (had.length === 0 && !after.clips.some((c) => isPropSound(c) || c.propSoundWas))) return after
-  const was = new Map(before.clips.map((c) => [c.id, c]))
   const clipNow = new Map(after.clips.map((c) => [c.id, c]))
-  let next = withoutUnusedBrought(withoutLostSounds(after), had.filter((c) => !clipNow.has(c.id)))
+  // With those that were copied alone: nobody else takes their file and their track away.
+  const gone = before.clips.filter((c) => c.generatedBy?.rule === PROP_SOUND_RULE && !clipNow.has(c.id))
+  // A new frame rate moves every clip there is, and has moved these.
+  if (before.settings.fps !== after.settings.fps || (had.length + gone.length === 0 && !after.clips.some((c) => isPropSound(c) || c.propSoundWas))) return after
+  const was = new Map(before.clips.map((c) => [c.id, c]))
+  let next = withoutUnusedBrought(withoutLostSounds(after), gone)
   const dropped: Clip[] = []
   const changed: string[] = []
   const clips = next.clips.flatMap((sound) => {
@@ -314,7 +316,7 @@ export function settlePropSounds(before: Project, after: Project): Project {
   }
 
   // All of them stand where they go before any looks for room: two that move together are not in each other's way.
-  const left = had.filter((c) => !next.clips.some((n) => n.id === c.id))
+  const left = [...gone, ...had.filter((c) => !next.clips.some((n) => n.id === c.id))]
   for (const soundId of changed) {
     const sound = next.clips.find((c) => c.id === soundId)!
     const lane = laneFor(next, sound, sound.trackId)

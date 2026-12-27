@@ -544,6 +544,11 @@ describe('copied', () => {
     const copy = project.clips.find((c) => c.id === ids[0])!
     expect([copy.forGraphic, isPropSound(copy), sounds(project).length]).toEqual([undefined, false, 1])
     expect(setPropSounds(project, false).clips.some((c) => c.id === ids[0])).toBe(true)
+    // The last there is, deleted, takes the file nobody plays and the emptied track with it.
+    const last = edit(project, (q) => removeWithFollowers(q, ['a']))
+    expect([lanes(last).length, last.assets.some((a) => a.broughtBy)]).toEqual([1, true])
+    const none = remove(last, ids[0])
+    expect([lanes(none).length, none.assets.some((a) => a.broughtBy)]).toEqual([0, false])
   })
 })
 
