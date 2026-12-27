@@ -1,4 +1,5 @@
 import type { MediaAsset, ProjectSettings } from '../timeline'
+import { isPhoto } from './photos'
 
 /**
  * Is the canvas the wrong way round for the photos in the pool?
@@ -18,9 +19,10 @@ import type { MediaAsset, ProjectSettings } from '../timeline'
  *
  * The rule, exactly as the banner had it (tests/orientation.test.ts pins each
  * edge):
- * - Only `kind === 'image'` assets count. Video does not — and the generated
- *   stills (text, cards, clippings), which are image assets authored at the
- *   canvas size, do count, as they always did.
+ * - Only the person's own photos count (`isPhoto`). Video does not, and since
+ *   2026-12-27 what the app draws does not either: text, cards and printed
+ *   pictures have the canvas's shape, and with 24 of them beside four lying
+ *   photos the chip said that most photos are portrait.
  * - A photo is portrait when its height is greater than its width. A square
  *   photo is not portrait, and neither is one with no size (`null` height reads
  *   as 0, `null` width as 1).
@@ -31,10 +33,10 @@ import type { MediaAsset, ProjectSettings } from '../timeline'
  *   for landscape. Exactly half — one of each — is not a mismatch either way.
  */
 export function orientationMismatch(
-  assets: readonly Pick<MediaAsset, 'kind' | 'width' | 'height'>[],
+  assets: readonly Pick<MediaAsset, 'kind' | 'width' | 'height' | 'size' | 'library'>[],
   settings: Pick<ProjectSettings, 'width' | 'height'>
 ): '9:16' | '16:9' | null {
-  const photos = assets.filter((a) => a.kind === 'image')
+  const photos = assets.filter(isPhoto)
   if (photos.length === 0) return null
   const portrait = photos.filter((a) => (a.height ?? 0) > (a.width ?? 1)).length
   const canvasPortrait = settings.height > settings.width

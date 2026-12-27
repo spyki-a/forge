@@ -15,13 +15,13 @@ import { orientationMismatch } from '@shared/edit/orientation'
  * changing it is a decision, not a refactor.
  */
 
-type Asset = { kind: 'image' | 'video' | 'audio'; width: number | null; height: number | null }
+type Asset = Parameters<typeof orientationMismatch>[0][number]
 
 const LANDSCAPE = { width: 1920, height: 1080 }
 const PORTRAIT = { width: 1080, height: 1920 }
 const SQUARE = { width: 1080, height: 1080 }
 
-const photo = (width: number | null, height: number | null): Asset => ({ kind: 'image', width, height })
+const photo = (width: number | null, height: number | null): Asset => ({ kind: 'image', width, height, size: 1000 })
 const standing = (): Asset => photo(3000, 4000)
 const lying = (): Asset => photo(4000, 3000)
 
@@ -45,11 +45,19 @@ describe('orientationMismatch', () => {
   it('says nothing with no photos — video and sound are not photos', () => {
     expect(orientationMismatch([], LANDSCAPE)).toBeNull()
     expect(orientationMismatch([], PORTRAIT)).toBeNull()
-    const tallVideo: Asset = { kind: 'video', width: 1080, height: 1920 }
-    const sound: Asset = { kind: 'audio', width: null, height: null }
+    const tallVideo: Asset = { kind: 'video', width: 1080, height: 1920, size: 1000 }
+    const sound: Asset = { kind: 'audio', width: null, height: null, size: 1000 }
     expect(orientationMismatch([tallVideo, tallVideo, tallVideo, sound], LANDSCAPE)).toBeNull()
     // And they do not dilute the photos' vote either.
     expect(orientationMismatch([tallVideo, tallVideo, tallVideo, standing()], LANDSCAPE)).toBe('9:16')
+  })
+
+  it('does not count what the app drew: words, colour cards, printed pictures and stickers', () => {
+    const words = { ...standing(), size: 0 }
+    const card = { ...standing(), library: true as const }
+    expect(orientationMismatch([lying(), lying(), words, words, card, card, card], LANDSCAPE)).toBeNull()
+    expect(orientationMismatch([lying(), lying(), words, words, card, card, card], PORTRAIT)).toBe('16:9')
+    expect(orientationMismatch([words, card], LANDSCAPE)).toBeNull()
   })
 
   it('calls a tie nothing, on either canvas', () => {

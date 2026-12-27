@@ -19,8 +19,7 @@ import type { MediaAsset } from '../timeline'
  * buildGrid), the tool panels' counts, and the "Uses:" line that says which
  * photos a build will take (components/tools/SourceLine.tsx).
  *
- * Not orientation's rule: shared/edit/orientation.ts counts the drawn stills
- * on purpose, and says so.
+ * The canvas bar's chip counts by it too (shared/edit/orientation.ts).
  *
  * Nor is everything with a real size the user's: a Library sticker, a prop,
  * an adjustment layer, a colour card and a title are PNGs main placed and
