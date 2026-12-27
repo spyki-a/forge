@@ -265,7 +265,7 @@ describe('what is on each page', () => {
     const { m, text } = shown('ai')
     expect(text).toContain('The Director, Best clips and Find graphics use it. One that runs on this computer costs nothing.')
     expect(m.all().filter(has('type', 'password'))).toHaveLength(1)
-    expect(text.trim().split('\n').at(-1)).toBe('Stock photos and clips (Pexels) · coming with Narration')
+    expect(text.trim().split('\n').at(-1)).toBe('Stock photos and clips (Pexels) · coming later')
     expect(m.all().filter((el) => el.type === 'h3')).toEqual([])
   })
 
@@ -288,7 +288,7 @@ describe('what is on each page', () => {
     const { m, text } = shown('voice')
     expect(m.all().filter(has('data-speech-line')).map((el) => el.props['data-speech-line'])).toEqual(['small', 'medium', 'large-v3'])
     // The heading is the approved drawing's.
-    inOrder(text, ['Speech to words', SETUP_SPEECH_UNLOCKS, 'Small', 'Medium', 'Large', MODEL_PRESSES_NETWORK, 'Hosted voice', 'coming with Narration'])
+    inOrder(text, ['Speech to words', SETUP_SPEECH_UNLOCKS, 'Small', 'Medium', 'Large', MODEL_PRESSES_NETWORK, 'Hosted voice', 'coming later'])
     expect(m.all().filter(has('data-settings-open-helper'))).toEqual([])
   })
 

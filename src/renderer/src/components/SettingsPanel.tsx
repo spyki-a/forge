@@ -543,7 +543,7 @@ export function ComingSoon({ name, what }: { name: string; what: string }): Reac
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[11.5px] font-medium text-ink-500">{name}</h3>
         <span className="shrink-0 rounded bg-ink-800 px-1.5 py-0.5 text-[10px] text-ink-500">
-          coming with Narration
+          coming later
         </span>
       </div>
       <p className="text-[10.5px] leading-snug text-ink-600">{what}</p>

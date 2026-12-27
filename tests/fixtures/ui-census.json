@@ -6912,7 +6912,7 @@
     "file": "src/renderer/src/components/SettingsWindow.tsx",
     "line": 317,
     "newHome": "Settings > Voice models",
-    "note": "Disabled until Narration (phase 3) gives it a write-only IPC like the Director's."
+    "note": "Disabled until Narration's part that writes the lines gives it a write-only IPC like the Director's."
   },
   {
     "label": "Key",
@@ -6986,14 +6986,14 @@
     "note": "The heading over the rows of the server in use, while it is on this computer."
   },
   {
-    "label": "Stock photos and clips (Pexels) · coming with Narration",
+    "label": "Stock photos and clips (Pexels) · coming later",
     "match": "text",
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
     "line": 275,
     "newHome": "Settings > AI models, its foot",
-    "note": "Greyed, one line, until Narration gives it a write-only IPC like the Director's (UI Round 2, N19)."
+    "note": "Greyed, one line, until the part of Narration that writes the lines (UI Round 2, N19)."
   },
   {
     "label": "Running",
@@ -7037,7 +7037,7 @@
     "note": "Step 6: the AI helper's state before it reports, which the header dot's tooltip \"AI sidecar starting\" said; the gear's dot still shows it in grey."
   },
   {
-    "label": "coming with Narration",
+    "label": "coming later",
     "match": "text",
     "home": "settings",
     "needs": "settings-voice",
@@ -7897,6 +7897,534 @@
     "file": "src/renderer/src/components/tools/Narration.tsx",
     "line": 111,
     "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "Back to the choice. Your lines stay.",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 27,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Your lines",
+    "match": "aria-label",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 203,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "We opened our cafe in March The light was perfect Come and see us",
+    "match": "placeholder",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 209,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "One line is one poster.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 213,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Add photos, or drop them here",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 241,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Look",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 305,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Your posters show here while you type.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 365,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Build",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-empty",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 435,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Add photos",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-lines",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 241,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "photos in Upload.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-lines",
+    "part": true,
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 254,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Change the picture or the design",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-lines",
+    "count": 4,
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 22,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Press a word to make it big. Drag for two or three.",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-lines",
+    "count": 4,
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 21,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "posters",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-lines",
+    "part": true,
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 435,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Picture",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 357,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "One",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 372,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Up to three",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 372,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "None",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 391,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Pictures in 3dit",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 400,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "pictures",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 403,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Design",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 227,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Stays",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 288,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Shorter",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 289,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Longer",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 295,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "not fit here",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-open",
+    "part": true,
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 272,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Colours",
+    "match": "aria-label",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 311,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Print",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/shared/posters/looks.ts",
+    "line": 5,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Cobalt",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/shared/posters/looks.ts",
+    "line": 6,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Garden",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/shared/posters/looks.ts",
+    "line": 7,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Light",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 281,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Colour",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 282,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Dark",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 283,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Dots",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 337,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Fine",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 272,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Medium",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 273,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Large",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 274,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Big word",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 345,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "CAPITALS",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 277,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "As typed",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-look",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 278,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Cutting out photo",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-cutting",
+    "part": true,
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 249,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Stop",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-building",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 430,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Stop: nothing is placed",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-building",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 429,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Wait for",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-waits",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1389,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Too long for one poster",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-long",
+    "part": true,
+    "file": "src/shared/posters/place.ts",
+    "line": 20,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Divide it",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-long",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 23,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Breaks it into shorter lines. No word changes.",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-long",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 24,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Build again",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-built",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 435,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Clear",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-built",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 439,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Take these posters off the timeline. Your lines stay.",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-built",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 438,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "as ordinary clips.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-built",
+    "part": true,
+    "file": "src/shared/posters/lay.ts",
+    "line": 159,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Make this poster again",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-built-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 307,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Lays it anew. What you changed on it by hand goes.",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-built-open",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 306,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "The other posters stay as you left them.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-changed",
+    "part": true,
+    "file": "src/shared/posters/build.ts",
+    "line": 128,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Its picture is missing",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-gone",
+    "part": true,
+    "file": "src/shared/posters/pick.ts",
+    "line": 33,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Another picture",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-gone",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 158,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "The subject finder cuts people and things out of their photos. Without it the whole photo is printed.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-finder",
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 122,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Without it the whole photo is printed.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-no-helper",
+    "part": true,
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 123,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Drop to add photos",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-lines",
+    "harnessOnly": false,
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 154,
+    "newHome": "Shelf tile Narration > My words, my photos",
+    "note": "Only while files are held over the page, which no script can do."
   },
   {
     "label": "Upload",
@@ -15708,7 +16236,7 @@
     "note": "The fifth row (the owner's \"beirfnt\": BiRefNet, the background-removal model)."
   },
   {
-    "label": "Used by depth moves on photos. Getting it now shortens the wait at the first one.",
+    "label": "Cuts people and things out of photos, for Narration and for depth moves.",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",

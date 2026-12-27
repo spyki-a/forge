@@ -106,7 +106,7 @@ const OUTSIDE_WORDS = new Set([
  * Good for that version alone, so the first version after it fails here until
  * the guide follows (docs/PACKAGING.md, release day).
  */
-const PUBLISHED_WORDS = new Set(PKG.version === '0.1.0-beta.1' ? ['Model servers', 'Settings > Model servers', 'Settings > Updates', 'Settings > AI helper (Python)', 'Its bar and its X are in EXPORT.', 'LM Studio / Hosted', 'OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API', "transcription, beat finding, depth, stem splitting, the local voice and the Director's look at your photos. The editor works without it.", 'Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.'] : [])
+const PUBLISHED_WORDS = new Set(PKG.version === '0.1.0-beta.1' ? ['Used by depth moves on photos. Getting it now shortens the wait at the first one.', 'Model servers', 'Settings > Model servers', 'Settings > Updates', 'Settings > AI helper (Python)', 'Its bar and its X are in EXPORT.', 'LM Studio / Hosted', 'OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API', "transcription, beat finding, depth, stem splitting, the local voice and the Director's look at your photos. The editor works without it.", 'Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.'] : [])
 
 const helperDownload = (platform: keyof typeof HELPER_PACK.platforms): number => {
   const p = HELPER_PACK.platforms[platform]

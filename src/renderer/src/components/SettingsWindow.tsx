@@ -276,7 +276,7 @@ function AiModels(): ReactNode {
     <>
       <ModelServersSection titled={false} />
       <p aria-disabled="true" className="text-[10.5px] leading-snug text-ink-600">
-        Stock photos and clips (Pexels) · coming with Narration
+        Stock photos and clips (Pexels) · coming later
       </p>
     </>
   )

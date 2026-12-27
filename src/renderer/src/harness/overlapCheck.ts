@@ -160,6 +160,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'dock-library-props', needs: 'library-props-dock', dock: true, homes: ['library'] },
   { state: 'library-props-waits', needs: 'library-props-waits', homes: ['library'] },
   { state: 'library-empty-props', needs: 'library-empty-props', homes: ['library'] },
+  // Narration's "My words, my photos": each face of its page, and the rows over a clip's dock.
+  ...['empty', 'lines', 'open', 'look', 'long', 'gone', 'cutting', 'no-finder', 'no-helper', 'building', 'built', 'built-open', 'changed', 'waits'].map((face) => ({ state: `narration-${face}`, needs: `narration-${face}`, homes: ['narration'] })),
+  { state: 'dock-narration', needs: 'narration-dock', dock: true, homes: ['narration'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
   // The card tiles (UI round 1) over the dock, which is how they stand once a card has been added: the button, then what is left for the cards' own scroller.
   { state: 'dock-text', needs: 'video-clip', dock: true, homes: ['text'] },

@@ -1945,7 +1945,8 @@ export function installHarnessBridge(): void {
       exists: false
     }),
     assetFileUrl: async (relative: string) => relative,
-    assetFontData: unsupported('Font loading'),
+    // The app's own faces are in the repository, which this page is served from (census.ts `ownCatalog`); the library's are nowhere.
+    assetFontData: async (file: string) => (file.includes('/assets/fonts/') ? (await fetch(file)).arrayBuffer() : unsupported('Font loading')()),
     transitionLibrary: async () => [],
 
     /*

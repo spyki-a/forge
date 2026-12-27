@@ -162,10 +162,10 @@ describe('the window, rendered', () => {
 
   it('says what is still to come once on the page it will be on: Pexels under AI models, the hosted voice under Voice models', () => {
     fake.state.directorConfig = smuggled(false)
-    for (const [page, service] of [['ai', '>Stock photos and clips (Pexels) · coming with Narration<'], ['voice', '>Hosted voice<']] as const) {
+    for (const [page, service] of [['ai', '>Stock photos and clips (Pexels) · coming later<'], ['voice', '>Hosted voice<']] as const) {
       const html = render(page)
       expect(html, page).toContain(service)
-      expect([...html.matchAll(/coming with Narration/g)], page).toHaveLength(1)
+      expect([...html.matchAll(/coming later/g)], page).toHaveLength(1)
     }
   })
 

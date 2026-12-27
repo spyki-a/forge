@@ -42,11 +42,12 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelperStatus, harnessLookFile, harnessPad, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessHelper, harnessHelperStatus, harnessLookFile, harnessPad, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
 import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
+import { harnessCutouts } from './cutoutsStub'
 import { FIRST_LOOK } from '@shared/edit/print'
 import { PHONE_STATES, type PhoneStateName } from './phoneStates'
 import { INDIC_CLUSTERS } from './graphicCheck'
@@ -1717,6 +1718,102 @@ function libraryProps(fresh = false): Built {
   }
 }
 
+/** The app's own pictures and faces, whose files are in the repository: read as what the states below stand on needs them. */
+const OWN_PROPS = import.meta.glob<string>('../../../../assets/app_props/*.png', { query: '?url', import: 'default' })
+const OWN_FACES = import.meta.glob<string>('../../../../assets/fonts/{Anton-Regular,BricolageGrotesque-Bold}.ttf', { query: '?url', import: 'default' })
+const FACE_NAMES: Record<string, string> = { Anton: 'Anton-Regular', 'Bricolage Grotesque': 'BricolageGrotesque-Bold' }
+
+/** The catalogue as main reads it from the app's own folders, with what the posters are made of: their two faces, and every picture. */
+async function ownCatalog(): Promise<void> {
+  const url = async (files: Record<string, () => Promise<string>>, name: string): Promise<string> => {
+    const [file] = Object.keys(files).filter((path) => path.endsWith(`/${name}`))
+    if (!file) throw new Error(`census: ${name} is not in the repository`)
+    // A whole address: mediaUrl takes anything else for a file of main's.
+    return new URL(await files[file](), location.href).href
+  }
+  const props = await Promise.all(appProps().map(async (entry) => ({ ...entry, file: await url(OWN_PROPS, entry.file.split('/').pop()!) })))
+  const faces = await Promise.all(
+    Object.entries(FACE_NAMES).map(async ([family, name]) => ({
+      id: `census-face-${name}`,
+      kind: 'font' as const,
+      name: family,
+      file: await url(OWN_FACES, `${name}.ttf`),
+      tags: [],
+      meta: { family, source: 'bundled' } as CatalogEntry['meta']
+    }))
+  )
+  catalogWith([...props, ...faces])
+  // A face asked for before this page listed any had failed for good.
+  useCatalog.setState((s) => ({ failedFonts: new Map(), fontsEpoch: s.fontsEpoch + 1 }))
+}
+
+/** What the Narration tile's states say. */
+const POSTER_LINES = ['We opened our cafe in March', 'The light was perfect', 'Come and see us', 'She said yes']
+const LONG_LINE = 'so last summer we kept working on this one small idea for a really long time and nobody wanted it but then one day somebody did and that was that'
+
+const narrationPart = (selector: string): HTMLElement => only(document.querySelectorAll<HTMLElement>(`[data-narration] ${selector}`), `${selector} on the Narration tile`)
+
+/** Every row's pictures found and printed, or its reason said: the tile asks for them once it is open. */
+async function postersReady(): Promise<void> {
+  const deadline = performance.now() + 30_000
+  for (;;) {
+    await frames()
+    const { posterList, posterRow, posterPrint, posterCutting } = editor()
+    const { words, lines } = posterList()
+    const ready = words.split('\n').filter(Boolean).every((line, i) => {
+      const row = lines[i] && posterRow(line, lines[i])
+      return row && (row.ok ? row.poster.prints.every((want) => posterPrint(want)) : !('waits' in row))
+    })
+    if (ready && posterCutting === null) break
+    if (performance.now() > deadline) throw new Error('census: the posters of the Narration tile were never ready')
+  }
+  await frames()
+}
+
+/**
+ * Narration's "My words, my photos" with these lines and photos, their posters
+ * ready, then what `then` does. `lacks`: the photos cannot be cut out, for the
+ * want of the subject finder or of the AI helper.
+ */
+async function narration({ lines = POSTER_LINES, photos = [], lacks, then }: { lines?: string[]; photos?: MediaAsset[]; lacks?: 'finder' | 'helper'; then?: () => Promise<void> }): Promise<Built> {
+  await ownCatalog()
+  const { status } = harnessHelper
+  // Cut out before, or the stand-in would ask for the AI helper this page has not.
+  if (!lacks) for (const { path } of photos) harnessCutouts.mattes.add(path)
+  // What a photo is cut out to is kept by its path for as long as the page is open: these are others.
+  else editor().update((p) => ({ ...p, assets: p.assets.map((a) => (photos.some(({ id }) => id === a.id) ? { ...a, path: `${a.path}#${lacks}` } : a)) }))
+  if (lacks === 'finder') {
+    harnessHelper.status = harnessReadyHelper()
+    editor().setHelperStatus(harnessReadyHelper())
+    subjectIs(false)
+  }
+  editor().typePosterWords(lines.join('\n'))
+  editor().settlePosters(true)
+  return {
+    show: async () => {
+      if (lines.length === 0) await click(narrationPart('[data-narration-open]'))
+      await postersReady()
+      await then?.()
+    },
+    close: async () => {
+      harnessHelper.status = status
+    }
+  }
+}
+
+/** One row of it opened, the one of the first line, and brought into view: its top, or its foot. */
+async function narrationOpened(block: 'start' | 'end' = 'start'): Promise<void> {
+  await click(narrationPart('[data-poster-row]:first-child [data-poster-open]'))
+  narrationPart('[data-poster-picker]').scrollIntoView({ block })
+  await frames()
+}
+
+async function narrationBuilt(): Promise<void> {
+  await editor().buildPosters()
+  if (!editor().project.clips.some((c) => c.poster)) throw new Error(`census: the posters were not built: ${editor().notices.map((n) => n.text).join(' ') || 'no word why'}`)
+  await frames()
+}
+
 /** The app's own props as the scan lists them, by an absolute path. No file is asked for: catalogWith's root is ''. */
 function appProps(): CatalogEntry[] {
   return APP_PROP_FILES.map((file) => ({
@@ -2661,6 +2758,63 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
           setupNotice: SETUP_TALLEST_HELPER_ERROR
         })
     ),
+
+  /* ---- Narration's "My words, my photos": the empty box; four lines with three photos, a row of them opened, Look opened; a line
+     too long for a poster; a photo that is gone; photos being cut out, and the finder or the AI helper not here; a build under
+     way, one that is done (its foot, and the end of an opened row), a line changed after it; and another maker building */
+  'narration-empty': async () => narration({ lines: [] }),
+  'narration-lines': async (env) => narration({ photos: (await media(env)).photos }),
+  'narration-open': async (env) => narration({ photos: (await media(env)).photos, then: narrationOpened }),
+  'narration-look': async (env) => narration({ photos: (await media(env)).photos, then: async () => click(narrationPart('[data-fold-down="poster-look"] button')) }),
+  'narration-long': async (env) => narration({ photos: (await media(env)).photos, lines: [POSTER_LINES[0], LONG_LINE] }),
+  'narration-gone': async (env) => {
+    const { photos } = await media(env)
+    return narration({
+      photos,
+      then: async () => {
+        const [shown] = editor().posterList().lines.flatMap(({ pictures }) => pictures ?? []).flatMap((p) => ('asset' in p ? [p.asset] : []))
+        if (!shown) throw new Error('census: no poster has a photo in it')
+        editor().update((p) => ({ ...p, assets: p.assets.map((a) => (a.id === shown ? { ...a, offline: true } : a)) }))
+        await postersReady()
+      }
+    })
+  },
+  'narration-cutting': async (env) => narration({ photos: (await media(env)).photos, then: async () => useEditor.setState({ posterCutting: { at: 2, of: 3 } }) }),
+  'narration-no-finder': async (env) => narration({ photos: (await media(env)).photos, lacks: 'finder' }),
+  'narration-no-helper': async (env) => narration({ photos: (await media(env)).photos, lacks: 'helper' }),
+  'narration-building': async (env) => narration({ photos: (await media(env)).photos, then: async () => useEditor.setState({ postersBuilding: true, posterWork: { line: 'Printing 2 of 4', at: 1, of: 4 } }) }),
+  'narration-built': async (env) => narration({ photos: (await media(env)).photos, then: narrationBuilt }),
+  'narration-built-open': async (env) =>
+    narration({
+      photos: (await media(env)).photos,
+      then: async () => {
+        await narrationBuilt()
+        await narrationOpened('end')
+      }
+    }),
+  'narration-changed': async (env) =>
+    narration({
+      photos: (await media(env)).photos,
+      then: async () => {
+        await narrationBuilt()
+        editor().typePosterWords(POSTER_LINES.join('\n').replace('perfect', 'golden'))
+        editor().settlePosters(true)
+        await postersReady()
+      }
+    }),
+  /* The poster of the first line selected, so the dock stands under the rows. */
+  'narration-dock': async (env) =>
+    narration({
+      photos: (await media(env)).photos,
+      then: async () => {
+        await narrationBuilt()
+        const made = editor().project.clips.find((c) => c.poster && c.assetId !== null)
+        if (!made) throw new Error('census: no poster has a picture of its own on the timeline')
+        focus(made.id)
+        await frames()
+      }
+    }),
+  'narration-waits': async (env) => narration({ photos: (await media(env)).photos, then: async () => useEditor.setState({ reelBuilding: true, reelMaker: 'Beat sync', reelStage: null }) }),
 
   /* ---- clips, one kind each */
   'photo-clip': async (env) => ({ ids: { P: (await photoClip(env)).P } }),
