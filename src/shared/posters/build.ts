@@ -119,9 +119,12 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   const away = numbers((p) => p === 'away')
   const stays = plan.includes('keep')
   const notes: string[] = []
+  /** It was said that what was changed by hand stays. */
+  let said = false
   if (changed.length > 0 && changed.every((n) => shapeIn(made.get(rows[n - 1].pick.id)) !== shapeIn(rows[n - 1].of))) {
     notes.push(`The video is ${shapeName(project.settings)} now, so every poster is made again. Undo brings these back.`)
   } else if (changed.length > 0) {
+    said = stays
     notes.push(`${say(changed, 'is made again.', 'are made again.')}${stays ? ' The other posters stay as you left them.' : ''}`)
   }
   if (made.size > 0 && fresh.length > 0) notes.push(say(fresh, 'gets a poster.', 'get posters.'))
@@ -129,7 +132,7 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   if (gone > 0) notes.push(gone === 1 ? 'A line is gone, so its poster goes too.' : `${gone} lines are gone, so their posters go too.`)
   if (away.length > 0) notes.push(say(away, 'has no poster: it was deleted on the timeline.', 'have no posters: they were deleted on the timeline.'))
   const work = plan.some((p) => p === 'make' || p === 'time') || gone > 0 || moved(project, rows)
-  if (work && (stays || timed.length > 0)) notes.push(STAYS)
+  if (work && ((stays && !said) || timed.length > 0)) notes.push(STAYS)
 
   const locked = new Set(project.tracks.filter((t) => t.locked).map((t) => t.id))
   if (!work) return { rows: plan, gone, notes, problem: NOTHING_CHANGED }

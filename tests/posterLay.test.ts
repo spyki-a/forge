@@ -280,7 +280,7 @@ describe('Build again', () => {
     // as long to read, so nothing after it moves
     const words = LINES.map((line, i) => (i === 2 ? 'She said nay' : line))
     const next = retyped(p, words, IDS)
-    expect(plan(next).notes).toEqual(['Line 3 is made again. The other posters stay as you left them.', STAYS])
+    expect(plan(next).notes).toEqual(['Line 3 is made again. The other posters stay as you left them.'])
     const q = laid(next)
     for (const id of IDS) if (id !== 'l2') expect(of(q, id).every((c, i) => c === of(p, id)[i]), id).toBe(true)
     expect(part(q, 'l2', 'big').text!.content.toLowerCase()).toContain('nay')
