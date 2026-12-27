@@ -205,6 +205,10 @@ describe('on a song', () => {
     const shifted = pressed(longer)
     expect(cutOf(shifted, 'l2')).toBeGreaterThan(cutOf(again, 'l2'))
     expect(endOf(shifted, 'l2') - cutOf(shifted, 'l2')).toBe(endOf(again, 'l2') - cutOf(again, 'l2'))
+    expect(planned(shifted).problem).toBe(NOTHING_CHANGED)
+    // Moved again, saved and opened, it has it still.
+    const third = pressed(opened(retyped(shifted, LINES, IDS)))
+    expect([cutOf(third, 'l2'), endOf(third, 'l2'), planned(third).problem]).toEqual([cutOf(again, 'l2'), endOf(again, 'l2'), NOTHING_CHANGED])
     const other = analysis(SONG_SECONDS, 100, 200)
     const moved = pressed(again, other)
     expect(onBeats(cuts(moved).slice(1), 6, 18)).toEqual([])

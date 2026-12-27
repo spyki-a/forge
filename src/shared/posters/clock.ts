@@ -130,7 +130,7 @@ function onSong(project: Project, rows: readonly PosterRow[], plan: readonly Row
       stays[i] = long / fps
       return 'keep'
     }
-    return lay(byHand ? (sameSong ? { start: from, duration: long } : span(long / fps)) : span(), 'time')
+    return lay(byHand ? (sameSong ? { start: from, duration: long, asked: span().duration } : span(long / fps)) : span(), 'time')
   })
   // Of a beat more than the song has nobody says that it ended too soon.
   const short = spans.filter((s, i) => {

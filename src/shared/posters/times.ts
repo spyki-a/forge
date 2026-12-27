@@ -13,6 +13,8 @@ export interface PosterSpan {
   duration: number
   /** When the big words come, in frames from the poster's first. Absent: `bigAt`. */
   bigAt?: number
+  /** How long the song would have it there, when a hand gave it another end: by that the next Build knows it for one. */
+  asked?: number
 }
 
 /** A line and what its times are worked out from. */

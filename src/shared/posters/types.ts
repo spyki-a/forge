@@ -39,7 +39,7 @@ export interface PosterPick {
   own?: PosterChoice[]
   /** What its poster was last laid from (`Clip.poster.of`). A line that has it and no clips had them deleted by hand. */
   built?: string
-  /** Where the last Build put its poster when a song or a voice set the time, in seconds of the timeline: by it the next one knows what a hand moved since. Absent: it stands by its length. */
+  /** Where the last Build put its poster when a song or a voice set the time, in seconds of the timeline: by it the next one knows what a hand moved since. Of one whose end a hand gave it, `to` is where the song would have ended it. Absent: it stands by its length. */
   at?: { by: 'song' | 'voice'; from: number; to: number }
 }
 

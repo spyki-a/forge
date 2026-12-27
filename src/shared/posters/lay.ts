@@ -159,7 +159,10 @@ export function layPosters(
   next = { ...next, assets: assets.list, clips: clips.map((c) => (c.duration >= 1 ? c : { ...c, duration: 1 })) }
   const by = plan.spans && clock && clock.by !== 'length' ? clock.by : null
   const seconds = (frame: Frames): number => Math.round((frame / fps) * 1000) / 1000
-  const at = new Map(room.blocks.map(({ line, from, to }) => [line, by && { by, from: seconds(from), to: seconds(to) }]))
+  const at = new Map(room.blocks.map(({ line, from, to }) => {
+    const asked = room.spans.get(line)?.asked
+    return [line, by && { by, from: seconds(from), to: seconds(asked === undefined ? to : from + asked) }]
+  }))
   if (next.posters) {
     const lines = next.posters.lines.map((pick) => {
       if (!built.has(pick.id)) return pick
