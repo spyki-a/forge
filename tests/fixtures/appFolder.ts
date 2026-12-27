@@ -49,6 +49,9 @@ export const KEPT_FILES: readonly string[] = [
   'converted/123-456-Bride 5.30pm.png',
   'converted/77-88-IMG_2001.jpg',
   'converted/77-88-IMG_2001.jpg.4242-ab12cd.part',
+  // What was cut out of the person's pictures (main/cutouts.ts), beside the prints made from it, which Clear does take.
+  `cutouts/${HEX16}.matte.png`,
+  `cutouts/${HEX16}.matte.png.part`,
   `helper-cache/parallax/${HEX16}/plane0.png`,
   `helper-cache/parallax/${HEX16}/manifest.json`,
   // looks.ts, ingest/meta.ts, reframe/analyse.ts, faces.py, separate.py, numba.
@@ -90,24 +93,30 @@ export const KEPT_FILES: readonly string[] = [
   'Preferences',
   'Local Storage/leveldb/000003.log',
   'Cache/Cache_Data/index',
-  // In the two folders Clear empties, under names 3dit does not give.
+  // In the folders Clear empties, under names 3dit does not give.
   'steady/notes.txt',
   `steady/${HEX24}.trf.bak`,
   `steady/${HEX24}0.trf`,
   'steady/Bride/first dance.mov',
   'moments/holiday.png',
   `moments/${HEX24}x/00001.png`,
-  `moments/${HEX24}.pulling-me/00001.png`
+  `moments/${HEX24}.pulling-me/00001.png`,
+  'prints/my poster.png',
+  `prints/${HEX16}.png`,
+  `prints/${HEX16}-1274.png.bak`
 ]
 
-/** What Clear takes: a motion file, a moment's frames, and what a pull that died and a sweep cut short leave. */
+/** What Clear takes: a motion file, a moment's frames, what a pull that died and a sweep cut short leave, and the pictures printed for a project that is not open. */
 export const WORKING: readonly string[] = [
   `steady/${HEX24}.trf`,
   'steady/fedcba9876543210fedcba98.trf',
   `moments/${HEX24}/00001.png`,
   `moments/${HEX24}/00002.png`,
   `moments/${HEX24}.pulling-${UUID}/00001.png`,
-  `moments/${HEX24}.pulling-sweep-${UUID}/00001.png`
+  `moments/${HEX24}.pulling-sweep-${UUID}/00001.png`,
+  `prints/${HEX16}-1274.png`,
+  `prints/${HEX16}-1274.uncut.png`,
+  `prints/${HEX16}-972.png.${UUID}.part`
 ]
 
 /** Every folder, file and link under `dir` last touched `ago` milliseconds ago, folders after what is in them. A link's own time, not its target's. */

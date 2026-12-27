@@ -193,7 +193,8 @@ describe("main's wiring of the log", () => {
     // 18 on 2026-12-25: split.ts's cause of a failed split, in the AI helper's words, which name no media file (tests/splitIpc.test.ts).
     // 19 on 2026-12-25: render/mixLoudness.ts's loudness that could not be measured (one fixed sentence: ffmpeg's own words name the person's files).
     // 20 on 2026-12-25: render/evenSound.ts's sound that could not be written out in one shape (one fixed sentence, for the same reason).
-    expect(sites, JSON.stringify(sites)).toHaveLength(20)
+    // 22 on 2026-12-26: cutouts.ts's picture that could not be cut out, and one that could not be printed (fixed sentences: the helper's words, and sharp's, name the file).
+    expect(sites, JSON.stringify(sites)).toHaveLength(22)
     for (const site of sites) {
       // The first argument is the app's own literal words (a quote, or a template that does not open with a value).
       expect(site.first, site.file).toMatch(/^(?:'[^']|`(?!\$\{))/)

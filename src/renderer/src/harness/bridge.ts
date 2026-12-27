@@ -79,6 +79,7 @@ import { SETUP_SETTING, SETUP_VERSION } from '@shared/setup'
 import { DEFAULT_DIRECTOR, keptAside, onSide, publicConfig, type DirectorConfig, type ServerSide } from '@shared/director/provider'
 import { keyOriginOf } from '@shared/director/keyBinding'
 import { SUBJECT_MODEL_LABEL, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
+import { harnessCancelCutouts, harnessCutouts, harnessFindCutouts, harnessPrintCutouts, onHarnessCutouts } from './cutoutsStub'
 import {
   SPLIT_BUSY,
   SPLIT_GET_AGAIN,
@@ -2152,6 +2153,12 @@ export function installHarnessBridge(): void {
       splitListeners.add(cb)
       return () => splitListeners.delete(cb)
     },
+    // Printed dots, stubbed (cutoutsStub.ts).
+    findCutouts: (request: unknown) =>
+      harnessFindCutouts(request, () => (harnessHelper.status.state !== 'ready' ? 'helper' : harnessSubject.onDisk ? 'here' : 'finder')),
+    printCutouts: harnessPrintCutouts,
+    cancelCutouts: async (request: unknown) => harnessCancelCutouts(request),
+    onCutoutProgress: onHarnessCutouts,
     onTranscribeProgress: (cb: (update: { assetId: string; progress: number | null; message?: string }) => void) => {
       transcribeListeners.add(cb)
       return () => transcribeListeners.delete(cb)
@@ -2325,6 +2332,7 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { __forgeHelperStub: typeof harnessHelper }).__forgeHelperStub = harnessHelper
   ;(window as unknown as { __forgeSubjectStub: typeof harnessSubject }).__forgeSubjectStub = harnessSubject
   ;(window as unknown as { __forgeSplitStub: typeof harnessSplit }).__forgeSplitStub = harnessSplit
+  ;(window as unknown as { __forgeCutoutStub: typeof harnessCutouts }).__forgeCutoutStub = harnessCutouts
   // The look file in memory (`harnessLookFile`): put(text) a file to import, read the last export's text and name.
   ;(window as unknown as { __forgeLookFile: typeof harnessLookFile }).__forgeLookFile = harnessLookFile
   // The report card's stub (`harnessReport`): its preview, Send's failure switch, what was sent and copied.

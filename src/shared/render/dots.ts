@@ -18,18 +18,27 @@ export const DOT_SIZES = { fine: 0.009, medium: 0.0118, large: 0.015 } as const
 export const DOT_LEAST = 0.004
 export const DOT_MOST = 0.04
 
-/** The longest side a print is made at. */
-export const PRINT_LONGEST = 2048
+/** The longest side a print is made at, and the shortest it is made at however small it stands: a little prop is often made larger afterwards. */
+const PRINT_LONGEST = 2048
+const PRINT_SHORTEST = 720
+
+/** The size a part of a picture, `part` large in any unit, is printed at when it is seen `shown` wide on the canvas: a quarter over that, for a slow zoom. */
+export function printSize(part: { width: number; height: number }, shown: number): { width: number; height: number } {
+  const longest = (shown * Math.max(part.width, part.height)) / part.width
+  const scale = Math.min(PRINT_LONGEST, Math.max(PRINT_SHORTEST, 1.25 * longest)) / Math.max(part.width, part.height)
+  return { width: Math.max(2, Math.round(part.width * scale)), height: Math.max(2, Math.round(part.height * scale)) }
+}
 
 /** The blurs a print is made from, in cells: what keeps a dot whole, what the light is held against so that eyes and lips stay, and the paper rim round a cut-out. */
 export const SOFT_CELLS = 0.2
 export const AROUND_CELLS = 1.5
 export const RIM_CELLS = 0.4
 
-/** A cell in pixels of a picture made `made` wide and shown `shown` wide on this canvas. By the shorter side: by the width, a 16:9 video's dots were nearly twice as large. */
-export function cellOf(dot: number, canvas: { width: number; height: number }, made: number, shown: number): number {
-  return (dot * Math.min(canvas.width, canvas.height) * made) / shown
-}
+/** Under this many pixels a cell holds no dot, only a grey: a picture shown many times larger than its frame. */
+const CELL_LEAST = 4
+
+/** A cell in pixels of a picture made `made` wide and seen `shown` wide on a canvas whose SHORTER side is `side`: by its width, a 16:9 video's dots were nearly twice as large. */
+export const cellOf = (dot: number, side: number, made: number, shown: number): number => Math.max(CELL_LEAST, (dot * side * made) / shown)
 
 const clip = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v)
 

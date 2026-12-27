@@ -50,6 +50,7 @@ import { HELPER_CHANNELS, helperInstallRequest, helperRemoveRequest } from '@sha
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { SUBJECT_MODEL_CHANNELS, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 import { SPLIT_CHANNELS } from '@shared/splitModel'
+import { CUTOUT_CHANNELS } from '@shared/cutoutCalls'
 import {
   SPEECH_MODEL_BUSY,
   SPEECH_MODEL_CHANNELS,
@@ -92,6 +93,7 @@ import { FFMPEG_PATH, FFPROBE_PATH } from './ffmpeg/paths'
 import { ensureLooks } from './looks'
 import { separateStems } from './separate'
 import { createSplit, type Split } from './split'
+import { PRINTS_FOLDER, createCutouts, type Cutouts } from './cutouts'
 import { speak, voiceOptions, voiceStatus } from './voice'
 import { getSettings, rendererSettings, setRendererSetting, setSettings } from './store'
 import { checkForUpdate, laterUpdate, type UpdateDeps } from './update'
@@ -188,20 +190,20 @@ function chosenSpeechModel(): SpeechModelName {
  */
 function libraryRoots(): string[] {
   const userData = app.getPath('userData')
-  return [assetsRoot(), bundledAssetsRoot(), join(userData, 'assets'), join(userData, 'raster'), join(userData, 'titles')]
+  return [assetsRoot(), bundledAssetsRoot(), join(userData, 'assets'), join(userData, 'raster'), join(userData, 'titles'), join(userData, PRINTS_FOLDER)]
 }
 
 /**
  * The app's folders where a file it made on one computer is the same file on
  * another (relink.ts appFolderRebased): the libraries, the emoji rasters, the
- * voice-overs, the downloads and the URL tile's files, the split songs and
- * the spoken lines. Not `titles` (a card drawn there may be an older text of
+ * voice-overs, the downloads and the URL tile's files, the split songs, the
+ * spoken lines and the printed pictures. Not `titles` (a card drawn there may be an older text of
  * the same clip) and not `converted` (a converted still is looked for by the
  * file it was made from).
  */
 function appFolders(): string[] {
   const userData = app.getPath('userData')
-  const inUserData = ['assets', 'raster', 'voiceover', 'downloads', 'url', 'stems', 'voice'].map((name) => join(userData, name))
+  const inUserData = ['assets', 'raster', 'voiceover', 'downloads', 'url', 'stems', 'voice', PRINTS_FOLDER].map((name) => join(userData, name))
   return [...new Set([assetsRoot(), bundledAssetsRoot(), ...inUserData])]
 }
 
@@ -232,9 +234,13 @@ const workQueues = (): JobQueue[] => [exportQueue, downloadQueue].filter((q): q 
 /** Split vocals and music, once registerIpc has made it. */
 let split: Split | null = null
 
-/** For a page that closed or was loaded again: its split has nobody to land in, and would refuse the next page's press. */
+/** Cutting out and printing pictures, once registerIpc has made it. */
+let cutouts: Cutouts | null = null
+
+/** For a page that closed or was loaded again: its split, and its cut-outs, have nobody to land in, and a split would refuse the next page's press. */
 export function cancelSplit(): void {
   split?.stop()
+  cutouts?.stop()
 }
 
 /** An export or a download is queued or running, or a clip is being split (the quit's busy question, src/main/leaving.ts). */
@@ -591,10 +597,19 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
 
   /*
    * Files 3dit made (appFiles.ts): their sizes, and Clear. What a page sends
-   * with either is not read. The two handlers below that use the folders Clear
-   * empties, moments:frames and render:start, are registered through `files`.
+   * with either is not read. The handlers below that use the folders Clear
+   * empties, moments:frames, cutout:print and render:start, are registered
+   * through `files`.
    */
-  const files = createAppFiles({ userData: app.getPath('userData'), exportBusy: () => queuesBusy([queue]) })
+  const cutter = createCutouts({
+    sidecar: getSidecar,
+    userData: app.getPath('userData'),
+    ffmpeg: FFMPEG_PATH,
+    ffprobe: FFPROBE_PATH,
+    onProgress: (update) => getWindow()?.webContents.send(CUTOUT_CHANNELS.progress, update)
+  })
+  cutouts = cutter
+  const files = createAppFiles({ userData: app.getPath('userData'), exportBusy: () => queuesBusy([queue]), printInUse: cutter.isHeld })
   ipcMain.handle(FILES_CHANNELS.measure, () => files.measure())
   ipcMain.handle(FILES_CHANNELS.clear, () => files.clear())
 
@@ -1242,6 +1257,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle(SPLIT_CHANNELS.model, (_e, payload: unknown) => splitter.model(payload))
   ipcMain.handle(SPLIT_CHANNELS.run, (_e, payload: unknown) => splitter.run(payload))
   ipcMain.handle(SPLIT_CHANNELS.cancel, (_e, payload: unknown) => splitter.cancel(payload))
+
+  /* What is in a picture, and the picture in printed dots (shared/cutoutCalls.ts is the contract, cutouts.ts the work). */
+  ipcMain.handle(CUTOUT_CHANNELS.find, (_e, payload: unknown) => cutter.find(payload))
+  ipcMain.handle(CUTOUT_CHANNELS.print, files.pulling((_e: unknown, payload: unknown) => cutter.print(payload)))
+  ipcMain.handle(CUTOUT_CHANNELS.cancel, (_e, payload: unknown) => cutter.cancel(payload))
 
   /* ---------------------------------------------------------------- voice */
 

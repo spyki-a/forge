@@ -90,6 +90,11 @@ export function installFallbackBridge(): void {
     splitVocals: unavailable,
     cancelSplit: async () => undefined,
     onSplitProgress: () => () => undefined,
+    // Printed dots: asked from a photo's panel, by which time the warning is on screen.
+    findCutouts: unavailable,
+    printCutouts: unavailable,
+    cancelCutouts: async () => undefined,
+    onCutoutProgress: () => () => undefined,
     cancelSpeechModel: async () => undefined,
     // A look's file: only from a button, by which time the warning is on screen; the store says the reason.
     exportLook: unavailable,

@@ -15995,12 +15995,12 @@
     "note": "The working files only, and it asks first."
   },
   {
-    "label": "Made while you preview and export. 3dit makes them again when it needs them.",
+    "label": "Made while you work, preview and export. 3dit makes them again when it needs them.",
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 85,
+    "line": 93,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -16144,12 +16144,12 @@
     "newHome": "Settings > Security, updates, logs"
   },
   {
-    "label": "3dit used all of them in the last ten minutes. Clear them a little later.",
+    "label": "3dit is using all of them now. Clear them a little later.",
     "match": "text",
     "home": "settings",
     "needs": "settings-files-in-use",
     "file": "src/shared/appFiles.ts",
-    "line": 99,
+    "line": 107,
     "newHome": "Settings > Security, updates, logs"
   },
   {

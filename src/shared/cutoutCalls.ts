@@ -1,0 +1,190 @@
+import type { CutFacts, Cutout, PrintLook } from './cutout'
+import { NOT_A_LOCAL_FILE, isLocalAbsolutePath } from './localPath'
+import { isSixDigitColour } from './render/cardColour'
+import { DOT_LEAST, DOT_MOST } from './render/dots'
+
+/**
+ * Cutting out and printing pictures, between the window and main
+ * (src/main/cutouts.ts): what is in a picture, and the picture in printed dots.
+ *
+ * Whoever asks gives two names. `id` is one press: its finding and its printing
+ * carry the same one, and so do the progress and the Stop. `for` is what the
+ * press is about, a clip or the posters: a newer call for the same thing stops
+ * the older one, and calls for other things wait their turn.
+ *
+ * The page gives pictures, parts, colours and sizes. Where a matte is kept and
+ * what a print is called are main's.
+ */
+export const CUTOUT_CHANNELS = {
+  /** FindRequest → FoundPicture[], in the order asked. Rejects only with "Cancelled". */
+  find: 'cutout:find',
+  /** PrintRequest → PrintedPicture[], in the order asked. */
+  print: 'cutout:print',
+  /** CutoutCancelRequest → nothing. Stops that press, whichever call it is in. */
+  cancel: 'cutout:cancel',
+  /** CutoutProgress, main to the window. */
+  progress: 'cutout:progress'
+} as const
+
+export interface FindRequest {
+  id: string
+  for: string
+  /** Whole paths of pictures. */
+  pictures: string[]
+}
+
+/**
+ * Why a picture is to be printed whole: `none`, there is no clear person or
+ * thing in it; `finder`, the subject finder is not on this computer; `helper`,
+ * the AI helper is not; `failed`, this picture could not be cut.
+ */
+export type WholeBecause = 'none' | 'finder' | 'helper' | 'failed'
+
+/**
+ * What is in one picture. `cut` is how it can be cut out: by the finder's
+ * matte, which is then kept, by its own clear parts, or not at all, and
+ * `because` says why not. A picture that cannot be read is `gone`.
+ */
+export type FoundPicture =
+  | { path: string; cut: 'subject' | 'clear'; facts: CutFacts }
+  | { path: string; cut: 'whole'; facts: CutFacts; because: WholeBecause }
+  | { path: string; gone: true }
+
+/** One picture to print, and how large it will be seen: the dots are of the canvas, not of the picture. */
+export interface PrintAsk extends Pick<Cutout, 'cut' | 'box' | 'look'> {
+  picture: string
+  /** How wide that part of the picture stands on the canvas, in its pixels. */
+  shown: number
+  /** The canvas's shorter side, in pixels. */
+  side: number
+}
+
+export interface PrintRequest {
+  id: string
+  for: string
+  prints: PrintAsk[]
+}
+
+/**
+ * A print on disk, with the size an asset records; or what was not there to
+ * make it from: `picture`, its file, or `cut`, the matte of a `subject` (ask
+ * `find` for it).
+ */
+export type PrintedPicture = { path: string; width: number; height: number; size: number } | { missing: 'picture' | 'cut' }
+
+export interface CutoutCancelRequest {
+  id: string
+}
+
+export interface CutoutProgress {
+  id: string
+  stage: 'find' | 'print'
+  /** Which of how many, from 1. */
+  at: number
+  of: number
+  /** The finder is still at another picture, and this one waits for it. */
+  waiting?: boolean
+}
+
+/* -------------------------------------------------------- the files' names */
+
+/**
+ * A print's name carries its cell, in hundredths of its own pixels: the one
+ * thing about it that its record (Cutout) does not say, and without which it
+ * could not be made again as it was. `uncut` is a stand-in: the picture printed
+ * whole, because the matte its record asks for is not on this computer.
+ */
+const PRINT_NAME = /^[0-9a-f]{16}-(\d{2,6})(\.uncut)?\.png$/
+
+export const printName = (key: string, cell: number, uncut: boolean): string => `${key}-${Math.round(cell * 100)}${uncut ? '.uncut' : ''}.png`
+
+/** The cell in a print's file name, or null for a name 3dit does not make. Split on both separators: the project may be another computer's. */
+export function cellIn(path: string): number | null {
+  const cell = Number(PRINT_NAME.exec(path.split(/[\\/]/).pop() ?? '')?.[1] ?? 0) / 100
+  return cell > 0 ? cell : null
+}
+
+/** Whether this print stands in for a cut-out that is not on this computer. */
+export const isUncut = (path: string): boolean => PRINT_NAME.exec(path.split(/[\\/]/).pop() ?? '')?.[2] !== undefined
+
+/* ------------------------------------------------------------- the words */
+
+export const CUTTING_FAILED = 'This photo could not be cut out.'
+export const PRINTING_FAILED = 'The dots could not be printed. Try again.'
+
+/** "Finding the person or thing in photo 2 of 4", "Printing 3 of 12". */
+export function cutoutProgressLine({ stage, at, of, waiting }: Omit<CutoutProgress, 'id'>): string {
+  if (stage === 'print') return of > 1 ? `Printing ${at} of ${of}` : 'Printing…'
+  if (waiting) return 'Waiting for the last picture to finish…'
+  return of > 1 ? `Finding the person or thing in photo ${at} of ${of}` : 'Finding the person or thing…'
+}
+
+/* ------------------------------------------------------- what is let in */
+
+const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 100
+const between = (value: unknown, least: number, most: number): value is number => typeof value === 'number' && value >= least && value <= most
+const fieldsOf = (value: unknown): Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+
+function lookOf(value: unknown): PrintLook | null {
+  const { kind, dot, ink, paper, ground } = fieldsOf(value)
+  if (kind !== 'dots' || !between(dot, DOT_LEAST, DOT_MOST) || !isSixDigitColour(ink) || !isSixDigitColour(paper)) return null
+  if (ground !== undefined && !isSixDigitColour(ground)) return null
+  return { kind, dot, ink, paper, ...(ground === undefined ? {} : { ground }) }
+}
+
+/**
+ * How a picture is cut and printed, all of it or nothing, for a record in a
+ * project file and for a page's request alike.
+ */
+export function printOf(value: unknown): Pick<Cutout, 'cut' | 'box' | 'look'> | null {
+  const { cut, box, look } = fieldsOf(value)
+  const { x, y, width, height } = fieldsOf(box)
+  const checked = lookOf(look)
+  if ((cut !== 'subject' && cut !== 'clear' && cut !== 'whole') || !checked) return null
+  if (!between(x, 0, 1) || !between(y, 0, 1) || !between(width, 0.001, 1) || !between(height, 0.001, 1)) return null
+  // A hair over the edge is a rounding; more is not a part of the picture.
+  if (x + width > 1.0001 || y + height > 1.0001) return null
+  return { cut, box: { x, y, width, height }, look: checked }
+}
+
+/** More than any press asks for: thirty posters of three pictures. */
+const MOST_PICTURES = 200
+
+/*
+ * No refusal repeats what was sent: it would put a person's file name in the log.
+ */
+function pressOf(payload: unknown): { id: string; for: string } {
+  const { id, for: about } = fieldsOf(payload)
+  if (!isId(id) || !isId(about)) throw new Error('Cutting out expects the id of its press and what it is for')
+  return { id, for: about }
+}
+function listOf(value: unknown): unknown[] {
+  if (!Array.isArray(value) || value.length > MOST_PICTURES) throw new Error('Cutting out expects a list of pictures')
+  return value
+}
+function pictureOf(value: unknown): string {
+  if (typeof value !== 'string' || !isLocalAbsolutePath(value)) throw new Error(NOT_A_LOCAL_FILE)
+  return value
+}
+
+export function findRequest(payload: unknown): FindRequest {
+  return { ...pressOf(payload), pictures: listOf(fieldsOf(payload).pictures).map(pictureOf) }
+}
+
+export function printRequest(payload: unknown): PrintRequest {
+  const prints = listOf(fieldsOf(payload).prints).map((value): PrintAsk => {
+    const { picture, shown, side } = fieldsOf(value)
+    const print = printOf(value)
+    if (!print || !between(shown, 1, 100_000) || !between(side, 1, 100_000)) throw new Error('Printing expects a part of a picture, its colours and its size')
+    return { ...print, picture: pictureOf(picture), shown, side }
+  })
+  return { ...pressOf(payload), prints }
+}
+
+/** The id of the press to stop. */
+export function cutoutCancelRequest(payload: unknown): string {
+  const { id } = fieldsOf(payload)
+  if (!isId(id)) throw new Error('Stopping a cut-out expects the id of its press')
+  return id
+}

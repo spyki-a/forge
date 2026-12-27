@@ -1,7 +1,7 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APP_FILES, KEPT_ROWS, type AppFilesSizes, type ClearAnswer, type KeptRow, type KeptSize } from '@shared/appFiles'
-import { idleWorking, sweepLeftPulls, sweepMoments, sweepSteady } from './cacheSweep'
+import { idleWorking, sweepLeftPulls, sweepMoments, sweepPrints, sweepSteady } from './cacheSweep'
 
 /**
  * Files 3dit made, main's half (shared/appFiles.ts): the sizes, and Clear.
@@ -9,7 +9,9 @@ import { idleWorking, sweepLeftPulls, sweepMoments, sweepSteady } from './cacheS
  * CLEAR DELETES NOTHING BY ITSELF. It is the launch's own sweeps of `steady`
  * and `moments` (cacheSweep.ts) at ten minutes in place of thirty days, so what
  * those refuse it refuses: a name the app does not make, a link, a folder that
- * is one, every other folder.
+ * is one, every other folder. Of the printed pictures (`prints`) it leaves
+ * those of a project that is open, or was in this run: they are on screen, and
+ * an Undo brings one back.
  *
  * It must not take a motion file an export has named or frames a preview is
  * about to read, so it and they take turns. Nothing goes while an export is
@@ -63,7 +65,7 @@ export interface AppFiles {
   clear: () => Promise<ClearAnswer>
   /** `render:start`'s handler, held apart from a Clear. */
   exporting: <A extends unknown[], R>(run: Handler<A, R>) => Handler<A, R>
-  /** `moments:frames`'s handler, held apart from a Clear. */
+  /** The handler of `moments:frames`, or of anything that prints pictures, held apart from a Clear. */
   pulling: <A extends unknown[], R>(run: Handler<A, R>) => Handler<A, R>
 }
 
@@ -72,12 +74,14 @@ export function createAppFiles(deps: {
   userData: string
   /** An export is waiting or running. */
   exportBusy: () => boolean
+  /** A printed picture the app has made or opened in this run (cutouts.ts `isHeld`). */
+  printInUse: (path: string) => boolean
   now?: () => number
 }): AppFiles {
   const { userData } = deps
   const now = deps.now ?? Date.now
   /** The working files the app makes, whatever their age: a file of another name in those folders is not counted, as it is not taken. */
-  const working = (): Promise<string[]> => idleWorking(userData, -Infinity, now())
+  const working = (): Promise<string[]> => idleWorking(userData, -Infinity, now(), () => false)
 
   const under = { export: 0, preview: 0 }
   let removing: Promise<number> | null = null
@@ -100,12 +104,13 @@ export function createAppFiles(deps: {
     await sweepSteady(userData, IN_USE_MS, now())
     await sweepMoments(userData, IN_USE_MS, now())
     await sweepLeftPulls(userData, IN_USE_MS, now())
+    await sweepPrints(userData, IN_USE_MS, now(), deps.printInUse)
     return Math.max(0, before - (await sizeOfAll(await working())))
   }
 
   const measure = async (): Promise<AppFilesSizes> => {
     await removing?.catch(() => undefined)
-    const made = { bytes: await sizeOfAll(await working()), free: await sizeOfAll(await idleWorking(userData, IN_USE_MS, now())) }
+    const made = { bytes: await sizeOfAll(await working()), free: await sizeOfAll(await idleWorking(userData, IN_USE_MS, now(), deps.printInUse)) }
     const kept = {} as Record<KeptRow, KeptSize>
     for (const row of KEPT_ROWS) {
       const places = Object.keys(APP_FILES).filter((name) => APP_FILES[name] === row).map((name) => join(userData, name))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellOf, dotsPainter, liftReader, lightReader, type PrintPlanes } from '../src/shared/render/dots'
+import { cellOf, dotsPainter, liftReader, lightReader, printSize, type PrintPlanes } from '../src/shared/render/dots'
 import type { PrintLook } from '../src/shared/cutout'
 
 /** The dots' arithmetic by numbers. What a print looks like, through sharp and ffmpeg: tests/integration/dotsRender.int.test.ts. */
@@ -49,11 +49,17 @@ describe('dots', () => {
     expect(shareOf(painted(flat(300, 300, 51), swapped), INK[0], PAPER[0])).toBeLessThan(0.2)
   })
 
-  it('are a share of the canvas’s shorter side, so an upright and a wide video have the same', () => {
-    expect(cellOf(0.0118, { width: 1080, height: 1920 }, 1080, 1080)).toBeCloseTo(12.744)
-    expect(cellOf(0.0118, { width: 1920, height: 1080 }, 1080, 1080)).toBeCloseTo(12.744)
-    // Made at twice the size it is shown, a dot is twice as many of its pixels.
-    expect(cellOf(0.0118, { width: 1920, height: 1080 }, 1600, 800)).toBeCloseTo(25.488)
+  it('are a share of the canvas, however large the picture is made', () => {
+    expect(cellOf(0.0118, 1080, 1080, 1080)).toBeCloseTo(12.744)
+    // Made at twice the size it is seen, a dot is twice as many of its pixels.
+    expect(cellOf(0.0118, 1080, 1600, 800)).toBeCloseTo(25.488)
+    expect(cellOf(0.004, 1080, 2048, 40_000)).toBe(4)
+  })
+
+  it('are printed a quarter larger than they are seen, between 720 and 2048 pixels', () => {
+    expect(printSize({ width: 3000, height: 4000 }, 1080)).toEqual({ width: 1350, height: 1800 })
+    expect(printSize({ width: 0.4, height: 0.3 }, 1920)).toEqual({ width: 2048, height: 1536 })
+    expect(printSize({ width: 100, height: 50 }, 90)).toEqual({ width: 720, height: 360 })
   })
 })
 

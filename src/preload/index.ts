@@ -12,6 +12,15 @@ import type { Look, LookRead } from '@shared/look'
 import { SPEECH_MODEL_CHANNELS, type SpeechModelName, type SpeechModelProgress, type SpeechModelStatus } from '@shared/asr/speechModel'
 import { SUBJECT_MODEL_CHANNELS, type SubjectModelProgress } from '@shared/subjectModel'
 import {
+  CUTOUT_CHANNELS,
+  type CutoutCancelRequest,
+  type CutoutProgress,
+  type FindRequest,
+  type FoundPicture,
+  type PrintRequest,
+  type PrintedPicture
+} from '@shared/cutoutCalls'
+import {
   SPLIT_CHANNELS,
   type SplitCancelRequest,
   type SplitModelRequest,
@@ -678,6 +687,21 @@ const api = {
     const listener = (_e: unknown, update: SplitProgress): void => cb(update)
     ipcRenderer.on(SPLIT_CHANNELS.progress, listener)
     return () => ipcRenderer.removeListener(SPLIT_CHANNELS.progress, listener)
+  },
+
+  /**
+   * What is in a picture, and the picture in printed dots
+   * (shared/cutoutCalls.ts). One press is one `id`, its finding and its
+   * printing; a newer call `for` the same thing stops the older, and a stopped
+   * one rejects "Cancelled".
+   */
+  findCutouts: (request: FindRequest): Promise<FoundPicture[]> => ipcRenderer.invoke(CUTOUT_CHANNELS.find, request),
+  printCutouts: (request: PrintRequest): Promise<PrintedPicture[]> => ipcRenderer.invoke(CUTOUT_CHANNELS.print, request),
+  cancelCutouts: (request: CutoutCancelRequest): Promise<void> => ipcRenderer.invoke(CUTOUT_CHANNELS.cancel, request),
+  onCutoutProgress: (cb: (update: CutoutProgress) => void): (() => void) => {
+    const listener = (_e: unknown, update: CutoutProgress): void => cb(update)
+    ipcRenderer.on(CUTOUT_CHANNELS.progress, listener)
+    return () => ipcRenderer.removeListener(CUTOUT_CHANNELS.progress, listener)
   },
 
   onTranscribeProgress: (

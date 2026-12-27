@@ -45,7 +45,7 @@ export function factsOf(matte: ArrayLike<number>, matteWidth: number, matteHeigh
   const h = Math.max(1, Math.round(height * scale))
   const seen = rowsOf(matte, matteWidth, matteHeight, w, h)
   const covered = seen.reduce((sum, row) => sum + long(row), 0) / (w * h)
-  if (covered === 0 || (!own && !(covered >= LEAST && covered <= MOST))) return whole(width, height)
+  if (covered === 0 || (!own && !(covered >= LEAST && covered <= MOST))) return wholePicture(width, height)
 
   const rows = withoutSpecks(seen)
   const edges = {
@@ -80,7 +80,8 @@ function cutAt(lying: (depth: number) => number, side: number): boolean {
   return there >= 0.01 * side && there >= 0.5 * lying(DEEP)
 }
 
-const whole = (width: number, height: number): CutFacts => ({
+/** The facts of a picture nothing was cut out of: it is used whole. */
+export const wholePicture = (width: number, height: number): CutFacts => ({
   width,
   height,
   found: false,

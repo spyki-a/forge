@@ -99,7 +99,9 @@ const folder = (): string => {
   mkdirSync(dir)
   return dir
 }
-const filesIn = (userData: string, exportBusy: () => boolean = () => false): ReturnType<typeof createAppFiles> => createAppFiles({ userData, exportBusy, now: () => now })
+const noPrintInUse = (): boolean => false
+const filesIn = (userData: string, exportBusy: () => boolean = () => false, printInUse: (path: string) => boolean = noPrintInUse): ReturnType<typeof createAppFiles> =>
+  createAppFiles({ userData, exportBusy, printInUse, now: () => now })
 const cleared = (answer: ClearAnswer): Extract<ClearAnswer, { kind: 'cleared' }> => {
   if (answer.kind !== 'cleared') throw new Error(`refused: ${answer.with}`)
   return answer
@@ -164,13 +166,27 @@ describe('what Clear takes', () => {
     for (const place of ['', ...Object.keys(APP_FILES).filter((name) => APP_FILES[name] !== 'working' && !name.endsWith('.json'))]) {
       put(join(dir, place), [`${HEX24}.trf`, `${HEX24}/00001.png`, `steady/${HEX24}.trf`, `moments/${HEX24}/00001.png`])
     }
-    // The two real ones: everything else has the same names one folder deeper, or beside them.
+    // The real ones: everything else has the same names one folder deeper, or beside them.
     rmSync(join(dir, 'steady'), { recursive: true })
     rmSync(join(dir, 'moments'), { recursive: true })
     touchAll(dir, HOUR, now)
     const before = snapshot(dir)
     expect(cleared(await filesIn(dir).clear()).freed).toBe(0)
     expect(snapshot(dir)).toEqual(before)
+  })
+
+  /** Taken from under a project that is open, a printed picture is a hole in it until it is opened again. */
+  it('no printed picture of a project that is open, however old, and never what was cut out', async () => {
+    const dir = folder()
+    const [open, other] = ['prints/aaaaaaaaaaaaaaaa-1274.png', 'prints/bbbbbbbbbbbbbbbb-1274.png']
+    put(dir, [open, other, 'cutouts/aaaaaaaaaaaaaaaa.matte.png'])
+    touchAll(dir, 90 * 24 * HOUR, now)
+    const files = filesIn(dir, undefined, (path) => path === join(dir, open))
+    expect((await files.measure()).working).toEqual({ bytes: sizeOfNames([open, other]), free: sizeOfNames([other]) })
+    const answer = cleared(await files.clear())
+    expect([answer.freed, answer.sizes.working]).toEqual([sizeOfNames([other]), { bytes: sizeOfNames([open]), free: 0 }])
+    expect(existsSync(join(dir, open))).toBe(true)
+    expect(existsSync(join(dir, 'cutouts/aaaaaaaaaaaaaaaa.matte.png'))).toBe(true)
   })
 
   it('nothing used in the last ten minutes: a motion file, a moment’s folder, a pull’s', async () => {
@@ -201,7 +217,7 @@ describe('what Clear takes', () => {
     put(dir, WORKING)
     touchAll(dir, 0, now)
     let clock = now
-    const files = createAppFiles({ userData: dir, exportBusy: () => false, now: () => clock })
+    const files = createAppFiles({ userData: dir, exportBusy: () => false, printInUse: noPrintInUse, now: () => clock })
     expect((await files.measure()).working.free).toBe(0)
     clock += IN_USE_MS + MINUTE
     expect((await files.measure()).working.free).toBe(sizeOfNames(WORKING))
@@ -218,7 +234,7 @@ describe('what Clear takes', () => {
     mkdirSync(at, { recursive: true })
     for (const n of ['00001', '00002']) await sharp({ create: { width: 16, height: 16, channels: 3, background: '#fff' } }).png().toFile(join(at, `${n}.png`))
     touchAll(dir, 9 * 24 * HOUR)
-    const files = createAppFiles({ userData: dir, exportBusy: () => false })
+    const files = createAppFiles({ userData: dir, exportBusy: () => false, printInUse: noPrintInUse })
     expect((await files.measure()).working.free).toBeGreaterThan(0)
     expect((await extractMomentFrames(req, join(dir, 'moments'))).files).toHaveLength(2)
     expect((await files.measure()).working.free).toBe(0)
@@ -301,8 +317,8 @@ describe('the sizes', () => {
     expect(working).toEqual({ bytes: sizeOfNames(WORKING), free: 0 })
   })
 
-  it('the pictures are in four places, and each counts', async () => {
-    const places = ['titles', 'raster', 'converted', 'helper-cache/parallax']
+  it('the pictures are in five places, and each counts', async () => {
+    const places = ['titles', 'raster', 'converted', 'cutouts', 'helper-cache/parallax']
     expect(Object.keys(APP_FILES).filter((name) => APP_FILES[name] === 'pictures').sort()).toEqual([...places].sort())
     for (const place of places) {
       const dir = folder()
@@ -439,6 +455,7 @@ describe('two Clears', () => {
     const files = createAppFiles({
       userData: dir,
       exportBusy: () => false,
+      printInUse: noPrintInUse,
       now: () => {
         if (broken) throw new Error('refused')
         return now
@@ -479,13 +496,13 @@ describe('the words', () => {
   it('the question names what goes, and the answer what went and what stays', () => {
     const MB = 1024 * 1024
     expect(clearQuestion(1.2 * 1024 * MB)).toBe(
-      'Clear the working files? It frees about 1.2 GB. Your projects, videos, recordings, downloads and Notepad are not touched. Your next export may take a little longer.'
+      'Clear the working files? It frees about 1.2 GB. Your projects, videos, recordings, downloads and Notepad are not touched. Your next export, and opening a project with printed pictures, may take a little longer.'
     )
     expect(clearedLine(1.1 * 1024 * MB, 40 * MB)).toBe('Cleared 1.1 GB. 40 MB is in use and stays.')
     expect(clearedLine(1.2 * 1024 * MB, 0)).toBe('Cleared 1.2 GB.')
     expect(clearedLine(0, 40 * MB)).toBe('40 MB is in use and stays.')
     expect(clearedLine(0, 0)).toBe(CLEAR_NOTHING)
-    expect(WORKING_WORDS).toBe('Made while you preview and export. 3dit makes them again when it needs them.')
+    expect(WORKING_WORDS).toBe('Made while you work, preview and export. 3dit makes them again when it needs them.')
     expect(KEPT_WORDS).toBe('Your projects use these, so 3dit never deletes them.')
     expect(Object.values(KEPT_NAMES)).toEqual(['Downloads from links', 'Split vocals and music', 'Voice recordings', 'Pictures for your projects'])
   })
@@ -569,9 +586,9 @@ describe('the table names every place', () => {
     expect(Object.entries(APP_FILES).filter(([place]) => place.startsWith('phone'))).toEqual([['phone', null]])
   })
 
-  it('two of them are working files, and they are the two the sweeps know', () => {
-    expect(Object.keys(APP_FILES).filter((place) => APP_FILES[place] === 'working')).toEqual(['steady', 'moments'])
-    expect([constant('STEADY'), constant('MOMENTS')]).toEqual([['steady'], ['moments']])
+  it('three of them are working files, and they are the three the sweeps know', () => {
+    expect(Object.keys(APP_FILES).filter((place) => APP_FILES[place] === 'working')).toEqual(['steady', 'moments', 'prints'])
+    expect([constant('STEADY'), constant('MOMENTS'), constant('PRINTS'), constant('PRINTS_FOLDER')]).toEqual([['steady'], ['moments'], ['prints'], ['prints']])
   })
 
   it('neither call hands main anything', () => {

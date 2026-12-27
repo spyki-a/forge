@@ -34,7 +34,9 @@ import { dirname, join, resolve } from 'node:path'
  * model is a download with its own Remove: neither is ever touched.
  *
  * Settings' Clear (appFiles.ts) runs the first two at a shorter age, and
- * `sweepLeftPulls` with them.
+ * `sweepLeftPulls` and `sweepPrints` with them. The prints are Clear's alone:
+ * a project does point at one, and a launch must not take what an open would
+ * then have to make again.
  *
  * Every other folder (titles, raster, voice, voiceover, downloads, url, the
  * converted copies, helper-cache, the rest of models, python, assets, tools,
@@ -48,6 +50,7 @@ export const IDLE_CACHE_MS = 30 * 24 * 60 * 60 * 1000
 const STEADY = 'steady'
 const MOMENTS = 'moments'
 const CONVERTED = 'converted'
+const PRINTS = 'prints'
 
 /** A motion file's whole name (render/steady.ts `steadyFileName`). */
 export const STEADY_FILE = /^[0-9a-f]{24}\.trf$/
@@ -55,6 +58,8 @@ export const STEADY_FILE = /^[0-9a-f]{24}\.trf$/
 export const MOMENTS_FOLDER = /^[0-9a-f]{24}$/
 /** What a pull that died, or a sweep Windows would not let finish, leaves beside them. */
 export const LEFT_PULL = /^[0-9a-f]{24}\.pulling-(?:sweep-)?[0-9a-f-]{36}$/
+/** A printed picture (cutoutCalls.ts `printName`), or one whose write was cut short. */
+export const PRINT_FILE = /^[0-9a-f]{16}-\d{2,6}(?:\.uncut)?\.png(?:\.[0-9a-f-]{36}\.part)?$/
 /** A copy's write cut short: `<copy>.jpg|png.<pid>-<random>.part` (imports.ts). A copy itself ends in .jpg or .png, never .part. */
 export const CONVERTED_PARTIAL = /\.(?:jpg|png)\.\d+-[0-9a-z]{1,6}\.part$/
 
@@ -147,13 +152,27 @@ export async function sweepLeftPulls(userData: string, maxAgeMs: number, now = D
   }
 }
 
-/** What `sweepSteady`, `sweepMoments` and `sweepLeftPulls` would take at this age, by the same rule, each one's path. Removes nothing. */
-export async function idleWorking(userData: string, maxAgeMs: number, now = Date.now()): Promise<string[]> {
+/** Old printed pictures in `prints/`, but for those `inUse`: of a project that is open, or was in this run. Returns the names removed. */
+export async function sweepPrints(userData: string, maxAgeMs: number, now: number, inUse: (path: string) => boolean): Promise<string[]> {
+  try {
+    const removed: string[] = []
+    for (const { name, path } of await idle(join(userData, PRINTS), PRINT_FILE, 'file', maxAgeMs, now)) {
+      if (!inUse(path) && (await rm(path, { force: true }).then(() => true, () => false))) removed.push(`${PRINTS}/${name}`)
+    }
+    return removed
+  } catch {
+    return []
+  }
+}
+
+/** What `sweepSteady`, `sweepMoments`, `sweepLeftPulls` and `sweepPrints` would take at this age, by the same rule, each one's path. Removes nothing. */
+export async function idleWorking(userData: string, maxAgeMs: number, now: number, inUse: (path: string) => boolean): Promise<string[]> {
   const moments = join(userData, MOMENTS)
   return [
     ...(await idle(join(userData, STEADY), STEADY_FILE, 'file', maxAgeMs, now)),
     ...(await idle(moments, MOMENTS_FOLDER, 'folder', maxAgeMs, now)),
-    ...(await idle(moments, LEFT_PULL, 'folder', maxAgeMs, now))
+    ...(await idle(moments, LEFT_PULL, 'folder', maxAgeMs, now)),
+    ...(await idle(join(userData, PRINTS), PRINT_FILE, 'file', maxAgeMs, now)).filter(({ path }) => !inUse(path))
   ].map(({ path }) => path)
 }
 
