@@ -79,9 +79,19 @@ export function blocksOf(clips: readonly Clip[], fps: number): Block[] {
   })
 }
 
-/** Where the first poster begins: where the posters there do, else after the person's video. */
+/**
+ * Where the first poster begins when no voice says it: where the posters there
+ * do, else after the person's video. Of those a voice had put somewhere nobody
+ * knows where they began before, and a film without that voice would open
+ * black until its first word: they close up to what is there before them.
+ */
 export function postersBegin(project: Project): Frames {
-  return blocksOf(project.clips, project.settings.fps)[0]?.from ?? filmEnd(project)
+  const { clips, posters, settings: { fps } } = project
+  const [first] = blocksOf(clips, fps)
+  if (!first) return filmEnd(project)
+  const at = posters?.lines.find((pick) => pick.id === first.line)?.at
+  if (at?.by !== 'voice' || Math.abs(at.from * fps - first.from) > 2 * early(fps)) return first.from
+  return Math.min(first.from, filmEnd({ ...project, clips: clips.filter((c) => c.start < first.from) }))
 }
 const filmEnd = ({ clips, tracks }: Pick<Project, 'clips' | 'tracks'>): Frames =>
   clips.reduce((at, c) => (!c.poster && tracks.some((t) => t.id === c.trackId && t.kind === 'video') ? Math.max(at, clipEnd(c)) : at), 0)
@@ -135,12 +145,13 @@ function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly Row
   /**
    * All that begins at a cut or after it moves with the posters there: they, and what the person put with them. On a track where that would lay two of their clips on one another nothing of theirs moves.
    * `but`: the poster whose end this is. It stays, though it began at that very cut: with its ground deleted and the rest closed up the next one begins where it does.
+   * `all`: what is there for all of them too.
    */
-  const move = (from: Frames, by: Frames, but?: string): void => {
+  const move = (from: Frames, by: Frames, but?: string, all = false): void => {
     if (by === 0) return
     const stays = new Set(blocks.filter((b) => b.from < from || b.line === but).map((b) => b.line))
     // A song or a logo that begins with the first poster and lasts longer than it is there for all of them.
-    const whole = (c: Clip): boolean => stays.size === 0 && blocks.length > 0 && c.start <= from + early(fps) && clipEnd(c) > blocks[0].to
+    const whole = (c: Clip): boolean => !all && stays.size === 0 && blocks.length > 0 && c.start <= from + early(fps) && clipEnd(c) > blocks[0].to
     const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : c.start >= from - early(fps) && !whole(c) && !locked.has(c.trackId) && !heard(c))
     // A prop's sound goes where its prop goes, and the store's settling takes it there (edit/propSounds.ts): moved here as well it was seconds away from it. It is in nobody's way but where its prop stays: a poster that is lifted out has it with it.
     const byId = new Map(clips.map((c) => [c.id, c]))
@@ -176,6 +187,7 @@ function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly Row
   for (const { line } of old) if (!ids.includes(line)) removed.push(...lift(line).clips)
   const order = inOrder(ids.flatMap((id) => (blockOf(id) ? [blocks.indexOf(blockOf(id)!)] : [])))
   const held = new Map(blocks.filter((_, at) => !order.has(at)).map(({ line }) => [line, lift(line)] as const))
+  if (blocks.length > 0) move(blocks[0].from, Math.min(0, postersBegin(project) - old[0].from), undefined, true)
 
   /* Each line in turn, after the one before it. */
   const end = filmEnd(project)

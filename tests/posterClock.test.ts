@@ -438,6 +438,25 @@ describe('on a voice', () => {
     expect(clipEnd(on.clips.find((c) => c.id === 'song-1')!)).toBe(endOf(on, 'l5'))
   })
 
+  it('when it is taken away the posters begin where the first ones would, with all that stands on them, and what is there before them stays', () => {
+    const late = withVoice(project(WORDS), {}, talk(LINES, 4.5))
+    const on = pressed(late)
+    expect(cutOf(on, 'l0')).toBeGreaterThan(120)
+    const sticker = clip('sticker', 'v9', cutOf(on, 'l2') + 10, 30)
+    const mine = { ...on, tracks: [{ ...SPEECH, id: 'v9', kind: 'video' } as Track, ...on.tracks], clips: [...on.clips, sticker] }
+    const without = (q: Project): Project => ({ ...q, clips: q.clips.filter((c) => c.id !== 'take-1') })
+    const again = pressed(without(mine))
+    expect(cuts(again)).toEqual(cuts(pressed(project(WORDS))))
+    expect(again.clips.find((c) => c.id === 'sticker')!.start - cutOf(again, 'l2')).toBe(10)
+    expect(cuts(pressed(by(on, 'length')))).toEqual(cuts(again))
+    // On a video of the person's they begin after what of it is there before them.
+    const over = without({ ...on, clips: [...on.clips, clip('film-1', 'v1', 0, 50)] })
+    expect(cutOf(pressed(over), 'l0')).toBe(50)
+    // Moved by hand: that is where the person has them.
+    const moved = { ...on, clips: on.clips.flatMap((c) => (c.id === 'take-1' ? [] : [c.poster ? { ...c, start: c.start + 60 } : c])) }
+    expect(cutOf(pressed(moved), 'l0')).toBe(cutOf(on, 'l0') + 60)
+  })
+
   it('stands over the person’s own video, whose sound the voice is, and under a logo that lies over the posters', () => {
     const talking = clip('film-1', 'v1', 0, 1200, { audioDetached: true } as Partial<Clip>)
     const on = pressed(withVoice(project(WORDS, { clips: [talking] })))
