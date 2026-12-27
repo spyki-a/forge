@@ -250,6 +250,8 @@ describe('the pure rules', () => {
     expect(songPlacement(project((p) => ({ ...p, clips: [clip('c', 'x', 'a1')] })))).toBe('held')
     // A clip on a video track is not an audio track's.
     expect(songPlacement(project((p) => ({ ...p, clips: [clip('c', 'x', 'v1')] })))).toBe('place')
+    // The sound of a graphic or of a prop is on its own track, and is not in the song's way.
+    expect(songPlacement(project((p) => ({ ...p, clips: [{ ...clip('c', 'x', 'a2'), forGraphic: 'prop' }] })))).toBe('place')
     expect(songPlacement(project((p) => ({ ...p, tracks: p.tracks.filter((t) => t.kind !== 'audio') })))).toBe('no-track')
   })
 })

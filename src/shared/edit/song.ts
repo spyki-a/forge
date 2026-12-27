@@ -17,6 +17,10 @@ import { assetById, clipEnd, secondsToFrames, type AssetHalf, type Clip, type Fr
  * they split, and the song they then add is the one. With no other it is still
  * the song. A whole song on a muted lane is, as it was before there were
  * halves: people mute it while they work.
+ *
+ * And a sound that came with something on screen (`Clip.forGraphic`) is never
+ * it: placed before the song was, the tick of a chart was the beat a reel was
+ * cut to.
  */
 export function songClip(project: Pick<Project, 'clips' | 'tracks' | 'assets'>): Clip | undefined {
   const songs = project.clips.filter((clip) => !clip.muted && couldBeSong(project, clip))
@@ -36,7 +40,7 @@ export function songMuted(project: Pick<Project, 'clips' | 'tracks' | 'assets'>)
 function couldBeSong(project: Pick<Project, 'tracks' | 'assets'>, clip: Clip): boolean {
   const track = project.tracks.find((t) => t.id === clip.trackId)
   const asset = project.assets.find((a) => a.id === clip.assetId)
-  return track?.kind === 'audio' && asset?.hasAudio === true && asset.half?.part !== 'vocals'
+  return track?.kind === 'audio' && asset?.hasAudio === true && asset.half?.part !== 'vocals' && clip.forGraphic === undefined
 }
 
 /**

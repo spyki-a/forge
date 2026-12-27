@@ -15,8 +15,9 @@ import type { MediaAsset, Project } from '../timeline'
  *
  *   - `place`: no audio track holds a clip, so the song is placed;
  *   - `held`: an audio track already holds a clip (one with no sound, since
- *     with a song there Add music is not shown): the song is imported only,
- *     and the panel says so (`MUSIC_HELD_LINE`);
+ *     with a song there Add music is not shown; a sound that came with a
+ *     graphic or a prop holds nothing): the song is imported only, and the
+ *     panel says so (`MUSIC_HELD_LINE`);
  *   - `no-track`: the timeline has no audio track at all, where the store's
  *     own add puts nothing: imported only, and the panel says so
  *     (`MUSIC_NO_TRACK_LINE`).
@@ -81,5 +82,5 @@ export function songPlacement(project: Project): 'place' | AddMusicNote {
   const audio = project.tracks.filter((t) => t.kind === 'audio')
   if (audio.length === 0) return 'no-track'
   const ids = new Set(audio.map((t) => t.id))
-  return project.clips.some((c) => ids.has(c.trackId)) ? 'held' : 'place'
+  return project.clips.some((c) => ids.has(c.trackId) && c.forGraphic === undefined) ? 'held' : 'place'
 }

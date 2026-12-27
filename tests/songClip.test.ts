@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { songClip, songClipIds } from '@shared/edit/song'
+import { songClip, songClipIds, songMuted } from '@shared/edit/song'
 import { emptyProject, type Clip, type HalfPart, type MediaAsset, type Project } from '@shared/timeline'
 
 /*
@@ -27,6 +27,15 @@ describe('the song on the timeline', () => {
     expect(songClip(project([]))).toBeUndefined()
     // The lifted sound of a video counts, as it did.
     expect(songClip(project([clip('t', 'talk')]))?.id).toBe('t')
+  })
+
+  it('is never a sound that came with something on screen, though it was there first', () => {
+    const tick = clip('tick', 'other', { trackId: 'a2', forGraphic: 'chart' })
+    expect(songClip(project([tick, clip('s', 'song')]))?.id).toBe('s')
+    expect(songClip(project([tick]))).toBeUndefined()
+    // Muted, it is not the song that is muted either.
+    expect(songMuted(project([{ ...tick, muted: true }]))).toBe(false)
+    expect(songMuted(project([{ ...tick, muted: true }, clip('s', 'song', { muted: true })]))).toBe(true)
   })
 
   it('is not muted, and is not the Vocals of a split song; its Music is', () => {
