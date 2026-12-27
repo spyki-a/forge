@@ -450,6 +450,30 @@ describe('a song that a hand has changed after its end was set', () => {
     expect(back(again)).toEqual(pieces)
   })
 
+  it('loses no piece that waits: not one that was cut after its end was set, nor those behind an end that a hand gave it', () => {
+    const ids = (q: Project): string[] => q.clips.flatMap((c) => (c.assetId === 'song' ? [c, ...(c.postersEnd?.rest ?? [])] : [])).map((c) => c.id).sort()
+    const { start, duration } = song(on)
+    // Cut with S after a Build: both halves have the mark, and only the second has that end.
+    const cut: Project = { ...on, clips: on.clips.flatMap((c) => (c.id === 'song-1' ? [{ ...c, duration: duration - 30, fadeOut: undefined }, { ...c, id: 'song-2', start: start + duration - 30, inPoint: duration - 30, duration: 20 }, { ...c, id: 'song-3', start: clipEnd(c) - 10, inPoint: duration - 10, duration: 10 }] : [c])) }
+    const short = pressed(withLines(cut, 3))
+    expect(ids(short)).toEqual(['song-1', 'song-2', 'song-3'])
+    expect(opened(short).clips).toEqual(short.clips)
+    expect(clearPosters(short).clips.map(({ id, duration: long }) => [id, long])).toEqual([['song-1', duration - 30], ['song-2', 20], ['song-3', WHOLE - duration + 10]])
+    // Two pieces wait, its end is pulled in, and another song is put behind it.
+    const pieces = [clip('song-1', 'a1', 0, 500, { assetId: 'song' }), clip('song-2', 'a1', 500, 900, { assetId: 'song', inPoint: 900 })]
+    const mine = change(pressed(withLines({ ...p, clips: pieces }, 3)), 'song-1', { duration: 150, fadeOut: undefined })
+    expect([mine.clips.some((c) => c.id === 'song-2'), ids(mine)]).toEqual([false, ['song-1', 'song-2']])
+    const again = press(withLines({ ...mine, clips: [...mine.clips, clip('song-9', 'a1', 150, 1000, { assetId: 'song', inPoint: 800 })] }, 1)).project
+    expect(ids(again)).toEqual(['song-1', 'song-2', 'song-9'])
+  })
+
+  it('that had no room to come back in has its whole length once there is some, though it was ended again meanwhile', () => {
+    const tick = clip('tick', 'a1', clipEnd(song(on)) + 60, 10, { assetId: 'song', forGraphic: 'chart' })
+    const shorter = pressed(withLines({ ...on, clips: [...on.clips, tick] }, 4))
+    expect(clipEnd(song(shorter))).toBe(lastEnd(shorter))
+    expect(song(clearPosters({ ...shorter, clips: shorter.clips.filter((c) => c.id !== 'tick') }))).toEqual(song(p))
+  })
+
   it('that ends at another place than it is to is something to do, and Build says what', () => {
     expect(planned(on)).toMatchObject({ problem: NOTHING_CHANGED, notes: [] })
     const logo = { ...on, clips: [...on.clips, clip('film-9', 'v1', lastEnd(on), 90)] }

@@ -81,8 +81,11 @@ export function songEnded(project: Project, last: Frames | null): { project: Pro
     if (goesOn || locked.has(track) || !ours) return { project: whole, said: null }
     const kept = own.filter((c, i) => i === 0 || c.start < end)
     const holds = kept[kept.length - 1]
-    for (const c of own.slice(kept.length)) made.set(c.id, null)
-    made.set(holds.id, endedAt(holds, end, own.slice(kept.length)))
+    const after = own.slice(kept.length)
+    // Pieces of it wait already, behind an end that a hand gave it or for want of room: with others beside them there is one place for two, and one of them was lost.
+    if (after.length > 0 && [holds, ...after].some((c) => c.postersEnd?.rest?.some(({ id }) => !whole.clips.some((o) => o.id === id)))) return { project: whole, said: null }
+    for (const c of after) made.set(c.id, null)
+    made.set(holds.id, endedAt(holds, end, after))
   }
   const clips = whole.clips.flatMap((c) => {
     const one = made.get(c.id)
@@ -95,7 +98,10 @@ export function songEnded(project: Project, last: Frames | null): { project: Pro
     const now = before.get(piece.id)
     const ours = now !== undefined && endedByPosters(now, fps)
     const duration = Math.min(piece.duration, Math.max(1, at - piece.start))
-    const rest = after.map((c) => ({ ...c, start: c.start - clipEnd(piece) }))
+    // It had no room to be whole, and what it was is still written on it.
+    const still = after.length === 0 && endedByPosters(piece, fps) ? piece.postersEnd : undefined
+    // Cut with S after its end was set, a piece has the mark of the other one.
+    const rest = still?.rest ?? after.map(({ postersEnd: _, ...c }) => ({ ...c, start: c.start - clipEnd(piece) }))
     // The very same clip when it ends there already, though another frame rate has rounded it.
     if (ours && Math.abs(now.duration - duration) <= 1 && (now.postersEnd!.rest ?? []).map((c) => c.id).join() === rest.map((c) => c.id).join()) return now
     if (duration === piece.duration && rest.length === 0) return piece
@@ -104,6 +110,6 @@ export function songEnded(project: Project, last: Frames | null): { project: Pro
     const byHand = ours && fadedByHand(now, fps)
     const fades = byHand ? Math.min(now.fadeOut ?? 0, duration - 1) : duration < piece.duration ? fadeGiven(duration, fps) : (fadeOut ?? 0)
     const cut: Clip = { ...bare, duration, ...(fades > 0 ? { fadeOut: fades } : {}) }
-    return { ...cut, postersEnd: { at: stopsAt(cut, fps), was: stopsAt(piece, fps), ...(fadeOut && !byHand ? { fade: framesToSeconds(fadeOut, fps) } : {}), ...(rest.length > 0 ? { rest } : {}) } }
+    return { ...cut, postersEnd: { ...(still ?? { was: stopsAt(piece, fps), ...(fadeOut && !byHand ? { fade: framesToSeconds(fadeOut, fps) } : {}), ...(rest.length > 0 ? { rest } : {}) }), at: stopsAt(cut, fps) } }
   }
 }
