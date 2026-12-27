@@ -302,7 +302,7 @@ const COLOURS = [
   { name: 'Colour', role: 'accent' },
   { name: 'Dark', role: 'ink' }
 ] as const
-const label = 'w-14 shrink-0 text-[10.5px] text-ink-500'
+const label = 'w-12 shrink-0 text-[10.5px] text-ink-500'
 const chip = (on: boolean): string => `rounded px-1.5 py-1 text-[10.5px] ${lit(on)}`
 
 function Look(): ReactNode {
@@ -356,7 +356,7 @@ function Look(): ReactNode {
               </label>
             ))}
           </div>
-          <div role="group" aria-label="Dots" className="flex items-center gap-1">
+          <div role="group" aria-label="Dots" className="flex flex-wrap items-center gap-1">
             <span className={label}>Dots</span>
             {DOTS.map(({ name, dot }) => (
               <button key={name} type="button" aria-pressed={look.dot === dot} onClick={() => set({ dot })} className={chip(look.dot === dot)}>
@@ -364,7 +364,7 @@ function Look(): ReactNode {
               </button>
             ))}
           </div>
-          <div role="group" aria-label="Big word" className="flex items-center gap-1">
+          <div role="group" aria-label="Big word" className="flex flex-wrap items-center gap-1">
             <span className={label}>Big word</span>
             {LETTERS.map(({ name, letters }) => (
               <button key={letters} type="button" aria-pressed={look.letters === letters} onClick={() => set({ letters })} className={chip(look.letters === letters)}>
