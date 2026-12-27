@@ -168,7 +168,11 @@ const SLOT_W = 40
 const PIXEL = 40
 /** A frame shows a caption when this many band pixels are the caption's; a word starts where this many change. */
 const INK_MIN = 40
-const CHANGE_MIN = 40
+/**
+ * What the encoder does to a line that stands still is up to 19 pixels here, and past 40 on one of CI's Windows
+ * machines (2026-12-27: one word too many, and every word after it read as the one before). A word lit is 1691 and more.
+ */
+const CHANGE_MIN = 400
 
 let dir = ''
 let media = ''

@@ -108,7 +108,11 @@ const CHECK_SECONDS = 12
 /** A pixel is a caption's when it differs from the captionless export by more than this. */
 const PIXEL = 40
 const INK_MIN = 40
-const CHANGE_MIN = 40
+/**
+ * What the encoder does to a line that stands still is up to 35 pixels here, and past 40 on one of CI's Windows
+ * machines (2026-12-27: one word too many, and every word after it read as the one before). A word lit is 6101 and more.
+ */
+const CHANGE_MIN = 400
 
 /** mulberry32. */
 function rng(seed: number): () => number {
