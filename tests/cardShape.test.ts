@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { CardShape } from '@shared/timeline'
-import { CARD_SHAPES, cardShape, shapeAsShown, shapeBox, shapePainter } from '@shared/render/cardShape'
+import type { CardShape, Clip } from '@shared/timeline'
+import { CARD_SHAPES, cardShape, dotsAgain, shapeAsShown, shapeBox, shapeInto, shapePainter, shapeSize } from '@shared/render/cardShape'
 
 /*
  * A colour card cut to a shape (src/shared/render/cardShape.ts): what a project
@@ -84,6 +84,50 @@ describe('the box a shape stands in', () => {
         expect(Math.min(box.width, box.height), said).toBeGreaterThan(0)
       }
     }
+  })
+})
+
+describe('a shape put into a place on the picture', () => {
+  const TALL = { width: 1080, height: 1920 }
+
+  it('is as large as the place holds, and dots take all of it', () => {
+    const block = { width: 1080, height: 768 }
+    for (const [name, shape] of SHAPES) {
+      const into = shapeInto(shape, block, TALL)
+      const size = shapeSize(into.shape, TALL, into.scale)
+      const said = `${name}: ${JSON.stringify(into)}`
+      expect(size.width <= block.width + 1e-6 && size.height <= block.height + 1e-6, said).toBe(true)
+      expect(Math.max(size.width / block.width, size.height / block.height), said).toBeCloseTo(1, 9)
+      if (shape.kind === 'fade') expect([size.width, size.height], said).toEqual([expect.closeTo(1080, 6), expect.closeTo(768, 6)])
+      else expect(into.shape, name).toEqual(shape)
+    }
+    expect(shapeInto(CARD_SHAPES.circle, block, TALL).scale).toBeCloseTo(768 / 1080, 9)
+    expect(shapeInto(CARD_SHAPES.circle, TALL, TALL).scale).toBe(1)
+  })
+
+  it('has fewer dots in a small place, not finer ones', () => {
+    const small = shapeInto(CARD_SHAPES.fade, { width: 270, height: 270 }, TALL)
+    expect(small.scale).toBe(0.25)
+    expect((small.shape as { cell: number }).cell * small.scale).toBeCloseTo(CARD_SHAPES.fade.cell, 9)
+  })
+
+  it('dots keep their part of the frame and their step when the video turns, and every other clip is itself', () => {
+    const clip = (shape: CardShape | undefined, transform: Partial<Clip['transform']> = {}): Clip =>
+      ({ id: 'c', transform: { x: 0.1, y: 0.2, scale: 1, rotation: 5, opacity: 1, ...transform }, solid: { color: '#e5281e', opacity: 1, version: 1, ...(shape ? { shape } : {}) } }) as Clip
+    const WIDE = { width: 1920, height: 1080 }
+    // The whole frame, and the lower two fifths of it.
+    for (const [ratio, part] of [[1080 / 1920, [1, 1]], [1080 / 768, [1, 0.4]]] as const) {
+      const turned = dotsAgain(clip({ ...CARD_SHAPES.fade, ratio }), TALL, WIDE)
+      const shape = turned.solid!.shape as Extract<CardShape, { kind: 'fade' }>
+      const size = shapeSize(shape, WIDE, turned.transform.scale)
+      expect([size.width / 1920, size.height / 1080]).toEqual(part.map((v) => expect.closeTo(v, 6)))
+      expect(shape.cell * turned.transform.scale).toBeCloseTo(CARD_SHAPES.fade.cell, 9)
+      expect(turned.transform).toMatchObject({ x: 0.1, y: 0.2, rotation: 5 })
+      const back = dotsAgain(turned, WIDE, TALL)
+      expect((back.solid!.shape as { ratio: number }).ratio).toBeCloseTo(ratio, 9)
+      expect(back.transform.scale).toBeCloseTo(1, 9)
+    }
+    for (const other of [clip(undefined), clip(CARD_SHAPES.circle), clip(CARD_SHAPES.brush, { scale: 1.6 }), { id: 't' } as Clip]) expect(dotsAgain(other, TALL, WIDE)).toBe(other)
   })
 })
 

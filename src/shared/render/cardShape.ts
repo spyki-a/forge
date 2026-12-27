@@ -1,4 +1,4 @@
-import type { CardShape } from '../timeline'
+import type { CardShape, Clip } from '../timeline'
 import type { CardPainter } from './cardPixels'
 
 /**
@@ -57,11 +57,14 @@ export function cardShape(value: unknown): CardShape | null {
   }
 }
 
-export interface ShapeBox {
-  x: number
-  y: number
+interface Size {
   width: number
   height: number
+}
+
+export interface ShapeBox extends Size {
+  x: number
+  y: number
 }
 
 /** Width by height. */
@@ -74,6 +77,42 @@ export function shapeBox(shape: CardShape, width: number, height: number): Shape
   const x = beside(width, Math.min(width, height * ratio))
   const y = beside(height, Math.min(height, width / ratio))
   return { x, y, width: width - 2 * x, height: height - 2 * y }
+}
+
+/** The shape's own size on the canvas, at a clip's scale. */
+export function shapeSize(shape: CardShape, canvas: Size, scale: number): Size {
+  const ratio = ratioOf(shape)
+  const width = Math.min(canvas.width, canvas.height * ratio) * scale
+  return { width, height: width / ratio }
+}
+
+/**
+ * A shape as large as a place on the canvas holds it, with the one scale its
+ * clip then has. Dots take the place whole, whatever its ratio, and
+ * `shape.cell` is their step as it is to be SEEN: in a small place they are
+ * fewer, not finer.
+ */
+export function shapeInto(shape: CardShape, place: Size, canvas: Size): { shape: CardShape; scale: number } {
+  const cut = shape.kind === 'fade' ? cardShape({ ...shape, ratio: place.width / place.height })! : shape
+  const scale = Math.min(place.width, place.height * ratioOf(cut)) / shapeSize(cut, canvas, 1).width
+  return { shape: cut.kind === 'fade' ? cardShape({ ...cut, cell: cut.cell / scale })! : cut, scale }
+}
+
+/**
+ * A card of dots on a canvas of another shape: the same part of the frame,
+ * with the same step, as a whole card keeps its part of it. The other shapes
+ * keep their own form, and dots that filled the frame would be a column in it.
+ */
+export function dotsAgain(clip: Clip, from: Size, to: Size): Clip {
+  const shape = cardShape(clip.solid?.shape)
+  if (shape?.kind !== 'fade') return clip
+  const { scale = 1, scaleY = scale } = clip.transform ?? {}
+  const seen = Math.min(scale, scaleY)
+  const was = shapeSize(shape, from, seen)
+  const place = { width: (was.width * to.width) / from.width, height: (was.height * to.height) / from.height }
+  const now = shapeInto({ ...shape, cell: shape.cell * seen }, place, to)
+  const { scaleY: _, ...transform } = clip.transform
+  return { ...clip, transform: { ...transform, scale: now.scale }, solid: { ...clip.solid!, shape: now.shape } }
 }
 
 /** The most pixels an export draws a shape with: a 4K canvas and a little more. */
@@ -97,8 +136,8 @@ const MARGIN = 4
  * What is nearly the box's own shape is all of it: ffmpeg's fit fills there
  * instead of fitting (plan.ts `NEAR_SHAPE`).
  */
-export function shapeAsShown(shape: CardShape, canvas: { width: number; height: number }, scale: number): { shape: CardShape; width: number; height: number } {
-  const at = (k: number): { width: number; height: number } => {
+export function shapeAsShown(shape: CardShape, canvas: Size, scale: number): { shape: CardShape } & Size {
+  const at = (k: number): Size => {
     const [w, h] = [canvas.width, canvas.height].map((side) => Math.max(2, Math.round((side * k) / 2) * 2))
     const box = shapeBox(shape, w, h)
     const [x, y] = [box.x, box.y].map((clear) => 2 * Math.floor(Math.max(0, clear - MARGIN) / 2))
@@ -225,7 +264,7 @@ function fade(w: number, h: number, step: number, { from, to, way }: Extract<Car
   }
 }
 
-function rowsOf(shape: CardShape, box: ShapeBox, picture: { width: number; height: number }): Row {
+function rowsOf(shape: CardShape, box: ShapeBox, picture: Size): Row {
   const { width: w, height: h } = box
   switch (shape.kind) {
     case 'circle': {

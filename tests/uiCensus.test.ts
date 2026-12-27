@@ -330,6 +330,11 @@ describe('the UI census fixture', () => {
     expect(rows.filter((row) => /props come with/i.test(row.label))).toEqual([])
   })
 
+  it('has a row for each shape of a colour card, on a flat one', () => {
+    const labels = rows.filter((row) => row.home === 'dock' && row.needs === 'colour-clip').map((row) => row.label)
+    for (const label of ['Shape', 'Card', 'Circle', 'Bar', 'Star', 'Brush', 'Dots']) expect(labels).toContain(label)
+  })
+
   it('has a row for each thing the Trimmer shows on a mixed colour card only', () => {
     // Rows on the state whose card has three colours: on a flat one none of these is drawn, on one of two there is no Middle.
     const labels = rows.filter((row) => row.home === 'dock' && row.needs === 'colour-clip-mixed').map((row) => row.label)

@@ -25,6 +25,7 @@ import { KeyPanel } from './KeyPanel'
 import { ShadowPanel } from './ShadowPanel'
 import { PrintPanel } from './PrintPanel'
 import { CameraPanel } from './CameraPanel'
+import { CardShapeRow } from './CardShapeRow'
 import { SteadyToggle } from './SteadyToggle'
 import { ReframePanel } from './tools/ReframePanel'
 import { ScreenCardButton } from './tools/ScreenCardButton'
@@ -780,12 +781,14 @@ export function Inspector(): ReactNode {
 
               {clip.solid && (
                 <div className="space-y-1.5 border-t border-ink-850 pt-2">
+                  <CardShapeRow clip={clip} />
                   {/*
-                    FIRST in the block, so nothing above it comes or goes with
-                    the mix and it stays under the pointer: the second click of
-                    a double-click lands on it again and is ignored. Last in the
-                    block, that click fell on whatever had moved up under it,
-                    'Put behind the subject' among them. With the dock scrolled
+                    Under the row of shapes alone, which is always there, so
+                    nothing above it comes or goes with the mix and it stays
+                    under the pointer: the second click of a double-click lands
+                    on it again and is ignored. Last in the block, that click
+                    fell on whatever had moved up under it, 'Put behind the
+                    subject' among them. With the dock scrolled
                     to its end the rows that leave bring everything DOWN, a
                     slider or the Looks' file button under the pointer: so the
                     rest of the burst is dropped too.

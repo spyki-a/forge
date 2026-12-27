@@ -2431,6 +2431,76 @@
     "note": "Count 2: the colour card's Colour field and the grade section's Colour header."
   },
   {
+    "label": "Shape",
+    "match": "text",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/CardShapeRow.tsx",
+    "line": 35,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "Posters (2026-12-26): the first row of a colour card’s block, the six drawings below."
+  },
+  {
+    "label": "Card",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/CardShapeRow.tsx",
+    "line": 9,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "Posters (2026-12-26): one of the six drawings; it is the button’s aria-label too."
+  },
+  {
+    "label": "Circle",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/CardShapeRow.tsx",
+    "line": 10,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "Posters (2026-12-26): one of the six drawings; it is the button’s aria-label too."
+  },
+  {
+    "label": "Bar",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/CardShapeRow.tsx",
+    "line": 11,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "Posters (2026-12-26): one of the six drawings; it is the button’s aria-label too."
+  },
+  {
+    "label": "Star",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/CardShapeRow.tsx",
+    "line": 14,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "Posters (2026-12-26): one of the six drawings; it is the button’s aria-label too."
+  },
+  {
+    "label": "Brush",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/CardShapeRow.tsx",
+    "line": 17,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "Posters (2026-12-26): one of the six drawings; it is the button’s aria-label too."
+  },
+  {
+    "label": "Dots",
+    "match": "title",
+    "home": "dock",
+    "needs": "colour-clip",
+    "file": "src/renderer/src/components/CardShapeRow.tsx",
+    "line": 20,
+    "newHome": "trimmer dock, a colour card’s block",
+    "note": "Posters (2026-12-26): one of the six drawings; it is the button’s aria-label too."
+  },
+  {
     "label": "Mix a second colour",
     "match": "text",
     "home": "dock",

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type CardGradient, type CardShape, type Clip, type MediaAsset } from '@shared/timeline'
 import { GRAPHIC_TRIM_REBAKE_MS, inOneStep, useEditor } from '../../src/renderer/src/store'
 import { caughtError } from '@shared/errorText'
+import { cardShape, shapeSize } from '@shared/render/cardShape'
 
 /*
  * The colour card and the title's lines (docs/POLISH.md Round 3, items 11
@@ -272,6 +273,138 @@ describe('a colour card cut to a shape', () => {
     state().setAspect('9:16')
     for (let i = 0; i < 5 && !renders.some((r) => r.clipId === 's'); i++) await settle()
     expect(renders.filter((r) => r.clipId === 's').map((r) => [r.what, r.width])).toEqual([['#000000@1 cut burst,20,0.82', 1080]])
+  })
+})
+
+describe('the row of shapes (setCardShape)', () => {
+  /** The card at a place on a tall video, its history empty. */
+  const at = (transform: Partial<Clip['transform']> = {}, solid: Partial<NonNullable<Clip['solid']>> = {}, id = `s-${Math.random()}`): string => {
+    useEditor.setState((s) => ({
+      project: {
+        ...s.project,
+        settings: { ...s.project.settings, width: 1080, height: 1920 },
+        clips: [{ ...base(id, 'solid-asset', 0), transform: { ...base(id, '', 0).transform, ...transform }, solid: { color: '#e5281e', opacity: 1, version: 1, ...solid } }]
+      },
+      past: [],
+      future: []
+    }))
+    return id
+  }
+  /** How large the shape on the clip is, in pixels of the picture. */
+  const size = (id: string): [number, number] => {
+    const { transform, solid } = clipNow(id)
+    const { width, height } = shapeSize(cardShape(solid!.shape)!, state().project.settings, transform.scale)
+    return [Math.round(width), Math.round(height)]
+  }
+  const BLOCK = { x: 0.1, y: 0.3, scale: 1, scaleY: 0.4, rotation: 6, fit: 'cover' } as const
+
+  it('each shape is the largest the card holds, round and not stretched, in one step, and is drawn at once', async () => {
+    const wants = { circle: [1080, 1080], round: [1080, 360], burst: [1080, 1080], brush: [1080, 200], fade: [1080, 1920] } as const
+    for (const kind of Object.keys(wants) as (keyof typeof wants)[]) {
+      const id = at()
+      renders.length = 0
+      state().setCardShape(id, kind)
+      const { transform, solid } = clipNow(id)
+      expect(size(id), kind).toEqual(wants[kind])
+      expect(solid!.shape!.kind).toBe(kind)
+      expect(transform, kind).toStrictEqual({ x: 0, y: 0, scale: expect.closeTo(1, 6), rotation: 0, opacity: 1, fit: 'contain' })
+      expect(state().past, kind).toHaveLength(1)
+      await settle()
+      expect(renders.map((r) => [r.clipId, r.what.startsWith(`#e5281e@1 cut ${kind}`)]), kind).toEqual([[id, true]])
+    }
+  })
+
+  it('a block two fifths of the frame high becomes a circle inside it, at its middle, and the block again where it was', async () => {
+    const id = at({ ...BLOCK, opacity: 0.5 })
+    state().setCardShape(id, 'circle')
+    expect(size(id)).toEqual([768, 768])
+    expect(clipNow(id).transform).toStrictEqual({ x: 0.1, y: 0.3, scale: expect.closeTo(768 / 1080, 6), rotation: 6, opacity: 0.5, fit: 'contain' })
+    state().setCardShape(id, 'fade')
+    expect(size(id)).toEqual([1080, 768])
+    state().setTransform(id, { x: -0.5, opacity: 0.7 })
+    state().setCardShape(id, null)
+    expect(clipNow(id).transform).toStrictEqual({ ...BLOCK, opacity: 0.7 })
+    expect(clipNow(id).solid).toStrictEqual({ color: '#e5281e', opacity: 1, version: 1 })
+    expect(state().past).toHaveLength(4)
+  })
+
+  it('one that is not filled stands inside its box, and the shape inside it there', () => {
+    const id = at({ scale: 1, scaleY: 0.4 })
+    state().setCardShape(id, 'circle')
+    // The card is 432 by 768 there.
+    expect(size(id)).toEqual([432, 432])
+  })
+
+  it('a look at all six keeps the size the card gave the first one, and does not shrink it from press to press', () => {
+    const id = at(BLOCK)
+    for (const kind of ['circle', 'round', 'burst', 'brush', 'fade', 'circle'] as const) state().setCardShape(id, kind)
+    expect(size(id)).toEqual([768, 768])
+  })
+
+  it('one made smaller since keeps its length through the next shapes, wherever it stands, and the card is still kept', () => {
+    const id = at()
+    state().setCardShape(id, 'circle')
+    state().setTransform(id, { scale: 0.3, x: 0.5 })
+    for (const [kind, want] of [['round', [324, 108]], ['burst', [324, 324]], ['brush', [324, 60]], ['circle', [324, 324]], ['fade', [324, 324]]] as const) {
+      state().setCardShape(id, kind)
+      expect(size(id), kind).toEqual(want)
+      expect(clipNow(id).transform.x).toBe(0.5)
+    }
+    state().setCardShape(id, null)
+    expect(clipNow(id).transform).toStrictEqual({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 })
+  })
+
+  it('a shape of an opened project, whose card nobody has seen, is as long in the next one and fills the frame as a card', () => {
+    const id = at({ x: 0.2, y: -0.4, scale: 1.3, rotation: -8, fit: 'contain' }, { shape: { kind: 'burst', points: 14, deep: 0.7 } })
+    state().setCardShape(id, 'round')
+    expect(size(id)).toEqual([1404, 468])
+    expect(clipNow(id).solid!.shape).toEqual({ kind: 'round', ratio: 3, radius: 0.5 })
+    state().setCardShape(id, null)
+    expect(clipNow(id).transform).toStrictEqual({ x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 })
+  })
+
+  it('the one it is already is nothing: a poster’s own stroke keeps its numbers, and a card its place', async () => {
+    const stroke = at({ scale: 1.62 }, { shape: { kind: 'brush', ratio: 6.1, seed: 11 } })
+    const was = state().project
+    state().setCardShape(stroke, 'brush')
+    expect(state().project).toBe(was)
+    const card = at(BLOCK)
+    const now = state().project
+    state().setCardShape(card, null)
+    expect(state().project).toBe(now)
+    state().setCardShape('nobody', 'circle')
+    expect(state().project).toBe(now)
+    await settle()
+    expect(renders).toHaveLength(0)
+  })
+
+  it('an undo is the card again, drawn, and the redo the shape', async () => {
+    const id = at(BLOCK, { gradient: { to: '#ffb35c', angle: 90 } })
+    state().setCardShape(id, 'burst')
+    await settle()
+    finish(renders.at(-1)!)
+    await settle()
+    const star = clipNow(id)
+    expect(star.solid!.gradient).toEqual({ to: '#ffb35c', angle: 90 })
+    state().undo()
+    expect(clipNow(id).transform).toEqual({ ...BLOCK, opacity: 1 })
+    await settle()
+    expect(renders.at(-1)!.what).not.toContain('cut')
+    finish(renders.at(-1)!)
+    await settle()
+    state().redo()
+    expect(clipNow(id).transform).toEqual(star.transform)
+    await settle()
+    expect(renders.at(-1)!.what).toContain('cut burst,20,0.82')
+  })
+
+  it('dots that fill the frame fill it when the video turns', () => {
+    const id = at()
+    state().setCardShape(id, 'fade')
+    state().setAspect('16:9')
+    expect(size(id)).toEqual([1920, 1080])
+    state().setAspect('1:1')
+    expect(size(id)).toEqual([1080, 1080])
   })
 })
 

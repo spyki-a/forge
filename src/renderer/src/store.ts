@@ -23,6 +23,7 @@ import { wasCollected } from '@shared/ingest/collect'
 import type {
   AssetCredit,
   CardGradient,
+  CardShape,
   Clip,
   ColorAdjust,
   CropRect,
@@ -283,7 +284,7 @@ import { LOOK_STRENGTH } from '@shared/render/looks'
 import { DEFAULT_PAPER, paperLookById, type PaperSpec } from '@shared/render/paper'
 import { textForStyle } from '@shared/render/textCards'
 import { cardGradient, sameLook } from '@shared/render/cardColour'
-import { cardShape } from '@shared/render/cardShape'
+import { CARD_SHAPES, cardShape, dotsAgain, shapeInto, shapeSize } from '@shared/render/cardShape'
 import { retyped, typeOn, type TypingRun } from '@shared/render/wordColour'
 import {
   DEFAULT_PIP,
@@ -1196,6 +1197,14 @@ function rebakeWhenTrimRests(clipId: string, rebake: () => Promise<void>): void 
     }, GRAPHIC_TRIM_REBAKE_MS)
   )
 }
+
+/**
+ * Where each card cut to a shape stood as a whole card, this session, for the
+ * way back (`setCardShape`), and the scale its shape was given then: while
+ * that is still its scale, the next shape is fitted to the card again and not
+ * to the shape before it, which would make it smaller with every press.
+ */
+const shapedCards = new Map<string, { card: Clip['transform']; scale: number | null }>()
 
 /** Each colour card's or title's picture being drawn, per clip: the next draw starts when it is over. */
 const cardDraws = new Map<string, Promise<void>>()
@@ -2610,6 +2619,12 @@ interface EditorState extends PrintingState {
   addAdjustmentLayer: (trackId: string, startFrame: number, look?: { file: string; name: string }) => Promise<string | null>
   /** Change a colour card. `gradient: undefined` takes the mix away: the card is flat again, in its first colour. */
   setSolid: (clipId: string, patch: Partial<Omit<SolidSpec, 'version'>>) => void
+  /**
+   * Cut a colour card to a shape, as large as its place on the picture holds,
+   * or (null) make it the whole card again, back where it was. The shape it
+   * has already is nothing: a poster's stroke keeps its own numbers.
+   */
+  setCardShape: (clipId: string, kind: CardShape['kind'] | null) => void
   /** Drop a title template onto a track, rendered from its own placeholders. */
   placeTitle: (template: string, name: string, trackId: string, startFrame: number) => Promise<void>
   setTitleText: (clipId: string, index: number, text: string) => void
@@ -5065,7 +5080,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().update((p) => withPlacesAgain({
       ...p,
       settings: { ...p.settings, width, height },
-      clips: p.clips.map((c) => {
+      clips: p.clips.map((clip) => {
+        const c = dotsAgain(clip, p.settings, { width, height })
         const asset = p.assets.find((a) => a.id === c.assetId)
         if (!asset || asset.kind === 'audio') return c
         /*
@@ -7268,6 +7284,44 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
     }))
     drawCardWhenRests(clipId)
+  },
+
+  setCardShape: (clipId, kind) => {
+    const { project, projectGeneration } = get()
+    const clip = project.clips.find((c) => c.id === clipId)
+    if (!clip?.solid) return
+    const was = cardShape(clip.solid.shape)
+    if ((was?.kind ?? null) === kind) return
+    const canvas = project.settings
+    const { shape: _, ...solid } = clip.solid
+    const { scaleY, ...at } = clip.transform
+    const kept = shapedCards.get(clipId)
+    let next: Pick<Clip, 'transform' | 'solid'>
+    if (kind === null) {
+      next = { transform: { ...(kept?.card ?? { x: 0, y: 0, scale: 1, rotation: 0 }), opacity: at.opacity }, solid }
+    } else {
+      const card = was ? kept?.card : clip.transform
+      const untouched = !was || (kept?.scale === at.scale && scaleY === undefined)
+      let place: { width: number; height: number }
+      if (card && untouched) {
+        const [w, h] = [card.scale, card.scaleY ?? card.scale]
+        // One that is not filled stands inside its box, in the canvas's own shape.
+        const [across, down] = card.fit === 'cover' ? [w, h] : [Math.min(w, h), Math.min(w, h)]
+        place = { width: canvas.width * across, height: canvas.height * down }
+      } else {
+        // Made larger or smaller since, or opened as a shape: as long as the one it was, so that a look at all six ends where it began.
+        const size = shapeSize(was!, canvas, Math.min(at.scale, scaleY ?? at.scale))
+        const whole = shapeSize(CARD_SHAPES[kind], canvas, 1)
+        const k = Math.max(size.width, size.height) / Math.max(whole.width, whole.height)
+        place = kind === 'fade' ? size : { width: whole.width * k, height: whole.height * k }
+      }
+      const { shape, scale } = shapeInto(CARD_SHAPES[kind], place, canvas)
+      next = { transform: { ...at, scale, fit: 'contain' }, solid: { ...solid, shape } }
+      if (card) shapedCards.set(clipId, { card, scale: untouched ? scale : null })
+    }
+    get().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === clipId ? { ...c, ...next } : c)) }))
+    // At once: a press is one change, not a drag of them.
+    void drawCardSaying(clipId, projectGeneration)
   },
 
   placeTitle: async (template, name, trackId, startFrame) => {

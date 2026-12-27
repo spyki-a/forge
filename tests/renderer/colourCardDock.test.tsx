@@ -5,6 +5,7 @@ import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowRight, CircleDot } from 
 import { emptyProject, type CardRound, type Clip, type MediaAsset, type SolidSpec } from '@shared/timeline'
 import { MIXED_COLOURS } from '@shared/render/cardColours'
 import { sameLook } from '@shared/render/cardColour'
+import { CARD_SHAPES } from '@shared/render/cardShape'
 import { pageWindow } from './pageWindow'
 
 /*
@@ -37,6 +38,7 @@ vi.mock('../../src/renderer/src/captionBake', () => ({ bakeCaptions: async () =>
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { Inspector } = await import('../../src/renderer/src/components/Inspector')
+const { CardShapeRow } = await import('../../src/renderer/src/components/CardShapeRow')
 
 const picture: MediaAsset = {
   id: 'p', path: '/drawn/c.png', name: 'Card', kind: 'image', durationFrames: 90, width: 1080, height: 1920, fps: null, hasVideo: true, hasAudio: false, size: 0
@@ -471,6 +473,68 @@ describe('a glow in the Trimmer', () => {
       edit()
       expect(steps()).toBe(1)
       expect(now().gradient!.round).toHaveProperty('later', 1)
+    }
+  })
+})
+
+describe('the row of shapes', () => {
+  const NAMES = ['Card', 'Circle', 'Bar', 'Star', 'Brush', 'Dots']
+  /** The six buttons, called inside a render as `dock` calls the Inspector. */
+  function row(): Element[] {
+    const drawn: Element[] = []
+    function Probe(): ReactNode {
+      const tree = CardShapeRow({ clip: useEditor.getState().project.clips[0] })
+      const walk = (node: ReactNode): void => {
+        if (Array.isArray(node)) return node.forEach((n) => walk(n as ReactNode))
+        if (!isValidElement(node)) return
+        const props = node.props as Record<string, unknown> & { children?: ReactNode }
+        if (node.type === 'button') drawn.push({ type: node.type, props })
+        walk(props.children)
+      }
+      walk(tree)
+      return tree
+    }
+    renderToStaticMarkup(<Probe />)
+    return drawn
+  }
+  const litShapes = (): unknown[] => {
+    const on = row().filter((b) => b.props['aria-pressed'] === true)
+    expect(on.map((b) => (b.props.className as string).split(' ').includes('bg-ink-700'))).toEqual(on.map(() => true))
+    return on.map((b) => b.props.title)
+  }
+
+  it('is the first thing in a colour card’s block, on a flat one, a mixed one and a glow, and on no other clip', () => {
+    for (const solid of [FLAT, THREE, { ...FLAT, shape: { kind: 'circle' } } as SolidSpec]) {
+      select(solid)
+      const { all, html } = dock()
+      const at = all.findIndex((e) => e.type === CardShapeRow)
+      expect(at).toBeGreaterThan(-1)
+      expect(at).toBeLessThan(all.findIndex((e) => e.type === 'button' && ['One colour', 'Mix a second colour'].includes(e.props.children as string)))
+      expect(html.split('>Shape</span>')).toHaveLength(2)
+    }
+    select(FLAT)
+    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map(({ solid: _, ...c }) => c) } }))
+    expect(dock().all.filter((e) => e.type === CardShapeRow)).toEqual([])
+  })
+
+  it('has six drawings, each named for a pointer and a screen reader, and one lit: what the card is', () => {
+    select(FLAT)
+    expect(row().map((b) => [b.props.title, b.props['aria-label']])).toEqual(NAMES.map((n) => [n, n]))
+    expect(litShapes()).toEqual(['Card'])
+    for (const [i, kind] of (['circle', 'round', 'burst', 'brush', 'fade'] as const).entries()) {
+      // A poster's own numbers are the same shape.
+      select({ ...FLAT, shape: { ...CARD_SHAPES[kind], ...(kind === 'brush' ? { seed: 11 } : {}) } as SolidSpec['shape'] })
+      expect(litShapes()).toEqual([NAMES[i + 1]])
+    }
+  })
+
+  it('a press makes it that shape in one step, and the rest of its burst falls on nothing', () => {
+    for (const [i, kind] of [null, 'circle', 'round', 'burst', 'brush', 'fade'].entries()) {
+      select(kind === null ? { ...FLAT, shape: { kind: 'circle' } } : FLAT)
+      ;(row()[i].props.onClick as (e: unknown) => void)({ detail: 1 })
+      expect(now().shape?.kind ?? null, NAMES[i]).toBe(kind)
+      expect(steps(), NAMES[i]).toBe(1)
+      restIsDropped(1)
     }
   })
 })
