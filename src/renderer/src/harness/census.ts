@@ -1,7 +1,7 @@
 import rowsText from '../../../../tests/fixtures/ui-census.json?raw'
 import { PLAIN_EXPORT_FAILED, plainError } from '@shared/errorText'
 import { KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON } from '@shared/director/keyBinding'
-import type { LlmStatus, PublicDirectorConfig } from '@shared/director/provider'
+import type { CompletionRequest, CompletionResult, LlmStatus, PublicDirectorConfig } from '@shared/director/provider'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { LOOK_STRENGTH } from '@shared/render/looks'
 import { defaultMask } from '@shared/render/mask'
@@ -1773,11 +1773,15 @@ async function postersReady(): Promise<void> {
 /**
  * Narration's "My words, my photos" with these lines and photos, their posters
  * ready, then what `then` does. `lacks`: the photos cannot be cut out, for the
- * want of the subject finder or of the AI helper.
+ * want of the subject finder or of the AI helper. `ai`: an AI model answers,
+ * and picks the photos of Match photos.
  */
-async function narration({ lines = POSTER_LINES, photos = [], lacks, then }: { lines?: string[]; photos?: MediaAsset[]; lacks?: 'finder' | 'helper'; then?: () => Promise<void> }): Promise<Built> {
+async function narration({ lines = POSTER_LINES, photos = [], lacks, ai, then }: { lines?: string[]; photos?: MediaAsset[]; lacks?: 'finder' | 'helper'; ai?: boolean; then?: () => Promise<void> }): Promise<Built> {
   await ownCatalog()
   const { status } = harnessHelper
+  const forge = window.forge as unknown as Record<string, unknown>
+  const { directorStatus, directorComplete } = forge
+  if (ai) Object.assign(forge, { directorStatus: async () => STUB_READY, directorComplete: matchModel })
   // Cut out before, or the stand-in would ask for the AI helper this page has not.
   if (!lacks) for (const { path } of photos) harnessCutouts.mattes.add(path)
   // What a photo is cut out to is kept by its path for as long as the page is open: these are others.
@@ -1797,8 +1801,15 @@ async function narration({ lines = POSTER_LINES, photos = [], lacks, then }: { l
     },
     close: async () => {
       harnessHelper.status = status
+      Object.assign(forge, { directorStatus, directorComplete })
     }
   }
+}
+
+/** The AI model of these states: each photo is something else to it, and it wants the first one for every line that may have it. */
+async function matchModel({ images, user }: CompletionRequest): Promise<CompletionResult> {
+  const answer = images ? { reasoning: '', words: `photo ${images[0]}`, people: 'none', shot: 'wide', mood: 'calm', product_visible: 'no', hero: 'usable' } : { word: 1, photo: user.startsWith('PHOTOS:') ? 1 : 0 }
+  return { text: JSON.stringify(answer), model: 'stub', provider: 'ollama', truncated: false, promptTokens: 0, outputTokens: 0, durationMs: 0 }
 }
 
 /** One row of it opened, the one of the first line, and brought into view: its top, or its foot. */
@@ -2760,7 +2771,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     ),
 
   /* ---- Narration's "My words, my photos": the empty box; four lines with three photos, a row of them opened, Look opened; a line
-     too long for a poster; a photo that is gone; photos being cut out, and the finder or the AI helper not here; a build under
+     too long for a poster; a photo that is gone; photos being cut out, and the finder or the AI helper not here; Match photos where an
+     AI model answers, on its way, and done with a photo left over; a build under
      way, one that is done (its foot, and the end of an opened row), a line changed after it, a poster of it deleted; and another maker building */
   'narration-empty': async () => narration({ lines: [] }),
   'narration-lines': async (env) => narration({ photos: (await media(env)).photos }),
@@ -2780,6 +2792,18 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     })
   },
   'narration-cutting': async (env) => narration({ photos: (await media(env)).photos, then: async () => useEditor.setState({ posterCutting: { at: 2, of: 3 } }) }),
+  'narration-match': async (env) => narration({ photos: (await media(env)).photos, ai: true }),
+  'narration-matching': async (env) => narration({ photos: (await media(env)).photos, ai: true, then: async () => useEditor.setState({ posterMatching: 'Looking at photo 2 of 3' }) }),
+  'narration-matched': async (env) =>
+    narration({
+      photos: (await media(env)).photos,
+      ai: true,
+      then: async () => {
+        await editor().matchPosterPhotos()
+        if (!editor().posterMatchSaid()) throw new Error('census: Match photos left no photo over, so it said nothing')
+        await postersReady()
+      }
+    }),
   'narration-no-finder': async (env) => narration({ photos: (await media(env)).photos, lacks: 'finder' }),
   'narration-no-helper': async (env) => narration({ photos: (await media(env)).photos, lacks: 'helper' }),
   'narration-building': async (env) => narration({ photos: (await media(env)).photos, then: async () => useEditor.setState({ postersBuilding: true, posterWork: { line: 'Printing 2 of 4', at: 1, of: 4 } }) }),

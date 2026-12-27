@@ -104,8 +104,8 @@ function RowWords({ id, line, big }: { id: string; line: string; big: BigWords |
   )
 }
 
-/** Build or a new look is on its way. */
-const posterBusy = (s: { postersBuilding: boolean; posterWork: unknown }): boolean => s.postersBuilding || s.posterWork !== null
+/** Build, a new look or Match photos is on its way. */
+const posterBusy = (s: { postersBuilding: boolean; posterWork: unknown; posterMatching: unknown }): boolean => s.postersBuilding || s.posterWork !== null || s.posterMatching !== null
 
 export interface PosterRowProps {
   line: string

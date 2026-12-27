@@ -307,7 +307,7 @@ describe('the AI\'s lines', () => {
   const HERE = '3dit sends this only to the AI program on this computer'
   const NOT_ASKED = "Some Ollama models run on Ollama's own servers. AI models says so when yours does."
   const answered = (over: Partial<LlmStatus> = {}): LlmStatus[] => [{ id: 'ollama', label: 'x', kind: 'local', ready: true, reason: null, models: ['gemma4:e2b'], ...over }]
-  const GETS = ['your brief', 'the line you divide', 'the words spoken in your clips', 'the names of your files', 'your notes on them', 'small copies of your photos']
+  const GETS = ['your brief', 'your lines in Narration', 'the words spoken in your clips', 'the names of your files', 'your notes on them', 'small copies of your photos']
   const hosted = { baseUrl: 'https://api.example.com/v1/some-path', model: 'm', hasKey: true, keyGoes: true }
   const ai = (config: PublicDirectorConfig | null, status: LlmStatus[] | null = answered(), phone = false): LeavesRow[] => whatLeaves(config, status, phone).filter((r) => r.id === 'ai')
 
@@ -317,6 +317,12 @@ describe('the AI\'s lines', () => {
     expect(sends.length).toBeGreaterThan(0)
     for (const config of [null, base(), base({ openai: hosted }), base({ ollama: { baseUrl: 'http://192.168.1.50:11434', model: 'x' } })]) {
       for (const r of ai(config)) for (const part of GETS) expect(r.words, part).toContain(part)
+    }
+  })
+
+  it('and it names every press that asks an AI: nobody thinks of their photos beside Match photos when only Direct is said', () => {
+    for (const config of [null, base(), base({ openai: hosted })]) {
+      for (const r of ai(config)) for (const press of ['Direct', 'Best clips', 'Find graphics', 'Divide it', 'Match photos']) expect(r.words, press).toContain(press)
     }
   })
 

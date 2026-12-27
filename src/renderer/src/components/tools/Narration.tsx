@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square, WandSparkles, X } from 'lucide-react'
+import { modelReady } from '@shared/bestclips/session'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { posterCount } from '@shared/posters/lay'
 import { frameShape } from '@shared/posters/layouts'
@@ -15,6 +16,7 @@ import { stepStarts, writeInStep } from '../../oneStep'
 import { SAMPLES } from '../../posters'
 import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { WhyWhole } from '../CutOuts'
+import { shouldAskOnFocus } from '../Director'
 import { lit } from '../ui/lit'
 import { BigButton } from '../ui/Tile'
 import { PosterFace } from './PosterFace'
@@ -24,6 +26,9 @@ import { once } from './shared'
 const quiet = 'text-[10.5px] leading-snug text-ink-500'
 const small = 'rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-300 hover:bg-ink-700 hover:text-ink-100 disabled:opacity-40'
 const BACK = 'Back to the choice. Your lines stay.'
+const MATCH_HINT = 'The AI looks at your photos and picks one for each line. What you picked yourself stays.'
+const MATCH_STOP = 'Stop. Your list stays as it is.'
+export const MATCH_FIRST = 'Build waits until the photos are chosen.'
 
 /** Something was typed or added here: the tile opens on it, and not on the choice. */
 const begun = (): boolean => {
@@ -236,8 +241,13 @@ function Photos(): ReactNode {
   const pick = useEditor((s) => s.pickPosterPhotos)
   const again = useEditor((s) => s.cutPosterPhotosAgain)
   const setShelfTool = useEditor((s) => s.setShelfTool)
+  const matching = useEditor((s) => s.posterMatching)
+  const matched = useEditor((s) => s.posterMatchSaid())
   const none = here + away === 0
   const one = here === 1
+  const several = typed && here > 1
+  const aiThere = useAiThere(several)
+  const press = matching !== null || (several && aiThere)
   return (
     <div className="space-y-1">
       <button
@@ -251,19 +261,28 @@ function Photos(): ReactNode {
       </button>
       {/* One line, always there: what it says changes while photos are cut out, and nothing under it moves. */}
       {here > 0 && (
-        <p role="status" className={`flex min-h-[1.375em] items-center gap-1.5 ${quiet}`}>
-          {cutting ? (
-            <>
-              <Loader2 size={11} className="shrink-0 animate-spin" />
-              {cutting.of > 1 ? `Cutting out photo ${cutting.at} of ${cutting.of}` : 'Cutting out your photo'}
-            </>
-          ) : !typed ? (
-            one ? '1 photo. Type a line to see it.' : `${here} photos. Type a line to see them.`
-          ) : one ? (
-            used ? '1 photo, on a poster.' : '1 photo, on no poster yet.'
-          ) : (
-            `${here} photos, ${used === here ? 'all' : used || 'none'} on posters.`
-          )}
+        // As high as Match photos, which comes when an AI has answered: that may be a while after. Beside it there is room for fewer words.
+        <div className={`flex items-center gap-2 ${several ? 'min-h-6' : ''}`}>
+          <p role="status" className={`flex min-h-[1.375em] min-w-0 flex-1 items-center gap-1.5 ${quiet}`}>
+            {matching ?? cutting ? (
+              <>
+                <Loader2 size={11} className="shrink-0 animate-spin" />
+                {matching ?? (cutting!.of > 1 ? `Cutting out photo ${cutting!.at} of ${cutting!.of}` : 'Cutting out your photo')}
+              </>
+            ) : !typed ? (
+              one ? '1 photo. Type a line to see it.' : `${here} photos. Type a line to see them.`
+            ) : one ? (
+              used ? '1 photo, on a poster.' : '1 photo, on no poster yet.'
+            ) : (
+              press ? `${used === here ? `All ${here}` : `${used || 'None'} of ${here}`} on posters.` : `${here} photos, ${used === here ? 'all' : used || 'none'} on posters.`
+            )}
+          </p>
+          {press && <Match />}
+        </div>
+      )}
+      {matched && !matching && (
+        <p role="status" data-poster-matched="" className={`break-words ${quiet}`}>
+          {matched}
         </p>
       )}
       {away > 0 && (
@@ -284,6 +303,45 @@ function Photos(): ReactNode {
       )}
     </div>
   )
+}
+
+/** The AI model picks a photo for each line, and the X that stops it. */
+function Match(): ReactNode {
+  const matching = useEditor((s) => s.posterMatching !== null)
+  const busy = useEditor((s) => s.postersBuilding || s.posterWork !== null)
+  const { matchPosterPhotos, cancelMatch } = useEditor.getState()
+  return matching ? (
+    <button type="button" data-poster-match-stop="" title={MATCH_STOP} aria-label={MATCH_STOP} onClick={once(cancelMatch)} className="shrink-0 rounded p-1 text-ink-500 hover:bg-ink-800 hover:text-ink-200">
+      <X size={13} />
+    </button>
+  ) : (
+    <button type="button" data-poster-match="" title={MATCH_HINT} disabled={busy} onClick={once(() => void matchPosterPhotos())} className={`flex shrink-0 items-center gap-1 ${small}`}>
+      <WandSparkles size={11} />
+      Match photos
+    </button>
+  )
+}
+
+let focusAskedAt = -Infinity
+/** Whether an AI model would answer. The servers are asked only while there is something to ask the model (`wanted`), and again when the person comes back to the window from starting one. */
+function useAiThere(wanted: boolean): boolean {
+  const there = useEditor((s) => s.directorStatus !== null && s.directorConfig !== null && modelReady(s.directorStatus, s.directorConfig.provider))
+  const refresh = useEditor((s) => s.refreshDirector)
+  useEffect(() => {
+    if (wanted) void refresh()
+  }, [wanted, refresh])
+  useEffect(() => {
+    if (!wanted || there) return
+    const onFocus = (): void => {
+      const now = performance.now()
+      if (!shouldAskOnFocus(there, now, focusAskedAt)) return
+      focusAskedAt = now
+      void refresh()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [wanted, there, refresh])
+  return there
 }
 
 /* --------------------------------------------------------------------- look */
@@ -413,12 +471,13 @@ function Foot(): ReactNode {
   const dressing = useEditor((s) => s.posterLook !== null)
   const note = useEditor((s) => s.posterSaid())
   const other = useEditor((s) => buildRunning(s, 'narration'))
+  const matching = useEditor((s) => s.posterMatching !== null)
   const { buildPosters, cancelPosters, clearPosters } = useEditor.getState()
   const busy = building || dressing
 
   const problem = count === 0 ? null : (planned.problem ?? planned.plan?.problem ?? null)
   const notes = planned.plan?.notes ?? []
-  const said = other !== null ? [buildWaitsLine(other)] : problem === NOTHING_CHANGED ? [...(note ? [] : [problem]), ...notes] : problem ? [problem] : notes
+  const said = other !== null ? [buildWaitsLine(other)] : matching ? [MATCH_FIRST] : problem === NOTHING_CHANGED ? [...(note ? [] : [problem]), ...notes] : problem ? [problem] : notes
   return (
     // In a low window what it says scrolls, and the rows keep more than half.
     <div data-poster-foot="" className="flex max-h-[45%] shrink-0 flex-col gap-1.5 border-t border-ink-800 px-3 pb-3 pt-2.5">
@@ -458,7 +517,7 @@ function Foot(): ReactNode {
           </BigButton>
         ) : (
           <>
-            <BigButton icon={Sparkles} data-poster-build="" disabled={count === 0 || problem !== null || other !== null} onClick={once(() => void buildPosters())} className="min-w-0 flex-1">
+            <BigButton icon={Sparkles} data-poster-build="" disabled={count === 0 || problem !== null || other !== null || matching} onClick={once(() => void buildPosters())} className="min-w-0 flex-1">
               {standing > 0 ? 'Build again' : count === 0 ? 'Build' : count === 1 ? 'Build 1 poster' : `Build ${count} posters`}
             </BigButton>
             {standing > 0 && (

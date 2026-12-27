@@ -8277,6 +8277,62 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
+    "label": "Match photos",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-match",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 319,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "The AI looks at your photos and picks one for each line. What you picked yourself stays.",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-match",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 29,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Looking at photo",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-matching",
+    "part": true,
+    "file": "src/renderer/src/posters.ts",
+    "line": 1058,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Stop. Your list stays as it is.",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-matching",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 30,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Build waits until the photos are chosen.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-matching",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 31,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "on no poster.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-matched",
+    "part": true,
+    "file": "src/shared/posters/pick.ts",
+    "line": 153,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
     "label": "Stop",
     "match": "text",
     "home": "narration",

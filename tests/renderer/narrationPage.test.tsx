@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { CUTTING_FAILED, NEEDS_THE_FINDER, NOTHING_FOUND } from '@shared/cutoutCalls'
+import { DEFAULT_DIRECTOR, publicConfig } from '@shared/director/provider'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { LOOKS } from '@shared/posters/looks'
 import { GONE, LONG_WORD, offersFor, type Offer } from '@shared/posters/pick'
@@ -49,7 +50,7 @@ vi.mock('../../src/renderer/src/components/ui/CardCanvas', () => ({ CardCanvas: 
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
-const { Narration } = await import('../../src/renderer/src/components/tools/Narration')
+const { MATCH_FIRST, Narration } = await import('../../src/renderer/src/components/tools/Narration')
 const { SAMPLES, CLEAR_WAITS_MS } = await import('../../src/renderer/src/posters')
 
 const s = useEditor.getState
@@ -859,5 +860,118 @@ describe('the foot', () => {
     m.render()
     expect(one('data-poster-build').props.disabled).toBe(true)
     expect(footSays()).toEqual(['Wait for the Director to finish'])
+  })
+})
+
+describe('Match photos', () => {
+  const NAMES = ['bust.jpg', 'couple.jpg', 'hung.jpg']
+  const matches = (): El[] => all('data-poster-match')
+  const status = (): string => wordsOf(m.all().find((el) => el.props.role === 'status')!)
+  /** Whether an AI model answers, and how often main was asked. */
+  let ready = true
+  let asked = 0
+  let held: (() => void)[] = []
+  let hour = 0
+  beforeEach(() => {
+    // The store remembers when a match ended, and is the same one in every test.
+    vi.setSystemTime(Date.now() + (hour += 3_600_000))
+    ready = true
+    asked = 0
+    held = []
+    main.forge.directorStatus = async () => ((asked += 1), [{ id: 'ollama', label: 'o', kind: 'local', ready, reason: null }])
+    main.forge.directorSettings = async () => publicConfig(DEFAULT_DIRECTOR)
+    main.forge.fileKeys = async (paths: string[]) => Object.fromEntries(paths.map((path) => [path, path]))
+    main.forge.directorComplete = async ({ images }: { images?: string[] }) => {
+      await new Promise<void>((go) => held.push(go))
+      // Every line wants the first photo it may have.
+      const answer = images ? { words: `photo ${images[0]}`, people: 'one', shot: 'close', mood: 'warm', product_visible: 'no', hero: 'usable' } : { word: 1, photo: 1 }
+      return { text: JSON.stringify(answer), model: 'm', provider: 'ollama', truncated: false }
+    }
+  })
+  const answered = async (): Promise<void> => {
+    held.shift()!()
+    await rest(0)
+    m.render()
+  }
+
+  it('is there once an AI model answers, and nobody is asked while there is nothing to match', async () => {
+    await open('', NAMES)
+    expect([matches().length, asked]).toEqual([0, 0])
+    await open(THREE, NAMES.slice(0, 1))
+    expect([matches().length, asked]).toEqual([0, 0])
+    await open(THREE, NAMES)
+    expect(asked).toBe(1)
+    expect(matches()).toHaveLength(1)
+    expect(status()).toBe('All 3 on posters.')
+    s().setPosterPictures(pick(0).id, [])
+    m.render()
+    expect(status()).toBe('2 of 3 on posters.')
+  })
+
+  it('is not there without one, and the line says what it always said; it comes when the person is back from starting one', async () => {
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
+    ready = false
+    await open(THREE, NAMES)
+    expect(matches()).toHaveLength(0)
+    expect(status()).toBe('3 photos, all on posters.')
+    ready = true
+    page.dispatchEvent(new Event('focus'))
+    await rest(0)
+    m.render()
+    expect(matches()).toHaveLength(1)
+    // One that answers is not asked again at every look at the window.
+    const before = asked
+    await rest(60_000)
+    page.dispatchEvent(new Event('focus'))
+    await rest(0)
+    expect(asked).toBe(before)
+  })
+
+  it('says how far it is, with an X beside it; Build waits, and a line’s picture can still be chosen by hand', async () => {
+    await open(THREE, NAMES)
+    openRow(0)
+    // The second click of a double click falls on the X, which comes in under it: it is taken at the window.
+    const atWindow = (detail: number): boolean => page.dispatchEvent(Object.assign(new Event('click', { cancelable: true }), { detail }))
+    expect(atWindow(1)).toBe(true)
+    click(one('data-poster-match'))
+    expect(atWindow(2)).toBe(false)
+    await rest(0)
+    m.render()
+    expect(status()).toBe('Looking at photo 1 of 3')
+    expect(matches()).toHaveLength(0)
+    expect(one('data-poster-build').props.disabled).toBe(true)
+    expect(footSays()).toEqual([MATCH_FIRST])
+    click(all('title', 'Words only').find((el) => el.type === 'button')!)
+    expect(pick(0)).toMatchObject({ pictures: [], own: ['pictures'] })
+    for (let i = 0; i < 3; i++) await answered()
+    expect(status()).toBe('Choosing photos, 1 of 3')
+    click(one('data-poster-match-stop'))
+    expect(s().posterMatching).toBeNull()
+    expect(status()).toBe('2 of 3 on posters.')
+    expect(matches()).toHaveLength(1)
+    expect(one('data-poster-build').props.disabled).toBe(false)
+    expect(all('data-poster-matched')).toHaveLength(0)
+  })
+
+  it('names the photo that is on no poster now, until something else is done', async () => {
+    await open(THREE, NAMES)
+    click(one('data-poster-match'))
+    await rest(0)
+    while (held.length > 0) await answered()
+    await rest(0)
+    m.render()
+    expect(status()).toBe('2 of 3 on posters.')
+    expect(wordsOf(one('data-poster-matched'))).toBe('hung.jpg is on no poster.')
+    s().undo()
+    m.render()
+    expect(all('data-poster-matched')).toHaveLength(0)
+    expect(status()).toBe('All 3 on posters.')
+  })
+
+  it('waits for a Build', async () => {
+    await open(THREE, NAMES)
+    useEditor.setState({ postersBuilding: true, posterWork: { line: 'Printing 1 of 3', at: 0, of: 3 } })
+    m.render()
+    expect(one('data-poster-match').props.disabled).toBe(true)
   })
 })
