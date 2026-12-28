@@ -8,9 +8,10 @@ import { readInputs } from '@shared/posters/inputs'
 import { linesBehind } from '@shared/posters/talkFollow'
 import { joinsOthers, plain, wordsOf } from '@shared/posters/words'
 import { clipEnd, clipsOnTrack, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
+import { laidOnEachOther, pausedAt, saidWithPauses, wordsLost } from '../fixtures/posters/pauses'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
 import type { PlayedPictures } from './talkPictures'
-import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './postersMain'
+import { catalog, FACES, openProject, photoAt, playMain, stubPage, type PlayedMain } from './postersMain'
 
 /*
  * "My video" in the real store, walked by chance: the talk cut, trimmed, sped
@@ -51,6 +52,7 @@ const WALKS = 40
 const PRESSES = 26
 
 const world = played.pictures as PlayedPictures
+let main: PlayedMain
 const s = useEditor.getState
 const now = (): Project => s().project
 const rest = (ms = 700): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
@@ -68,6 +70,7 @@ const typed = (p: Project): Clip[] => p.clips.filter((c) => c.poster && !c.poste
 const pieces = (p: Project): Clip[] => theirs(p).filter((c) => c.assetId === 'film').sort((a, b) => a.start - b.start)
 const bare = (p: Project): Project => ({ ...p, clips: theirs(p) })
 
+const CUT_THEM = 'the long pauses cut'
 type Edit = (p: Project) => Project
 type Press = { name: string; edit?: Edit; go?: () => unknown; page?: 'talk' | 'typed' }
 /** Edits of the talk that a hand makes on the timeline: nothing of the posters is in them. */
@@ -83,7 +86,7 @@ function edits(r: () => number): Press[] {
   const behind = (from: number, add: number): Edit => (q) => ({ ...q, clips: q.clips.map((c) => (!c.poster && !isPropSound(c) && c.assetId === 'film' && c.start >= from ? { ...c, start: c.start + add } : c)) })
   return [
     { name: `out ${at} to ${at + long}`, edit: (q) => takeOut(q, at, at + long) },
-    { name: `S ${at}`, edit: (q) => ({ ...q, clips: q.clips.flatMap((c) => (!c.poster && !isPropSound(c) && c.start < at && clipEnd(c) > at ? splitClip(c, at)!.map((half, i) => (i === 0 ? half : { ...half, id: `s-${at}-${long}` })) : [c])) }) },
+    { name: `S ${at}`, edit: (q) => ({ ...q, clips: q.clips.flatMap((c) => (!c.poster && !isPropSound(c) && c.start < at && clipEnd(c) > at ? splitClip(c, at)!.map((half, i) => (i === 0 ? half : { ...half, id: `s-${at}-${long}-${own.length}` })) : [c])) }) },
     ...(piece.duration > by + 10 ? [{ name: `end in ${piece.id} ${by}`, edit: (q: Project) => ({ ...q, clips: q.clips.map((c) => (c.id === piece.id ? { ...c, duration: c.duration - by } : c)) }) }] : []),
     { name: `moved ${by}`, edit: behind(0, by) },
     ...(piece.speed === undefined && piece.duration > 60 ? [{ name: `faster ${piece.id}`, edit: (q: Project) => behind(piece.start + 1, Math.floor(piece.duration / 1.25) - piece.duration)({ ...q, clips: q.clips.map((c) => (c.id === piece.id ? { ...c, speed: 1.25, duration: Math.floor(c.duration / 1.25) } : c)) }) }] : []),
@@ -108,6 +111,7 @@ function presses(r: () => number): Press[] {
   const build: Press = { name: 'Build', go: () => s().buildTalk(), page: 'talk' }
   return [
     ...edits(r), ...talk, build, build, build,
+    ...Array.from({ length: 4 }, () => ({ name: CUT_THEM, go: () => s().cutPauses() })),
     { name: 'turned', go: () => s().setAspect(now().settings.width > now().settings.height ? '9:16' : '16:9') },
     { name: 'Clear', go: () => s().clearTalk(), page: 'talk' },
     { name: 'look', go: () => s().setTalkLook({ accent: oneOf(['#2442e6', '#e5281e', '#0f6a4a'], r()) }), page: 'talk' },
@@ -193,7 +197,8 @@ function bigSaidOn(p: Project): Set<string> {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
-  stubPage(playMain())
+  main = playMain()
+  stubPage(main)
   useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: '/app/assets', loadedFonts: FACES })
 })
 afterEach(async () => {
@@ -214,20 +219,26 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
   let builds = 0
   let waited = 0
   let own = 0
+  let cuts = 0
   for (let walk = 0; walk < WALKS; walk++) {
     const r = chanceOf(walk * 7919 + 3)
     const text = TALKS[walk % TALKS.length]
-    const words = heard('film', text, walk % (2 * TALKS.length) < TALKS.length ? [] : text.split(' ').filter((_, i, all) => i % 7 === walk % 5 || (walk % 3 === 0 && all[i - 2] === 'Third,')))
+    const doubted = walk % (2 * TALKS.length) < TALKS.length ? [] : text.split(' ').filter((_, i, all) => i % 7 === walk % 5 || (walk % 3 === 0 && all[i - 2] === 'Third,'))
+    // In every other one there are long pauses, and the transcript is wrong about the words round each.
+    const said = walk % 2 === 1 ? saidWithPauses('film', pausedAt(text, r), doubted) : null
+    const words = said?.transcript ?? heard('film', text, doubted)
     const long = Math.ceil((words.durationMs / 1000 + 1) * 30)
     const p = openProject(['bust'], {})
     const film = { ...photoAt('film'), id: 'film', path: '/videos/film.mp4', name: 'film.mp4', kind: 'video' as const, durationFrames: long, width: 1080, height: 1920, fps: 30, hasAudio: true }
     const track = p.tracks.find((t) => t.kind === 'video')!.id
+    s().stopTalk()
     const talk: Clip = { id: 'talk', assetId: 'film', trackId: track, start: 0, duration: long, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
     useEditor.setState({
       ...useEditor.getInitialState(), project: { ...p, assets: [...p.assets, film], clips: [talk], transcripts: { film: words } }, projectGeneration: s().projectGeneration + 1, past: [], future: [], notices: [], shelfTool: 'narration', aspect: '9:16',
       helperStatus: { state: 'ready', hello: { capabilities: ['asr.transcribe'] } } as never, speechModel: { present: true } as never
     })
     world.clear()
+    main.levels = new Map(said ? [[film.path, said.levels]] : [])
     s().refreshPosters(true)
     s().refreshTalk(true)
     await rest()
@@ -264,6 +275,12 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
         expect(theirs(now()), told('their clips were touched')).toEqual(theirs(before))
         expect((press.page === 'talk' ? typed : ofTalk)(now()), told('the other page\'s posters were touched')).toEqual((press.page === 'talk' ? typed : ofTalk)(before))
       }
+      if (press.name === CUT_THEM && now().clips !== before.clips) {
+        cuts++
+        const heardIn = (p: Project): string => hearLines(p, [], () => '').words.map((w) => w.text).join(' ')
+        expect([s().past.length - steps, wordsLost(before, now(), said!), heardIn(now())], told('with the pauses more was cut')).toEqual([1, [], heardIn(before)])
+        expect([theirs(now()).length === pieces(now()).length && laidOnEachOther(bare(before), bare(now())), s().talkPauses().at], told('the pauses are not cut')).toEqual([[], 'none'])
+      }
       if (press.name === 'Build' && ofTalk(now()).length > 0 && s().talkSaid()) {
         builds++
         expect([lipsOff(now()), linesBehind(now()).size, s().talkToTell()], told('a Build left lips off')).toEqual([[], 0, null])
@@ -292,4 +309,5 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
   expect(builds).toBeGreaterThan(WALKS)
   expect(waited).toBeGreaterThan(WALKS)
   expect(own).toBeGreaterThan(WALKS)
+  expect(cuts).toBeGreaterThan(WALKS / 3)
 }, 240_000)

@@ -8880,6 +8880,17 @@ export const useEditor = create<EditorState>((set, get) => ({
     stepNow: () => activeRunKey,
     whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())),
     held: () => pendingSnapshot !== null,
+    closeUp: (edit) => {
+      const { project } = get()
+      let all = project
+      push((p) => {
+        const closed = edit(p)
+        all = closed.all
+        return closed.after
+      }, undefined, () => all)
+      const was = new Map(project.clips.map((c) => [c.id, c.graphic?.version]))
+      for (const c of get().project.clips) if (c.graphic && was.get(c.id) !== c.graphic.version) rebakeWhenTrimRests(c.id, () => get().rebakeGraphic(c.id))
+    },
     land: (write) => set({ project: write(get().project), dirty: true }),
     waits: () => {
       const other = narrationWaits(get(), 'video')
@@ -10614,10 +10625,14 @@ const gestureFound = (): Project | null => {
  * go first, where their words went: the others found them in their way where
  * they had stood, and with the most tracks there can be were torn apart.
  *
+ * One that closes every track up at once takes the posters along itself:
+ * `moved` is the project with all of them where they belong, and what is left
+ * to do is to make room.
+ *
  * False when everything it pushed stayed with its poster or its prop: that is
  * no edit, and no undo step.
  */
-function push(edit: (project: Project) => Project, about?: string): boolean {
+function push(edit: (project: Project) => Project, about?: string, moved?: () => Project): boolean {
   const { past, project, update } = useEditor.getState()
   const found = pendingSnapshot === null && joinsRun(past) ? past[past.length - 1] : null
   update(
@@ -10626,7 +10641,7 @@ function push(edit: (project: Project) => Project, about?: string): boolean {
       return pushed === p ? p : talkStays(p, withSoundsLeft(p, pushed, about))
     },
     (p, pushed) => {
-      const settled = postersFollow(found ?? p, pushed)
+      const settled = postersFollow(moved?.() ?? found ?? p, pushed)
       return settled.tracks === p.tracks && settled.clips.length === p.clips.length && settled.clips.every((c, i) => sameFields(c, p.clips[i])) ? p : settled
     }
   )

@@ -5,6 +5,7 @@ import { correctWord } from '../edit/splitVocals'
 import { clipsHeard, playsOwnSound } from '../render/audibility'
 import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
+import { early } from './arrange'
 import type { Clock } from './clock'
 import { bigSaid, getsOf, LEAST_LABEL, LEAST_POSTER, LENDS, letBack, mayShow, surelySaid, type TalkSpan } from './gets'
 import { linesHeard, wordsHeard, type HeardWord } from './heard'
@@ -351,8 +352,8 @@ const READ_AFTER = 1.5
 /** The sheet has come to rest by then: a big word that began while it still slid lay over the live face beside it. */
 const SOONEST = 6 / 30
 
-/** Where each line stands: from a moment before its first word until the next line's, and never before the talk's own first frame. A label too: the captions rest for all of its line (captions/quiet.ts), and what is said before its big word stood nowhere for up to two seconds. */
-export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number, person: ReadonlySet<string> = new Set()): PosterSpan[] {
+/** Where each line stands: from a moment before its first word until the next line's, and never before the talk's own first frame. A label too: the captions rest for all of its line (captions/quiet.ts), and what is said before its big word stood nowhere for up to two seconds. `room`: where something else begins after the talk. */
+export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number, person: ReadonlySet<string> = new Set(), room: Frames = Infinity): PosterSpan[] {
   const frames = (seconds: number): Frames => Math.round(seconds * fps)
   const begins = lines.map((l) => Math.max(0, opensAt(words[l.from], fps) - frames(BEFORE_SECONDS)))
   const shows = (i: number): boolean => (lines[i]?.pick.gets ?? 'nothing') !== 'nothing'
@@ -362,8 +363,8 @@ export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number
     const start = begins[i]
     let to = spoken + frames(AFTER_SECONDS)
     if (next === undefined) {
-      // The last one is what stays. A poster may be there after the video; a label over nothing may not.
-      to = spoken + frames(LAST_HOLDS)
+      // The last one is what stays. A poster may be there after the video, until something else is; a label over nothing may not.
+      to = Math.min(spoken + frames(LAST_HOLDS), room)
       if (line.pick.gets === 'label' || to < ends) to = Math.min(ends, Math.max(to, ends - spoken < frames(2) ? ends : to))
     } else if (to > next || (shows(i + 1) && next - to < frames(FACE_SECONDS))) to = next
     const said = bigHeard(line, words, fps)
@@ -542,3 +543,8 @@ const chosenByHand = (talk: TalkList | undefined): string =>
 
 /** Where the talk is over. */
 export const talkEnds = (project: Project): Frames => Math.max(0, ...talkClips(project).map(clipEnd))
+/** Where the first picture after it begins: a clip of the person's, or a poster of the other page, which slides in from a moment before that. */
+export function afterTalk(project: Project): Frames {
+  const [ends, pictures] = [talkEnds(project), new Set(project.tracks.flatMap((t) => (t.kind === 'video' ? [t.id] : [])))]
+  return project.clips.reduce((first, c) => (c.start < ends - early(project.settings.fps) || c.poster?.talk || !pictures.has(c.trackId) ? first : Math.min(first, Math.max(ends, c.start))), Infinity)
+}

@@ -7,7 +7,7 @@ import { designOf, LABELS } from './layouts'
 import { fillPicks, without, type PosterSetting } from './pick'
 import { placePoster, type KnownPicture, type PlacedPart } from './place'
 import { propsFor } from './pictures'
-import { talkClips, talkEnds, talkFiles, talkTimes, unsureIn, type TalkHeard, type TalkLine } from './talk'
+import { afterTalk, talkClips, talkEnds, talkFiles, talkTimes, unsureIn, type TalkHeard, type TalkLine } from './talk'
 import type { PosterSpan } from './times'
 import type { PosterPicture, TalkPick } from './types'
 
@@ -34,7 +34,7 @@ export function personIn(project: Project, lines: readonly TalkLine[]): Readonly
     return shows.some((p) => 'asset' in p && files.has(p.asset)) ? [pick.id] : []
   }))
 }
-export const spansOf = (project: Project, heard: TalkHeard): PosterSpan[] => talkTimes(heard, talkEnds(project), project.settings.fps, personIn(project, heard.lines))
+export const spansOf = (project: Project, heard: TalkHeard): PosterSpan[] => talkTimes(heard, talkEnds(project), project.settings.fps, personIn(project, heard.lines), afterTalk(project))
 
 /** A label's own picture: the thing its words name, and none that is only a feeling. */
 export const labelPicture = (text: string, pick: TalkPick, unsure?: ReadonlySet<number>): PosterPicture[] => {

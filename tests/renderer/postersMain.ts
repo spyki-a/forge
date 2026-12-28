@@ -50,6 +50,11 @@ export interface PlayedMain {
   unread: Map<string, 'failed' | 'full'>
   /** The second the pictures of a video end. */
   ends: Map<string, number>
+  /** How loud a file is, by its path; one that is not here has no sound. */
+  levels: Map<string, Uint8Array>
+  /** The files that were listened to, and what of it waits. */
+  listened: string[]
+  levelsGate: Promise<void> | null
   /** Prints whose outline is not on the disk any more, once each. */
   uncut: Set<string>
   say: (update: CutoutProgress) => void
@@ -64,7 +69,7 @@ export function playMain(): PlayedMain {
   const listeners = new Set<(update: CutoutProgress) => void>()
   let made = 0
   const main: PlayedMain = {
-    finds: [], films: [], person: { present: true, bytes: 249_537 }, fetchGate: null, fetchFails: null, prints: [], cancelled: [], drawn: [], held: new Map(), holding: new Set(), printGate: null, without: null, gone: new Set(), unread: new Map(), ends: new Map(), uncut: new Set(),
+    finds: [], films: [], person: { present: true, bytes: 249_537 }, fetchGate: null, fetchFails: null, prints: [], cancelled: [], drawn: [], held: new Map(), holding: new Set(), printGate: null, without: null, gone: new Set(), unread: new Map(), ends: new Map(), levels: new Map(), listened: [], levelsGate: null, uncut: new Set(),
     say: (update) => listeners.forEach((hear) => hear(update)),
     hearing: () => listeners.size,
     forge: {}
@@ -89,6 +94,14 @@ export function playMain(): PlayedMain {
     return facts.found ? { path, cut: 'subject', facts } : { path, cut: 'whole', facts, because: 'none' }
   }
   main.forge = {
+    levels: async ({ id, path }: { id: string; path: string }) => {
+      main.listened.push(path)
+      await main.levelsGate
+      if (main.cancelled.includes(id)) throw new Error('Cancelled')
+      if (main.gone.has(nameIn(path))) throw new Error('That file could not be read')
+      return main.levels.get(path) ?? new Uint8Array()
+    },
+    cancelLevels: async (id: string) => void main.cancelled.push(id),
     findCutouts: (request: FindRequest) => {
       main.finds.push(request)
       return only(request, async () => {

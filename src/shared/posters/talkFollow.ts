@@ -304,11 +304,12 @@ export function wholePictures(project: Project, lines: ReadonlySet<string>): Pro
 
 /** One picture in the pieces of its print that show what is under it. What the print has not is held a moment or runs on, and `talkBehind` counts it. */
 function inPieces(clip: Clip, print: readonly number[], under: readonly number[], fps: number): Clip[] | null {
-  const here = (i: number): number => Math.min(i, under.length - 1)
-  const at = (i: number): number => under[here(i)]
-  const goes = (shows: number, i: number): boolean => Math.abs(shows - at(i)) <= nearEnough(under, here(i), fps)
+  // The last poster holds on after the video: there it goes on as it went.
+  const over = Math.min(clip.duration, under.length)
+  const at = (i: number): number => under[i]
+  const goes = (shows: number, i: number): boolean => Math.abs(shows - at(i)) <= nearEnough(under, i, fps)
   const pieces: { from: Frames; inPoint: Frames; speed: number }[] = []
-  for (let i = 0; i < clip.duration; ) {
+  for (let i = 0; i < over; ) {
     let j = 0
     for (let k = 1; k < print.length; k++) if (Math.abs(print[k] - at(i)) < Math.abs(print[j] - at(i)) - 1e-9) j = k
     if (!goes(print[j], i)) {
@@ -319,14 +320,14 @@ function inPieces(clip: Clip, print: readonly number[], under: readonly number[]
     const ratio = step(at, i, under.length - 1) / step((n) => print[n], j, print.length - 1)
     const fits = (speed: number): number => {
       let n = 1
-      while (i + n < clip.duration && goes(print[Math.min(print.length - 1, Math.floor(j + n * speed + 1e-6))], i + n)) n++
+      while (i + n < over && goes(print[Math.min(print.length - 1, Math.floor(j + n * speed + 1e-6))], i + n)) n++
       return n
     }
     // As fast as the print where that will do, and else at the speed the talk has here now.
     const speeds = [1, ...(Number.isFinite(ratio) && ratio >= MIN_SPEED && ratio <= MAX_SPEED ? [Math.round(ratio * 1e4) / 1e4] : [])]
     const speed = speeds.reduce((a, b) => (fits(b) > fits(a) + 1 ? b : a))
     const long = fits(speed)
-    if (long >= LEAST_PIECE || i + long >= clip.duration || pieces.length === 0) pieces.push({ from: i, inPoint: j, speed })
+    if (long >= LEAST_PIECE || i + long >= over || pieces.length === 0) pieces.push({ from: i, inPoint: j, speed })
     i += long
   }
   if (pieces.length === 0) return null

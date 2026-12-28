@@ -13,7 +13,7 @@ export interface SpokenLine {
 const SPOKEN_ROOM = 64
 
 /** About how long a word is said. A number is said in several: "$2,500" in four, and its noughts in fewer than the rest of it. */
-const usualSeconds = (text: string): number => {
+export const usualSeconds = (text: string): number => {
   const count = (what: RegExp): number => text.match(what)?.length ?? 0
   return /\p{N}/u.test(text) ? 0.3 * count(/[1-9]/g) + 0.12 * count(/0/g) + 0.35 * count(/[₹$€£%]/g) + 0.1 : 0.16 + 0.075 * count(/[\p{L}\p{N}]/gu)
 }

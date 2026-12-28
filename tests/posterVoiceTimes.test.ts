@@ -308,6 +308,19 @@ describe('a take on the timeline', () => {
     expect(from(34).text).toBe('light')
   })
 
+  it('ended in the silence after a word it has that word, though the transcript lets it last to the next one', () => {
+    // "The" is said until .3 s and written until 2 s, where "light" begins.
+    const words = spoken(SCRIPT, 2000).map((w, i) => (i === 0 ? { ...w, startMs: 0, endMs: 2000 } : { ...w }))
+    const texts = (pieces: Clip[], all = words): string[] => wordsHeard(pieces, { take: { ...recorded(SCRIPT), words: all } }, FPS).slice(0, 3).map((w) => w.text)
+    const [before, after] = [take({ duration: 14 }), take({ id: 'b', start: 14, inPoint: 57 })]
+    expect(texts([before, after])).toEqual(['The', 'light', 'was'])
+    expect(wordsHeard([before], { take: { ...recorded(SCRIPT), words } }, FPS)[0]).toMatchObject({ at: 0, to: 14 })
+    // Of one that is said to its end that is only the beginning, and it is still said once where both of its ends play.
+    expect(texts([before, after], words.map((w, i) => (i === 0 ? { ...w, startMs: 250, endMs: 780 } : w)))).toEqual(['light', 'was', 'perfect.'])
+    expect(texts([before, take({ id: 'b', start: 14, inPoint: 50 })])).toEqual(['The', 'light', 'was'])
+    expect(texts([take({ duration: 6 }), take({ id: 'b', start: 6, inPoint: 9, duration: 8 }), take({ id: 'c', start: 14, inPoint: 57 })])).toEqual(['The', 'light', 'was'])
+  })
+
   it('held on one frame it says nothing', () => {
     expect(wordsHeard([take({ hold: true })], base().transcripts, FPS)).toEqual([])
   })

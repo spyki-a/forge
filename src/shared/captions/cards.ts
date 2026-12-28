@@ -8,7 +8,7 @@ import { endsSentence, type Transcript, type Word } from '../transcript'
 import { CAPTION_MARGIN, REFERENCE_HEIGHT, type AssOptions } from './ass'
 import { captionLookStyles, familyWidth } from './looks'
 import { captionFrameAt, captionPlayedWindowMs } from './placement'
-import { LEAST_SECONDS, wordsBetween } from './quiet'
+import { HEARD_MS, LEAST_SECONDS, wordsBetween } from './quiet'
 import type { CaptionStyle } from './style'
 import { saidTyped, type SaidAt } from './typed'
 
@@ -53,8 +53,6 @@ const lettersOf = (text: string, family: string): number => {
   return sum
 }
 
-/** Of a word that was cut in two so much is that word still, as for its line (posters/heard.ts). */
-const HEARD_MS = 150
 /** After so long a rest, in seconds, something else begins: a card would stand there and wait for its last word. */
 const RESTS = 0.7
 /** For so long a card holds on until the next one comes, in seconds: one that blinks off between two words is looked at and not read. */

@@ -30,6 +30,9 @@ export function wordsShown(project: Pick<Project, 'clips' | 'tracks'>): Shown[] 
   return [...lines].filter(([, l]) => l.text && l.to > l.from).map(([line, { from, to }]) => ({ line, from, to })).sort((a, b) => a.from - b.from)
 }
 
+/** So much of a word is still that word. */
+export const HEARD_MS = 150
+
 const inOrder = new WeakMap<Transcript, boolean>()
 /** The words that may be heard between these two moments of a file: of a long recording in three hundred pieces each was held against every word, at every step of a drag (25 ms for 25 minutes). A transcript whose words are out of order is read whole. */
 export function wordsBetween(transcript: Transcript, fromMs: number, toMs: number): readonly Word[] {
@@ -49,7 +52,7 @@ export function wordsBetween(transcript: Transcript, fromMs: number, toMs: numbe
 }
 
 /** One stretch of a clip. Always cut out of the clip itself: cut out of what the last cut left, a clip at another speed was a part of a frame further off at each. */
-function partOf(clip: Clip, from: Frames, to: Frames): Clip | null {
+export function partOf(clip: Clip, from: Frames, to: Frames): Clip | null {
   const right = from > clip.start ? splitClip(clip, from)?.[1] : clip
   return right ? (to < clipEnd(right) ? (splitClip(right, to)?.[0] ?? null) : right) : null
 }
@@ -68,7 +71,8 @@ function saidAt({ said }: TalkPick, project: Project, plays: readonly { clip: Cl
     if (clip.assetId !== said.asset || endMs <= said.from || startMs >= said.to) return
     for (const w of words) {
       const middle = captionFrameAt(clip, (w.startMs + w.endMs) / 2, fps)
-      if (middle === null || middle <= clip.start || middle >= clipEnd(clip)) continue
+      // One that the transcriber lets begin or end in a silence that was cut out has its middle there (heard.ts), and was a caption beside its poster.
+      if ((middle === null || middle <= clip.start || middle >= clipEnd(clip)) && Math.min(w.endMs, endMs) - Math.max(w.startMs, startMs) < HEARD_MS) continue
       const [from, to, now] = [captionFrameAt(clip, w.startMs, fps)!, captionFrameAt(clip, w.endMs, fps)!, out[out.length - 1]]
       if (now && piece - now.piece <= 1 && w.startMs >= now.ms) Object.assign(now, { to, piece, ms: w.startMs })
       else out.push({ from, to, piece, ms: w.startMs })

@@ -18,6 +18,7 @@ import { segmentIntoSentences, type Transcript, type Word } from '@shared/transc
 import { momentsOf } from '@shared/cutoutFilm'
 import { filmsNeeded, typedUnder } from '@shared/posters/films'
 import { readInputs } from '@shared/posters/inputs'
+import { laidOnEachOther, pausedAt, saidWithPauses, wordsLost, type Said } from '../fixtures/posters/pauses'
 import { heard, lipsOff, SAID as TOLD } from '../fixtures/posters/talk'
 import { catalog, FACES, openProject, photoAt, playMain, stubPage, videoAt, type PlayedMain } from './postersMain'
 
@@ -565,6 +566,24 @@ const BY_TALK: typeof HANDS = {
   }]
 }
 
+/** The long pauses of the talk cut out: all that lies over it goes with its words, whichever page laid it. */
+const CUT_THEM = 'the long pauses cut out'
+const BY_PAUSES: typeof HANDS = { [CUT_THEM]: [16, () => s().cutPauses()] }
+/** What is said, and when: in two of three walks with a talk there are pauses in it. */
+let told: Said | null = null
+/** What that press may not do: lose a word, or leave a pause it told of. */
+function wrongWithoutPauses(before: Project, after: Project): string | null {
+  if (!told || before.clips === after.clips) return null
+  cuts++
+  const lost = wordsLost(before, after, told, 'talk')
+  if (lost.length > 0) return `with the pauses these words are gone: ${lost.join(', ')}`
+  const on = laidOnEachOther(before, after)
+  if (on.length > 0) return `without the pauses ${on[0]} lie on each other`
+  const is = s().talkPauses()
+  return is.at === 'none' ? null : `with its pauses cut the talk still has ${JSON.stringify(is)}`
+}
+let cuts = 0
+
 /** What is not right about the moving pictures: one without a file, one a Build has just laid that is not its video from where it begins to the poster's end, or one that stood and shows another moment now. */
 function wrongFilm(before: Project, after: Project): string | null {
   const had = new Map(before.clips.map((c) => [c.id, c]))
@@ -707,7 +726,7 @@ const QUIETENS = new Set(['a sound deleted', 'cut or copied, and pasted', 'a cli
 const oftenIn = (hands: typeof HANDS): string[] => Object.entries(hands).flatMap(([name, [often]]) => Array.from({ length: often }, () => name))
 const OFTEN = oftenIn(HANDS)
 const WITH_VIDEOS = [...OFTEN, ...oftenIn(BY_VIDEO), ...Array.from({ length: 6 }, () => 'Build')]
-const WITH_TALK = [...OFTEN, ...oftenIn(BY_VIDEO), ...oftenIn(BY_TALK), ...Array.from({ length: 6 }, () => 'the talk cut in two'), ...Array.from({ length: 6 }, () => 'a piece of the talk cut out')]
+const WITH_TALK = [...OFTEN, ...oftenIn(BY_VIDEO), ...oftenIn(BY_TALK), ...oftenIn(BY_PAUSES), ...Array.from({ length: 6 }, () => 'the talk cut in two'), ...Array.from({ length: 6 }, () => 'a piece of the talk cut out')]
 const WITH_SOUND = [...OFTEN, ...oftenIn(BY_SOUND), ...Array.from({ length: 6 }, () => 'Build')]
 
 type Press = [name: string, a: number, b: number, c: number]
@@ -738,11 +757,13 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
   if (films) project = { ...project, assets: [...project.assets, ...VIDEOS.map((id) => videoAt(id.replace('asset-', '')))] }
   const talks = seed >= TALKED
   if (talks) {
-    const words = heard('talk', TOLD)
+    told = seed % 3 !== 0 ? saidWithPauses('talk', pausedAt(TOLD, chanceOf(seed))) : null
+    const words = told?.transcript ?? heard('talk', TOLD)
     const long = Math.ceil((words.durationMs / 1000 + 1) * 30)
     const film: MediaAsset = { ...videoAt('selfie-talk'), id: 'talk', durationFrames: long, width: 1080, height: 1920 }
     project = { ...project, assets: [...project.assets.filter((a) => a.id !== 'talk'), film], transcripts: { talk: words }, clips: [{ ...TALK, trackId: project.tracks[0].id, duration: long }] }
-    main.forge.transcribe = async () => heard('talk', TOLD)
+    main.forge.transcribe = async () => words
+    if (told) main.levels.set(film.path, told.levels)
   }
   if (seed % 3 === 1) while (project.tracks.length < 8) project = addTrack(project, 'audio')
   if (sounds) {
@@ -788,7 +809,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       const by = sounds && name === 'Build' ? s().posterTimes().by : 'length'
       // Build waits until the photos are chosen.
       const built = name === 'Build' && s().posterMatching === null
-      const hand = (await { ...HANDS, ...BY_SOUND, ...BY_VIDEO, ...BY_TALK }[name][1](a, b, c)) ?? []
+      const hand = (await { ...HANDS, ...BY_SOUND, ...BY_VIDEO, ...BY_TALK, ...BY_PAUSES }[name][1](a, b, c)) ?? []
       const after = now()
       noteHands(before, after, name)
       const back = name === 'Undo' || name === 'Redo'
@@ -805,7 +826,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
         (name.startsWith('a look') && s().posterLook !== null ? 'another look never ends' : null) ??
         (films ? wrongFilm(built || name === 'Make this poster again' ? before : after, after) : null) ??
         (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
-        (back ? null : (wrongBetween(before, after, hand === 'all' ? hand : new Set(hand)) ?? tornBetween(before, after, name))) ??
+        (back ? null : (wrongBetween(before, after, hand === 'all' ? hand : new Set(hand)) ?? (name === CUT_THEM ? wrongWithoutPauses(before, after) : tornBetween(before, after, name)))) ??
         (sounds && name === 'Clear' && after !== before && soundsAsHad(before, true) !== soundsAsHad(after) ? 'after Clear the sounds are not as they were' : null) ??
         (sounds && !after.clips.some((c) => c.poster) && before.clips.some((c) => c.poster) && theirs(after).some((c) => c.postersEnd && !after.tracks.find((t) => t.id === c.trackId)!.locked && !after.clips.some((o) => o !== c && o.trackId === c.trackId)) ? 'without a poster a song is ended with them' : null) ??
         (name === 'Build' && !built && after.clips.some((c) => c.poster && !before.clips.some((o) => o.id === c.id)) ? 'Build did not wait for the photos to be chosen' : null) ??
@@ -890,7 +911,9 @@ it('60 walks with videos on the lines: each poster shows its own part of one to 
 }, PATIENT)
 
 it('30 walks with a talk under them and both lists of posters over it: no page touches the other\'s, or a clip of the person\'s, and no poster is over words or lips that are not its own but where that is told', async () => {
+  cuts = 0
   expect(await walks(Array.from({ length: 30 }, (_, i) => TALKED + i), WITH_TALK, false)).toBe('')
+  expect(cuts).toBeGreaterThan(8)
 }, PATIENT)
 
 it(`${WALKS} walks through posters and their sounds: every sound with its prop, none twice, none on another, none back that was deleted, and Undo, Redo and a saved file are what they were`, async () => {

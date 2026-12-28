@@ -7,6 +7,7 @@ import { withPropSounds, withRemadeSounds } from '@shared/edit/propSounds'
 import { drawsItself } from '@shared/edit/recipes'
 import { caughtError } from '@shared/errorText'
 import { clock } from '@shared/phoneWords'
+import { filesToHear, goneBefore, pausesLocked, pausesOf, withoutPauses, type TalkPauses } from '@shared/posters/pauses'
 import { laidFrom, LOCKED, NOTHING_CHANGED, planPosters, postersLocked, readyRows, rowPlan, type PosterRow } from '@shared/posters/build'
 import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures } from '@shared/posters/change'
 import { dressPosters, dressPrints } from '@shared/posters/dress'
@@ -94,6 +95,9 @@ export interface TalkPlan {
   stands: boolean
 }
 
+/** The long pauses of the talk, as the page tells of them: how many there are and how many seconds go with them. Nothing where there are none, and where there is nothing to hear. */
+export type TalkPausesSeen = { at: 'none' | 'listening' | 'loud' } | { at: 'found'; count: number; seconds: number }
+
 /** A label where it will stand, or why it has no place. */
 export type TalkLabel = { ok: true; design: string; parts: readonly PlacedPart[] } | { ok: false; why: string; waits?: true }
 
@@ -135,6 +139,7 @@ export interface TalkState {
   /** A row's small picture of the video as it is, or null: then the row shows the file at `TalkRow.at`. */
   talkStill: (line: string) => string | null
   talkStanding: (line: string) => StandingPoster | null
+  talkPauses: () => TalkPausesSeen
 
   /** The tile's page is open, or something it needs has changed. */
   refreshTalk: (opened?: boolean) => void
@@ -147,6 +152,8 @@ export interface TalkState {
   /** All of it once more, listening for these names (`Project.vocabulary`). What the person put right or chose stays. */
   hearAgain: (names: string) => Promise<void>
   turnTalkSoundOn: () => void
+  /** The long pauses out of the talk, one undo step. */
+  cutPauses: () => void
   stopHearing: () => void
   setGets: (line: string, gets: Gets) => void
   /** Its words as somebody typed them or left them: either way they were looked at, and none of them is doubted any more. */
@@ -198,6 +205,8 @@ export interface TalkStore {
   whenFree: () => Promise<void>
   /** A drag is held (`begin`), and its `commit` is still to come. */
   held: () => boolean
+  /** An edit that closes the timeline up along all its tracks at once: the project after it, but for the posters of the talk, and with those moved as well. */
+  closeUp: (edit: (project: Project) => { after: Project; all: Project }) => void
   /** Writes the project with no undo step. */
   land: (write: (project: Project) => Project) => void
   /** Another build is running: its name's sentence, or null. */
@@ -213,7 +222,17 @@ export const MANY_POSTERS = `${MOST_POSTERS} posters is the most. Give some line
 export const MANY_BOTH = `${MOST_BOTH} posters and labels is the most. Give some lines nothing.`
 export const WITH_YOUR_WORDS = 'The posters are with your words again.'
 
+/** After the press: how many went, how much shorter the film is, and what of the person's own stands under other words now. */
+export function pausesCut(count: number, seconds: number, stayed: number): string {
+  const went = `${count === 1 ? '1 long pause' : `${count} long pauses`} cut. Your video is ${secondsSaid(seconds)} shorter.`
+  return stayed === 0 ? went : `${went} ${stayed === 1 ? '1 thing you added stayed where it was. Have a look at it.' : `${stayed} things you added stayed where they were. Have a look at them.`}`
+}
+export const secondsSaid = (seconds: number): string => (seconds < 0.75 ? 'half a second' : seconds < 1.5 ? '1 second' : `${Math.round(seconds)} seconds`)
+
 const NONE: readonly never[] = []
+const NO_PAUSES: TalkPausesSeen = { at: 'none' }
+const LISTENING: TalkPausesSeen = { at: 'listening' }
+const LOUD: TalkPausesSeen = { at: 'loud' }
 const NO_OFFERS: readonly Offer[] = NONE
 const NO_PLAN: TalkPlan = { posters: 0, labels: 0, problem: null, notes: NONE, stands: false }
 const NOT_THERE = { ok: false, why: '', waits: true } as const
@@ -580,6 +599,77 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     return doubts.lines
   }
 
+  /* ------------------------------------------------------------------ pauses */
+
+  /** How loud each file of the talk is, by its path: read once, however the talk is cut. Null: it could not be read, and nothing is said of its pauses. */
+  const levels = new Map<string, Uint8Array | null>()
+  let listening: { id: string; path: string } | null = null
+  const pathOf = (project: Project, id: string): string | undefined => project.assets.find((a) => a.id === id && !a.offline)?.path
+
+  /** From the moment the video is there, so that its pauses are known when its lines are. */
+  async function listen(): Promise<void> {
+    const { project, projectGeneration } = get()
+    if (listening || projectGeneration !== openIn) return
+    const path = filesToHear(project).flatMap((id) => pathOf(project, id) ?? []).find((one) => !levels.has(one))
+    if (path === undefined) return
+    const job = (listening = { id: freshId('levels'), path })
+    const got = await window.forge.levels(job).catch(() => null)
+    // Its project is closed.
+    if (listening !== job) return
+    listening = null
+    levels.set(path, got)
+    news()
+    void listen()
+  }
+  function stopListening(): void {
+    if (listening) void window.forge.cancelLevels(listening.id).catch(() => undefined)
+    listening = null
+    levels.clear()
+  }
+
+  let paused: { by: readonly unknown[]; heard: ReadonlyMap<string, Uint8Array>; is: TalkPauses; seen: TalkPausesSeen } | null = null
+  /** The very same answer until the talk is another one, and through a drag the one it began with. */
+  function pausesNow(): NonNullable<typeof paused> {
+    const { project } = get()
+    const { fps } = project.settings
+    const by = [project.clips, project.tracks, project.assets, project.transcripts, filesOf(project.talk), fps, levels.size]
+    if (paused && (store.held() || by.every((one, i) => one === paused!.by[i]))) return paused
+    const files = new Map(filesToHear(project).map((id) => {
+      const path = pathOf(project, id)
+      return [id, path === undefined ? null : levels.get(path)]
+    }))
+    const heard = new Map([...files].flatMap(([id, one]) => (one ? [[id, one] as const] : [])))
+    const is = heard.size < files.size ? { goes: NONE, loud: false } : pausesOf(project, heard)
+    const seconds = is.goes.reduce((sum, { from, to }) => sum + to - from, 0) / fps
+    const seen: TalkPausesSeen = [...files.values()].includes(undefined) ? LISTENING : is.goes.length > 0 ? { at: 'found', count: is.goes.length, seconds } : is.loud ? LOUD : NO_PAUSES
+    paused = { by, heard, is, seen: same(seen, paused?.seen) ? paused!.seen : seen }
+    return paused
+  }
+
+  function cutPauses(): void {
+    const { project, playhead } = get()
+    const { heard, is: { goes } } = pausesNow()
+    if (run || hearing || store.held() || goes.length === 0) return
+    const why = store.waits() ?? pausesLocked(project)
+    if (why !== null) return get().notify(why, 'info')
+    let [stayed, at] = [0, playhead]
+    store.closeUp((p) => {
+      // Sped up, a pause that was a frame too short to be long may be long where it has moved to: the line would be back.
+      let [after, all] = [p, p]
+      for (let go = goes; go.length > 0; go = pausesOf(after, heard).goes) {
+        const without = withoutPauses(after, go)
+        ;[after, all, stayed, at] = [without.project, withoutPauses(all, go, true).project, Math.max(stayed, without.stayed), goneBefore(go, at)]
+      }
+      return { after, all }
+    })
+    // The picture that was looked at is looked at still, and what is selected is a piece nobody chose.
+    get().setPlayhead(at)
+    get().select(null)
+    // The video, and not the film: its last poster stays a moment after it.
+    say(pausesCut(goes.length, framesToSeconds(talkEnds(project) - talkEnds(get().project), project.settings.fps), stayed))
+    soon()
+  }
+
   /* ----------------------------------------------------------------- looking */
 
   /** What the lines show: their pictures, and for a label where the head is. */
@@ -654,6 +744,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       if (get().projectGeneration !== openIn) return
       settle()
       lookOn()
+      void listen()
     })
   }
 
@@ -1138,6 +1229,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       return got?.line.pick.gets === 'label' ? pictures.still(got.r.project, got.r.seen.shown(mine(got.line))) : null
     },
     talkStanding,
+    talkPauses: () => pausesNow().seen,
 
     refreshTalk,
     addTalkVideo,
@@ -1177,6 +1269,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     },
     turnTalkSoundOn: () => get().update((p) => (talkHeard(p) ? p : withTalkSound(p))),
     stopHearing,
+    cutPauses,
     setGets: (line, gets) => change(line, (pick) => {
       if (pick.gets === gets && pick.getsOwn) return pick
       const { held: _, ...rest } = pick.gets === gets ? pick : notBuilt(pick)
@@ -1220,12 +1313,14 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       openIn = -1
       cancelTalk()
       if (hearing) stopHearing()
+      stopListening()
       finding?.stop.abort()
       finding = null
       dressing = null
       said = null
       read = null
       shape = ''
+      paused = null
       last.clear()
       pictures.faces(get().project, [], 'talk')
       set({ talkFinding: null, talkOpen: null })

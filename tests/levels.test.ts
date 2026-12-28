@@ -50,7 +50,8 @@ const spoken = (db: number): Sound[] => SPOKEN.map((s) => ({ ...s, db }))
 const WORDS = [word(0.4, 3), word(3, 7), word(7, 9)]
 /** The pauses of SPOKEN in ten seconds: before it, in it and after it, and not the .4 s in which nobody waits. */
 const PAUSES = [[0, 1], [3, 5], [9, 10]]
-const seen = (quiet: Quiet[] | null): number[][] | null => quiet && quiet.map((q) => [q.from, q.to].map((s) => Math.round(s * 10) / 10))
+/** Those that are as long as a pause. */
+const seen = (quiet: Quiet[] | null): number[][] | null => quiet && quiet.filter((q) => q.to - q.from >= LONG_PAUSE - 0.01).map((q) => [q.from, q.to].map((s) => Math.round(s * 10) / 10))
 
 describe('the levels of a sound', () => {
   it('are one each hundredth of a second, in half decibels under full, and nothing at all is the quietest there is', () => {
@@ -80,11 +81,9 @@ describe('where nobody speaks', () => {
     expect(quietIn(made(10, -34, spoken(-32)), WORDS)).toBeNull()
   })
 
-  it('a rest of less than the time that is a pause is none', () => {
-    const talk = (rest: number): number[][] | null => seen(quietIn(made(6, -66, [{ from: 0, to: 3, db: -38 }, { from: 3 + rest, to: 6, db: -38 }]), [word(0, 3), word(3, 6)]))
-    expect(LONG_PAUSE).toBe(0.7)
-    expect(talk(0.6)).toEqual([])
-    expect(talk(0.8)).toEqual([[3, 3.8]])
+  it('is found however short it is, but not between two syllables', () => {
+    const talk = (rest: number): number => quietIn(made(7, -66, [{ from: 0, to: 3, db: -38 }, { from: 3 + rest, to: 6, db: -38 }]), [word(0, 3), word(3, 6)])!.filter((q) => q.from < 5).length
+    expect([0.05, 0.3, 0.8].map(talk)).toEqual([0, 1, 1])
   })
 
   it('a click in a pause does not end it, a short word does', () => {
@@ -99,6 +98,13 @@ describe('where nobody speaks', () => {
     expect(seen(quietIn(levels, [word(0.4, 3), word(4.9, 7), word(7, 9)]))).toEqual(PAUSES)
     // The same sound where a word is said.
     expect(seen(quietIn(levels, [word(0.4, 3), word(4.2, 4.8), word(4.9, 7), word(7, 9)]))).toEqual([[0, 1], [3, 4.2], [9, 10]])
+  })
+
+  it('nor does a word hold one that the transcriber lets last through all of it', () => {
+    const lips: Sound = { from: 4, to: 4.1, db: -52, kind: 'noise' }
+    const levels = made(10, -66, [...spoken(-38), lips])
+    expect(seen(quietIn(levels, [word(1, 2.7), word(2.7, 4.9), word(4.9, 9)]))).toEqual(PAUSES)
+    expect(seen(quietIn(levels, [word(1, 3), word(3.1, 5.3), word(5.3, 9)]))).toEqual(PAUSES)
   })
 
   it('the t a word ends with is a part of the word, and the p that begins one', () => {

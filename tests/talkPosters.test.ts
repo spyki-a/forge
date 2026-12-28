@@ -9,6 +9,7 @@ import { fillPicks } from '@shared/posters/pick'
 import { inputsOf } from '@shared/posters/inputs'
 import { linesOf } from '@shared/posters/words'
 import { fromTalkView, fromTypedView, hearLines, talkClips, talkClock, talkEnds, talkFiles, talkTimes, talkView, typedView, withGets } from '@shared/posters/talk'
+import { spansOf } from '@shared/posters/talkFill'
 import { talkFollows } from '@shared/posters/talkFollow'
 import { bigSaid } from '@shared/posters/gets'
 import { captionClips, wordsShown } from '@shared/captions/quiet'
@@ -106,6 +107,26 @@ describe('posters over a talk', () => {
       const first = Math.min(...cut.clips.filter((c) => c.poster?.line === id).map((c) => c.start + (c.transitionIn ? 1 : 0)))
       expect(Math.abs(first - spans[i].start)).toBeLessThanOrEqual(1)
     }
+  })
+  it('the last one holds on after the video, until what the person put behind it', () => {
+    // Its last word is hardly over when the video is.
+    const whole = film()
+    const says = hearLines(whole, [], () => newId('x')).words
+    const short = { ...whole, clips: whole.clips.map((c) => ({ ...c, duration: says[says.length - 1].to + 4 })) }
+    const ends = talkEnds(short)
+    const stays = (gets: 'poster' | 'label', ...more: ReturnType<typeof clip>[]): number => {
+      const p = { ...short, clips: [...short.clips, ...more] }
+      const heard = hearLines(p, [], () => newId('x'))
+      const last = spansOf(p, { ...heard, lines: heard.lines.map((l) => ({ ...l, pick: { ...l.pick, gets } })) }).at(-1)!
+      return last.start + last.duration - ends
+    }
+    const track = short.clips[0].trackId
+    expect([stays('poster'), stays('label')]).toEqual([26, 0])
+    expect([0, 8, 40].map((later) => stays('poster', clip('outro', track, ends + later, 60, { assetId: 'cake' })))).toEqual([0, 8, 26])
+    // One that slides in begins a frame early. A picture that was there before is not behind it, and nor is a song.
+    expect(stays('poster', clip('outro', track, ends - 1, 60, { assetId: 'cake' }))).toBe(0)
+    expect(stays('poster', clip('logo', track, ends - 40, 90, { assetId: 'cake' }))).toBe(26)
+    expect(stays('poster', clip('song', short.tracks.find((t) => t.kind === 'audio')!.id, ends, 60, { assetId: 'cake' }))).toBe(26)
   })
   it('go along when the talk is moved, and do not push it on', () => {
     const q = built(film())

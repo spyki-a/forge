@@ -87,11 +87,15 @@ const UNDER_VOICE = 21
 const OVER_ROOM = 0.4
 /** With less than this between the voice and the room nobody can tell the one from the other. */
 const APART = 9
+/** Fewer seconds than this are between two syllables. */
+const LEAST = 0.1
 /** So long, in seconds, is a click. */
 const CLICK = 0.06
 /** What no word is said in and stays this much under the voice, for no longer than this, is somebody who moves or breathes. */
 const NO_VOICE = 10
 const NO_WORD_SECONDS = 1
+/** A word that lasts longer, in seconds, is one the transcriber lets last into a silence, or begin in one: it is said at one of its ends. */
+const LONGEST_WORD = 0.8
 /** So near after a word such a sound is its own, the t it ends with, and so near before one it is the p it begins with. */
 const AFTER_IT = 0.25
 const BEFORE_IT = 0.1
@@ -99,15 +103,19 @@ const BEFORE_IT = 0.1
 const DOUBTED = 0.5
 
 /**
- * Where nobody speaks for so long that it is a pause, by the voice and the
- * room of this file. Null where the two cannot be told apart, for there
- * nothing is guessed.
+ * Where nobody speaks in a file, by its own voice and its own room. Null where
+ * the two cannot be told apart, for there nothing is guessed. Which of these is
+ * long is told on the timeline (posters/pauses.ts): a cut may have joined two.
  */
 export function quietIn(levels: Uint8Array, words: readonly Pick<Word, 'startMs' | 'endMs' | 'confidence'>[]): Quiet[] | null {
   const at = (seconds: number): number => Math.max(0, Math.min(levels.length, Math.round(seconds * LEVELS_A_SECOND)))
   /** 1 where a word is said. */
   const said = new Uint8Array(levels.length)
-  for (const w of words) said.fill(1, at(w.startMs / 1000), at(w.endMs / 1000))
+  for (const w of words) {
+    const [from, to] = [w.startMs / 1000, w.endMs / 1000]
+    said.fill(1, at(from), at(Math.min(to, from + LONGEST_WORD)))
+    said.fill(1, at(Math.max(from, to - LONGEST_WORD)), at(to))
+  }
   /** In decibels under full, as the levels are. */
   const voice = shareOf(levels, 0.9, (i) => said[i] === 1)
   const room = shareOf(levels, 0.05)
@@ -129,7 +137,8 @@ export function quietIn(levels: Uint8Array, words: readonly Pick<Word, 'startMs'
     const short = (run: { from: number; to: number }, seconds: number): boolean => runs.length > 1 && run.to - run.from < seconds * LEVELS_A_SECOND
     while (runs.length > 0 && runs[0].from > 0 && short(runs[0], AFTER_IT)) runs.shift()
     while (runs.length > 0 && runs[runs.length - 1].to < levels.length && short(runs[runs.length - 1], BEFORE_IT)) runs.pop()
-    if (runs.reduce((sum, run) => sum + run.to - run.from, 0) >= LONG_PAUSE * LEVELS_A_SECOND) out.push({ from: runs[0].from / LEVELS_A_SECOND, to: runs[runs.length - 1].to / LEVELS_A_SECOND })
+    const [from, to] = [runs[0]?.from ?? 0, runs[runs.length - 1]?.to ?? 0]
+    if (to - from >= LEAST * LEVELS_A_SECOND) out.push({ from: from / LEVELS_A_SECOND, to: to / LEVELS_A_SECOND })
     runs = []
   }
   for (let i = 0; i < levels.length; ) {

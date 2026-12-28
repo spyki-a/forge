@@ -1,8 +1,9 @@
 import { captionFrameAt, captionPlayedWindowMs } from '../captions/placement'
-import { wordsBetween } from '../captions/quiet'
+import { HEARD_MS, wordsBetween } from '../captions/quiet'
 import { claimTokens, CLAUSE_BREAK, numberSpansHeld } from '../director/claims'
 import { clipEnd, type Clip, type Frames } from '../timeline'
 import { endsSentence, type Transcript } from '../transcript'
+import { usualSeconds } from './spoken'
 import { joinsOthers, wordsOf } from './words'
 
 /**
@@ -33,8 +34,6 @@ export interface HeardWord {
 
 /** Under this the transcript panel underlines a word too. */
 const UNSURE = 0.5
-/** So much of a word is still that word. */
-const HEARD_MS = 150
 
 /** The words of these clips in the order they are heard, however a take was cut, moved or sped up. */
 export function wordsHeard(clips: readonly Clip[], transcripts: Readonly<Record<string, Transcript>>, fps: number): HeardWord[] {
@@ -47,9 +46,19 @@ export function wordsHeard(clips: readonly Clip[], transcripts: Readonly<Record<
     for (const { text, index, startMs: from, endMs: to, confidence } of wordsBetween(transcript, startMs, endMs)) {
       // By its middle: a take cut inside a word has that word in two pieces, and it is said once.
       const middle = (from + to) / 2
-      // A transcriber lets the first word after a silence begin in that silence: a recording begun a breath before the voice (head.ts) had lost it.
-      const opens = middle < startMs && to - startMs >= HEARD_MS && !plays.some((p) => p.of === clip.assetId && middle >= p.startMs && middle < p.endMs)
-      if (!(opens || (middle >= startMs && middle < endMs))) continue
+      if (middle < startMs || middle >= endMs) {
+        /*
+         * A transcriber lets the first word after a silence begin in that
+         * silence: a recording begun a breath before the voice (head.ts) had
+         * lost it. And the last one before a silence last into it. Where that
+         * was cut out neither has a middle, and it is said, once, in the last
+         * piece with enough of it. Not so the beginning of a word of the usual
+         * length that a cut goes through.
+         */
+        const lasts = middle < startMs || to - from > usualSeconds(text) * 1000 + HEARD_MS
+        const part = (p: { startMs: number; endMs: number }): number => Math.min(to, p.endMs) - Math.max(from, p.startMs)
+        if (!lasts || part(plays[i]) < HEARD_MS || plays.some((p) => p.of === clip.assetId && ((middle >= p.startMs && middle < p.endMs) || (p.startMs >= endMs && part(p) >= HEARD_MS)))) continue
+      }
       const at = captionFrameAt(clip, Math.max(from, startMs), fps)
       if (at !== null && at < clipEnd(clip)) out.push({ text, asset: clip.assetId, index, fromMs: from, toMs: to, at, to: Math.max(at + 1, captionFrameAt(clip, to, fps) ?? at), ...(confidence !== null && confidence < UNSURE ? { unsure: true as const } : {}) })
     }
