@@ -114,6 +114,27 @@ it('a short line that somebody asked a poster for holds on over a line that show
   }
 })
 
+describe('the film opens and closes on a line that says something whole', () => {
+  const of = (...lines: readonly string[]): Gets[] => getsOf(lines.map((text, i) => ({ text, from: 3 * i, to: 3 * i + 3, opens: false, ends: false }))).map((w) => w.gets)
+  const plainOnes = ['we drove along the coast that night', 'my brother slept in the back', 'nobody said a word for hours', 'the sea was black and quiet', 'we came home in the morning', 'my mother had tea on the stove']
+  it('of the first three on one that does not break off, and where all of them do on none by force', () => {
+    expect(of('so she calls me and the party is', 'on the roof and they want the', 'big lamp from my uncle shop', ...plainOnes).slice(0, 3)).toEqual(['nothing', 'nothing', 'poster'])
+    expect(of('so she calls me and the party is', 'on the roof and they want the', 'lamp that my uncle got from', ...plainOnes).slice(0, 3)).toEqual(['nothing', 'nothing', 'nothing'])
+    // With its mark it is over.
+    expect(of('so she calls me and the party is.', 'on the roof and they want the', 'big lamp from my uncle shop', ...plainOnes)[0]).toBe('poster')
+  })
+  it('nor on the words at which the recording was stopped', () => {
+    const got = of(...plainOnes, 'so buy a good lamp for the summer', 'and call me when you')
+    expect(got.slice(-2)).toEqual(['poster', 'nothing'])
+  })
+  it('somebody who speaks without a stop is cut before their small words, and not after "is"', () => {
+    const talk = 'so my phone rings right and the lady says the dinner is in seven hours and I say seven hours are you joking and she says no and the cook has left and I say okay send me the address'
+    const lines = read(talk).got
+    expect(lines.slice(0, 2).map((l) => l.text)).toEqual(['so my phone rings right', 'and the lady says the dinner is in seven hours'])
+    for (const { text, gets } of lines) if (gets === 'poster') expect(text).not.toMatch(/ (?:is|the|and|in)$/)
+  })
+})
+
 it('a label says its line from the first word on, for the captions rest with it, and its big word when that is said', () => {
   let labels = 0
   for (const [name, text] of Object.entries({ ...TALKS, SEVEN, SAID })) for (const fps of [24, 30, 60]) {

@@ -160,6 +160,8 @@ function breakCost(here: string, next: string, said = false): number {
   const [low, then] = [plain(here), plain(next)]
   let cost = CLAUSE.test(end) || TRAILS_OFF.test(end) ? 0 : said && COUNTS_OFF.has(then) ? 1 : LEADS.has(then) ? 5 : SOMEBODY.has(then) || (said && GOES_ON_WITH.has(then)) ? 7 : 22
   if (cost > 0 && (HOLDS_ON.has(low) || LEADS.has(low) || (said && THINKS_AFTER.has(low)))) cost += 12
+  // "the wedding is | in eleven days"
+  if (said && /^(?:is|are|was|were)$/.test(low)) cost += 6
   // "10 | minutes"
   if (cost > 0 && /\p{N}[%+x]?$/u.test(low) && !(said && (LEADS.has(then) || GOES_ON_WITH.has(then)))) cost += 12
   // "a hundred | and twenty"

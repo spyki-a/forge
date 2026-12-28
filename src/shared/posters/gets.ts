@@ -63,6 +63,8 @@ const MANNERS =
   /\b(?:thank(?:s| you)(?: so much| very much)?(?: all| guys| everybody| everyone)?(?: for watching)?|welcome(?: back)?|hello|hey|hi|good (?:morning|evening)|see you|bye|like and subscribe|subscribe|okay so|so basically|let me (?:ask|tell|talk)|as i said|i'll say|quick correction|sorry|i mean|you know what i mean|that's (?:really )?(?:it|all)|(?:it|that|this) is (?:really )?all)\b|नमस्ते|धन्यवाद|शुक्रिया|నమస్తే|ధన్యవాద/iu
 /** A line that begins or ends in the middle of something: what a cut of a long sentence leaves. */
 const HANGS = new Set('a an the my your his her its our their to of in on at for from with and or but because if when that who how i we you he she they is are was were would could can will so take get make give put let has had be been not into than'.split(' '))
+/** It stops on one of those, and without a mark. */
+const breaksOff = (text: string): boolean => /[\p{L}\p{N}]$/u.test(text) && HANGS.has(plain(wordsOf(text).at(-1) ?? ''))
 /** What the number is of: money, a share, or more than a handful. "One more", "two" and a year say little. */
 const A_LARGE_ONE = /[₹$€£%]|\d[\d,.]*\s?(?:k|x|%)|\d{2,}/i
 const SAID_NUMBER = /\b(?:hundred|thousand|million|lakhs?|crores?|percent|kilos?|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|eleven|twelve|fourteen|fifteen|eighteen))\b/i
@@ -99,10 +101,9 @@ export function weigh(text: string, place: { first: boolean; last: boolean; inLi
   const big = bigSaid(text, {})
   if (big && propsFor(text, big).some((p) => p.sure && p.thing)) give(1, 'a thing')
   if (MANNERS.test(text)) give(place.last ? -1 : -5, 'manners')
-  const tail = plain(words[words.length - 1] ?? '')
   if (place.opens && place.ends) give(2, 'whole')
   else if (!place.inList && !place.loose) give(PIECE, 'a piece')
-  if (HANGS.has(tail) && /[\p{L}\p{N}]$/u.test(text)) give(-3, 'ends in the middle')
+  if (breaksOff(text)) give(-3, 'ends in the middle')
   if (words.filter((w) => !joinsOthers(plain(w))).length < 2 && !place.last) give(-3, 'says little')
   if (words.length > 10) give(-1, 'long')
   if (place.seconds > 5) give(-2, 'slow')
@@ -206,10 +207,11 @@ function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], d
   const lists = listsIn(lines.map((l) => l.text), SAID_PLACES)
   const seconds = lines.map((l) => l.to - l.from)
   const may = (i: number): boolean => shows[i] !== null || lines[i].gets !== undefined
-  // The first line that is no greeting opens the talk, a whole one before a piece of one; the last of all closes it, or one just before it.
-  const opening = lines.flatMap((l, i) => (MANNERS.test(l.text) || seconds[i] < LEAST_POSTER ? [] : [i])).slice(0, 3).filter(may)
+  const whole = (i: number): boolean => may(i) && !breaksOff(shows[i] ?? lines[i].text)
+  // The first line that is no greeting opens the talk, a whole one before a piece of one; the last of all closes it, or one just before it. None that breaks off: "and she says the wedding is" was the first thing a film showed.
+  const opening = lines.flatMap((l, i) => (MANNERS.test(l.text) || seconds[i] < LEAST_POSTER ? [] : [i])).slice(0, 3).filter(whole)
   const first = opening.find((i) => lines[i].opens && lines[i].ends) ?? opening[0] ?? -1
-  const last = lines.findLastIndex((l, i) => i > n - 4 && may(i) && (i === n - 1 || (seconds[i] >= LEAST_POSTER && !MANNERS.test(l.text))))
+  const last = lines.findLastIndex((l, i) => i > n - 4 && whole(i) && (i === n - 1 || (seconds[i] >= LEAST_POSTER && !MANNERS.test(l.text))))
   const again = saidAgain(lines.map((l) => l.text), may)
   const loose = lines.filter((l) => l.opens && l.ends).length < n / 8
   const out = lines.map((l, i): Weighed => ({ gets: 'nothing', ...weigh(shows[i] ?? l.text, { first: i === first, last: i === last, inList: lists[i] >= 0, opens: l.opens, ends: l.ends, seconds: seconds[i], loose }) }))
