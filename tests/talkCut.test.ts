@@ -7,7 +7,8 @@ import { readInputs } from '@shared/posters/inputs'
 import { hearLines, talkEnds } from '@shared/posters/talk'
 import { spansOf } from '@shared/posters/talkFill'
 import { settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
-import { clipEnd, isPropSound, type Clip, type Project } from '@shared/timeline'
+import { sanitizeProject } from '@shared/project/sanitize'
+import { addTrack, clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type Project } from '@shared/timeline'
 import type { TalkPick } from '@shared/posters/types'
 import { wordsOf } from '@shared/posters/words'
 import { frozen, newId } from './fixtures/posters/laid'
@@ -49,6 +50,42 @@ const cutInto = (p: Project): string[] => {
   return [...laidFrom({ clips: p.clips.filter((c) => c.poster?.talk) })].flatMap(([line, of]) => (readInputs(of)!.line === said.get(line) ? [] : [line]))
 }
 const base = frozen(builtTalk(filmed()))
+
+describe('where they stand after it', () => {
+  it('with the most tracks there can be, those beside one that a hand has moved are over their own words all the same', () => {
+    let p: Project = base
+    while (trackCount(p) < MAX_TRACKS) p = addTrack(p, 'audio')
+    const [, one] = [...new Set(pictures(p).map((c) => c.poster!.line))]
+    const lines = [...new Set(p.clips.filter((c) => c.poster?.talk).sort((a, b) => a.start - b.start).map((c) => c.poster!.line))]
+    // It is over the next one by a second.
+    const moved = frozen({ ...p, clips: p.clips.map((c) => (c.poster?.line === lines[2] ? { ...c, start: c.start + 30 } : c)) })
+    expect(one).toBeDefined()
+    const got = edited(moved, { ...moved, clips: moved.clips.map((c) => (c.id === 'talk' ? { ...c, speed: 2, duration: Math.floor(c.duration / 2) } : c)) })
+    const now = hearLines(got, got.talk!.lines, () => 'x')
+    const spans = spansOf(got, now)
+    for (const [i, { pick }] of now.lines.entries()) {
+      const own = got.clips.filter((c) => c.poster?.line === pick.id && c.poster.part !== 'ground')
+      if (own.length === 0 || pick.id === lines[2]) continue
+      expect(Math.abs(Math.min(...own.map((c) => c.start)) - spans[i].start), pick.id).toBeLessThanOrEqual(2)
+      expect(Math.max(...own.map(clipEnd)), pick.id).toBeLessThanOrEqual(spans[i].start + spans[i].duration + 2)
+      // And they are not taken for moved by hand at the next edit.
+      expect(Math.abs(pick.at!.to * 30 - Math.max(...own.map(clipEnd))), pick.id).toBeLessThanOrEqual(2)
+    }
+  })
+  it('one that a hand has moved keeps its time in a saved project when it comes to the first frame', () => {
+    // A third of a second has no end to its decimals, whatever frame it begins at.
+    for (const later of [0, 1, 2]) {
+      const p = filmed()
+      const built = builtTalk({ ...p, clips: p.clips.map((c) => ({ ...c, start: later })) })
+      const { poster, start } = built.clips.filter((c) => c.poster?.talk).reduce((a, b) => (b.start < a.start ? b : a))
+      const q = frozen({ ...built, clips: built.clips.map((c) => (c.poster?.line === poster!.line ? { ...c, start: c.start + 20 } : c)) })
+      const got = edited(q, takeOut(q, 0, start + 1))
+      expect(got.talk!.lines.find((l) => l.id === poster!.line)!.at!.from).toBeLessThan(0.01)
+      expect(got.talk!.lines.flatMap((l) => (l.at && l.at.from < 0 ? [l.at] : [])), `${later}`).toEqual([])
+      expect((sanitizeProject(JSON.parse(JSON.stringify(got))) as unknown as Project).talk).toEqual(JSON.parse(JSON.stringify(got.talk)))
+    }
+  })
+})
 
 describe('the person on a poster says what is heard', () => {
   it('as it was built: in one piece each, and none is from before a cut', () => {

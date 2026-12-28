@@ -178,7 +178,8 @@ function follows(had: Project, given: Project): Project {
     const start = Math.max(0, (stood.get(c.id) ?? c).start + by(line))
     return [start === c.start ? c : { ...c, start }]
   })
-  const lines = picks.map((pick) => (gone.has(pick.id) ? notBuilt(pick) : pick.at && now.at.has(pick.id) && by(pick.id) !== 0 ? { ...pick, at: { ...pick.at, from: pick.at.from + by(pick.id) / fps, to: pick.at.to + by(pick.id) / fps } } : pick))
+  // A time is kept to the thousandth of a second: at the first frame it came out a hair before it, and a saved project with that in it lost the time.
+  const lines = picks.map((pick) => (gone.has(pick.id) ? notBuilt(pick) : pick.at && now.at.has(pick.id) && by(pick.id) !== 0 ? { ...pick, at: { ...pick.at, from: Math.max(0, pick.at.from + by(pick.id) / fps), to: pick.at.to + by(pick.id) / fps } } : pick))
   const asMoved: Project = { ...after, clips, talk: { ...after.talk, lines } }
 
   const rows = picks.flatMap((pick): (PosterRow & { span: PosterSpan })[] => (of.has(pick.id) && !gone.has(pick.id) && !moved.has(pick.id) ? [{ line: now.at.get(pick.id)!.line.text, pick, poster: null, of: of.get(pick.id)!, span: now.at.get(pick.id)!.span }] : []))
@@ -187,7 +188,23 @@ function follows(had: Project, given: Project): Project {
   const stands: Project = { ...after, clips: clips.map((c) => (c.poster?.talk && !moved.has(c.poster.line) ? (stood.get(c.id) ?? c) : c)) }
   const talk = { ...after.talk, lines: picks.map((pick, i) => (gone.has(pick.id) || moved.has(pick.id) ? lines[i] : pick)) }
   const laid = layPosters(talkView(stands, talk, rows.map((r) => ({ text: r.line, pick: r.pick as TalkPick })), moved), rows, { prints: new Map(), props: new Map() }, { clock: talkClock(rows.map((r) => r.span), personIn(after, now.heard.lines)) })
-  return laid.done ? fromTalkView(laid.project, stands, talk) : asMoved
+  if (laid.done) return fromTalkView(laid.project, stands, talk)
+  // Beside a poster that a hand has moved the next one can need more tracks than there can be. Each that has less time now is as much shorter then, or it would stand over the words of the next line.
+  const share = new Map(rows.flatMap(({ pick, span }) => {
+    const had = was.at.get(pick.id)?.span.duration ?? 0
+    return span.duration < had ? [[pick.id, span.duration / had] as const] : []
+  }))
+  return {
+    ...asMoved,
+    clips: clips.map((c) => {
+      const [less, block] = [c.poster?.talk && share.get(c.poster.line), c.poster?.talk && blocks.get(c.poster.line)]
+      if (!less || !block) return c
+      const from = block.from + by(c.poster!.line)
+      const [start, end] = [from + Math.round((c.start - from) * less), from + Math.round((clipEnd(c) - from) * less)]
+      return { ...c, start, duration: Math.max(1, end - start) }
+    }),
+    talk: { ...asMoved.talk!, lines: lines.map((pick) => (pick.at && share.has(pick.id) ? { ...pick, at: { ...pick.at, to: pick.at.from + (pick.at.to - pick.at.from) * share.get(pick.id)! } } : pick)) }
+  }
 }
 
 /* ----------------------------------------------------------- the lips go with the voice */
