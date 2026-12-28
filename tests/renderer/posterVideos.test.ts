@@ -456,7 +456,7 @@ describe('while nobody can be cut out', () => {
     expect(s().project.clips === was.clips).toBe(true)
   })
 
-  it('a poster that stands with them keeps the design its line was given, and Build says what is missing, not that it was stopped', async () => {
+  it('a poster that stands with them keeps the design its line was given: Build gives it its time, says what is missing, and prints the rest once it is here', async () => {
     await stands()
     main.person = null
     // It is looked at for longer.
@@ -464,15 +464,22 @@ describe('while nobody can be cut out', () => {
     await rest()
     expect(pick(0).design).toBe('disc.0')
     expect(s().posterRow('The light was perfect', pick(0))).toMatchObject({ ok: false, why: 'To cut the person out, 3dit needs the AI helper' })
+    const film = assetOf(pictureOf(pick(0).id))
+    // Another line changed too: that has nothing to do with it.
+    s().setPosterSeconds(pick(1).id, 5)
+    await rest()
+    await build()
+    expect(notices()).toEqual(['To cut the person out, 3dit needs the AI helper. The moving picture that was there stays as it is.'])
+    expect([assetOf(pictureOf(pick(0).id)) === film, pictureOf(pick(0).id).duration, pictureOf(pick(1).id).duration >= 150]).toEqual([true, 120, true])
+    // With nothing else to do a Build says only that.
     const was = s().project
     await build()
-    expect([notices().length, notices()[0]]).toEqual([1, expect.stringContaining('3dit needs the AI helper. Nothing was placed.')])
-    expect(s().project === was).toBe(true)
+    expect([notices().slice(1), s().project === was]).toEqual([['To cut the person out, 3dit needs the AI helper. Nothing was placed.'], true])
     main.person = { present: true, bytes: 1 }
     s().cutPosterVideosAgain()
     await rest()
     await build()
-    expect([pick(0).design, pictureOf(pick(0).id).duration, notices().length]).toEqual(['disc.0', 120, 1])
+    expect([pick(0).design, momentsOf(assetOf(pictureOf(pick(0).id)).cutout!.film!).length, notices().length]).toEqual(['disc.0', 120, 2])
   })
 
   it('the same of a design 3dit chose itself, where its poster stands; a line with no poster yet is made whole', async () => {

@@ -11,7 +11,7 @@ import { matchPhotos, MOST_LOOKED, seenWords, type SeenPhoto, type Told } from '
 import { givingWay, withBegin, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
 import { laidFrom, LOCKED, NOTHING_CHANGED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
-import { filmsNeeded, typedUnder, withFilms } from '@shared/posters/films'
+import { filmsNeeded, typedUnder, withFilms, type FilmNeed } from '@shared/posters/films'
 import { inputsOf, readInputs } from '@shared/posters/inputs'
 import { clearPosters as withoutPosters, layPosters, posterCount, standsWhole, type Laid } from '@shared/posters/lay'
 import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/posters/letters'
@@ -264,6 +264,7 @@ const printedAgain = (lines: readonly number[]): string =>
   lines.length === 1 ? `Line ${lines[0]} has its moving picture printed again.` : `Lines ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]} have their moving pictures printed again.`
 const PRINTED_AGAIN = 'The moving pictures are printed again.'
 const NOTHING_PLACED = 'Nothing was placed.'
+const STAYS_AS_IT_WAS = 'The moving picture that was there stays as it is.'
 const LOOK_AS_IT_WAS = 'The posters are as they were.'
 export const BUILD_STOPPED = `The posters were stopped. ${NOTHING_PLACED}`
 export const LOOK_STOPPED = `The new look was stopped. ${LOOK_AS_IT_WAS}`
@@ -812,6 +813,9 @@ export function createPosters(store: PostersStore): PostersState {
       const files: Files = { prints: new Map(), props: new Map() }
       // What could not be read before may be read now.
       pictures.retry(new Set(neededBy(again).flatMap((picture) => pictures.path(get().project, picture) ?? [])))
+      /** Pictures that stand with somebody cut out and cannot be printed again now: they stay as they are, and the rest is built. */
+      const left = new Set<string>()
+      let lacks: NotCut | null = null
       for (let tries = 0; tries < MOST_ROUNDS; tries++) {
         if (!(await untilKnown(() => neededBy(again), signal)) || !still()) return
         settlePosters(true)
@@ -838,9 +842,20 @@ export function createPosters(store: PostersStore): PostersState {
           if (!still()) return
           continue
         }
+        const standing = new Set(get().project.clips.map((c) => c.id))
         const trial = lay(get().project, times.clock())
-        if (trial.done && !(await filmsFor(trial.project, files, mine))) {
-          if (!still()) return
+        const films = trial.done ? filmsNeeded(trial.project, typedUnder(trial.project)).filter(({ clip }) => !left.has(clip)) : []
+        try {
+          if (!(await filmsFor(films, files, mine))) {
+            if (!still()) return
+            continue
+          }
+        } catch (err) {
+          const stay = films.filter(({ clip, want }) => standing.has(clip) && want.cut === 'subject')
+          // With nothing else to build there is only that to be said.
+          if (!(err instanceof NotCut) || pulled || stay.length === 0) throw err
+          for (const { clip } of stay) left.add(clip)
+          lacks = err
           continue
         }
         await store.whenFree()
@@ -852,7 +867,7 @@ export function createPosters(store: PostersStore): PostersState {
         if (!same(project.settings, { ...project.settings, ...setting.canvas }) || !same(list().look, now.look)) continue
         const laid = lay(project, times.clock())
         if (!laid.done) continue
-        const needs = filmsNeeded(laid.project, typedUnder(laid.project))
+        const needs = filmsNeeded(laid.project, typedUnder(laid.project)).filter(({ clip }) => !left.has(clip))
         // It stands somewhere else by now than when its films were printed.
         if (needs.some(({ want }) => !files.prints.has(want.key))) continue
         const placed = withFilms(laid.project, needs, files.prints)
@@ -863,6 +878,7 @@ export function createPosters(store: PostersStore): PostersState {
           get().update((p) => withPropSounds(p, placed.clips.flatMap((c) => (had.has(c.id) ? [] : [c.id]))))
         })
         set({ posterNote: laid.note })
+        if (lacks) get().notify(`${lacks.says} ${STAYS_AS_IT_WAS}`, 'info')
         saidAt = get().past
         // At 0 the first poster is a bare background, and there was nothing else to look at.
         if (project.clips.length === 0) get().setPlayhead(standsWhole(placed.clips.filter((c) => c.poster?.line === now.lines[0].id), project.settings.fps))
@@ -882,9 +898,8 @@ export function createPosters(store: PostersStore): PostersState {
     return [...new Set(of)].filter((n) => n > 0).sort((a, b) => a - b)
   }
 
-  /** The films these posters show, printed into `files`. False: one stands longer than it was looked at, and is looked at again; or it was stopped. */
-  async function filmsFor(project: Project, files: Files, mine: NonNullable<typeof run>): Promise<boolean> {
-    const needs = filmsNeeded(project, typedUnder(project))
+  /** These films, printed into `files`. False: one stands longer than it was looked at, and is looked at again; or it was stopped. */
+  async function filmsFor(needs: readonly FilmNeed[], files: Files, mine: NonNullable<typeof run>): Promise<boolean> {
     let longer = false
     for (const { want: { picture, film } } of needs) {
       if (!isFilm(picture)) continue

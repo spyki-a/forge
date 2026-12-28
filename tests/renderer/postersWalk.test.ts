@@ -475,8 +475,8 @@ function wrongFilm(before: Project, after: Project): string | null {
   }
   const file = new Map(after.assets.map((a) => [a.id, a]))
   const lacks = new Set(filmsNeeded(after, typedUnder(after)).map(({ clip }) => clip))
-  // One that places nothing may still have found out who is there.
-  if (after.clips !== before.clips && lacks.size > 0) return 'a Build left a moving picture that is not the one that belongs there'
+  // One that places nothing may still have found out who is there, and with nobody to be cut out what stands stays.
+  if (main.person?.present && after.clips !== before.clips && lacks.size > 0) return 'a Build left a moving picture that is not the one that belongs there'
   for (const c of after.clips) {
     const asset = file.get(c.assetId)
     if (asset?.kind !== 'video' || !asset.cutout) continue
