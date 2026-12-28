@@ -18,7 +18,7 @@ import { HelperPointer } from '../SettingsPanel'
 import { BigButton } from '../ui/Tile'
 import { DropHere, useDrop } from './DropFiles'
 import { useStillRow } from './PosterRow'
-import { Between, NextOne, NONE_LEFT, TalkLine, useDoubts } from './TalkRow'
+import { Between, isHeld, NextOne, NONE_LEFT, TalkLine, useDoubts } from './TalkRow'
 import { VideoFrame } from './VideoFrame'
 import { once } from './shared'
 
@@ -377,7 +377,7 @@ export function PersonFinder({ missing, here }: { missing: string; here: string 
 
 /* ----------------------------------------------------------------- the list */
 
-/** A run of lines that got nothing when the list came up, or a line that got something. */
+/** A run of lines that got nothing when the list came up, or a line that got something, or will once its words are looked at. */
 type Group = { row: TalkRow } | { between: TalkRow[] }
 
 /**
@@ -397,7 +397,8 @@ function TalkRows({ open }: { open: string | null }): ReactNode {
   for (const row of rows) {
     const { id } = row.pick
     if (row.gets !== 'nothing') high.current.add(id)
-    if (!own.current.has(id) || (row.gets !== 'nothing' && !unfolded.has(id))) own.current.set(id, row.gets !== 'nothing')
+    const stands = row.gets !== 'nothing' || isHeld(row)
+    if (!own.current.has(id) || (stands && !unfolded.has(id))) own.current.set(id, stands)
     const last = groups[groups.length - 1]
     if (own.current.get(id)) groups.push({ row })
     else if (last && 'between' in last) last.between.push(row)
@@ -466,6 +467,8 @@ function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
   const far = useFar(bar, here, rows)
   const { posters, labels } = useEditor((s) => s.talkPlan())
   const bare = rows.length - posters - labels
+  const held = rows.filter(isHeld).length
+  const waits = held === 0 ? '' : left === 1 ? ' It gets nothing until you check it.' : held === 1 ? ' One of them gets nothing until you check it.' : ` ${held} of them get nothing until you check them.`
 
   /** Brought up to the top. */
   const show = (id: string): void => {
@@ -500,7 +503,7 @@ function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
         {/* Its place stays when the last one is put right: the rows under it would move up under the pointer. */}
         {(left > 0 || none) && (
           <div data-talk-doubted="">
-            <Beside press={left > 0 && <NextOne />}>{none ? NONE_LEFT : `Some words may be wrong in ${some(left, 'line')}.`}</Beside>
+            <Beside press={left > 0 && <NextOne />}>{none ? NONE_LEFT : `Some words may be wrong in ${some(left, 'line')}.${waits}`}</Beside>
           </div>
         )}
       </div>
@@ -572,6 +575,7 @@ function Names({ onDone }: { onDone: () => void }): ReactNode {
 /* ----------------------------------------------------------------- the foot */
 
 export const NOTHING_CHOSEN = 'Every line gets nothing. Press Poster or Label on one.'
+export const NOTHING_CLEAR = 'Too little was heard clearly. Check the lines, or press Poster on one.'
 
 function TalkFoot(): ReactNode {
   const { posters, labels, problem, notes, stands } = useEditor((s) => s.talkPlan())
@@ -582,7 +586,8 @@ function TalkFoot(): ReactNode {
   const looking = useEditor((s) => !s.postersBuilding)
   const { buildTalk, cancelTalk, clearTalk } = useEditor.getState()
   const none = posters + labels === 0 && !stands
-  const blocked = problem ?? (none ? NOTHING_CHOSEN : null)
+  const waits = useEditor((s) => s.talkLines().some(isHeld))
+  const blocked = problem ?? (none ? (waits ? NOTHING_CLEAR : NOTHING_CHOSEN) : null)
   const lines = other !== null ? [buildWaitsLine(other)] : problem === NOTHING_CHANGED ? [...(said ? [] : [problem]), ...notes] : blocked ? [blocked] : notes
   const count = [posters > 0 ? some(posters, 'poster') : '', labels > 0 ? some(labels, 'label') : ''].filter((words) => words !== '').join(', ')
   return (

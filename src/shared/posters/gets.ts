@@ -27,9 +27,15 @@ export interface TalkSpan {
   ends: boolean
   /** The words the transcriber doubted, by their places in the line. */
   unsure?: ReadonlySet<number>
+  /** The person chose something on it. */
+  own?: boolean
+  /** `Weighed.held`, as it was found before. */
+  held?: boolean
 }
 export interface Weighed {
   gets: Gets
+  /** It gets nothing for its words alone: were they heard clearly, it would have a poster or a label. */
+  held?: true
   /** What the line weighs, and what of: for the table a test prints, never on screen. */
   weight: number
   why: string[]
@@ -136,16 +142,18 @@ const countsIn = (words: readonly string[]): number => (placeIn(words.join(' '),
 const CLAUSE = /[.,;:!?…।\u2013\u2014][”’"')]*$/u
 const LEADS_UP = /^(?:if|when|while|because|since|although|unless|before|after|as|so|and|but|or|then)$/i
 const MARKS = /[,;:\u2013\u2014-]{1,3}$/
+/** No more words than these are left off a poster: the captions rest for its whole line, and what is left off nobody reads. "First LIGHT" stood for three seconds while ten more words were said. */
+const MOST_LEFT = 3
 
 /**
  * What 3dit puts of a line on a poster by itself: never a word the transcriber
  * doubted. Of a list the words before the first of them, as far as they say
- * something, and always the one that counts it: "first light" of "first light
- * of a Peter". Of another line what is whole before it: "Eleven hundred
- * photos" of "Eleven hundred photos, gone." A line that has nothing of the kind
- * is all of it, and is chosen only where a talk has no better one (`getsOf`).
+ * something: "first light" of "first light of a Peter". Of another line what
+ * is whole before it: "Eleven hundred photos" of "Eleven hundred photos, gone."
+ * Null for a line that has nothing of the kind, or too much more to say: a
+ * list's number alone is no poster.
  */
-export function surelySaid(text: string, unsure: ReadonlySet<number>): string {
+export function surelySaid(text: string, unsure: ReadonlySet<number>): string | null {
   if (unsure.size === 0) return text
   const words = wordsOf(text)
   const low = words.map(plain)
@@ -156,15 +164,17 @@ export function surelySaid(text: string, unsure: ReadonlySet<number>): string {
   if (counts === 0) {
     const n = words.slice(0, at).findLastIndex((word) => CLAUSE.test(word)) + 1
     const says = low.slice(0, n).filter((word) => !joinsOthers(word)).length
-    return says >= 2 && !LEADS_UP.test(low[0]) ? words.slice(0, n).join(' ').replace(MARKS, '') : text
+    return says >= 2 && !LEADS_UP.test(low[0]) && words.length - n <= MOST_LEFT ? words.slice(0, n).join(' ').replace(MARKS, '') : null
   }
   // Nor what was only begun: "until the album is (printed)".
   const begun = low.slice(0, at).findLastIndex((word, i) => i >= counts && BEGINS_A_CLAUSE.has(word))
   let n = begun >= 0 ? begun : BEGINS_A_THING.has(low[at - 2]) && !joinsOthers(low[at - 1]) ? at - 2 : at
   while (n > counts && (joinsOthers(low[n - 1]) || HANGS.has(low[n - 1]) || WANTS_MORE.has(low[n - 1]) || /\d/.test(low[n - 1]) || NUMBER_WORD.test(low[n - 1]))) n--
-  // The mark after a counting word stays: "one" alone counts nothing (kinds.ts), and a big word is drawn without it.
-  return n > counts ? words.slice(0, n).join(' ').replace(MARKS, '') : words.slice(0, counts).join(' ')
+  return n > counts && words.length - n <= MOST_LEFT ? words.slice(0, n).join(' ').replace(MARKS, '') : null
 }
+
+/** Whether 3dit may put a line on a poster or a label by itself, with what was doubted in it: a label has all its words. */
+export const mayShow = (gets: Gets, text: string, unsure: ReadonlySet<number>): boolean => gets === 'nothing' || (gets === 'label' ? doubtedIn(text, unsure).length === 0 : surelySaid(text, unsure) !== null)
 
 /**
  * What every line gets. Posters: the heaviest lines, no two one after the other
@@ -175,33 +185,70 @@ export function surelySaid(text: string, unsure: ReadonlySet<number>): string {
  * A line with a doubted word gets none, but in a list, whose posters show what
  * was surely heard. Where that leaves less than half a film, for the microphone
  * was bad, the surely heard beginnings of other lines come in. And where there
- * is no film even so, a few of the lines with the fewest doubted words, whole:
- * the page counts them, and to put three lines right is less than to look for
- * them among thirty.
+ * is no film even so there is none until somebody has looked at the lines: a
+ * poster of a word that was not said is worse than none.
  */
 export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
-  const budget = Math.min(MOST, Math.max(1, Math.ceil(lines.length / ONE_IN)))
+  const budget = budgetOf(lines.length)
   const doubts = lines.map((l) => (l.unsure ? doubtedIn(l.text, l.unsure).length : 0))
-  if (doubts.every((n) => n === 0)) return getsBy(lines, lines.map((l) => l.text), doubts, budget)
+  const whole = getsBy(lines, lines.map((l) => l.text), budget)
+  if (doubts.every((n) => n === 0)) return whole
   const lists = listsIn(lines.map((l) => l.text), SAID_PLACES)
   const said = lines.map((l, i) => (doubts[i] === 0 ? l.text : surelySaid(l.text, l.unsure!)))
   const sure = said.map((words, i) => (doubts[i] === 0 || lists[i] >= 0 ? words : null))
-  const at = (got: readonly Weighed[]): number[] => got.flatMap((w, i) => (w.gets === 'poster' ? [i] : []))
-  let got = getsBy(lines, sure, doubts, budget)
-  const begun = said.map((words, i) => sure[i] ?? (words !== lines[i].text && countsIn(wordsOf(words)) === 0 ? words : null))
-  if (2 * at(got).length < budget) got = getsBy(lines, begun, doubts, budget)
-  const least = Math.min(budget, Math.max(LEAST_FILM, Math.ceil(budget / LEAST_FILM)))
-  if (at(got).length >= least || 2 * doubts.filter((n) => n > 0).length <= lines.length) return got
-  const [most = 0] = doubts.filter((_, i) => begun[i] === null).sort((a, b) => a - b).slice(0, 2 * least).slice(-1)
-  // One of a list that stood there for want of anything else gives way too.
-  const has = at(got).filter((i) => lists[i] < 0 || got.every((w, k) => lists[k] !== lists[i] || w.gets === 'poster'))
-  return getsBy(lines, said.map((words, i) => begun[i] ?? (words === lines[i].text && doubts[i] <= most ? words : null)), doubts, least, has)
+  let got = getsBy(lines, sure, budget)
+  if (2 * got.filter((w) => w.gets === 'poster').length < budget) got = getsBy(lines, said.map((words, i) => sure[i] ?? (words !== null && countsIn(wordsOf(words)) === 0 ? words : null)), budget)
+  /** One of a list with others on posters, or that would be on them as a whole. */
+  const held = (i: number): boolean => sure[i] === null && lists[i] >= 0 && lists.some((at, k) => at === lists[i] && (whole[k].gets === 'poster' || got[k].gets === 'poster'))
+  return got.map((w, i) => (w.gets === 'nothing' && !lines[i].gets && held(i) ? { ...w, held: true } : w))
 }
-/** Fewer posters than this are no film, nor is fewer than so great a part of what there could be. */
-const LEAST_FILM = 3
+const budgetOf = (lines: number): number => Math.min(MOST, Math.max(1, Math.ceil(lines / ONE_IN)))
 
-/** `shows`: the words a line's poster would show, or null for one that is not to have one by itself. `has`: lines that have theirs. */
-function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], doubts: readonly number[], budget: number, has: readonly number[] = []): Weighed[] {
+/**
+ * What the lines get now that some of those that were held back for their words
+ * (`held`) can be shown: what the rule gives them in a talk that was heard
+ * clearly. Of a list each comes when it can, but no list begins with fewer than
+ * half of its lines. Where all places are taken the nearest poster that stands
+ * only in their stead gives way, and else nothing that is chosen changes.
+ */
+export function letBack(lines: readonly TalkSpan[]): { gets: Gets; held: boolean }[] {
+  const lists = listsIn(lines.map((l) => l.text), SAID_PLACES)
+  const now = lines.map((l) => ({ gets: l.gets ?? ('nothing' as Gets), held: l.held === true }))
+  const [isPoster, isLabel] = (['poster', 'label'] as const).map((gets) => (i: number): boolean => now[i]?.gets === gets)
+  const count = (is: (i: number) => boolean): number => now.filter((_, i) => is(i)).length
+  /** The lines of its list, or it alone. */
+  const family = (i: number): number[] => (lists[i] < 0 ? [i] : lists.flatMap((at, k) => (at === lists[i] ? [k] : [])))
+  const can = lines.map((l, i) => mayShow(lists[i] < 0 ? 'label' : 'poster', l.text, l.unsure ?? new Set()))
+  const comes = (i: number): boolean => now[i].held && can[i] && (family(i).some(isPoster) || 2 * family(i).filter((k) => !can[k]).length <= family(i).length)
+  if (!lines.some((_, i) => comes(i))) return now
+
+  const budget = budgetOf(lines.length)
+  const whole = getsBy(lines.map((l) => (l.own ? l : { ...l, gets: undefined })), lines.map((l) => l.text), budget)
+  /** With the places that are kept for those of a list that are still to come. */
+  const taken = (): number => count(isPoster) + count((i) => now[i].held && family(i).some(isPoster))
+  const inTheirStead = (i: number): boolean => isPoster(i) && !lines[i].own && lists[i] < 0 && whole[i].gets !== 'poster'
+  const without = (i: number): void => {
+    now[i] = { gets: 'nothing', held: false }
+    if (whole[i].gets === 'label' && !isLabel(i - 1) && !isLabel(i + 1) && count(isLabel) < count(isPoster) && count(isPoster) + count(isLabel) < MOST_BOTH) now[i].gets = 'label'
+  }
+  lines.forEach((_, i) => {
+    if (!comes(i)) return
+    const own = family(i).filter((k) => (now[k].held || !family(i).some(isPoster)) && !lines[k].own)
+    if (!family(i).some(isPoster) && (whole[i].gets !== 'poster' || taken() + own.length - count(inTheirStead) > budget)) return without(i)
+    const come = own.filter((k) => can[k])
+    for (const k of come) now[k] = { gets: 'poster', held: false }
+    for (const k of come) for (const beside of [k - 1, k + 1]) if (inTheirStead(beside)) without(beside)
+    while (taken() > budget) {
+      const [nearest] = lines.flatMap((_, k) => (inTheirStead(k) ? [k] : [])).sort((a, b) => Math.abs(a - i) - Math.abs(b - i))
+      if (nearest === undefined) break
+      without(nearest)
+    }
+  })
+  return now
+}
+
+/** `shows`: the words a line's poster would show, fewer than its own where some were doubted, or null for one that is not to have one by itself. */
+function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], budget: number): Weighed[] {
   const n = lines.length
   if (n === 0) return []
   const lists = listsIn(lines.map((l) => l.text), SAID_PLACES)
@@ -216,7 +263,7 @@ function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], d
   const loose = lines.filter((l) => l.opens && l.ends).length < n / 8
   const out = lines.map((l, i): Weighed => ({ gets: 'nothing', ...weigh(shows[i] ?? l.text, { first: i === first, last: i === last, inList: lists[i] >= 0, opens: l.opens, ends: l.ends, seconds: seconds[i], loose }) }))
 
-  const asked = lines.map((l, i) => l.gets === 'poster' || has.includes(i))
+  const asked = lines.map((l) => l.gets === 'poster')
   const most = Math.max(budget, asked.filter(Boolean).length)
   const total = Math.max(1, lines[n - 1].to - lines[0].from)
   /** How far one poster is from the next where they are spread evenly. */
@@ -261,7 +308,7 @@ function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], d
     for (let [k, i] = [best.k, best.at]; i >= 0; i = k > 0 ? came[--k][i] : -1) at.push(i)
     return { value: best.value, at }
   }
-  // "First", "second" and "third" get their posters all together or not at all: one of three is a mistake to whoever watches.
+  // "First", "second" and "third" get their posters all together or not at all: one of three is a mistake to whoever watches. But for those that were not heard clearly, while they are not the more of them: the list is weighed with them and they keep their places, for when they are put right, and the captions say them.
   // The film opens and closes on a poster, where there are three and more of them.
   const ends = budget >= 3 && asked.filter(Boolean).length < budget - 1 ? [first, last].filter((i) => i >= 0) : []
   let [forced, never] = [asked.map((is, i) => is || (ends.includes(i) && lines[i].gets === undefined)), again.map((is, i) => is && !ends.includes(i))]
@@ -269,9 +316,7 @@ function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], d
     const own = lists.map((at) => at === head)
     /** What it could be lent, where the lines beside it are as they would be with the whole list on posters. */
     const lent = (i: number): number => (own[i + 1] || i === n - 1 ? 0 : LENDS) + (i === 0 ? 0 : own[i - 1] ? Math.max(0, Math.min(LENDS, seconds[i - 1] - LEAST_POSTER)) : LENDS)
-    // "First", "Second", "Third" and nothing else that was heard is no list to anybody: half of it at the least says what it is.
-    const bare = own.filter((is, i) => is && shows[i] !== null && doubts[i] > 0 && wordsOf(shows[i]!).length === countsIn(wordsOf(shows[i]!))).length
-    const free = 2 * bare <= own.filter(Boolean).length && own.every((is, i) => !is || (lines[i].gets === undefined && seconds[i] + lent(i) >= LEAST_POSTER))
+    const free = 2 * own.filter((is, i) => is && shows[i] === null).length <= own.filter(Boolean).length && own.every((is, i) => !is || (lines[i].gets === undefined && seconds[i] + lent(i) >= LEAST_POSTER))
     const without = never.map((no, i) => no || own[i])
     // Where there is no room for a list and both ends, the list has it: the ends stand on their own weight.
     const all = [forced, asked].map((is) => is.map((it, i) => it || own[i])).find((is) => is.filter(Boolean).length <= most)
@@ -279,7 +324,7 @@ function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], d
     else never = without
   }
   const best = chain(forced, never)
-  if (best.at.length > 0) for (const i of best.at) out[i].gets = 'poster'
+  if (best.at.length > 0) for (const i of best.at) out[i].gets = shows[i] === null ? 'nothing' : 'poster'
   else {
     // Nothing weighs enough: the heaviest line it is, and of two the longer one, for one there has to be. None that would flash with all it could be lent.
     const lent = (i: number): number => (i > 0 ? LENDS : 0) + (i < n - 1 ? LENDS : 0)
@@ -295,7 +340,7 @@ function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], d
   const fit: { i: number; worth: string }[] = []
   lines.forEach((l, i) => {
     // Nor is a list half labels, "Seven" and "Nine" of ten.
-    if (l.gets || doubts[i] > 0 || again[i] || lists[i] >= 0 || out[i].gets === 'poster' || out[i - 1]?.gets === 'label' || fit.at(-1)?.i === i - 1 || seconds[i] < LEAST_LABEL) return
+    if (l.gets || shows[i] !== l.text || again[i] || lists[i] >= 0 || out[i].gets === 'poster' || out[i - 1]?.gets === 'label' || fit.at(-1)?.i === i - 1 || seconds[i] < LEAST_LABEL) return
     // A poster beside it that is too short is lent its time.
     if ([i - 1, i + 1].some((k) => out[k]?.gets === 'poster' && seconds[k] < LEAST_POSTER)) return
     const own = out[i].weight - (out[i].why.includes(`a piece ${PIECE}`) ? PIECE : 0)

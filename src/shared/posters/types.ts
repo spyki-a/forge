@@ -65,6 +65,8 @@ export interface TalkPick extends PosterPick {
   gets?: Gets
   /** The person chose that: no other choice of 3dit's replaces it. */
   getsOwn?: true
+  /** It gets nothing for its words alone, which were not heard clearly: once they are sure 3dit gives it what it would have had. */
+  held?: true
   /** The words as the person put them right. Absent: as they were heard. */
   words?: string
   /** The heads that were seen while it is said, each as the room it moves in, in shares of the upright picture: the captions of the talk stand under them (captions/chin.ts). Absent: nobody has looked. */

@@ -5,7 +5,7 @@ import { NOTHING_CHANGED } from '@shared/posters/build'
 import { talkBehind } from '@shared/posters/talkFollow'
 import { wordsHeard } from '@shared/posters/heard'
 import { talkClips } from '@shared/posters/talk'
-import type { TalkPick } from '@shared/posters/types'
+import type { Gets, TalkPick } from '@shared/posters/types'
 import { wordsOf } from '@shared/posters/words'
 import { clipEnd, isPropSound, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
@@ -618,6 +618,7 @@ describe('words that may be wrong', () => {
     says.set('film', async () => heard('film', SAID, doubted))
     await hearFilm()
   }
+  const kindsOf = (): (Gets | undefined)[] => now().talk!.lines.map((l) => l.gets)
   const lineOf = (words: string): TalkRow => rows().find((r) => r.text.startsWith(words))!
 
   it('are on no poster of a list by themselves: its row has them all, and once they are put right the rest comes on', async () => {
@@ -638,6 +639,39 @@ describe('words that may be wrong', () => {
     expect(s().talkPlan().problem).toBeNull()
     await press(s().buildTalk())
     expect(wordsOn(id)).toMatch(/pictures/i)
+  })
+  it('leave a line of a list nothing where no more than its number was heard: the captions say it, and one look gives it its poster', async () => {
+    await hearDoubted('delete')
+    const { pick: { id }, text } = lineOf('Third')
+    const kinds = (): (Gets | undefined)[] => ['First', 'Second', 'Third'].map((n) => lineOf(n).pick.gets)
+    expect(kinds()).toEqual(['poster', 'poster', 'nothing'])
+    expect(pick(id)).toMatchObject({ held: true })
+    await press(s().buildTalk())
+    expect(captioned()).toContain('Third, I never delete the photos.')
+    // Next one finds it with the captions off as well: they are not all that it waits for.
+    s().setCaptionsEnabled(false)
+    expect(s().talkDoubted()).toEqual([id])
+    s().setCaptionsEnabled(true)
+    const [before, had] = [steps(), kindsOf()]
+    s().setTalkWords(id, text)
+    await rest()
+    expect(kinds()).toEqual(['poster', 'poster', 'poster'])
+    expect(pick(id).held).toBeUndefined()
+    expect(kindsOf().filter((gets) => gets === 'poster').length).toBeLessThanOrEqual(Math.ceil(rows().length / 3))
+    expect(steps()).toBe(before + 1)
+    await press(s().buildTalk())
+    expect(wordsOn(id)).toMatch(/delete/i)
+    s().undo()
+    s().undo()
+    expect(kindsOf()).toEqual(had)
+    expect(pick(id)).toMatchObject({ held: true })
+    // Poster is pressed on what is there.
+    s().setGets(id, 'poster')
+    await rest()
+    expect(pick(id).held).toBeUndefined()
+    expect(lineOf('Third')).toMatchObject({ shows: text, unsure: [3] })
+    s().setGets(id, 'nothing')
+    expect(pick(id).held).toBeUndefined()
   })
   it('are on the poster of a line somebody pressed Poster on: the marks were seen', async () => {
     await hearDoubted('today.')

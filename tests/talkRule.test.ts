@@ -337,22 +337,25 @@ describe('the big word of a line that was said', () => {
 })
 
 describe('words that were doubted', () => {
-  const surely = (text: string, doubted: string): string => surelySaid(text, new Set(wordsOf(text).flatMap((w, i) => (doubted.split(' ').includes(w) ? [i] : []))))
-  it('of a list the poster says what comes before them, as far as somebody would say it, and always the word that counts', () => {
+  const surely = (text: string, doubted: string): string | null => surelySaid(text, new Set(wordsOf(text).flatMap((w, i) => (doubted.split(' ').includes(w) ? [i] : []))))
+  it('of a list the poster says what comes before them, as far as somebody would say it: not the number alone, and with no more than three words left off', () => {
     expect(surely('first light of a Peter', 'of a Peter')).toBe('first light')
     expect(surely('Second, clean every single lens.', 'lens.')).toBe('Second, clean')
     expect(surely('Third, I never delete the photos.', 'the photos.')).toBe('Third, I never delete')
-    expect(surely('Third, I never delete anything until the album is printed.', 'printed.')).toBe('Third, I never delete anything')
+    expect(surely('Third, I never delete anything until it is printed.', 'printed.')).toBe(null)
+    expect(surely('Third, I never delete anything until printed.', 'printed.')).toBe('Third, I never delete anything')
+    // Three seconds of these were said and shown nowhere.
+    expect(surely('First, light the faces from the side and never from the ceiling.', 'faces')).toBe(null)
     expect(surely('First, I shoot on two cards.', 'cards.')).toBe('First, I shoot')
     expect(surely('Third, pack the big battery.', 'battery.')).toBe('Third, pack')
-    for (const doubted of ['water your roses.', 'Third, water your roses.', 'water roses.']) expect(surely('Third, water your roses.', doubted)).toBe('Third,')
-    expect(surely('third water your roses', 'third water your roses')).toBe('third')
-    expect(surely('And ten, I sleep.', 'sleep.')).toBe('And ten,')
+    for (const doubted of ['water your roses.', 'Third, water your roses.', 'water roses.']) expect(surely('Third, water your roses.', doubted)).toBe(null)
+    expect(surely('And ten, I sleep.', 'sleep.')).toBe(null)
   })
-  it('of another line what is whole before them, or all of it where nothing is', () => {
+  it('of another line what is whole before them, and the same three words at the most', () => {
     expect(surely('Eleven hundred photos, gone.', 'gone.')).toBe('Eleven hundred photos')
-    expect(surely('Thanks for watching, see you in the next one.', 'next')).toBe('Thanks for watching')
-    for (const [text, doubted] of [['I called the couple that night.', 'night.'], ['If you make it, send me a photo.', 'photo.'], ['And then, gone.', 'gone.'], ['Gone, all of them.', 'all']]) expect(surely(text, doubted), text).toBe(text)
+    expect(surely('Thanks for watching, see you soon.', 'soon.')).toBe('Thanks for watching')
+    expect(surely('Thanks for watching, see you in the next one.', 'next')).toBe(null)
+    for (const [text, doubted] of [['I called the couple that night.', 'night.'], ['If you make it, send me a photo.', 'photo.'], ['And then, gone.', 'gone.'], ['Gone, all of them.', 'all']]) expect(surely(text, doubted), text).toBe(null)
   })
   it('and nobody sees the doubt on one that only joins the others', () => {
     for (const text of ['Second, I copy it to a disk.', 'Soup tastes better than bread.']) expect(surely(text, 'I it to a than'), text).toBe(text)
@@ -376,13 +379,10 @@ describe('words that were doubted', () => {
     })
   }
   it('are on no poster and no label, and a poster has the first words of its line and no others', () => {
-    for (const { name, r } of all) {
-      const heavy = r.heard.lines.filter((l) => wordsOf(l.whole).some((w, k) => unsureIn(r.heard.words, l).has(k) && says(w))).length
-      for (const one of shown(r)) {
-        expect(one.whole.startsWith(one.text), `${name}: ${one.text}`).toBe(true)
-        // Of a talk most of which was misheard there is a film all the same: the next test.
-        if (2 * heavy <= r.heard.lines.length) expect(one.doubted, `${name}: ${one.text}`).toBe(0)
-      }
+    for (const { name, r } of all) for (const one of shown(r)) {
+      expect(one.whole.startsWith(one.text), `${name}: ${one.text}`).toBe(true)
+      expect(one.doubted, `${name}: ${one.text}`).toBe(0)
+      expect(wordsOf(one.whole).length - wordsOf(one.text).length, `${name}: ${one.text}`).toBeLessThanOrEqual(3)
     }
   })
   it('take the line that has them out, and the next heaviest has its place', () => {
@@ -393,29 +393,52 @@ describe('words that were doubted', () => {
     // A number that was doubted is on no label either.
     expect([read(TALKS.photographer), read(TALKS.photographer, ['forty', 'Forty'])].map((r) => line(r, 'orty dollars'))).toEqual(['label', 'nothing'])
   })
-  it('leave a list a family: on posters to its last one, or on none', () => {
+  it('leave a list a family: on posters to its last one but for those that were not heard, never the more of them, or on none', () => {
     for (const { name, r } of all) {
       const lists = listsIn(r.heard.lines.map((l) => l.whole), SAID_PLACES)
-      for (const head of new Set(lists.filter((at) => at >= 0))) expect(new Set(r.got.filter((_, i) => lists[i] === head).map((l) => l.gets)).size, `${name}, line ${head + 1}`).toBe(1)
+      for (const head of new Set(lists.filter((at) => at >= 0))) {
+        const own = r.heard.lines.filter((_, i) => lists[i] === head).map((l) => l.pick)
+        expect(new Set(own.filter((pick) => !pick.held).map((pick) => pick.gets)).size, `${name}, line ${head + 1}`).toBeLessThanOrEqual(1)
+        if (own.some((pick) => pick.gets === 'poster')) expect(2 * own.filter((pick) => pick.held).length, `${name}, line ${head + 1}`).toBeLessThanOrEqual(own.length)
+      }
     }
     const three = read('I pack my bag the same way each time. first light of a Peter. second rinse your pan. third turn you oven. And that is all of it. It took me years. Now nothing is ever left at home. Thank you.', ['of', 'a', 'Peter.', 'pan.', 'turn', 'oven.'])
-    expect(three.got.filter((l) => /^(?:first|second|third)/.test(l.text)).map((l) => [l.text, l.gets])).toEqual([['first light', 'poster'], ['second rinse', 'poster'], ['third', 'poster']])
+    expect(three.got.filter((l) => /^(?:first|second|third)/.test(l.text)).map((l) => [l.text, l.gets])).toEqual([['first light', 'poster'], ['second rinse', 'poster'], ['third turn you oven.', 'nothing']])
   })
-  it('the words that count and nothing else that was heard are no list to anybody', () => {
-    const three = (...doubted: string[]): string[] => read(TALKS.photographer, doubted).got.filter((l) => /^(?:First|Second|Third),/.test(l.text)).map((l) => (l.gets === 'poster' ? l.text : l.gets))
-    expect(three('shoot')).toEqual(['First,', 'Second, I copy everything the same night,', 'Third, I never delete anything until the album is printed.'])
-    expect(three('shoot', 'never')).toEqual(['nothing', 'nothing', 'nothing'])
+  /** What the three of the list get, and which of them wait. */
+  const three = (...doubted: string[]): string[] => read(TALKS.photographer, doubted).heard.lines.filter((l) => /^(?:First|Second|Third),/.test(l.whole)).map((l) => (l.pick.gets === 'poster' ? l.text : `${l.pick.gets}${l.pick.held ? ', held' : ''}`))
+  it('of a list, its number and nothing else that was heard, are no poster: the others keep theirs, and its place goes to no other line', () => {
+    expect(three('shoot')).toEqual(['nothing, held', 'Second, I copy everything the same night,', 'Third, I never delete anything until the album is printed.'])
+    const [was, is] = [read(TALKS.photographer), read(TALKS.photographer, ['shoot'])]
+    const first = was.got.findIndex((l) => l.text.startsWith('First,'))
+    expect(posters(is)).toEqual(posters(was).filter((i) => i !== first))
+    // Two of three are no list to anybody without what they count.
+    expect(three('shoot', 'never')).toEqual(['nothing, held', 'nothing', 'nothing, held'])
   })
-  it('and where most of a talk is doubted there is still a film, of a few lines with the fewest of them', () => {
-    for (const { name, r } of all) {
-      const budget = Math.ceil(r.heard.lines.length / 3)
-      expect(posters(r).length, name).toBeGreaterThanOrEqual(Math.min(2, budget))
-      expect(posters(r).length, name).toBeLessThanOrEqual(budget)
-      const many = shown(r).filter((one) => one.doubted > 0)
-      expect(many.length, name).toBeLessThanOrEqual(Math.max(3, Math.ceil(budget / 3)))
-      const left = r.heard.lines.flatMap((l) => (l.pick.gets === 'nothing' ? [wordsOf(l.whole).filter((w, k) => unsureIn(r.heard.words, l).has(k) && says(w)).length] : []))
-      for (const one of many) expect(left.filter((n) => n > 0 && n < one.doubted).length, `${name}: ${one.text}`).toBeLessThan(2 * Math.max(3, Math.ceil(budget / 3)))
+  it('a talk most of which was not heard has no poster of what may be wrong, and its list waits', () => {
+    const r = read(SAID, wordsOf(SAID).filter((w) => says(w)))
+    expect(new Set(r.got.map((l) => l.gets))).toEqual(new Set(['nothing']))
+    expect(r.heard.lines.filter((l) => l.pick.held).map((l) => l.whole.split(' ')[0])).toEqual(['First,', 'Second,', 'Third,'])
+  })
+  it('and once they are looked at, one line after the other, each of a list comes with the next of it, and no more than one line in three has a poster', () => {
+    const doubted = ['shoot', 'copy', 'delete']
+    const p = { ...filmed('', SAID), transcripts: { film: heard('film', SAID, doubted) } }
+    let now = withGets(hearLines(p, [], ids()), talkEnds(p), 30)
+    const whole = read(SAID)
+    const at = now.lines.flatMap((l, i) => (/^(?:First|Second|Third),/.test(l.whole) ? [i] : []))
+    expect(at.map((i) => now.lines[i].pick)).toEqual(at.map(() => expect.objectContaining({ gets: 'nothing', held: true })))
+    const looked = (i: number): Gets[] => {
+      now = withGets(hearLines(p, now.lines.map((l, k) => (k === i ? { ...l.pick, sure: true as const } : l.pick)), ids()), talkEnds(p), 30)
+      expect(now.lines.filter((l) => l.pick.gets === 'poster').length).toBeLessThanOrEqual(Math.ceil(now.lines.length / 3))
+      return at.map((k) => now.lines[k].pick.gets!)
     }
+    // One of three alone is a mistake to whoever watches.
+    expect(looked(at[1])).toEqual(['nothing', 'nothing', 'nothing'])
+    expect(looked(at[0])).toEqual(['poster', 'poster', 'nothing'])
+    expect(looked(at[2])).toEqual(['poster', 'poster', 'poster'])
+    // The film is the one a clear recording would have had.
+    expect(now.lines.map((l) => l.pick.gets === 'poster')).toEqual(whole.got.map((l) => l.gets === 'poster'))
+    expect(now.lines.some((l) => l.pick.held)).toBe(false)
   })
   it('a line somebody pressed Poster on, or put right, has all its words', () => {
     const p = { ...filmed('', SAID), transcripts: { film: heard('film', SAID, ['photos.']) } }

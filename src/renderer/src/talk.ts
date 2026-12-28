@@ -21,7 +21,7 @@ import { FIRST_LOOK } from '@shared/posters/looks'
 import { GONE, MOST_POSTERS, NOT_READ, NOT_READY, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { TOO_LONG, type KnownPicture, type PlacedPart, type PrintWant } from '@shared/posters/place'
 import {
-  filesOf, filesThere, fromTalkView, hearLines, keepMended, keptPicks, putRight, talkClock, talkEnds, talkFiles, talkFilm, talkHeard, talkTimes, talkTrack, talkUnder, talkView, unsureIn, withGets, withTalkSound,
+  byItself, filesOf, filesThere, fromTalkView, hearLines, keepMended, keptPicks, putRight, talkClock, talkEnds, talkFiles, talkFilm, talkHeard, talkTimes, talkTrack, talkUnder, talkView, unsureIn, withGets, withTalkSound,
   type TalkHeard, type TalkLine
 } from '@shared/posters/talk'
 import { fillTalk, labelIn, labelPicture, labelRoom, personIn, spansOf, withHeads, type TalkEyes } from '@shared/posters/talkFill'
@@ -124,7 +124,7 @@ export interface TalkState {
   talkNobody: () => boolean
   /** The line under the playhead. */
   talkHere: () => string | null
-  /** The lines with a word that may be misheard, where anybody sees it: on a poster, on a label, or in the captions. */
+  /** The lines with a word that may be misheard, where anybody sees it: on a poster, on a label, or in the captions; and those that would be on one but for it. */
   talkDoubted: () => readonly string[]
   talkPoster: (line: string) => RowPoster
   talkLabel: (line: string) => TalkLabel
@@ -278,9 +278,7 @@ interface Asked {
   unread: string | null
 }
 
-/** What a line gets is 3dit's choice, and nothing on it is the person's: where it cannot be made it asks nothing of them. */
-export const byItself = (pick: TalkPick): boolean => !pick.getsOwn && !pick.own?.length
-/** Such a poster, none of it standing: it is in nobody's way, and its row says why there is none. */
+/** A poster 3dit thought of by itself, none of it standing: it asks nothing of the person and is in nobody's way, and its row says why there is none. */
 export const givesWay = (pick: TalkPick, got: RowPoster): boolean => !got.ok && !('waits' in got) && !('again' in got) && got.why !== GONE && byItself(pick) && pick.built === undefined
 const mine = ({ pick: { said } }: TalkLine): PosterPicture => ({ asset: said.asset, from: said.from / 1000 })
 const headsIn = ({ facts }: KnownPicture): readonly UnitRect[] => facts.heads.map((h) => ({ x: h.x - h.width / 2, y: h.top, width: h.width, height: h.foot - h.top }))
@@ -577,7 +575,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     const by = [rows, project.captions, project.tracks, project.clips]
     if (doubts && by.every((one, i) => one === doubts!.by[i])) return doubts.lines
     const read = project.captions.enabled && captionTrack(project)?.id === talkTrack(project)?.id
-    const lines = rows.flatMap((row) => (row.unsure.length > 0 && (read || row.gets !== 'nothing') ? [row.pick.id] : []))
+    const lines = rows.flatMap((row) => (row.unsure.length > 0 && (read || row.gets !== 'nothing' || row.pick.held) ? [row.pick.id] : []))
     doubts = { by, lines: same(lines, doubts?.lines) ? doubts!.lines : lines }
     return doubts.lines
   }
@@ -1179,7 +1177,11 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     },
     turnTalkSoundOn: () => get().update((p) => (talkHeard(p) ? p : withTalkSound(p))),
     stopHearing,
-    setGets: (line, gets) => change(line, (pick) => (pick.gets === gets && pick.getsOwn ? pick : { ...(pick.gets === gets ? pick : notBuilt(pick)), gets, getsOwn: true })),
+    setGets: (line, gets) => change(line, (pick) => {
+      if (pick.gets === gets && pick.getsOwn) return pick
+      const { held: _, ...rest } = pick.gets === gets ? pick : notBuilt(pick)
+      return { ...rest, gets, getsOwn: true }
+    }),
     setTalkWords,
     setTalkBig: (line, big) => change(line, (pick) => withBig(pick, big) as TalkPick),
     setTalkPictures,

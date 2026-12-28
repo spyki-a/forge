@@ -5,11 +5,12 @@ import { bigOf } from '@shared/posters/inputs'
 import { frameShape } from '@shared/posters/layouts'
 import { GONE } from '@shared/posters/pick'
 import { propsFor } from '@shared/posters/pictures'
+import { byItself } from '@shared/posters/talk'
 import type { Gets } from '@shared/posters/types'
 import { wordsOf } from '@shared/posters/words'
 import { mediaUrl } from '../../media'
 import { useEditor } from '../../store'
-import { byItself, givesWay, type TalkRow as Row } from '../../talk'
+import { givesWay, type TalkRow as Row } from '../../talk'
 import { lit } from '../ui/lit'
 import { LabelFace, PictureFace, PosterFace } from './PosterFace'
 import { ALL_PROPS, Designs, DOUBTED, FACE, label, PICTURES, Pictures, quiet, RowWords, Trouble, UNSURE } from './PosterRow'
@@ -27,6 +28,10 @@ const WHAT: readonly { gets: Gets; name: string; title: string; open: string }[]
 export const TOUCHES = 'It would touch your face there.'
 /** Under a line 3dit chose by itself: once its words are put right, all of them are on it. */
 export const PART = 'Shows what was heard clearly.'
+/** Under one that gets nothing for its words alone. */
+export const HELD = 'Nothing yet: not heard clearly.'
+/** Whether that is so, until somebody has looked at them. */
+export const isHeld = (row: Row): boolean => row.pick.held === true && row.unsure.length > 0
 
 /** The video as it is while a line is said: as it was looked at on the timeline, or else out of its file. */
 function Live({ row }: { row: Row }): ReactNode {
@@ -89,6 +94,11 @@ export const TalkLine = memo(
             {shows !== text && (
               <p data-talk-part="" className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
                 {PART}
+              </p>
+            )}
+            {isHeld(row) && (
+              <p data-talk-held="" className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
+                {HELD}
               </p>
             )}
             {why !== null && (

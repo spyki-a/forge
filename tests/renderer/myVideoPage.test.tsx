@@ -36,8 +36,8 @@ vi.mock('../../src/renderer/src/components/ui/CardCanvas', () => ({ CardCanvas: 
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
-const { MyVideo, NOTHING_CHOSEN } = await import('../../src/renderer/src/components/tools/MyVideo')
-const { NONE_LEFT, PART, TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
+const { MyVideo, NOTHING_CHOSEN, NOTHING_CLEAR } = await import('../../src/renderer/src/components/tools/MyVideo')
+const { HELD, NONE_LEFT, PART, TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
 const { NO_ROOM } = await import('../../src/renderer/src/talk')
 const { ENDS_TOO_SOON } = await import('../../src/renderer/src/components/tools/BeginsAt')
 const { YOU } = await import('../../src/renderer/src/components/tools/PosterRow')
@@ -591,6 +591,26 @@ describe('words that may be wrong', () => {
     expect(all('data-talk-part').map(wordsOf)).toEqual([PART])
     // Its words, and its small poster.
     expect(inRow('line-4').flatMap(({ props: { line, onBig, talk } }) => (onBig ? [line] : talk ? [line] : []))).toEqual(['So Mondays loaf', LINES[4][1]])
+  })
+
+  it('that alone keep a poster off a line: it stands outside the fold and says so, the head counts it, and once looked at it is a line like any other', () => {
+    const held = (...at: number[]): TalkRow[] => rows().map((row, i) => (at.includes(i) ? { ...row, pick: { ...row.pick, gets: 'nothing', held: true }, gets: 'nothing' } : row))
+    open('ready', { rows: held(2) })
+    expect(places()).toEqual(['line-0', 'fold of line-1', 'line-2', 'line-3', 'line-4', 'line-5', 'fold of line-6'])
+    expect(all('data-talk-held').map(wordsOf)).toEqual([HELD])
+    expect(wordsOf(one('data-talk-doubted'))).toContain('Some words may be wrong in 3 lines. One of them gets nothing until you check it.')
+    s().setTalkWords('line-2', LINES[2][1])
+    drawn()
+    expect(all('data-talk-held')).toEqual([])
+    expect(wordsOf(one('data-talk-doubted'))).toMatch(/^Some words may be wrong in 2 lines\.(?! )/)
+    expect(places()).toContain('line-2')
+    open('ready', { rows: held(2, 4) })
+    expect(wordsOf(one('data-talk-doubted'))).toContain('2 of them get nothing until you check them.')
+    open('ready', { rows: held(2).map((row, i) => (i === 2 ? row : { ...row, unsure: [] })) })
+    expect(wordsOf(one('data-talk-doubted'))).toContain('Some words may be wrong in 1 line. It gets nothing until you check it.')
+    // A talk that was hardly heard has no poster at all, and the foot does not say that this was chosen.
+    open('ready', { rows: held(0, 1, 2, 3, 4, 5, 6) })
+    expect([all('data-poster-said').map(wordsOf), one('data-talk-build').props.disabled]).toEqual([[NOTHING_CLEAR], true])
   })
 
   it('whose last one is put right leaves the place of its line, or the list would come up under the pointer', () => {

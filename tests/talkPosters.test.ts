@@ -178,17 +178,20 @@ it('a list that somebody else wrote is read as far as it is one', () => {
   const [line] = q.talk!.lines
   const bad = [
     null, 'x', {}, { id: 'a' }, { ...line, said: null }, { ...line, said: { asset: '', from: 0, to: 1 } }, { ...line, said: { asset: 'film', from: 5, to: 5 } }, { ...line, said: { asset: 'film', from: -1, to: 5 } },
-    { ...line, id: 'with space/..', gets: 'everything', getsOwn: true, sure: 'yes', words: 'two\nlines', design: 'nothing.9', big: { from: -1, count: 9 } }, line, { ...line, sure: true, words: 'x'.repeat(9000) }
+    { ...line, id: 'with space/..', gets: 'everything', getsOwn: true, sure: 'yes', held: true, words: 'two\nlines', design: 'nothing.9', big: { from: -1, count: 9 } }, line, { ...line, sure: true, words: 'x'.repeat(9000) },
+    { ...line, id: 'waits', gets: 'nothing', getsOwn: undefined, held: true }, { ...line, id: 'has', gets: 'poster', held: true }, { ...line, id: 'odd', gets: 'nothing', held: 1 }
   ]
   const read = (talk: unknown): Project => sanitizeProject(JSON.parse(JSON.stringify({ ...q, talk }))) as unknown as Project
   const { lines: got } = read({ ...q.talk, lines: bad }).talk!
-  expect(got.length).toBe(3)
-  expect(new Set(got.map((l) => l.id)).size).toBe(3)
+  expect(got.length).toBe(6)
+  expect(new Set(got.map((l) => l.id)).size).toBe(6)
   expect(got[0]).toMatchObject({ said: line.said })
-  for (const key of ['gets', 'getsOwn', 'sure', 'words', 'design', 'big']) expect(got[0]).not.toHaveProperty(key)
+  for (const key of ['gets', 'getsOwn', 'sure', 'held', 'words', 'design', 'big']) expect(got[0]).not.toHaveProperty(key)
   expect(got[1]).toEqual(JSON.parse(JSON.stringify(line)))
   expect(got[2].words!.length).toBeLessThanOrEqual(400)
   expect(got[2].sure).toBe(true)
+  // Only a line that gets nothing waits for its words.
+  expect(got.slice(3).map((l) => l.held)).toEqual([true, undefined, undefined])
   // A hundred thousand lines are read in a moment, and no more are kept than a talk has.
   const t = performance.now()
   const many = read({ ...q.talk, lines: Array.from({ length: 100_000 }, (_, i) => ({ ...line, id: `z${i % 7}` })) })

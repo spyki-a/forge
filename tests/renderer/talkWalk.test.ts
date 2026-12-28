@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { captionFrameAt } from '@shared/captions/placement'
 import { captionClips } from '@shared/captions/quiet'
 import { captionTrack } from '@shared/captions/timeline'
-import { hearLines } from '@shared/posters/talk'
+import { byItself, hearLines, unsureIn } from '@shared/posters/talk'
 import { readInputs } from '@shared/posters/inputs'
 import { linesBehind } from '@shared/posters/talkFollow'
-import { plain, wordsOf } from '@shared/posters/words'
+import { joinsOthers, plain, wordsOf } from '@shared/posters/words'
 import { clipEnd, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
 import type { PlayedPictures } from './talkPictures'
@@ -19,9 +19,11 @@ import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './post
  * read: their own clips are as they would be with no poster there, no person on
  * a poster says other words than those that are heard unless it is told, no
  * caption says a word of a line that has a poster or a label, a Build lays as
- * many as the page said, and what one page does leaves the other's posters
- * alone. In half of the walks some words are not heard clearly. The same walks
- * every time: a fault is told with the presses that made it.
+ * many as the page said, nothing 3dit chose by itself shows a word that was not
+ * heard clearly or a list's number alone, and what one page does leaves the
+ * other's posters alone. In half of the walks some words are not heard clearly,
+ * and in some of those nothing but "Third" of a line.
+ * The same walks every time: a fault is told with the presses that made it.
  */
 vi.mock('@shared/posters/letters', async (original) => {
   const { measure } = await import('../fixtures/posters')
@@ -134,6 +136,19 @@ function wrongWith(p: Project): string[] {
   return out
 }
 
+/** What 3dit chose by itself and nobody could have heard: a doubted word, or nothing but the number of a list. */
+function notHeard(p: Project): string[] {
+  const heard = p.talk ? hearLines(p, p.talk.lines, () => 'none') : null
+  return (heard?.lines ?? []).flatMap((line) => {
+    const { gets = 'nothing', id } = line.pick
+    const unsure = unsureIn(heard!.words, line)
+    if (gets === 'nothing' || !byItself(line.pick) || unsure.size === 0) return []
+    const shows = wordsOf(line.text)
+    const counts = /^(?:first|second|third)$/i.test(plain(shows[0])) ? 1 : 0
+    return shows.length === counts || shows.some((word, i) => i >= counts && unsure.has(i) && !joinsOthers(plain(word))) ? [`${gets} of ${id}: ${line.text}`] : []
+  })
+}
+
 /** The words a caption shows of lines that have a poster or a label. */
 function saidTwice(p: Project): string[] {
   const track = captionTrack(p)?.id
@@ -179,10 +194,11 @@ useEditor.subscribe((state, before) => {
 
 it('whatever is pressed, their clips are theirs, the lips go with the voice, and one page leaves the other alone', async () => {
   let builds = 0
+  let waited = 0
   for (let walk = 0; walk < WALKS; walk++) {
     const r = chanceOf(walk * 7919 + 3)
     const text = TALKS[walk % TALKS.length]
-    const words = heard('film', text, walk % (2 * TALKS.length) < TALKS.length ? [] : text.split(' ').filter((_, i) => i % 7 === walk % 5))
+    const words = heard('film', text, walk % (2 * TALKS.length) < TALKS.length ? [] : text.split(' ').filter((_, i, all) => i % 7 === walk % 5 || (walk % 3 === 0 && all[i - 2] === 'Third,')))
     const long = Math.ceil((words.durationMs / 1000 + 1) * 30)
     const p = openProject(['bust'], {})
     const film = { ...photoAt('film'), id: 'film', path: '/videos/film.mp4', name: 'film.mp4', kind: 'video' as const, durationFrames: long, width: 1080, height: 1920, fps: 30, hasAudio: true }
@@ -221,6 +237,8 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
       }
       await rest()
       expect(wrongWith(now()), told('it is wrong')).toEqual([])
+      expect(notHeard(now()), told('3dit chose what was not heard')).toEqual([])
+      if (now().talk?.lines.some((l) => l.held)) waited++
       if (press.page) {
         expect(theirs(now()), told('their clips were touched')).toEqual(theirs(before))
         expect((press.page === 'talk' ? typed : ofTalk)(now()), told('the other page\'s posters were touched')).toEqual((press.page === 'talk' ? typed : ofTalk)(before))
@@ -251,4 +269,5 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
     }
   }
   expect(builds).toBeGreaterThan(WALKS)
+  expect(waited).toBeGreaterThan(WALKS)
 }, 240_000)

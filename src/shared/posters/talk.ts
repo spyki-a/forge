@@ -6,7 +6,7 @@ import { clipsHeard, playsOwnSound } from '../render/audibility'
 import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
 import type { Clock } from './clock'
-import { bigSaid, getsOf, LEAST_LABEL, LEAST_POSTER, LENDS, surelySaid } from './gets'
+import { bigSaid, getsOf, LEAST_LABEL, LEAST_POSTER, LENDS, letBack, mayShow, surelySaid, type TalkSpan } from './gets'
 import { linesHeard, wordsHeard, type HeardWord } from './heard'
 import { LANDS_SECONDS } from './songTimes'
 import { opensAt, spokenLines, wholeOf } from './spoken'
@@ -147,7 +147,7 @@ export function hearLines(project: Project, picks: readonly TalkPick[], newId: (
 function shownOf(words: readonly HeardWord[], line: TalkLine): TalkLine {
   const { pick, whole } = line
   if ((pick.gets ?? 'nothing') === 'nothing' || pick.getsOwn) return line
-  const text = surelySaid(whole, unsureIn(words, line))
+  const text = surelySaid(whole, unsureIn(words, line)) ?? whole
   const big = pick.own?.includes('big') ? pick.big : undefined
   return text === whole || (big && big.from + big.count > wordsOf(text).length) ? line : { ...line, text }
 }
@@ -419,14 +419,31 @@ function bigHeard(line: TalkLine, words: readonly HeardWord[], fps: number): num
 export const unsureIn = (words: readonly HeardWord[], line: Pick<TalkLine, 'pick' | 'from' | 'to'>): ReadonlySet<number> =>
   new Set(line.pick.words !== undefined || line.pick.sure ? [] : words.slice(line.from, line.to + 1).flatMap((w) => wordsOf(w.text).map(() => w.unsure === true)).flatMap((is, i) => (is ? [i] : [])))
 
-/** What every line gets, where that is not chosen yet (gets.ts): what was chosen, by 3dit or by the person, stays. */
+/** What a line gets is 3dit's choice, and nothing on it is the person's. */
+export const byItself = (pick: TalkPick): boolean => !pick.getsOwn && !pick.own?.length
+
+/** What every line gets, where that is not chosen yet (gets.ts), and where a line was held back for its words that are heard now: what was chosen else, by 3dit or by the person, stays. */
 export function withGets(heard: TalkHeard, ends: Frames, fps: number): TalkHeard {
-  if (heard.lines.every((l) => l.pick.gets)) return heard
+  const unsure = heard.lines.map((l) => unsureIn(heard.words, l))
+  /** One 3dit made of words that are doubted now, by a build before this or because the video was heard again, has no choice either. */
+  const chosen = heard.lines.map(({ pick, whole }, i) => pick.gets !== undefined && (!byItself(pick) || mayShow(pick.gets, whole, unsure[i])))
+  if (chosen.every(Boolean) && !heard.lines.some((l, i) => l.pick.held && mayShow('poster', l.whole, unsure[i]))) return heard
   const spans = talkTimes({ ...heard, lines: heard.lines.map((l) => ({ ...l, pick: { ...l.pick, gets: 'nothing' as const } })) }, ends, fps)
-  const got = getsOf(heard.lines.map((l, i) => ({ text: l.whole, from: spans[i].start / fps, to: (spans[i].start + spans[i].duration) / fps, ...wholeOf(heard.words, l.from, l.to), unsure: unsureIn(heard.words, l), ...(l.pick.gets ? { gets: l.pick.gets } : {}) })))
-  // A poster at the end holds on after the video; a label stops with it.
-  const flashes = (i: number): boolean => got[i].gets === 'label' && ends - spans[i].start < LEAST_LABEL * fps
-  return { ...heard, lines: heard.lines.map((l, i) => (l.pick.gets ? l : shownOf(heard.words, { ...l, pick: { ...l.pick, gets: flashes(i) ? 'nothing' as const : got[i].gets } }))) }
+  const lines = heard.lines.map((l, i): TalkSpan => ({
+    text: l.whole, from: spans[i].start / fps, to: (spans[i].start + spans[i].duration) / fps, ...wholeOf(heard.words, l.from, l.to), unsure: unsure[i], own: !byItself(l.pick), held: chosen[i] && l.pick.held === true, ...(chosen[i] ? { gets: l.pick.gets } : {})
+  }))
+  const got = chosen.every(Boolean) ? lines : getsOf(lines).map(({ gets, held }, i) => ({ ...lines[i], gets, held: held === true || lines[i].held }))
+  const back = letBack(got)
+  return {
+    ...heard,
+    lines: heard.lines.map((l, i) => {
+      // A poster at the end holds on after the video; a label stops with it.
+      const gets = back[i].gets === 'label' && l.pick.gets !== 'label' && ends - spans[i].start < LEAST_LABEL * fps ? 'nothing' : back[i].gets
+      if (gets === l.pick.gets && back[i].held === (l.pick.held === true)) return l
+      const { held: _, ...pick } = l.pick
+      return shownOf(heard.words, { ...l, pick: { ...pick, gets, ...(back[i].held ? { held: true as const } : {}) } })
+    })
+  }
 }
 
 /* ----------------------------------------------- the engine, on this list of the two */

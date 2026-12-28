@@ -280,7 +280,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
       const placed = placeOf(text, big)
       return {
         pick: { id: `talk-${i}`, said: { asset: FILM, from: from * 1000, to: (from + 3) * 1000 }, gets: has, ...(placed ? { big: placed } : {}), ...(pictures ? { pictures } : {}) },
-        text, shows: surelySaid(text, new Set(unsure)), gets: has, from: Math.round(from * fps), to: Math.round((from + 3) * fps), asset: FILM, at: from + 1, unsure
+        text, shows: surelySaid(text, new Set(unsure)) ?? text, gets: has, from: Math.round(from * fps), to: Math.round((from + 3) * fps), asset: FILM, at: from + 1, unsure
       }
     })
     await find(rows.map(({ pick }, line) => ({ pick, line })))
