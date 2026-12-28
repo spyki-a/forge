@@ -48,6 +48,7 @@ import { getSidecar, helperPackDeps, settleHelperStatus, sidecarStatus, stopSide
 import { createHelperPackJobs, unbuiltWorkers, type HelperPackJobs, type HelperPackWorkers } from './sidecar/install'
 import { HELPER_CHANNELS, helperInstallRequest, helperRemoveRequest } from '@shared/sidecar/install'
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
+import { PEOPLE_MODEL_CHANNELS } from '@shared/peopleModel'
 import { SUBJECT_MODEL_CHANNELS, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 import { SPLIT_CHANNELS } from '@shared/splitModel'
 import { CUTOUT_CHANNELS } from '@shared/cutoutCalls'
@@ -95,6 +96,7 @@ import { ensureLooks } from './looks'
 import { separateStems } from './separate'
 import { createSplit, type Split } from './split'
 import { PRINTS_FOLDER, createCutouts, type Cutouts } from './cutouts'
+import { createPeopleModel } from './peopleModel'
 import { speak, voiceOptions, voiceStatus } from './voice'
 import { getSettings, rendererSettings, setRendererSetting, setSettings } from './store'
 import { checkForUpdate, laterUpdate, type UpdateDeps } from './update'
@@ -1523,6 +1525,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle(SUBJECT_MODEL_CHANNELS.cancel, () => {
     subjectCancel?.abort()
   })
+
+  /* The person finder's own press, of a quarter of a megabyte (shared/peopleModel.ts, peopleModel.ts). */
+  const people = createPeopleModel({ sidecar: getSidecar, onProgress: (update) => getWindow()?.webContents.send(PEOPLE_MODEL_CHANNELS.progress, update) })
+  ipcMain.handle(PEOPLE_MODEL_CHANNELS.model, (_e, payload: unknown) => people.model(payload))
+  ipcMain.handle(PEOPLE_MODEL_CHANNELS.cancel, () => people.cancel())
 
   /*
    * The window's ask, answered from the service's last broadcast. It never

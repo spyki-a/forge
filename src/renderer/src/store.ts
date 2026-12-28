@@ -259,7 +259,7 @@ import {
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
-import { NO_PERSON_FINDER, type PersonFinderState } from './personFinder'
+import { createPersonFinder, type PersonFinderState } from './personFinder'
 import { NO_TALK, type TalkState } from './talk'
 import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, UNREAD_AT_FIRST, type Told } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
@@ -4472,7 +4472,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       await window.forge.removeHelper({ models: asked.models === true })
       // The models folder went with it: Transcribe asks again, and so does Follow the subject for the face finder.
       if (asked.models === true)
-        set((s) => ({ speechModel: null, speechModels: {}, subjectModel: null, splitModel: null, reframe: { ...s.reframe, model: null } }))
+        set((s) => ({ speechModel: null, speechModels: {}, subjectModel: null, splitModel: null, personModel: null, reframe: { ...s.reframe, model: null } }))
     } catch (err) {
       error = caughtError(err, 'helper remove')
     }
@@ -8826,7 +8826,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   // Printed dots (printing.ts).
   ...createPrinting({ get, set, inOneStep, stepNow: () => activeRunKey, whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())) }),
 
-  ...NO_PERSON_FINDER,
+  // The person finder's own press (personFinder.ts).
+  ...createPersonFinder({ get, set, here: () => get().cutPosterPhotosAgain() }),
   // My video (talk.ts).
   ...NO_TALK,
   // My words, my photos (posters.ts).

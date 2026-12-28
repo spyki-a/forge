@@ -372,14 +372,17 @@ describe('the subject finder’s press (the store)', () => {
 })
 
 describe('Remove with the models', () => {
-  it('forgets the subject finder’s status with the speech models’, so its row asks again; without the models it is kept', async () => {
-    useEditor.setState({ helperStatus: ready(), subjectModel: { ...SUBJECT, present: true }, helperUi: { busy: null, error: null, removing: { models: false } } })
+  it('forgets the subject finder’s status with the speech models’, so its row asks again, and the person finder’s; without the models they are kept', async () => {
+    const person = { present: true, bytes: 249_537 }
+    useEditor.setState({ helperStatus: ready(), subjectModel: { ...SUBJECT, present: true }, personModel: person, helperUi: { busy: null, error: null, removing: { models: false } } })
     await useEditor.getState().confirmRemove()
     expect(useEditor.getState().subjectModel).toEqual({ ...SUBJECT, present: true })
+    expect(useEditor.getState().personModel).toBe(person)
     useEditor.setState({ helperUi: { busy: null, error: null, removing: { models: true } } })
     await useEditor.getState().confirmRemove()
     expect(forge.removeHelper.mock.calls).toEqual([[{ models: false }], [{ models: true }]])
     expect(useEditor.getState().subjectModel).toBeNull()
+    expect(useEditor.getState().personModel).toBeNull()
   })
 })
 
