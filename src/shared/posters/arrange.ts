@@ -458,16 +458,20 @@ export function leadIn(own: readonly Clip[]): { lead: string; alone: boolean } {
 /** Where the big words and what follows them come in a poster's new time; nothing for one that a hand has moved. */
 function landing(own: readonly Clip[], was: Block, { start, duration, bigAt: given }: PosterSpan, fps: number): (c: Clip) => Frames | undefined {
   const { lead, alone } = leadIn(own)
-  const comes = (part: string, at: Frames, long: Frames): Frames => (part === 'tail' ? tailAt(at, long, fps) : at)
+  const coming = (part: string): Clip[] => own.filter((c) => c.poster!.part === part && c.poster!.later !== undefined)
+  // A label's last card comes with the words on it, or it is an empty bar until they do. Told by when it came, and where all came at once by its place: it was laid behind the big one's.
+  const tail = coming('tail')[0]?.poster!.later
+  const card = coming('big')[0]?.poster!.later === tail ? coming('shape').slice(1).at(-1) : coming('shape').find((c) => c.poster!.later === tail)
+  const comes = (c: Clip, at: Frames, long: Frames): Frames => (c.poster!.part === 'tail' || (tail !== undefined && c === card) ? tailAt(at, long, fps) : at)
   const big = given ?? bigAt(lead, alone, duration, fps)
   const long = was.to - was.from
   return (c) => {
     if (!comesLater(c)) return undefined
-    const { later, part } = c.poster!
+    const { later } = c.poster!
     // One without the mark was laid by the length of its line.
-    const laid = later === undefined ? comes(part, bigAt(lead, alone, long, fps), long) : later * fps
+    const laid = later === undefined ? comes(c, bigAt(lead, alone, long, fps), long) : later * fps
     if (Math.abs(c.start - was.from - laid) > 1.01) return undefined
-    return start + comes(part, big, duration)
+    return start + comes(c, big, duration)
   }
 }
 

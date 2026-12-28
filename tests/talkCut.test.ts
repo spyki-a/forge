@@ -206,6 +206,25 @@ describe('the person on a poster says what is heard', () => {
     const cut = takeOut(none, 50, 60)
     expect(picturesFollow(none, cut)).toBe(cut)
   })
+  it('the last card of a label comes with the words on it, however often there was a cut before it', () => {
+    /** The labels on which a card stands without its words, or words without their card. */
+    const bare = (p: Project): string[] => labels(p).filter((line) => {
+      const own = p.clips.filter((c) => c.poster?.line === line)
+      const [cards, words] = [own.filter((c) => c.poster!.part === 'shape'), own.filter((c) => c.text)].map((all) => [...new Set(all.map((c) => c.start))].sort((a, b) => a - b))
+      return JSON.stringify(cards) !== JSON.stringify(words)
+    })
+    const labels = (p: Project): string[] => [...new Set(p.clips.flatMap((c) => (c.poster?.part === 'tail' && c.poster.design.startsWith('label-') ? [c.poster.line] : [])))]
+    const p = frozen(builtTalk(filmed('', TALKS.counts)))
+    expect(labels(p).length).toBeGreaterThan(1)
+    const once = edited(p, takeOut(p, 10, 13))
+    const [talk] = theirs(p)
+    // So fast that what follows the big word comes with it, and then slow again.
+    const fast = edited(once, { ...once, clips: once.clips.map((c) => (c.poster || c.start > 0 ? c : { ...c, duration: 4 })).map((c) => (c.poster || c.start === 0 ? c : { ...c, start: 4, speed: 4, duration: Math.floor(c.duration / 4) })) })
+    const slow = edited(fast, { ...fast, clips: fast.clips.map((c) => (c.poster || c.start === 0 ? c : { ...c, speed: undefined, duration: talk.duration - 13 })) })
+    const start = (line: string, part: string): number => fast.clips.find((c) => c.poster?.line === line && c.poster.part === part)!.start
+    expect(labels(fast).filter((line) => start(line, 'big') === start(line, 'tail')).length).toBeGreaterThan(0)
+    for (const [name, q] of Object.entries({ p, once, twice: edited(once, takeOut(once, 20, 22)), fast, slow })) expect([labels(q).length, bare(q)], name).toEqual([labels(p).length, []])
+  })
   it('every pause of a talk cut out: no lips are wrong but the ones that are counted, and there are not too many pieces', () => {
     for (const name of ['gym', 'photographer', 'nonumbers']) {
       let p = builtTalk(filmed('', TALKS[name]))
