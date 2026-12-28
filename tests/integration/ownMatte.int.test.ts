@@ -40,14 +40,14 @@ type Shape = [number, number]
 const TALL: Shape = [270, 480]
 
 /** Frame `at` of the clip over a green ground, three bytes a pixel. */
-async function frameOf(name: string, what: 'print' | 'outline', [width, height]: Shape, over: Partial<Clip>, at: number[]): Promise<Buffer[]> {
+async function frameOf(name: string, what: 'print' | 'outline', [width, height]: Shape, over: Partial<Clip>, at: number[], own: Partial<MediaAsset> = {}): Promise<Buffer[]> {
   const track = emptyProject('t').tracks[0]
   const project: Project = {
     ...emptyProject('t'),
     settings: { ...DEFAULT_SETTINGS, width, height, fps: FPS },
     assets: [
       asset({ id: 'g', path: file('ground.png'), kind: 'image', width: 64, height: 64, fps: null }),
-      what === 'print' ? asset({ id: 'p', path: file('colour.mp4'), matte: file('outline.mp4') }) : asset({ id: 'p', path: file('outline.mp4') })
+      what === 'print' ? asset({ id: 'p', path: file('colour.mp4'), matte: file('outline.mp4'), ...own }) : asset({ id: 'p', path: file('outline.mp4') })
     ],
     tracks: [{ ...track, id: 'v0', kind: 'video' }, { ...track, id: 'v1', kind: 'video' }],
     clips: [{ ...base, transform: { ...base.transform, fit: 'cover' }, duration: 90, id: 'g', assetId: 'g', trackId: 'v0' }, { ...base, transform: place, ...over, id: 'c', assetId: 'p', trackId: 'v1' }]
@@ -115,5 +115,19 @@ describe('a film and its outline', () => {
     for (const there of seen.slice(0, 4)) expect(there).toBeGreaterThan(0.05)
     expect(Math.abs(seen[3] - seen[1])).toBeLessThan(0.005)
     expect(seen[4]).toBeLessThan(0.001)
+  }, 60_000)
+
+  it.each([['cut out', true], ['whole', false]] as const)('a moving print that is pulled longer, or cut in two behind its last picture, holds that one: %s', async (name, cut) => {
+    const film: Partial<MediaAsset> = { cutout: { of: 'v', cut: cut ? 'subject' : 'whole', box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots', dot: 8, ink: '#000000', paper: '#ffffff' }, film: { fps: FPS, runs: [{ at: 0, frames: 60 }] } }, ...(cut ? {} : { matte: undefined }) }
+    const there = (b: Buffer): number => {
+      let n = 0
+      for (let i = 0; i < TALL[0] * TALL[1]; i++) if (!isGround(b, i)) n++
+      return n / (TALL[0] * TALL[1])
+    }
+    const longer = (await frameOf(`held-${name}`, 'print', TALL, { inPoint: 40, duration: 60 }, [18, 40, 59, 61], film)).map(there)
+    const behind = (await frameOf(`behind-${name}`, 'print', TALL, { inPoint: 75, duration: 30 }, [0, 29, 31], film)).map(there)
+    expect(longer[0]).toBeGreaterThan(0.05)
+    for (const seen of [longer[1], longer[2], behind[0], behind[1]]) expect(Math.abs(seen - longer[0])).toBeLessThan(0.005)
+    for (const seen of [longer[3], behind[2]]) expect(seen).toBeLessThan(0.001)
   }, 60_000)
 })

@@ -125,6 +125,14 @@ describe('what a hand did to one', () => {
     expect(again({ ...p, clips: p.clips.flatMap((c) => (c === was ? [left, right] : [c])) })).toEqual([])
   })
 
+  it('made longer and cut in two behind the end of its print, the second half goes on from there', () => {
+    const long = { ...was, duration: was.duration + 60 }
+    const [left, right] = splitClip(long, was.start + was.duration + 15)!
+    const needs = again({ ...p, clips: p.clips.flatMap((c) => (c === was ? [left, right] : [c])) })
+    const [first] = momentsOf(assetOf(p, was).cutout!.film!)
+    expect(needs.map(({ want }) => [Math.round((want.film.runs[0].at - first) * 30), want.film.runs[0].frames])).toEqual([[0, was.duration + 15], [was.duration + 15, 45]])
+  })
+
   it('made longer it is printed for all of it, from what it began with, and keeps its crop and its place', () => {
     // A little was cut off its front first.
     const q = changed(p, was, { inPoint: 6, duration: was.duration + 40, crop: { x: 100, y: 50, width: 400, height: 500 }, transform: { ...was.transform, x: 0.3 } })

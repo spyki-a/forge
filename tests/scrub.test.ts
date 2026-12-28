@@ -110,7 +110,9 @@ describe('a video playing while the playhead is not', () => {
 
   it('is what the preview asks before pausing a stopped or held clip’s video', () => {
     const preview = readFileSync(resolve(__dirname, '../src/renderer/src/components/Preview.tsx'), 'utf8')
-    const pause = /if \(\(!isPlaying \|\| clip\.hold\) && !video\.paused && !leftToScrubBurst\(scrubbing, asset\.hasAudio\)\) video\.pause\(\)/g
+    // Held is a freeze, or a moving print that stands longer than its film.
+    expect([...preview.matchAll(/const held = clip\.hold \|\| /g)]).toHaveLength(1)
+    const pause = /if \(\(!isPlaying \|\| held\) && !video\.paused && !leftToScrubBurst\(scrubbing, asset\.hasAudio\)\) video\.pause\(\)/g
     expect([...preview.matchAll(pause)]).toHaveLength(1)
     // The old guard, which skipped the pause for every element while scrubbing, is gone.
     expect(preview).not.toContain('&& !video.paused && !scrubbing) video.pause()')

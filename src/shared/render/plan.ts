@@ -22,7 +22,7 @@ import { isFullFrameMask, isMaskAnimated, isWholeFrameShape, maskExpression } fr
 import { effectiveCrop, evenDown, safeCrop, scaleCrop, type Size } from './crop'
 import { flatSumExpression, type FlatSum } from '../reframe/expression'
 import { followKeys } from '../reframe/keys'
-import { atempoChain, clipRamp, clipSpeed, rampRate, rampVideoFilter, sourceFramesFor, speedVideoFilter } from './speed'
+import { atempoChain, clipRamp, clipSpeed, frameInFile, rampRate, rampVideoFilter, sourceFramesFor, speedVideoFilter } from './speed'
 import { audioFadeFilters, fadesWithNeighbours } from './audioFade'
 import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
@@ -1475,7 +1475,10 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * end of the shot.
        */
       // -ss before -i seeks on the input, far faster on long sources.
-      film = openFilm(clip, asset, fps)
+      film = openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, asset, fps)
+      // A printed film that was pulled longer holds its last picture. With an outline the two are held together, further down.
+      const missing = asset.cutout?.film && !asset.matte ? Math.ceil(clip.inPoint + sourceFramesFor(clip)) - asset.durationFrames : 0
+      if (missing > 0) film.picture.push(`tpad=stop_mode=clone:stop=${missing}`)
       args.push(...film.input)
     }
     videoInputs.push({ clip, index: inputIndex, film })
@@ -1493,7 +1496,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const assetMatteInputs = new Map<string, { index: number; picture: string[] }>()
   for (const { clip, asset } of entries) {
     if (!asset.matte) continue
-    const { input, picture } = openFilm(clip, { path: asset.matte }, fps)
+    const { input, picture } = openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, { path: asset.matte }, fps)
     args.push(...input)
     assetMatteInputs.set(clip.id, { index: inputIndex, picture })
     inputIndex++

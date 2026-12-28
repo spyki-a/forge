@@ -94,7 +94,11 @@ export function typedUnder(project: Project): (clip: Clip) => FilmStretch | null
     const cutout = assets.get(clip.assetId)?.cutout
     if (!poster || poster.talk || !cutout || clip.speed !== undefined || clip.ramp || clip.hold) return null
     const { film } = cutout
-    const from = film ? momentsOf(film)[Math.round((inPoint * film.fps) / fps)] : readInputs(poster.of)?.pick.pictures?.filter(isFilm).find((picture) => picture.asset === cutout.of)?.from
+    const moments = film ? momentsOf(film) : []
+    // Cut in two behind the end of its film, the second half goes on from where that would have been.
+    const at = film ? Math.round((inPoint * film.fps) / fps) : 0
+    const behind = film ? Math.max(0, at - moments.length + 1) / film.fps : 0
+    const from = film ? moments[Math.min(at, moments.length - 1)] + behind : readInputs(poster.of)?.pick.pictures?.filter(isFilm).find((picture) => picture.asset === cutout.of)?.from
     return from === undefined ? null : stretchOf({ asset: cutout.of, from }, fps, Math.min(FILM_MOST.seconds, duration / fps))
   }
 }

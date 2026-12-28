@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import type { Clip, MediaAsset } from '@shared/timeline'
 import {
@@ -9,6 +11,7 @@ import {
   durationAtSpeed,
   durationForSource,
   formatSpeed,
+  frameInFile,
   isNormalSpeed,
   maxDurationAtSpeed,
   sourceFrameAt,
@@ -118,6 +121,17 @@ describe('durationAtSpeed', () => {
 
   it('lets a still be held for as long as anyone likes', () => {
     expect(maxDurationAtSpeed(clip(), still, 4)).toBe(Number.MAX_SAFE_INTEGER)
+  })
+
+  it('and a printed film, which holds its last picture: the window shows that one too, and does not play on', () => {
+    const film: MediaAsset = { ...video, cutout: { of: 'v', cut: 'whole', box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots', dot: 0.01, ink: '#000000', paper: '#ffffff' }, film: { fps: 30, runs: [{ at: 0, frames: 300 }] } } }
+    expect(maxDurationAtSpeed(clip({ inPoint: 299 }), film, 1)).toBe(Number.MAX_SAFE_INTEGER)
+    expect([298, 299, 300, 900].map((frame) => frameInFile(film, frame))).toEqual([298, 299, 299, 299])
+    expect(frameInFile(video, 900)).toBe(900)
+    // Preview.tsx: opened early, and at each frame. A video that is played behind its end begins again.
+    const preview = readFileSync(join(__dirname, '../src/renderer/src/components/Preview.tsx'), 'utf8')
+    expect([...preview.matchAll(/frameInFile\(asset, /g)].length).toBeGreaterThanOrEqual(2)
+    for (const what of ['video', 'matte']) expect(preview).toContain(`if (isPlaying && !held && ${what}.paused) void ${what}.play()`)
   })
 })
 

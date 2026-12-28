@@ -209,17 +209,22 @@ function withRetimed(project: Project, clip: Clip, retimed: Clip): Project {
  *
  * Slowing down costs nothing — less source covers more time. Speeding up eats
  * source faster, so the limit is however much footage is left after `inPoint`.
- * A still has no such limit: it can be held for as long as anyone likes.
+ * A still has no such limit: it can be held for as long as anyone likes. Nor
+ * has a printed film, which was made as long as its place: pulled longer it
+ * holds its last picture (`frameInFile`), and the next Build prints the rest.
  */
 export function maxDurationAtSpeed(
   clip: Pick<Clip, 'inPoint'>,
-  asset: Pick<MediaAsset, 'kind' | 'durationFrames'> | undefined,
+  asset: Pick<MediaAsset, 'kind' | 'durationFrames' | 'cutout'> | undefined,
   speed: number
 ): Frames {
-  if (!asset || asset.kind === 'image') return Number.MAX_SAFE_INTEGER
+  if (!asset || asset.kind === 'image' || asset.cutout?.film) return Number.MAX_SAFE_INTEGER
   const available = Math.max(1, asset.durationFrames - clip.inPoint)
   return Math.max(1, Math.floor(available / Math.max(MIN_SPEED, speed)))
 }
+
+/** The frame of its file that is shown where a clip asks for `frame`: behind the end of a printed film it is the last one. A clip that was cut in two there begins behind it, and ffmpeg opened there makes no film at all. */
+export const frameInFile = (asset: Pick<MediaAsset, 'durationFrames' | 'cutout'>, frame: Frames): Frames => (asset.cutout?.film ? Math.min(frame, asset.durationFrames - 1) : frame)
 
 /**
  * How long on the timeline `sourceFrames` of footage plays, at this clip's own
@@ -234,7 +239,7 @@ export function maxDurationAtSpeed(
 export function durationForSource(
   clip: Pick<Clip, 'speed' | 'duration' | 'ramp' | 'hold' | 'inPoint'>,
   sourceFrames: Frames,
-  asset: Pick<MediaAsset, 'kind' | 'durationFrames'> | undefined
+  asset: Pick<MediaAsset, 'kind' | 'durationFrames' | 'cutout'> | undefined
 ): Frames {
   if (clip.hold) return clip.duration
   const ramp = clipRamp(clip)
@@ -252,7 +257,7 @@ export function durationForSource(
  */
 export function durationAtSpeed(
   clip: Pick<Clip, 'speed' | 'duration' | 'inPoint'>,
-  asset: Pick<MediaAsset, 'kind' | 'durationFrames'> | undefined,
+  asset: Pick<MediaAsset, 'kind' | 'durationFrames' | 'cutout'> | undefined,
   nextSpeed: number
 ): Frames {
   const source = clip.duration * clipSpeed(clip)

@@ -1213,6 +1213,18 @@ function rebakeWhenTrimRests(clipId: string, rebake: () => Promise<void>): void 
   )
 }
 
+export const HELD_UNTIL_BUILD = 'Its last picture stays to the end. Press Build in Narration to print the rest.'
+/** Said as a poster's moving picture gets longer than its print. At another speed it is the person's own, and a Build leaves it alone (posters/films.ts `typedUnder`). */
+function sayHeld(before: Project, clipId: string): void {
+  const heldIn = (project: Project): boolean => {
+    const clip = project.clips.find((c) => c.id === clipId)
+    const print = project.assets.find((a) => a.id === clip?.assetId)
+    return clip?.poster?.part === 'picture' && print?.cutout?.film !== undefined && clip.speed === undefined && !clip.ramp && !clip.hold && clip.inPoint + clip.duration > print.durationFrames
+  }
+  const { project, notices, notify } = useEditor.getState()
+  if (heldIn(project) && !heldIn(before) && !notices.some((n) => n.text === HELD_UNTIL_BUILD)) notify(HELD_UNTIL_BUILD, 'info')
+}
+
 /**
  * Where a card cut to a shape stood as a whole card, this session, for the
  * way back (`setCardShape`), and the scale its shape was given then: while
@@ -5047,7 +5059,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const asset = p.assets.find((a) => a.id === clip.assetId)
       if (!asset) return p
       // A photo, or a clip that draws itself, holds as long as anyone likes; a video or a sound stops at its footage (Round 4 item 1).
-      const source = asset.kind === 'image' ? Number.MAX_SAFE_INTEGER : asset.durationFrames
+      const source = asset.kind === 'image' || asset.cutout?.film ? Number.MAX_SAFE_INTEGER : asset.durationFrames
       // Applied last: the tail stops at the clip after it on its track (Round 4 item 4).
       const wanted = Math.min(Math.round(end), clipEnd(clip) + roomAround(p, [clipId]).after)
       const trimmed = trimEnd(clip, wanted, source)
@@ -5055,6 +5067,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return { ...p, clips: p.clips.map((c) => (c.id === clipId ? graphicTrimmed(trimmed, c, fps) : c)) }
     })
     const after = get().project
+    if (after !== before) sayHeld(before, clipId)
     if (after !== before && after.clips.find((c) => c.id === clipId)?.graphic) rebakeWhenTrimRests(clipId, () => get().rebakeGraphic(clipId))
   },
 
@@ -8560,6 +8573,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       return { ...next, clips: next.clips.map((c) => (c.id === clipId ? graphicTrimmed(resized, clip, fps) : c)) }
     })
     const after = get().project
+    if (after !== before) sayHeld(before, clipId)
     if (after !== before && after.clips.find((c) => c.id === clipId)?.graphic) rebakeWhenTrimRests(clipId, () => get().rebakeGraphic(clipId))
   },
 

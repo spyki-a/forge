@@ -9,11 +9,11 @@ import type { CompletionRequest } from '@shared/director/provider'
 import { caughtError, unwrapError } from '@shared/errorText'
 import { matchPhotos, MOST_LOOKED, seenWords, type SeenPhoto, type Told } from '@shared/posters/ask'
 import { givingWay, withBegin, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
-import { laidFrom, LOCKED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
+import { laidFrom, LOCKED, NOTHING_CHANGED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
 import { filmsNeeded, typedUnder, withFilms } from '@shared/posters/films'
 import { inputsOf, readInputs } from '@shared/posters/inputs'
-import { clearPosters as withoutPosters, layPosters, posterCount, standsWhole } from '@shared/posters/lay'
+import { clearPosters as withoutPosters, layPosters, posterCount, standsWhole, type Laid } from '@shared/posters/lay'
 import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/posters/letters'
 import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
 import { designOf } from '@shared/posters/layouts'
@@ -260,6 +260,9 @@ const MOST_ROUNDS = 6
 export const NO_PICTURE = 'Only photos and videos go on posters. What you dropped is in Upload.'
 export const PICTURE_GONE = 'A picture is missing. Press it and choose another one.'
 export const LINES_TAKEN_BACK = 'Undo took back your lines in Narration. Redo brings them back.'
+const printedAgain = (lines: readonly number[]): string =>
+  lines.length === 1 ? `Line ${lines[0]} has its moving picture printed again.` : `Lines ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]} have their moving pictures printed again.`
+const PRINTED_AGAIN = 'The moving pictures are printed again.'
 const NOTHING_PLACED = 'Nothing was placed.'
 const LOOK_AS_IT_WAS = 'The posters are as they were.'
 export const BUILD_STOPPED = `The posters were stopped. ${NOTHING_PLACED}`
@@ -821,18 +824,21 @@ export function createPosters(store: PostersStore): PostersState {
         const lines = linesOf(now.words)
         const { rows, problem } = readyRows(lines, now.lines, setting, undefined, { project: get().project, again })
         const plan = problem ? null : planPosters(get().project, rows, { again, clock: times.clock() })
-        if (!plan || plan.problem) {
+        // Every poster stays: only the moving pictures a hand has made longer are printed.
+        const pulled = plan?.problem === NOTHING_CHANGED && filmsPulled(get().project).length > 0
+        if (!plan || (plan.problem && !pulled)) {
           get().notify(problem ?? plan!.problem!, 'info')
           return
         }
+        const lay = (project: Project, clock: ReturnType<typeof times.clock>): Laid =>
+          pulled ? { project, solidClipIds: [], textClipIds: [], note: PRINTED_AGAIN, done: true } : layPosters(project, rows, files, { again, clock })
         // A video's are printed once they are laid: which of its frames are seen is known then.
         const wants = rows.flatMap((row, i) => (plan.rows[i] === 'make' ? row.poster!.prints : [])).filter((want) => !isFilm(want.picture))
         if (!(await printAll(wants, files, mine))) {
           if (!still()) return
           continue
         }
-        const clock = times.clock()
-        const trial = layPosters(get().project, rows, files, { again, clock })
+        const trial = lay(get().project, times.clock())
         if (trial.done && !(await filmsFor(trial.project, files, mine))) {
           if (!still()) return
           continue
@@ -844,7 +850,7 @@ export function createPosters(store: PostersStore): PostersState {
         // The video's shape or the look became another one meanwhile: they are placed again.
         const { project } = get()
         if (!same(project.settings, { ...project.settings, ...setting.canvas }) || !same(list().look, now.look)) continue
-        const laid = layPosters(project, rows, files, { again, clock: times.clock() })
+        const laid = lay(project, times.clock())
         if (!laid.done) continue
         const needs = filmsNeeded(laid.project, typedUnder(laid.project))
         // It stands somewhere else by now than when its films were printed.
@@ -865,6 +871,15 @@ export function createPosters(store: PostersStore): PostersState {
       }
       if (still()) get().notify(BUILD_STOPPED, 'info')
     }, true)
+  }
+
+  /** The lines, counted from 1, whose moving picture is not the one that belongs there: a hand pulled it longer, or the video has another frame rate now. */
+  function filmsPulled(project: Project): number[] {
+    if (postersLocked(project)) return []
+    const { lines } = list()
+    const clips = new Map(project.clips.map((c) => [c.id, c]))
+    const of = filmsNeeded(project, typedUnder(project)).map(({ clip }) => lines.findIndex((pick) => pick.id === clips.get(clip)!.poster!.line) + 1)
+    return [...new Set(of)].filter((n) => n > 0).sort((a, b) => a - b)
   }
 
   /** The films these posters show, printed into `files`. False: one stands longer than it was looked at, and is looked at again; or it was stopped. */
@@ -1281,7 +1296,12 @@ export function createPosters(store: PostersStore): PostersState {
       if (planned?.setting === setting && planned.lines === now.lines && planned.news === news && planned.clock === clock) return planned.plan
       const lines = linesOf(now.words)
       const { rows, problem, waits } = readyRows(lines, now.lines, setting, posterRow, { project })
-      planned = { setting, lines: now.lines, news, clock, plan: { count: lines.length, problem: waits ? null : problem, plan: problem || !clock ? null : planPosters(project, rows, { clock }) } }
+      const plan = problem || !clock ? null : planPosters(project, rows, { clock })
+      const pulled = plan?.problem === NOTHING_CHANGED ? filmsPulled(project) : []
+      planned = {
+        setting, lines: now.lines, news, clock,
+        plan: { count: lines.length, problem: waits ? null : problem, plan: plan && pulled.length > 0 ? { ...plan, problem: null, notes: [...plan.notes, printedAgain(pulled)] } : plan }
+      }
       return planned.plan
     },
     posterPhotos,

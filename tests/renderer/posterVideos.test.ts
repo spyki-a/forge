@@ -18,7 +18,7 @@ vi.mock('@shared/posters/letters', async (original) => {
 })
 vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 
-const { useEditor } = await import('../../src/renderer/src/store')
+const { HELD_UNTIL_BUILD, useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { BUILD_STOPPED, LOOK_STOPPED, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
 
@@ -366,6 +366,48 @@ describe('another look on posters with a video', () => {
     expect(now.path).not.toBe(was.path)
     expect(now.cutout).toMatchObject({ film: was.cutout!.film, look: { ink: LOOKS[1].ink } })
     expect(now.matte).toMatch(/\.matte\.mp4$/)
+  })
+})
+
+describe('a moving picture that a hand pulls longer', () => {
+  it('goes on as a photo does, says that its last picture stays, and the next Build prints all of it and nothing else', async () => {
+    await ready()
+    await show(0, TALK)
+    await show(2, TALK)
+    await build()
+    const [was, other] = [pictureOf(pick(0).id), assetOf(pictureOf(pick(2).id))]
+    expect(s().posterPlan().plan?.problem).toBe(NOTHING_CHANGED)
+    // Later ones stand on the same track.
+    s().moveClip(was.id, 900)
+    const from = pictureOf(pick(0).id)
+    s().trimClipEnd(was.id, from.start + was.duration + 20)
+    s().trimClipEnd(was.id, from.start + was.duration)
+    s().trimClipEnd(was.id, from.start + was.duration + 45)
+    expect([pictureOf(pick(0).id).duration, notices()]).toEqual([was.duration + 45, [HELD_UNTIL_BUILD]])
+    expect(s().posterPlan().plan).toMatchObject({ problem: null, notes: ['Line 1 has its moving picture printed again.'] })
+    main.prints = []
+    const before = steps()
+    await build()
+    const now = pictureOf(pick(0).id)
+    expect([steps(), large(), now.start, now.duration]).toEqual([before + 1, [1], from.start, was.duration + 45])
+    expect(momentsOf(assetOf(now).cutout!.film!)).toHaveLength(was.duration + 45)
+    expect([assetOf(pictureOf(pick(2).id)) === other, s().posterSaid()]).toEqual([true, 'The moving pictures are printed again.'])
+    // And then there is nothing more to do.
+    expect(s().posterPlan().plan?.problem).toBe(NOTHING_CHANGED)
+    await build()
+    expect([large(), notices()]).toEqual([[1], [HELD_UNTIL_BUILD, NOTHING_CHANGED]])
+  })
+
+  it('at a speed of the person’s own it holds its last picture, and a Build leaves it alone', async () => {
+    await ready()
+    await show(0, TALK)
+    await build()
+    const { id, duration } = pictureOf(pick(0).id)
+    s().moveClip(id, 900)
+    s().setClipSpeed(id, 2)
+    s().setClipDuration(id, duration)
+    expect([pictureOf(pick(0).id).duration, notices()]).toEqual([duration, []])
+    expect(s().posterPlan().plan?.problem).toBe(NOTHING_CHANGED)
   })
 })
 

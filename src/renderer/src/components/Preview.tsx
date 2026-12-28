@@ -68,7 +68,7 @@ import { screenCardFootage, screenCardPulledFrames } from '@shared/graphics/scre
 import { graphicStyleOf } from '@shared/graphics/style'
 import { graphicTargetsAt } from '@shared/graphics/targets'
 import { momentTextures } from '@shared/render/momentTextures'
-import { clipRateAt, clipSpeed } from '@shared/render/speed'
+import { clipRateAt, clipSpeed, frameInFile } from '@shared/render/speed'
 import { activeCaptionStyle, captionAt, captionFaces, captionLineStyle, drawCaptions } from '../captionPreview'
 import { captionedAt } from '@shared/captions/timeline'
 import { smartPlacement } from '@shared/captions/smart'
@@ -867,7 +867,7 @@ export function Preview(): ReactNode {
     for (const { clip, asset } of next.slice(0, PLAYERS_AHEAD_MAX)) {
       if (pool.current.has(clip.id)) continue
       // At its in-point already, so the cut has a picture to show.
-      const inPoint = framesToSeconds(sourceFrameFor(clip, clip.start), fps)
+      const inPoint = framesToSeconds(frameInFile(asset, sourceFrameFor(clip, clip.start)), fps)
       for (const made of [elementFor(clip, asset), stickerMatteFor(clip, asset)]) {
         if (made instanceof HTMLVideoElement) made.currentTime = inPoint
       }
@@ -1053,7 +1053,11 @@ export function Preview(): ReactNode {
         const video = pool.current.get(clip.id)
         if (!(video instanceof HTMLVideoElement)) continue
 
-        const target = framesToSeconds(sourceFrameFor(clip, frame), fps)
+        const wanted = sourceFrameFor(clip, frame)
+        const shown = frameInFile(asset, wanted)
+        const target = framesToSeconds(shown, fps)
+        // One that stands behind the end of its film is held on the last picture: played there, a video begins again.
+        const held = clip.hold || shown < wanted
         if (Math.abs(video.currentTime - target) > (isPlaying ? DRIFT_TOLERANCE : 0.02)) {
           video.currentTime = target
         }
@@ -1075,8 +1079,8 @@ export function Preview(): ReactNode {
           }
           const rate = clipRateAt(clip, frame)
           if (rate > 0 && Math.abs(matte.playbackRate - rate) > 0.001) matte.playbackRate = rate
-          if (isPlaying && !clip.hold && matte.paused) void matte.play().catch(() => undefined)
-          if ((!isPlaying || clip.hold) && !matte.paused) matte.pause()
+          if (isPlaying && !held && matte.paused) void matte.play().catch(() => undefined)
+          if ((!isPlaying || held) && !matte.paused) matte.pause()
         }
         /*
          * Play at the clip's own rate.
@@ -1108,9 +1112,9 @@ export function Preview(): ReactNode {
               ? 0
               : Math.min(1, clampGain(clip.volume ?? 1))
         }
-        if (isPlaying && !clip.hold && video.paused) void video.play().catch(() => undefined)
+        if (isPlaying && !held && video.paused) void video.play().catch(() => undefined)
         // A silent clip gets no burst to stop it, so it is paused here, Scrub or not (scrub.ts leftToScrubBurst).
-        if ((!isPlaying || clip.hold) && !video.paused && !leftToScrubBurst(scrubbing, asset.hasAudio)) video.pause()
+        if ((!isPlaying || held) && !video.paused && !leftToScrubBurst(scrubbing, asset.hasAudio)) video.pause()
         if (!isPlaying && scrubbing && asset.hasAudio) burst(video)
       }
 
