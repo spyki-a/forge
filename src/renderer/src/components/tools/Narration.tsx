@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { modelReady } from '@shared/bestclips/session'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
@@ -18,8 +18,11 @@ import { SAMPLES } from '../../posters'
 import { buildRunning, buildWaitsLine, useEditor } from '../../store'
 import { WhyWhole } from '../CutOuts'
 import { shouldAskOnFocus } from '../Director'
+import { usePersonFinderAsked } from '../SettingsPanel'
 import { lit } from '../ui/lit'
 import { BigButton } from '../ui/Tile'
+import { DropHere, useDrop } from './DropFiles'
+import { MyVideo, TalkSample } from './MyVideo'
 import { PosterFace } from './PosterFace'
 import { PosterRow, useStillRow } from './PosterRow'
 import { PosterTiming, SaidWords } from './PosterTiming'
@@ -33,16 +36,25 @@ const matchHint = (here: number): string => (here > MOST_LOOKED ? MATCH_HINT.rep
 const MATCH_STOP = 'Stop. Your list stays as it is.'
 export const MATCH_FIRST = 'Build waits until the photos are chosen.'
 
-/** Something was typed or added here: the tile opens on it, and not on the choice. */
-const begun = (): boolean => {
-  const { words, photos = [] } = useEditor.getState().posterList()
-  return words !== '' || photos.length > 0
+type Page = 'choice' | 'words' | 'writing' | 'video'
+/** Which of the two was open last in this project. */
+let last: { generation: number; page: Page } | null = null
+
+/** What was begun here is what the tile opens on, and not the choice. Of both, the one that was open last. */
+const begun = (): Page => {
+  const { posterList, projectGeneration, project } = useEditor.getState()
+  const { words, photos = [] } = posterList()
+  const typed = words !== '' || photos.length > 0
+  const talked = project.talk !== undefined
+  if (typed && talked) return last?.generation === projectGeneration && last.page === 'words' ? 'words' : 'video'
+  return typed ? 'words' : talked ? 'video' : 'choice'
 }
 
 /**
- * The Narration tile. "My words, my photos" is all of it for now: what the
- * person types, a line a poster, with their photos in it. What it does is
- * posters.ts; what a poster is, is shared/posters/.
+ * The Narration tile. "My words, my photos" is what the person types, a line a
+ * poster, with their photos in it (posters.ts); "My video" is what they say in
+ * a video of themselves (MyVideo.tsx, talk.ts). What a poster is, is
+ * shared/posters/.
  */
 export function Narration(): ReactNode {
   const generation = useEditor((s) => s.projectGeneration)
@@ -50,9 +62,15 @@ export function Narration(): ReactNode {
 }
 
 function Pages(): ReactNode {
-  const [page, setPage] = useState<'choice' | 'words' | 'writing'>(() => (begun() ? 'words' : 'choice'))
+  const [page, setPage] = useState(begun)
   useAsking()
-  return page === 'choice' ? <Choice onOpen={() => setPage('writing')} /> : <MyWords writing={page === 'writing'} onBack={() => setPage('choice')} />
+  usePersonFinderAsked()
+  useEffect(() => {
+    if (page !== 'choice') last = { generation: useEditor.getState().projectGeneration, page: page === 'writing' ? 'words' : page }
+  }, [page])
+  const back = (): void => setPage('choice')
+  if (page === 'choice') return <Choice onOpen={setPage} />
+  return page === 'video' ? <MyVideo onBack={back} look={<TalkLook />} /> : <MyWords writing={page === 'writing'} onBack={back} />
 }
 
 /** While the tile is open, what its rows need is found out; when it closes, what was typed is in the project. */
@@ -81,13 +99,16 @@ function useAsking(): void {
 
 /* --------------------------------------------------------------- the choice */
 
-function Choice({ onOpen }: { onOpen: () => void }): ReactNode {
+const CARD = 'block w-full rounded-lg border border-ink-700 bg-ink-900 p-2.5 text-left shadow-sm hover:border-accent-500'
+
+function Choice({ onOpen }: { onOpen: (page: Page) => void }): ReactNode {
   const show = useEditor((s) => s.showPosterSamples)
   const shape = useEditor((s) => frameShape(s.project.settings))
   useEffect(() => {
     show(true)
     return () => show(false)
   }, [show])
+  const sample = `relative min-w-0 flex-1 overflow-hidden rounded-sm bg-ink-850 ${shape === 'tall' ? 'aspect-[9/16]' : shape === 'square' ? 'aspect-square' : 'aspect-video'}`
   return (
     <div data-narration="choice" className="space-y-2.5 p-3">
       <div>
@@ -97,18 +118,29 @@ function Choice({ onOpen }: { onOpen: () => void }): ReactNode {
       <button
         type="button"
         data-narration-open=""
-        onClick={once(onOpen)}
-        className="block w-full rounded-lg border border-ink-700 bg-ink-900 p-2.5 text-left shadow-sm hover:border-accent-500"
+        onClick={once(() => onOpen('writing'))}
+        className={CARD}
       >
         <span className="flex max-w-64 gap-1.5">
           {SAMPLES.map(({ line, pick }) => (
-            <span key={pick.id} className={`relative min-w-0 flex-1 overflow-hidden rounded-sm bg-ink-850 ${shape === 'tall' ? 'aspect-[9/16]' : shape === 'square' ? 'aspect-square' : 'aspect-video'}`}>
+            <span key={pick.id} className={sample}>
               <PosterFace line={line} pick={pick} />
             </span>
           ))}
         </span>
         <span className="mt-2 block text-[12px] font-medium text-ink-100">My words, my photos</span>
         <span className={`block ${quiet}`}>Type your lines. Each one becomes a poster.</span>
+      </button>
+      <button type="button" data-narration-video="" onClick={once(() => onOpen('video'))} className={CARD}>
+        <span className="flex max-w-64 gap-1.5">
+          {(['poster', 'label', 'nothing'] as const).map((gets) => (
+            <span key={gets} className={sample}>
+              <TalkSample gets={gets} />
+            </span>
+          ))}
+        </span>
+        <span className="mt-2 block text-[12px] font-medium text-ink-100">My video</span>
+        <span className={`block ${quiet}`}>You, talking. Posters and labels come in as you speak.</span>
       </button>
       <div data-narration-soon="" className="rounded-lg border border-dashed border-ink-700 p-2.5">
         <div className="flex items-baseline justify-between gap-2">
@@ -128,7 +160,7 @@ function MyWords({ writing, onBack }: { writing: boolean; onBack: () => void }):
   const open = useEditor((s) => s.posterOpen)
   const openPosterRow = useEditor((s) => s.openPosterRow)
   const scroller = useStillRow(open)
-  const { over, handlers } = useDrop()
+  const { over, handlers } = useDrop((paths) => void useEditor.getState().addPosterPhotos(paths), 'Add photos')
   return (
     <div
       data-narration="words"
@@ -152,51 +184,15 @@ function MyWords({ writing, onBack }: { writing: boolean; onBack: () => void }):
           </div>
           <Words writing={writing} />
           <Photos />
-          <Look />
+          <TypedLook />
         </div>
         <Rows open={open} />
       </div>
       <PosterTiming />
       <Foot />
-      {over && (
-        <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-ink-950/85">
-          <div className="rounded-lg border-2 border-dashed border-accent-500 px-6 py-4 text-xs text-accent-400">Drop to add photos</div>
-        </div>
-      )}
+      {over && <DropHere>Drop to add photos</DropHere>}
     </div>
   )
-}
-
-/** Files from the disk, dropped anywhere on the page. */
-function useDrop(): { over: boolean; handlers: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (e: DragEvent) => void> } {
-  const [over, setOver] = useState(false)
-  const depth = useRef(0)
-  const files = (run: (e: DragEvent) => void) => (e: DragEvent): void => {
-    // Words dragged into the box are the box's own.
-    if (!e.dataTransfer.types.includes('Files')) return
-    e.preventDefault()
-    run(e)
-  }
-  return {
-    over,
-    handlers: {
-      onDragEnter: files(() => {
-        depth.current++
-        setOver(true)
-      }),
-      onDragOver: files(() => undefined),
-      onDragLeave: files(() => {
-        if (--depth.current <= 0) setOver(false)
-      }),
-      onDrop: files((e) => {
-        depth.current = 0
-        setOver(false)
-        const paths = Array.from(e.dataTransfer.files).map((file) => window.forge.getPathForFile(file)).filter((path) => path !== '')
-        if (paths.length === 0) useEditor.getState().notify('Those items have no file on disk. Use Add photos instead.', 'info')
-        else void useEditor.getState().addPosterPhotos(paths)
-      })
-    }
-  }
 }
 
 function Words({ writing }: { writing: boolean }): ReactNode {
@@ -368,11 +364,18 @@ const COLOURS = [
 const label = 'w-12 shrink-0 text-[10.5px] text-ink-500'
 const chip = (on: boolean): string => `rounded px-1.5 py-1 text-[10.5px] ${lit(on)}`
 
-function Look(): ReactNode {
+function TypedLook(): ReactNode {
   const look = useEditor((s) => s.posterLook ?? s.posterList().look)
-  const set = useEditor((s) => s.setPosterLook)
+  return <Look look={look} locked={useEditor((s) => s.posterLocked())} set={useEditor((s) => s.setPosterLook)} />
+}
+
+/** The posters of a video have a look of their own: the two lists stand in one film and need not match. */
+function TalkLook(): ReactNode {
+  return <Look look={useEditor((s) => s.talkLook())} locked={useEditor((s) => s.talkPlan().problem === LOCKED)} set={useEditor((s) => s.setTalkLook)} />
+}
+
+function Look({ look, locked, set }: { look: PosterLook; locked: boolean; set: (patch: Partial<Omit<PosterLook, 'id'>>) => void }): ReactNode {
   const busy = useEditor((s) => s.postersBuilding)
-  const locked = useEditor((s) => s.posterLocked())
   const [open, setOpen] = useState(false)
   const Chevron = open ? ChevronUp : ChevronDown
   const swatches = (of: Pick<PosterLook, 'paper' | 'accent' | 'ink'>): ReactNode =>

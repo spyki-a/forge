@@ -49,6 +49,8 @@ import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/repor
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
 import { harnessCutouts } from './cutoutsStub'
+import { FINDER, setTalk, type TalkFace } from './talkStates'
+import type { Gets } from '@shared/posters/types'
 import { FIRST_LOOK } from '@shared/edit/print'
 import { PHONE_STATES, type PhoneStateName } from './phoneStates'
 import { INDIC_CLUSTERS } from './graphicCheck'
@@ -1916,6 +1918,38 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
   }
 }
 
+const THREE_FILES = [{ name: 'IMG_4127.MOV', seconds: 96 }, { name: 'IMG_4131.MOV', seconds: 12, on: false }, { name: 'IMG_4140.MOV', seconds: 9, on: false }]
+
+/** "My video" in one of its states: its page opened by its card, the pictures of its rows there. `model`: whether the speech model is on this computer. */
+async function talk(face: TalkFace, { model = true, then }: { model?: boolean; then?: () => Promise<void> } = {}): Promise<Built> {
+  await ownCatalog()
+  if (face.at !== 'no-helper' && face.at !== 'starting') {
+    editor().setHelperStatus(harnessReadyHelper())
+    speechModelIs(model)
+  }
+  const { ready, undo } = await setTalk(face)
+  return {
+    show: async () => {
+      await click(narrationPart('[data-narration-video]'))
+      await ready()
+      await then?.()
+      await frames()
+      await ready()
+      await frames()
+    },
+    close: async () => undo()
+  }
+}
+
+/** The row of a line that gets this, the `nth` of them, opened and brought into view. */
+async function talkOpened(gets: Gets, nth: number): Promise<void> {
+  const row = document.querySelectorAll<HTMLElement>(`[data-narration] [data-talk-gets="${gets}"]`)[nth]
+  if (!row) throw new Error(`census: no row ${nth} on My video gets ${gets}`)
+  await click(row.querySelector<HTMLElement>('[data-poster-open]')!)
+  row.scrollIntoView({ block: 'start' })
+  await frames()
+}
+
 async function narrationBuilt(): Promise<void> {
   await editor().buildPosters()
   if (!editor().project.clips.some((c) => c.poster)) throw new Error(`census: the posters were not built: ${editor().notices.map((n) => n.text).join(' ') || 'no word why'}`)
@@ -2566,7 +2600,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       const part = { label: 'census', host: 'census.invalid' }
       useEditor.setState({ splitModel: { ...part, present: true, bytes: 59_074_342 } })
       editor().setReframeModel({ ...part, present: false, bytes: 1_083_786 })
-      useEditor.setState({ personModel: { present: false, bytes: 249_537 } })
+      useEditor.setState({ personModel: FINDER.not })
     }),
   /* Telegram: every state a phone can be in (phoneStates.ts); an installed app is at 'closed', and there alone the card says "later" */
   'settings-telegram': async () => telegram('off'),
@@ -2972,6 +3006,45 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         await frames()
       }
     }),
+  /* Videos among the photos, which "Begins at" chooses the part of; and the person finder not here, on its way. */
+
+  /* ---- Narration's "My video", from the empty page to a talk with its posters built (talkStates.ts). */
+  'talk-no-video': async () => talk({ at: 'no-video' }),
+  'talk-pick': async () => talk({ at: 'pick', files: THREE_FILES }),
+  'talk-several': async () => talk({ at: 'unheard', files: THREE_FILES }),
+  'talk-missing': async () => talk({ at: 'missing' }),
+  'talk-no-sound': async () => talk({ at: 'no-sound' }),
+  'talk-no-helper': async () => talk({ at: 'no-helper' }),
+  'talk-starting': async () => talk({ at: 'starting' }),
+  'talk-no-model': async () => talk({ at: 'no-model', more: { personModel: FINDER.not } }, { model: false }),
+  'talk-unheard': async () => talk({ at: 'unheard', more: { personModel: FINDER.not } }),
+  'talk-unheard-off': async () => talk({ at: 'unheard', quiet: true }),
+  'talk-hearing': async () => talk({ at: 'hearing', more: { talkShare: 0.42 } }),
+  'talk-wordless': async () => talk({ at: 'wordless' }),
+  'talk-lines': async () => talk({ at: 'ready' }),
+  'talk-lines-off': async () => talk({ at: 'ready', quiet: true, more: { personModel: FINDER.not, personFailed: true } }),
+  'talk-lines-finder': async () => talk({ at: 'ready', more: { personModel: FINDER.not } }),
+  'talk-lines-getting': async () => talk({ at: 'ready', more: { personModel: FINDER.not, personFetch: { progress: 0.4 } } }),
+  'talk-lines-nobody': async () => talk({ at: 'ready', nobody: true }),
+  'talk-finding': async () => talk({ at: 'ready', more: { talkFinding: { at: 3, of: 9 } } }),
+  'talk-look': async () => talk({ at: 'ready' }, { then: async () => click(narrationPart('[data-fold-down="poster-look"] button')) }),
+  'talk-poster': async () => talk({ at: 'ready' }, { then: async () => talkOpened('poster', 1) }),
+  'talk-label': async () => talk({ at: 'ready' }, { then: async () => talkOpened('label', 0) }),
+  'talk-nothing': async () =>
+    talk({ at: 'ready' }, {
+      then: async () => {
+        await click(narrationPart('[data-talk-between]:nth-child(3) [data-talk-fold]'))
+        await talkOpened('nothing', 0)
+      }
+    }),
+  'talk-names': async () => talk({ at: 'ready' }, { then: async () => click(narrationPart('[data-talk-again]')) }),
+  /* The playhead on a line that is out of sight. */
+  'talk-long': async () => talk({ at: 'ready', times: 12 }, { then: async () => editor().setPlayhead(editor().talkLines()[200].from + 5) }),
+  'talk-building': async () => talk({ at: 'ready', more: { talkWork: { line: 'Printing moving picture 3 of 9', at: 2, of: 9 } } }, { then: async () => useEditor.setState({ postersBuilding: true }) }),
+  'talk-built': async () => talk({ at: 'ready', stands: true, said: '9 posters and 6 labels placed over your video, as ordinary clips.' }),
+  'talk-problem': async () => talk({ at: 'ready', problem: '30 posters is the most. Give some lines a label or nothing.' }),
+  'talk-waits': async () => talk({ at: 'ready', stands: true }, { then: async () => useEditor.setState({ reelBuilding: true, reelMaker: 'Beat sync', reelStage: null }) }),
+
   'narration-waits': async (env) => narration({ photos: (await media(env)).photos, then: async () => useEditor.setState({ reelBuilding: true, reelMaker: 'Beat sync', reelStage: null }) }),
 
   /* ---- clips, one kind each */

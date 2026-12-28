@@ -101,6 +101,8 @@ describe('what it stands up', () => {
     for (const needs of ['colour-clip-mixed', 'colour-clip-round']) expect(has(needs, ['colourcards']), needs).toBe(true)
     // Narration's page of lines: each of its faces, and its rows with a poster's dock under them.
     for (const face of ['empty', 'lines', 'open', 'look', 'long', 'gone', 'cutting', 'match', 'matching', 'matched', 'no-finder', 'no-helper', 'building', 'built', 'built-open', 'changed', 'waits', 'timing', 'song', 'no-song', 'song-muted', 'song-reading', 'song-unread', 'no-beat', 'song-no-helper', 'voice', 'no-voice', 'voice-unsaid', 'voice-unheard', 'voice-no-model', 'voice-no-helper', 'voice-listening', 'song-gone', 'song-unnamed', 'voice-unnamed', 'voice-wordless', 'voice-turned', 'said', 'together']) expect(has(`narration-${face}`, ['narration']), face).toBe(true)
+    // Its page of a video: every state it can be in, and each kind of open row.
+    for (const face of ['no-video', 'pick', 'several', 'missing', 'no-sound', 'no-helper', 'starting', 'no-model', 'unheard', 'unheard-off', 'hearing', 'wordless', 'lines', 'lines-off', 'lines-finder', 'lines-getting', 'lines-nobody', 'finding', 'look', 'poster', 'label', 'nothing', 'names', 'long', 'building', 'built', 'problem', 'waits']) expect(has(`talk-${face}`, ['narration']), face).toBe(true)
     expect(OVERLAP_STATES.some((s) => s.needs === 'narration-dock' && s.dock === true && s.homes.includes('narration'))).toBe(true)
     // The words of a text card as chips, more of them than their box shows.
     expect(has('text-long', ['text'])).toBe(true)

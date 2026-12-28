@@ -164,6 +164,8 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   ...['empty', 'lines', 'open', 'look', 'long', 'gone', 'cutting', 'match', 'matching', 'matched', 'no-finder', 'no-helper', 'building', 'built', 'built-open', 'changed', 'away', 'waits',
     // Its Timing fold, folded out.
     'timing', 'song', 'song-short', 'song-once', 'no-song', 'song-muted', 'song-reading', 'song-unread', 'no-beat', 'song-no-helper', 'voice', 'no-voice', 'voice-unsaid', 'voice-unheard', 'voice-no-model', 'voice-no-helper', 'voice-listening', 'song-gone', 'song-unnamed', 'voice-unnamed', 'voice-wordless', 'voice-turned', 'said', 'together'].map((face) => ({ state: `narration-${face}`, needs: `narration-${face}`, homes: ['narration'] })),
+  // And its "My video", from the empty page to a talk with its posters built.
+  ...['no-video', 'pick', 'several', 'missing', 'no-sound', 'no-helper', 'starting', 'no-model', 'unheard', 'unheard-off', 'hearing', 'wordless', 'lines', 'lines-off', 'lines-finder', 'lines-getting', 'lines-nobody', 'finding', 'look', 'poster', 'label', 'nothing', 'names', 'long', 'building', 'built', 'problem', 'waits'].map((face) => ({ state: `talk-${face}`, needs: `talk-${face}`, homes: ['narration'] })),
   { state: 'dock-narration', needs: 'narration-dock', dock: true, homes: ['narration'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
   // The card tiles (UI round 1) over the dock, which is how they stand once a card has been added: the button, then what is left for the cards' own scroller.

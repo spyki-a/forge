@@ -1,5 +1,6 @@
-import type { CutoutProgress, FoundPicture, PrintedPicture } from '@shared/cutoutCalls'
+import type { CutoutProgress, FilmsRequest, FoundFilm, FoundPicture, PrintedPicture } from '@shared/cutoutCalls'
 import { cutoutCancelRequest, findRequest, printRequest } from '@shared/cutoutCalls'
+import type { FilmStretch } from '@shared/cutout'
 import { factsOf, wholePicture } from '@shared/cutoutFacts'
 import { AROUND_CELLS, RIM_CELLS, SOFT_CELLS, cellOf, dotsPainter, liftReader, lightReader, printSize } from '@shared/render/dots'
 import { mediaUrl } from '@shared/mediaUrl'
@@ -9,7 +10,8 @@ import { mediaUrl } from '@shared/mediaUrl'
  * panel can be looked at here. The print is a real one, by the app's own
  * arithmetic with a canvas for sharp's blurs. A picture's own clear parts are
  * its cut-out, as in the app; for a photo the "finder" finds the oval of a head
- * and shoulders in the middle, in about a second.
+ * and shoulders in the middle, in about a second. A video is read by its middle
+ * picture, and "printed" as itself: a print that moves takes the app's ffmpeg.
  *
  * To see it: `__forgeHelperStub.set('ready')`, `__forgeSubjectStub.onDisk =
  * true`, then a photo on the timeline. `window.__forgeCutoutStub` is this
@@ -57,7 +59,27 @@ async function only<T>({ id, for: about }: { id: string; for: string }, work: (g
 /** This page's pictures are blob: and http: addresses, which main's own check refuses: it is given a stand-in for each. */
 const unnamed = (list: unknown, name: string): unknown => (Array.isArray(list) ? list.map((item) => (typeof item === 'string' ? '/harness' : { ...item, [name]: '/harness' })) : list)
 
-const picture = async (path: string): Promise<ImageBitmap> => createImageBitmap(await (await fetch(mediaUrl(path))).blob())
+const picture = async (path: string): Promise<ImageBitmap> => {
+  const blob = await (await fetch(mediaUrl(path))).blob()
+  return blob.type.startsWith('video/') ? middleOf(path) : createImageBitmap(blob)
+}
+
+/** The middle picture of a video. */
+async function middleOf(path: string): Promise<ImageBitmap> {
+  const video = document.createElement('video')
+  video.muted = true
+  video.src = mediaUrl(path)
+  const once = (event: string): Promise<void> => new Promise((done, failed) => {
+    video.addEventListener(event, () => done(), { once: true })
+    video.addEventListener('error', () => failed(new Error('This video cannot be read')), { once: true })
+  })
+  await once('loadeddata')
+  // A recording of this page's says its length only at its end.
+  const there = once('seeked')
+  video.currentTime = Number.isFinite(video.duration) ? video.duration / 2 : 0.5
+  await there
+  return createImageBitmap(video)
+}
 
 function drawn(width: number, height: number, draw: (ctx: OffscreenCanvasRenderingContext2D) => void): Uint8ClampedArray {
   const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
@@ -139,8 +161,51 @@ export async function harnessFindCutouts(request: unknown, finder: () => 'here' 
   })
 }
 
+/** A video's stretch, by its middle picture alone. `asked` notes it as a 'find'. */
+export async function harnessFindFilms(request: unknown, finder: () => 'here' | 'finder' | 'helper'): Promise<FoundFilm[]> {
+  const press = request as FilmsRequest
+  harnessCutouts.asked.push({ call: 'find', request })
+  return only(press, async (goOn) => {
+    const found: FoundFilm[] = []
+    for (const [index, { path }] of press.films.entries()) {
+      for (const listener of listeners) listener({ id: press.id, stage: 'find', at: index + 1, of: press.films.length, film: true })
+      const image = await picture(path).catch(() => null)
+      if (image) await wait(harnessCutouts.cutMs / 4)
+      goOn()
+      if (!image) {
+        found.push({ gone: true })
+        continue
+      }
+      const { width, height } = image
+      const still = async (cut: boolean): Promise<string> => {
+        const canvas = new OffscreenCanvas(width, height)
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(image, 0, 0)
+        if (cut) {
+          const pixels = ctx.getImageData(0, 0, width, height)
+          channel(drawn(width, height, (on) => person(on, width, height)), 0).forEach((v, i) => (pixels.data[i * 4 + 3] = v))
+          ctx.putImageData(pixels, 0, 0)
+        }
+        return URL.createObjectURL(await canvas.convertToBlob({ type: 'image/png' }))
+      }
+      const state = finder()
+      const { next } = harnessCutouts
+      harnessCutouts.next = null
+      if (state !== 'here' || next) found.push({ cut: 'whole', facts: wholePicture(width, height), still: { whole: await still(false) }, because: next ?? (state === 'here' ? 'none' : state) })
+      else {
+        const stills = { whole: await still(false), cut: await still(true) }
+        // Each of the three may be what is printed next.
+        for (const one of [path, stills.whole, stills.cut]) harnessCutouts.mattes.add(one)
+        found.push({ cut: 'subject', facts: factsOf(channel(drawn(width, height, (on) => person(on, width, height)), 0), width, height, width, height), still: stills })
+      }
+      goOn()
+    }
+    return found
+  })
+}
+
 export async function harnessPrintCutouts(request: unknown): Promise<PrintedPicture[]> {
-  const asked = (request as { prints: { picture: string }[] }).prints
+  const asked = (request as { prints: { picture: string; film?: FilmStretch }[] }).prints
   const press = printRequest({ ...(request as object), prints: unnamed(asked, 'picture') })
   harnessCutouts.asked.push({ call: 'print', request })
   return only(press, async (goOn) => {
@@ -152,6 +217,13 @@ export async function harnessPrintCutouts(request: unknown): Promise<PrintedPict
       goOn()
       if (!image || (cut === 'subject' && !harnessCutouts.mattes.has(path))) {
         made.push({ missing: image ? 'cut' : 'picture' })
+        continue
+      }
+      const { film } = asked[index]
+      if (film) {
+        await wait(harnessCutouts.cutMs / 4)
+        goOn()
+        made.push({ path, width: image.width, height: image.height, size: 1000, frames: film.runs.reduce((n, run) => n + run.frames, 0) })
         continue
       }
       const part = { x: box.x * image.width, y: box.y * image.height, width: box.width * image.width, height: box.height * image.height }

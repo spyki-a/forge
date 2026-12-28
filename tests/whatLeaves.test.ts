@@ -418,9 +418,12 @@ describe('the AI\'s lines', () => {
         if ((ts.isStringLiteralLike(node) || ts.isJsxText(node)) && /\bnothing (goes|is sent|leaves|is uploaded)\b|\bnever leaves\b/i.test(node.text)) claims.push(`${path}: ${node.text.trim().replace(/\s+/g, ' ')}`)
       })
     }
-    // Telegram's page in an app that can connect no phone, and the Report card, before its Send.
+    // Telegram's page in an app that can connect no phone, and the Report card, before its Send. Between them My video, under the
+    // press for the speech model: a talk is heard and looked at by two models on this computer, and which of its lines get
+    // something is a rule in the code. Asking an AI model about it, one day, takes that sentence away.
     expect(claims).toEqual([
       'src/renderer/src/components/SettingsWindow.tsx: Nothing is connected now, and nothing is sent.',
+      'src/renderer/src/components/tools/MyVideo.tsx: Your video never leaves this computer.',
       'src/shared/report.ts: This is what will be sent. Nothing is sent until you press Send.'
     ])
   })

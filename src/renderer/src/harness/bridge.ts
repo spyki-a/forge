@@ -79,10 +79,9 @@ import { harnessSubjectTrack } from './reframeStub'
 import { SETUP_SETTING, SETUP_VERSION } from '@shared/setup'
 import { DEFAULT_DIRECTOR, keptAside, onSide, publicConfig, type DirectorConfig, type ServerSide } from '@shared/director/provider'
 import { keyOriginOf } from '@shared/director/keyBinding'
-import { PEOPLE_MODEL_LABEL } from '@shared/peopleModel'
-import type { FilmsRequest, FoundFilm } from '@shared/cutoutCalls'
+import { PEOPLE_MODEL_LABEL, type PeopleModelProgress } from '@shared/peopleModel'
 import { SUBJECT_MODEL_LABEL, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
-import { harnessCancelCutouts, harnessCutouts, harnessFindCutouts, harnessPrintCutouts, onHarnessCutouts } from './cutoutsStub'
+import { harnessCancelCutouts, harnessCutouts, harnessFindCutouts, harnessFindFilms, harnessPrintCutouts, onHarnessCutouts } from './cutoutsStub'
 import {
   SPLIT_BUSY,
   SPLIT_GET_AGAIN,
@@ -726,6 +725,7 @@ export const harnessHelper = {
     harnessHelper.presses = []
     harnessHelper.stepMs = HELPER_STEP_MS
     harnessSubject.reset()
+    harnessPeople.reset()
     harnessSplit.reset()
     broadcastJobs()
     harnessHelper.set('harness')
@@ -1002,6 +1002,46 @@ function harnessSpeechStatus(model: SpeechModelName): SpeechModelStatus {
 }
 
 /* ------------------------------------------------------ the subject finder */
+
+/** The person finder's status and its fetch, as the subject finder's below; `fail` makes the next one fail. `window.__forgePeopleStub`. */
+export const harnessPeople = {
+  onDisk: false,
+  hold: false,
+  fail: false,
+  asked: [] as { download: boolean }[],
+  reset(): void {
+    Object.assign(harnessPeople, { onDisk: false, hold: false, fail: false, asked: [] })
+    if (peopleFetch.done) peopleFetch.cancelled = true
+  }
+}
+const peopleListeners = new Set<(update: PeopleModelProgress) => void>()
+const peopleFetch = { cancelled: false, done: null as Promise<ModelStatus> | null }
+
+async function harnessPeopleModel(payload?: unknown): Promise<ModelStatus> {
+  const download = (payload as { download?: unknown } | undefined)?.download === true
+  harnessPeople.asked.push({ download })
+  const status = harnessHelper.status
+  if (status.state !== 'ready') throw new Error(helperStatusReason(status) ?? HELPER_NOT_INSTALLED)
+  const now = (): ModelStatus => ({ present: harnessPeople.onDisk, bytes: 249_537, label: PEOPLE_MODEL_LABEL, host: 'storage.googleapis.com' })
+  if (!download || harnessPeople.onDisk) return now()
+  peopleFetch.done ??= (async (): Promise<ModelStatus> => {
+    try {
+      for (let step = 0; step <= 4; step++) {
+        await wait(harnessHelper.stepMs)
+        for (const listener of peopleListeners) listener({ progress: step / 4 })
+        while (step === 2 && harnessPeople.hold && !peopleFetch.cancelled) await wait(harnessHelper.stepMs)
+        if (peopleFetch.cancelled) throw new Error('Cancelled')
+        if (harnessPeople.fail) throw new Error('The person finder could not be downloaded')
+      }
+    } finally {
+      Object.assign(peopleFetch, { cancelled: false, done: null })
+      harnessPeople.fail = false
+    }
+    harnessPeople.onDisk = true
+    return now()
+  })()
+  return peopleFetch.done
+}
 
 /**
  * The subject finder's status and its fetch (main's `depth:subjectModel`,
@@ -2176,11 +2216,17 @@ export function installHarnessBridge(): void {
     // Printed dots, stubbed (cutoutsStub.ts).
     findCutouts: (request: unknown) =>
       harnessFindCutouts(request, () => (harnessHelper.status.state !== 'ready' ? 'helper' : harnessSubject.onDisk ? 'here' : 'finder')),
-    // Build 3 draws these: until then there is no person finder in the harness, and no film can be read.
-    findFilms: async (request: FilmsRequest) => request.films.map((): FoundFilm => ({ gone: true })),
-    peopleModel: async () => ({ present: false, bytes: 249_537, label: PEOPLE_MODEL_LABEL, host: 'storage.googleapis.com' }),
-    cancelPeopleModel: async () => undefined,
-    onPeopleModelProgress: () => () => undefined,
+    // And of a video, whose person the person finder finds (see `harnessPeople`).
+    findFilms: (request: unknown) =>
+      harnessFindFilms(request, () => (harnessHelper.status.state !== 'ready' ? 'helper' : harnessPeople.onDisk ? 'here' : 'finder')),
+    peopleModel: harnessPeopleModel,
+    cancelPeopleModel: async () => {
+      if (peopleFetch.done) peopleFetch.cancelled = true
+    },
+    onPeopleModelProgress: (cb: (update: PeopleModelProgress) => void) => {
+      peopleListeners.add(cb)
+      return () => peopleListeners.delete(cb)
+    },
     printCutouts: harnessPrintCutouts,
     cancelCutouts: async (request: unknown) => harnessCancelCutouts(request),
     onCutoutProgress: onHarnessCutouts,
@@ -2356,6 +2402,7 @@ export function installHarnessBridge(): void {
   // The AI helper stub's switches and its record (`harnessHelper`): set(state), reset(), presses.
   ;(window as unknown as { __forgeHelperStub: typeof harnessHelper }).__forgeHelperStub = harnessHelper
   ;(window as unknown as { __forgeSubjectStub: typeof harnessSubject }).__forgeSubjectStub = harnessSubject
+  ;(window as unknown as { __forgePeopleStub: typeof harnessPeople }).__forgePeopleStub = harnessPeople
   ;(window as unknown as { __forgeSplitStub: typeof harnessSplit }).__forgeSplitStub = harnessSplit
   ;(window as unknown as { __forgeCutoutStub: typeof harnessCutouts }).__forgeCutoutStub = harnessCutouts
   // The look file in memory (`harnessLookFile`): put(text) a file to import, read the last export's text and name.

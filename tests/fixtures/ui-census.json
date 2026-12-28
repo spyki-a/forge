@@ -7719,7 +7719,7 @@
     "note": "The link's button with no words shown: \"Download\", the sketch's word (the clip maker's layout, piece 4, 2026-11-27), where it read \"Get\". Step 9: shown as soon as the URL tile opens, so its state is \"none\" — `ingest-range` only opened the YouTube form, which opening the url home now does, and with the form in the empty project’s count too a row that kept it would never add one."
   },
   {
-    "label": "Your lines and your photos, made into posters: one for each line",
+    "label": "Posters from your words and photos, or on a video of you talking",
     "match": "title",
     "home": "shelf",
     "needs": "none",
@@ -8928,6 +8928,571 @@
     "file": "src/renderer/src/components/tools/PosterRow.tsx",
     "line": 109,
     "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "My video",
+    "match": "text",
+    "home": "narration",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 57,
+    "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "You, talking. Posters and labels come in as you speak.",
+    "match": "text",
+    "home": "narration",
+    "needs": "none",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 145,
+    "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "Back to the choice. Your lines stay.",
+    "match": "title",
+    "home": "narration",
+    "needs": "talk-no-video",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 25,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Add your video, or drop it here",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-video",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 115,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "You, talking to the camera. Your video stays as it is: posters and labels go on top of it.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-video",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 117,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Drop to add your video",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-video",
+    "harnessOnly": false,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 68,
+    "newHome": "Shelf tile Narration > My video",
+    "note": "Only while files are held over the page, which no script can do."
+  },
+  {
+    "label": "Which one are you talking in?",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pick",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 124,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "It goes on the timeline, and stays as it is.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pick",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 150,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Add another video",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pick",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 36,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Which ones are you talking in?",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-several",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 124,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "This video is not where it was. Find it in",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-missing",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 270,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "This video has no sound, so there is nothing to hear.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-sound",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 264,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Add another video",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-sound",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 36,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "To hear you, 3dit",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-helper",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 223,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "The AI helper is starting",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-starting",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 227,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "3dit needs this once, to hear you.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-model",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 240,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Your video never leaves this computer.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-no-model",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 240,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Hear what I say",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-unheard",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 256,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Then your lines come here, about one in three with a poster. You change what you like.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-unheard",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 26,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "comes with it.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-unheard",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 218,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Your video is not heard on the timeline.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-unheard-off",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 202,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Turn its sound on",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-unheard-off",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 204,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Listening to what you say",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-hearing",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 291,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Stop listening",
+    "match": "title",
+    "home": "narration",
+    "needs": "talk-hearing",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 294,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "No words are heard in this video. Is it the right one?",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-wordless",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 266,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "lines get nothing.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 474,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Some words may be wrong in",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 486,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Next one",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 482,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Hear it again",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 470,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Poster",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 23,
+    "newHome": "Shelf tile Narration > My video",
+    "count": 15,
+    "note": "The same press in each row on screen."
+  },
+  {
+    "label": "Label",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 24,
+    "newHome": "Shelf tile Narration > My video",
+    "count": 15,
+    "note": "The same press in each row on screen."
+  },
+  {
+    "label": "Nothing",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 25,
+    "newHome": "Shelf tile Narration > My video",
+    "count": 15,
+    "note": "The same press in each row on screen."
+  },
+  {
+    "label": "Build",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 609,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Look",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 12,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Your video is not heard on the timeline.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines-off",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 202,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Getting the person finder",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines-getting",
+    "part": true,
+    "file": "src/shared/peopleModel.ts",
+    "line": 30,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Posters show all of the picture. To cut you out of it, 3dit needs the person finder.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines-finder",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 316,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Get the person finder",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines-finder",
+    "part": true,
+    "file": "src/shared/peopleModel.ts",
+    "line": 29,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "No person was found in this video, so posters show all of the picture.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-lines-nobody",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 316,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Finding you in part",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-finding",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 183,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "What you said",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-poster",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 156,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Heard wrong? Type it right.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-poster",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 173,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "You",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-poster",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 220,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "You, as you say this",
+    "match": "title",
+    "home": "narration",
+    "needs": "talk-poster",
+    "file": "src/renderer/src/components/tools/PosterRow.tsx",
+    "line": 220,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Where it stands",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-label",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 213,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Over the hair",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-label",
+    "file": "src/shared/posters/layouts.ts",
+    "line": 673,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Under the chin",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-label",
+    "file": "src/shared/posters/layouts.ts",
+    "line": 679,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "It would touch your face there.",
+    "match": "title",
+    "home": "narration",
+    "needs": "talk-label",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 27,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Grey:",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-label",
+    "part": true,
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 222,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Picture beside you",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-label",
+    "file": "src/renderer/src/components/tools/TalkRow.tsx",
+    "line": 225,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Names to listen for",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-names",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 529,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "What you changed stays.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-names",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 547,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Listen again",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-names",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 549,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Go to",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-long",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 459,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Stop",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-building",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 294,
+    "newHome": "Shelf tile Narration > My video",
+    "count": 2,
+    "note": "The foot’s own press, and the first word of the made-up talk."
+  },
+  {
+    "label": "Stop: nothing is placed",
+    "match": "title",
+    "home": "narration",
+    "needs": "talk-building",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 603,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Build again",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-built",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 609,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Clear",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-built",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 598,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Take these posters and labels off your video. Your lines stay.",
+    "match": "title",
+    "home": "narration",
+    "needs": "talk-built",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 612,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "to finish",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-waits",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1437,
+    "newHome": "Shelf tile Narration > My video"
   },
   {
     "label": "Upload",

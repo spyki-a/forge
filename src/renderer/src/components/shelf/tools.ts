@@ -288,7 +288,7 @@ export const SHELF_REGISTRY: readonly ShelfTool[] = [
     id: 'narration',
     label: 'Narration',
     icon: Clapperboard,
-    hint: 'Your lines and your photos, made into posters: one for each line',
+    hint: 'Posters from your words and photos, or on a video of you talking',
     panel: Narration,
     takesMedia: true,
     busy: (s) => s.postersBuilding

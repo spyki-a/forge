@@ -149,10 +149,54 @@ describe('the choice', () => {
     await open()
     expect(one('data-narration').props['data-narration']).toBe('choice')
     expect(said('Write it for me')).toBe(true)
-    expect(m.all().filter((el) => el.type === 'button')).toHaveLength(1)
+    expect(m.all().filter((el) => el.type === 'button').map((el) => Object.keys(el.props).find((name) => name.startsWith('data-')))).toEqual(['data-narration-open', 'data-narration-video'])
     click(one('data-narration-open'))
     expect(one('data-narration').props['data-narration']).toBe('words')
     expect(steps()).toBe(0)
+  })
+
+  it('has My video beside it, there and back, and nothing that was typed is lost by it', async () => {
+    await open(THREE)
+    const back = (): void => click(m.all().find((el) => el.type === 'button' && String(el.props.title).startsWith('Back'))!)
+    back()
+    // The second click of a double-click falls on the press that has come in under it, and would open the window that picks a file.
+    const second = (): boolean => page.dispatchEvent(Object.assign(new Event('click', { cancelable: true }), { detail: 2 }))
+    page.dispatchEvent(Object.assign(new Event('click'), { detail: 1 }))
+    expect(second()).toBe(true)
+    click(one('data-narration-video'))
+    expect(second()).toBe(false)
+    page.dispatchEvent(Object.assign(new Event('click'), { detail: 1 }))
+    expect([one('data-narration').props['data-narration'], said('My video')]).toEqual(['video', true])
+    back()
+    expect(one('data-narration').props['data-narration']).toBe('choice')
+    click(one('data-narration-open'))
+    expect(one('data-poster-words').props.value).toBe(THREE)
+    expect(list().words).toBe(THREE)
+    expect(steps()).toBe(0)
+  })
+
+  it('is passed over for the one that was begun; where both were, for the one that was open last', async () => {
+    const at = (): unknown => one('data-narration').props['data-narration']
+    const again = (): void => {
+      m.unmount()
+      m = mountTree(createElement(Narration), (el) => (has(el, 'data-card-scroll') ? laidAnew() : null))
+    }
+    await open()
+    useEditor.setState({ project: { ...s().project, talk: { files: [], lines: [] } as never } })
+    again()
+    expect(at()).toBe('video')
+    await open(THREE)
+    useEditor.setState({ project: { ...s().project, talk: { files: [], lines: [] } as never } })
+    again()
+    expect(at()).toBe('words')
+    click(m.all().find((el) => el.type === 'button' && String(el.props.title).startsWith('Back'))!)
+    click(one('data-narration-video'))
+    again()
+    expect(at()).toBe('video')
+    // Another project: what was open in this one says nothing of it.
+    useEditor.setState({ projectGeneration: s().projectGeneration + 1 })
+    again()
+    expect(at()).toBe('video')
   })
 
   it('shows three real posters, each of which is one at every shape of video, and asks for them only while it is on screen', async () => {
