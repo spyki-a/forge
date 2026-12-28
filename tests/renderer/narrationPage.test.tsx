@@ -230,6 +230,25 @@ describe('the choice', () => {
   })
 })
 
+it.each([['wide', 1920, 1080], ['square', 1080, 1080], ['tall', 1080, 1920]])('the drawing on My video’s card shows whole heads in a %s project', async (_, width, height) => {
+  await open()
+  useEditor.setState({ project: { ...s().project, settings: { ...s().project.settings, width, height } } })
+  m.render()
+  const drawings = m.all().filter((el) => el.type === 'svg' && 'viewBox' in el.props)
+  expect(drawings).toHaveLength(3)
+  for (const svg of drawings) {
+    const [w, h] = String(svg.props.viewBox).split(' ').slice(2).map(Number)
+    // Cut by nothing but its own edges: a new project is wide, and a tall drawing there was three people without heads.
+    expect(w / h).toBeCloseTo(width / height)
+    const within = (node: unknown): El[] => (Array.isArray(node) ? node.flatMap(within) : typeof node === 'object' && node !== null && 'props' in node ? [node as El, ...within((node as El).props.children)] : [])
+    const you = within(svg.props.children).find((el) => el.type === 'g' && within(el.props.children).some((part) => part.type === 'ellipse'))!
+    const [, x = 0, y = 0, k = 1] = (/translate\((\S+) (\S+)\) scale\((\S+)\)/.exec(String(you.props.transform ?? '')) ?? []).map(Number)
+    // From the hair to the chin, and the shoulders to the lower edge.
+    expect([y + 56 * k, x + 4 * k].every((v) => v > 0), 'top and left').toBe(true)
+    expect([y + 109 * k < h, x + 86 * k < w, Math.abs(y + 160 * k - h) < 0.01]).toEqual([true, true, true])
+  }
+})
+
 describe('the box', () => {
   it('takes what is typed, counts it, and has it in the project when it is left or the tile closes', async () => {
     await open()

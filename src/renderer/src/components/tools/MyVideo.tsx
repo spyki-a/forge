@@ -4,6 +4,7 @@ import { standsUp } from '@shared/edit/orientation'
 import { PEOPLE_MODEL_GET, PEOPLE_MODEL_GETTING, STOP_PEOPLE_MODEL } from '@shared/peopleModel'
 import { clock } from '@shared/phoneWords'
 import { NOTHING_CHANGED } from '@shared/posters/build'
+import type { FrameShape } from '@shared/posters/layouts'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { partMegabytes } from '@shared/sidecar/row'
@@ -636,13 +637,21 @@ function TalkFoot(): ReactNode {
 
 /* ----------------------------------------------------------------- the door */
 
+/** Where the person stands in the drawing for each shape of video, so that the head is whole in all of them, and what is beside them. */
+const SCENES = {
+  tall: { size: [90, 160], you: { poster: '', video: '' }, light: [58, 30, 24, 50], small: [9, 22], big: [8, 48, 27], label: [9, 30] },
+  square: { size: [120, 120], you: { poster: 'translate(28 4.8) scale(.72)', video: 'translate(30 -8) scale(.8)' }, light: [92, 14, 20, 42], small: [9, 16], big: [8, 42, 27], label: [8, 20] },
+  wide: { size: [160, 90], you: { poster: 'translate(80 -30) scale(.75)', video: 'translate(60 -30) scale(.75)' }, light: [126, 12, 22, 44], small: [9, 30], big: [8, 64, 34], label: [16, 30] }
+} as const
+
 /** Somebody talking, drawn for the card of the first page: a poster of them, them with a label, and only them. */
-export function TalkSample({ gets }: { gets: TalkRow['gets'] }): ReactNode {
+export function TalkSample({ gets, shape }: { gets: TalkRow['gets']; shape: FrameShape }): ReactNode {
   const look = useEditor((s) => s.posterList().look)
   const id = `talk-sample-${gets}`
   const poster = gets === 'poster'
+  const { size: [width, height], you, light, small: line, big, label } = SCENES[shape]
   return (
-    <svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMax slice" aria-hidden className="absolute inset-0 size-full">
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMax slice" aria-hidden className="absolute inset-0 size-full">
       <defs>
         <pattern id={id} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="5" height="5" fill={look.paper} />
@@ -653,27 +662,29 @@ export function TalkSample({ gets }: { gets: TalkRow['gets'] }): ReactNode {
           <stop offset="1" stopColor="#aab4bd" />
         </linearGradient>
       </defs>
-      <rect width="90" height="160" fill={poster ? look.accent : `url(#${id}-wall)`} />
-      {!poster && <rect x="58" y="30" width="24" height="50" rx="1" fill="#e6ebef" />}
-      <path d="M4 160 C6 128 24 119 45 119 C66 119 84 128 86 160 Z" fill={poster ? `url(#${id})` : '#5c7391'} />
-      <path d="M37 104 h16 v18 q-8 7 -16 0 Z" fill={poster ? look.paper : '#b98a6c'} />
-      <ellipse cx="45" cy="88" rx="17" ry="21" fill={poster ? look.paper : '#c99a7a'} />
-      <path d="M26 88 C22 62 34 56 46 57 C60 57 68 64 64 88 C62 78 58 74 50 74 C40 75 30 74 26 88 Z" fill={poster ? look.ink : '#2b2523'} />
-      <path d="M39 100 q6 5 12 0" stroke={poster ? look.ink : '#7c4a3a'} strokeWidth="2" fill="none" strokeLinecap="round" />
+      <rect width={width} height={height} fill={poster ? look.accent : `url(#${id}-wall)`} />
+      {!poster && <rect x={light[0]} y={light[1]} width={light[2]} height={light[3]} rx="1" fill="#e6ebef" />}
+      <g transform={you[poster ? 'poster' : 'video'] || undefined}>
+        <path d="M4 160 C6 128 24 119 45 119 C66 119 84 128 86 160 Z" fill={poster ? `url(#${id})` : '#5c7391'} />
+        <path d="M37 104 h16 v18 q-8 7 -16 0 Z" fill={poster ? look.paper : '#b98a6c'} />
+        <ellipse cx="45" cy="88" rx="17" ry="21" fill={poster ? look.paper : '#c99a7a'} />
+        <path d="M26 88 C22 62 34 56 46 57 C60 57 68 64 64 88 C62 78 58 74 50 74 C40 75 30 74 26 88 Z" fill={poster ? look.ink : '#2b2523'} />
+        <path d="M39 100 q6 5 12 0" stroke={poster ? look.ink : '#7c4a3a'} strokeWidth="2" fill="none" strokeLinecap="round" />
+      </g>
       {poster && (
         <g fill={look.paper} fontFamily="Anton, Impact, sans-serif">
-          <text x="9" y="22" fontSize="8" fontFamily="'Bricolage Grotesque', sans-serif">
+          <text x={line[0]} y={line[1]} fontSize="8" fontFamily="'Bricolage Grotesque', sans-serif">
             We start with
           </text>
-          <text x="8" y="48" fontSize="27">
+          <text x={big[0]} y={big[1]} fontSize={big[2]}>
             LIGHT
           </text>
         </g>
       )}
       {gets === 'label' && (
-        <g>
-          <rect x="9" y="30" width="40" height="21" fill={look.accent} />
-          <text x="13" y="47" fontSize="16" fontFamily="Anton, Impact, sans-serif" fill={look.paper}>
+        <g transform={`translate(${label[0]} ${label[1]})`}>
+          <rect width="40" height="21" fill={look.accent} />
+          <text x="4" y="17" fontSize="16" fontFamily="Anton, Impact, sans-serif" fill={look.paper}>
             9 AM
           </text>
         </g>

@@ -137,7 +137,7 @@ function Choice({ onOpen }: { onOpen: (page: Page) => void }): ReactNode {
         <span className="flex max-w-64 gap-1.5">
           {(['poster', 'label', 'nothing'] as const).map((gets) => (
             <span key={gets} className={sample}>
-              <TalkSample gets={gets} />
+              <TalkSample gets={gets} shape={shape} />
             </span>
           ))}
         </span>
