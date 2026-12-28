@@ -328,7 +328,8 @@ describe('stopped', () => {
         expect(world.prints.length).toBeGreaterThan(after)
       } else await rest(300)
       expect(s().postersBuilding, gate).toBe(true)
-      expect(s().talkWork!.line).toMatch(gate === 'findGate' ? /^Finding you in/ : /^Printing/)
+      // Without the person finder nobody can be found, and the page says so.
+      expect(s().talkWork!.line).toMatch(gate === 'findGate' ? /^Looking at your video, part 1 of / : /^Printing/)
       s().cancelTalk()
       expect(s().postersBuilding).toBe(false)
       expect(s().talkWork).toBeNull()

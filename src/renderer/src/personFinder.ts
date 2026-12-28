@@ -22,7 +22,7 @@ export const personFinderLabel = ({ bytes }: Pick<ModelStatus, 'bytes'>): string
 export const personFetchText = ({ progress }: Pick<PeopleModelProgress, 'progress'>): string => `${PEOPLE_MODEL_GETTING}${progress === null ? '' : ` ${Math.round(progress * 100)}%`}`
 
 export function createPersonFinder(store: {
-  get: () => PersonFinderState & { shelfTool: string | null; notify: (message: string) => void }
+  get: () => PersonFinderState & { shelfTool: string | null; notify: (message: string, tone?: 'info' | 'error', now?: (s: PersonFinderState) => string | null) => void }
   set: (patch: Partial<PersonFinderState>) => void
   /** Its fetch is over, and it is here or not. */
   ended: (here: boolean) => void
@@ -57,7 +57,11 @@ export function createPersonFinder(store: {
         set({ personFetch: null, personFailed: failed !== null })
       }
       // The page says that it did not come; why, or that at all when the page is closed, is said here.
-      if (failed !== null && (failed !== PEOPLE_MODEL_NOT_DOWNLOADED || get().shelfTool !== 'narration')) get().notify(failed)
+      if (failed !== null && (failed !== PEOPLE_MODEL_NOT_DOWNLOADED || get().shelfTool !== 'narration')) {
+        const why = failed
+        // Until it is fetched again: beside what a second press brought it stayed, and said that it was not there.
+        get().notify(why, 'error', (s) => (s.personFailed ? why : null))
+      }
       store.ended(get().personModel?.present === true)
     },
     stopPersonFinder: () => {

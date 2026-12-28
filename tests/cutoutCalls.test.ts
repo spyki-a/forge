@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellIn, cutoutCancelRequest, cutoutProgressLine, findRequest, isUncut, printName, printOf, printRequest, filmOf, filmsRequest } from '@shared/cutoutCalls'
+import { cellIn, cutoutCancelRequest, cutoutProgressLine, lookingLine, findRequest, isUncut, printName, printOf, printRequest, filmOf, filmsRequest } from '@shared/cutoutCalls'
 import { NOT_A_LOCAL_FILE } from '@shared/localPath'
 
 /** What the window may ask of main about cutting out and printing (shared/cutoutCalls.ts), and what it is told. */
@@ -132,5 +132,9 @@ describe('what is said while it runs', () => {
     expect(cutoutProgressLine({ stage: 'find', at: 1, of: 2, film })).toBe('Finding the person in video 1 of 2')
     expect(cutoutProgressLine({ stage: 'print', at: 3, of: 9, film })).toBe('Printing moving picture 3 of 9')
     expect(cutoutProgressLine({ stage: 'print', at: 1, of: 9, film, waiting: true })).toBe('Waiting for the last picture to finish…')
+    // Nobody can be found without the person finder, and the page says that it is not there.
+    const said = (at: number, of: number): string[] => [true, false].flatMap((finder) => [true, false].map((talk) => lookingLine({ at, of }, finder, talk)))
+    expect(said(3, 11)).toEqual(['Finding you in part 3 of 11', 'Finding the person in video 3 of 11', 'Looking at your video, part 3 of 11', 'Looking at video 3 of 11'])
+    expect(said(1, 1)).toEqual(['Finding you in your video', 'Finding the person…', 'Looking at your video', 'Looking at your video'])
   })
 })

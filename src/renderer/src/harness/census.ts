@@ -3065,6 +3065,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'talk-lines-getting': async () => talk({ at: 'ready', more: { personModel: FINDER.not, personFetch: { progress: 0.4 } } }),
   'talk-lines-nobody': async () => talk({ at: 'ready', nobody: true }),
   'talk-finding': async () => talk({ at: 'ready', more: { talkFinding: { at: 3, of: 9 } } }),
+  'talk-looking': async () => talk({ at: 'ready', more: { personModel: FINDER.not, personFailed: true, talkFinding: { at: 3, of: 9 } } }),
   'talk-look': async () => talk({ at: 'ready' }, { then: async () => click(narrationPart('[data-fold-down="poster-look"] button')) }),
   'talk-poster': async () => talk({ at: 'ready' }, { then: async () => talkOpened('poster', 1) }),
   'talk-label': async () => talk({ at: 'ready' }, { then: async () => talkOpened('label', 0) }),

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { modelReady } from '@shared/bestclips/session'
-import { cutoutProgressLine, NEEDS_THE_PERSON_FINDER } from '@shared/cutoutCalls'
+import { lookingLine, NEEDS_THE_PERSON_FINDER } from '@shared/cutoutCalls'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { MOST_LOOKED } from '@shared/posters/ask'
 import { posterCount } from '@shared/posters/lay'
@@ -241,6 +241,7 @@ function Photos(): ReactNode {
   const used = photosUsed + (videos?.used ?? 0)
   const typed = useEditor((s) => linesOf(s.posterList().words).length > 0)
   const cutting = useEditor((s) => s.posterCutting)
+  const finder = useEditor((s) => s.personModel?.present === true)
   const dropped = useEditor((s) => s.posterDropNote)
   const notShown = useEditor((s) => s.posterNotShown())
   const lacks = useEditor((s) => s.posterLacks())
@@ -267,18 +268,20 @@ function Photos(): ReactNode {
         <ImagePlus size={13} />
         {none ? 'Add or drop photos and videos' : 'Add photos or videos'}
       </button>
-      {/* One line, always there: what it says changes while photos are cut out, and nothing under it moves. */}
+      {/* One line, and with a video the room of two, always there: what it says changes while photos are cut out, and nothing under it moves. */}
       {all > 0 && (
         // As high as Match photos, which comes when an AI has answered: that may be a while after. Beside it there is room for fewer words.
         <div className={`flex items-center gap-2 ${several ? 'min-h-6' : ''}`}>
-          <p role="status" className={`flex min-h-[1.375em] min-w-0 flex-1 items-center gap-1.5 ${quiet}`}>
+          <p role="status" className={`flex ${films > 0 ? 'min-h-[2.75em]' : 'min-h-[1.375em]'} min-w-0 flex-1 items-center gap-1.5 ${quiet}`}>
             {matching ?? cutting ? (
               <>
                 <Loader2 size={11} className="shrink-0 animate-spin" />
-                {matching ?? (cutting!.film ? cutoutProgressLine({ stage: 'find', ...cutting! }) : cutting!.of > 1 ? `Cutting out photo ${cutting!.at} of ${cutting!.of}` : 'Cutting out your photo')}
+                {matching ?? (cutting!.film ? lookingLine(cutting!, finder) : cutting!.of > 1 ? `Cutting out photo ${cutting!.at} of ${cutting!.of}` : 'Cutting out your photo')}
               </>
             ) : !typed ? (
               `${counted(here, films)}. Type a line to see ${one ? 'it' : 'them'}.`
+            ) : films > 0 && used < all ? (
+              notOnPosters([here, photosUsed], [films, used - photosUsed])
             ) : one ? (
               `${counted(here, films)}, on ${used ? 'a poster' : 'no poster yet'}.`
             ) : (
@@ -316,6 +319,15 @@ function Photos(): ReactNode {
 
 const counted = (photos: number, films: number): string =>
   [photos > 0 ? (photos === 1 ? '1 photo' : `${photos} photos`) : '', films > 0 ? (films === 1 ? '1 video' : `${films} videos`) : ''].filter((words) => words !== '').join(' and ')
+
+/** A photo that is added goes on a poster by itself and a video does not: "1 of 2 on posters" did not tell which, and the film was built without the video. */
+function notOnPosters([photos, photosUsed]: [number, number], [films, filmsUsed]: [number, number]): string {
+  if (photos === 0 && filmsUsed === 0) return `Your ${films === 1 ? 'video is' : 'videos are'} on no poster yet. Press a small poster and choose ${films === 1 ? 'it' : 'one'}.`
+  if (photosUsed + filmsUsed === 0) return `${counted(photos, films)}, on no poster yet.`
+  const part = (used: number, all: string, n: number): string[] =>
+    n === 0 ? [] : [used === 0 ? `${all} on none yet` : used < n ? `${used} of ${all} on posters` : `${all} on ${n === 1 ? 'a poster' : 'posters'}`]
+  return `${[...part(photosUsed, counted(photos, 0), photos), ...part(filmsUsed, counted(0, films), films)].join(', ')}.`
+}
 
 /** The AI model picks a photo for each line, and the X that stops it. */
 function Match({ here }: { here: number }): ReactNode {

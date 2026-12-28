@@ -207,6 +207,18 @@ export function cutoutProgressLine({ stage, at, of, film, waiting }: Omit<Cutout
   return of > 1 ? `Finding the person or thing in photo ${at} of ${of}` : 'Finding the person or thing…'
 }
 
+/**
+ * A video that is looked at for its person: one after the other, or stretch
+ * after stretch of the `talk`. Without the person finder nobody is found, and
+ * the page says so: then it is only looked at.
+ */
+export function lookingLine({ at, of }: Pick<CutoutProgress, 'at' | 'of'>, finder: boolean, talk = false): string {
+  if (!finder && of === 1) return 'Looking at your video'
+  if (talk && of === 1) return 'Finding you in your video'
+  if (talk) return finder ? `Finding you in part ${at} of ${of}` : `Looking at your video, part ${at} of ${of}`
+  return finder ? cutoutProgressLine({ stage: 'find', at, of, film: true }) : `Looking at video ${at} of ${of}`
+}
+
 /** At the window's foot while a project's own are made (NO_PRESS). */
 export const ofTheProjectLine = ({ at, of }: Pick<CutoutProgress, 'at' | 'of'>): string => `Printing the pictures of this project, ${at} of ${of}`
 

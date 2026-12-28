@@ -4,9 +4,11 @@ import { PLAIN_NO_NETWORK } from '@shared/errorText'
 import { createPersonFinder, type PersonFinderState } from '../../src/renderer/src/personFinder'
 
 /* The person finder's press in the store: what the page shows of it, and that it is fetched by a press and by nothing else. */
-type State = PersonFinderState & { shelfTool: string | null; notify: (message: string) => void }
+type State = PersonFinderState & { shelfTool: string | null; notify: (message: string, tone?: 'info' | 'error', now?: (s: PersonFinderState) => string | null) => void }
 let state: State
 let said: string[]
+/** What the last message says by now; null: it is over. */
+let now: () => string | null
 let here: number
 /** What the end of each fetch was told as. */
 let over: boolean[]
@@ -33,7 +35,7 @@ beforeEach(() => {
       }
     }
   })
-  state = { shelfTool: 'narration', notify: (message: string) => void said.push(message) } as unknown as State
+  state = { shelfTool: 'narration', notify: (message, _, is) => void (said.push(message), (now = () => is!(state))) } as Partial<State> as State
   Object.assign(state, createPersonFinder({ get: () => state, set: (patch) => Object.assign(state, patch), ended: (is) => (over.push(is), is && here++) }))
 })
 afterEach(() => {
@@ -65,7 +67,7 @@ it('one that did not come says so on the page, and why; a press after it begins 
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   answer = async () => Promise.reject(new Error('getaddrinfo ENOTFOUND storage.googleapis.com'))
   await state.getPersonFinder()
-  expect([state.personFailed, state.personFetch, here, said]).toEqual([true, null, 0, [PLAIN_NO_NETWORK]])
+  expect([state.personFailed, state.personFetch, here, said, now()]).toEqual([true, null, 0, [PLAIN_NO_NETWORK], PLAIN_NO_NETWORK])
   answer = async () => ({ present: false, bytes: 249_537 })
   await state.getPersonFinder()
   expect([state.personFailed, said.length]).toEqual([true, 1])
@@ -74,8 +76,12 @@ it('one that did not come says so on the page, and why; a press after it begins 
   await state.getPersonFinder()
   expect(said[1]).toBe(PEOPLE_MODEL_NOT_DOWNLOADED)
   answer = async () => ({ present: true, bytes: 249_537 })
-  await state.getPersonFinder()
-  expect([state.personFailed, here]).toEqual([false, 1])
+  expect(now()).toBe(PEOPLE_MODEL_NOT_DOWNLOADED)
+  const again = state.getPersonFinder()
+  // The message that it did not come goes with the press that fetches it: it stayed, under the finder that was there.
+  expect(now()).toBeNull()
+  await again
+  expect([state.personFailed, here, now()]).toEqual([false, 1, null])
 })
 
 it('its X stops it, and says nothing', async () => {

@@ -2,7 +2,7 @@ import { appPropFile, entriesOfKind, isAppProp } from '@shared/assets/catalog'
 import { samePath } from '@shared/assetPath'
 import { captionTrack } from '@shared/captions/timeline'
 import type { FilmStretch } from '@shared/cutout'
-import { cutoutProgressLine, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
+import { cutoutProgressLine, lookingLine, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
 import { withPropSounds, withRemadeSounds } from '@shared/edit/propSounds'
 import { drawsItself } from '@shared/edit/recipes'
 import { caughtError } from '@shared/errorText'
@@ -37,6 +37,7 @@ import { transcribeGate } from '@shared/sidecar/row'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import { framesToSeconds, type Frames, type MediaAsset, type Project } from '@shared/timeline'
 import { useCatalog } from './catalog'
+import type { PersonFinderState } from './personFinder'
 import { createMeasure } from './posterMeasure'
 import { NotCut, PictureGone, type PosterPictures, type Shown } from './posterPictures'
 import { BUILD_STOPPED, CLEAR_WAITS_MS, LOOK_AS_IT_WAS, LOOK_STOPPED, NOTHING_PLACED, PICTURE_GONE, propName, STAYS_AS_IT_WAS, type PosterWork, type StandingPoster } from './posters'
@@ -166,7 +167,7 @@ export interface TalkState {
   stopTalk: () => void
 }
 
-interface Host extends TalkState {
+interface Host extends TalkState, Pick<PersonFinderState, 'personModel'> {
   project: Project
   shelfTool: string | null
   projectGeneration: number
@@ -870,7 +871,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   /** Looks at what a Build has to know. False: it was stopped. */
   async function lookFor(list: Shown[], job: NonNullable<typeof run>): Promise<boolean> {
     const tell = telling(job)
-    await pictures.find(get().project, list, 'talk', (at, count, film) => tell(film ? (count > 1 ? `Finding you in part ${at} of ${count}` : 'Finding you in your video') : cutoutProgressLine({ stage: 'find', at, of: count }), at - 1, count), job.stop.signal)
+    await pictures.find(get().project, list, 'talk', (at, count, film) => tell(film ? lookingLine({ at, of: count }, get().personModel?.present === true, true) : cutoutProgressLine({ stage: 'find', at, of: count }), at - 1, count), job.stop.signal)
     news()
     return !job.stop.signal.aborted
   }

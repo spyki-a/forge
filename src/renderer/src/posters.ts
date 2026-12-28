@@ -1,5 +1,5 @@
 import { FILM_MOST } from '@shared/cutout'
-import { cutoutProgressLine, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
+import { cutoutProgressLine, lookingLine, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
 import { isPhoto } from '@shared/edit/photos'
 import { filmSeconds } from '@shared/edit/print'
 import { withPropSounds, withRemadeSounds } from '@shared/edit/propSounds'
@@ -723,7 +723,7 @@ export function createPosters(store: PostersStore): PostersState {
       const [kind, left] = photos.length > 0 ? (['photo', photos.length] as const) : (['film', all.length] as const)
       const of = (most[kind] = Math.max(most[kind], left))
       const at = of - left + 1
-      set({ posterWork: { line: cutoutProgressLine({ stage: 'find', at, of, ...(kind === 'film' ? { film: true } : {}) }), at: at - 1, of } })
+      set({ posterWork: { line: kind === 'film' ? lookingLine({ at, of }, get().personModel?.present === true) : cutoutProgressLine({ stage: 'find', at, of }), at: at - 1, of } })
       lookOn()
       await nextNews(signal)
     }

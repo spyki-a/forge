@@ -9447,8 +9447,18 @@
     "home": "narration",
     "needs": "talk-finding",
     "part": true,
-    "file": "src/renderer/src/components/tools/MyVideo.tsx",
-    "line": 183,
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 218,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Looking at your video, part",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-looking",
+    "part": true,
+    "file": "src/shared/cutoutCalls.ts",
+    "line": 218,
     "newHome": "Shelf tile Narration > My video"
   },
   {

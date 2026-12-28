@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Ear, Loader2, Sparkles, Square, Video, X } from 'lucide-react'
+import { lookingLine } from '@shared/cutoutCalls'
 import { standsUp } from '@shared/edit/orientation'
 import { PEOPLE_MODEL_GET, PEOPLE_MODEL_GETTING, STOP_PEOPLE_MODEL } from '@shared/peopleModel'
 import { clock } from '@shared/phoneWords'
@@ -206,7 +207,8 @@ const Waiting = ({ children }: { children: ReactNode }): ReactNode => (
 /** Which part of the video is looked at now, in the place of what is said there else. */
 function Finding({ children }: { children?: ReactNode }): ReactNode {
   const finding = useEditor((s) => s.talkFinding)
-  if (finding) return <Waiting>{finding.of > 1 ? `Finding you in part ${finding.at} of ${finding.of}` : 'Finding you in your video'}</Waiting>
+  const finder = useEditor((s) => s.personModel?.present === true)
+  if (finding) return <Waiting>{lookingLine(finding, finder, true)}</Waiting>
   return children ? <span className={`block ${quiet}`}>{children}</span> : null
 }
 

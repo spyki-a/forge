@@ -269,6 +269,11 @@ describe('every state of the page', () => {
   it('says which part of the video is looked at', () => {
     open('ready', { rows: rows(), talkFinding: { at: 3, of: 9 } })
     expect(said('Finding you in part 3 of 9')).toBe(true)
+    // Nobody can be found without the person finder, and that is said under it.
+    for (const personModel of [NOT_HERE, null]) {
+      open('ready', { rows: rows(), talkFinding: { at: 3, of: 9 }, personModel })
+      expect([said('Finding you'), said('Looking at your video, part 3 of 9')]).toEqual([false, true])
+    }
   })
 
   it('keeps the lines, and the way to clear what stands, whatever became of the video', () => {
