@@ -32,7 +32,7 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import type { MediaAsset, Project } from '@shared/timeline'
 import { faceSettled, useCatalog } from './catalog'
 import type { DrawnPart } from './posterCanvas'
-import { PictureGone, propName, type PosterPictures, type Shown } from './posterPictures'
+import { NotCut, PictureGone, propName, type PosterPictures, type Shown } from './posterPictures'
 import type { PersonFinderState } from './personFinder'
 import { createPosterTimes, type PosterTimesState } from './posterTimes'
 
@@ -254,14 +254,16 @@ const FACE_REST_MS = 250
 const LOOK_REST_MS = 200
 /** Stop stood where Clear comes in. */
 export const CLEAR_WAITS_MS = 500
-/** A Build that finds something new each time it has printed ends after this many rounds. */
+/** A Build, or a new look, that finds something new each time it has printed ends after this many rounds. */
 const MOST_ROUNDS = 6
 
 export const NO_PICTURE = 'Only photos and videos go on posters. What you dropped is in Upload.'
 export const PICTURE_GONE = 'A picture is missing. Press it and choose another one.'
 export const LINES_TAKEN_BACK = 'Undo took back your lines in Narration. Redo brings them back.'
-export const BUILD_STOPPED = 'The posters were stopped. Nothing was placed.'
-export const LOOK_STOPPED = 'The new look was stopped. The posters are as they were.'
+const NOTHING_PLACED = 'Nothing was placed.'
+const LOOK_AS_IT_WAS = 'The posters are as they were.'
+export const BUILD_STOPPED = `The posters were stopped. ${NOTHING_PLACED}`
+export const LOOK_STOPPED = `The new look was stopped. ${LOOK_AS_IT_WAS}`
 export const MATCH_STOPPED = 'Match photos was stopped. Your list is as it was.'
 export const MATCH_NOT_ANSWERED = 'The AI did not answer. Your list is as it was.'
 export const MATCH_CANNOT_SEE = 'This AI could not look at your photos. Choose one that sees pictures in Settings > AI models.'
@@ -779,7 +781,7 @@ export function createPosters(store: PostersStore): PostersState {
     try {
       await work(mine, () => run === mine && !mine.stop.signal.aborted && get().projectGeneration === generation)
     } catch (err) {
-      if (run === mine && !mine.stop.signal.aborted) get().notify(err instanceof PictureGone ? PICTURE_GONE : caughtError(err, 'posters'))
+      if (run === mine && !mine.stop.signal.aborted) get().notify(err instanceof PictureGone ? PICTURE_GONE : err instanceof NotCut ? `${err.says} ${building ? NOTHING_PLACED : LOOK_AS_IT_WAS}` : caughtError(err, 'posters'))
     } finally {
       if (run === mine) {
         run = null
@@ -910,9 +912,11 @@ export function createPosters(store: PostersStore): PostersState {
 
   async function dress(mine: NonNullable<typeof run>, still: () => boolean): Promise<void> {
     const before = get().project.posters?.look
+    let [rounds, of] = [0, -1]
     try {
       while (dressing) {
         const { version, to, key } = dressing
+        if (version !== of) [rounds, of] = [0, version]
         const changed = (): boolean => dressing?.version !== version
         await new Promise((go) => setTimeout(go, LOOK_REST_MS))
         if (!still()) return
@@ -924,6 +928,7 @@ export function createPosters(store: PostersStore): PostersState {
           await nextNews(mine.stop.signal)
           continue
         }
+        if (++rounds > MOST_ROUNDS) return get().notify(LOOK_STOPPED, 'info')
         const files: Files = { prints: new Map(), props: new Map() }
         const printed = await printAll(dressPrints(get().project, to, asked), files, mine)
         await store.whenFree()

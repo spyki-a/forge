@@ -65,14 +65,15 @@ export function withLook(look: PosterLook, patch: Partial<Omit<PosterLook, 'id'>
  * where something was chosen after it; with `all`, also where the design came
  * last: for another look or another shape of video, which are wishes for all
  * of them. Words typed after it leave it as it is, for they are half a line
- * most of the time: the row says so and offers another one.
+ * most of the time: the row says so and offers another one. And so does a
+ * design for somebody cut out, while the finder is not here: with it, it holds.
  */
 export function givingWay(lines: readonly string[], picks: readonly PosterPick[], setting: PosterSetting, all = false): readonly PosterPick[] {
   let changed = false
   const next = picks.map((pick, i) => {
     if (i >= lines.length || !pick.own?.includes('design') || (!all && pick.own[pick.own.length - 1] === 'design')) return pick
     const got = placeRow(lines[i], pick, setting)
-    if (got.ok || 'waits' in got) return pick
+    if (got.ok || 'waits' in got || 'lacks' in got) return pick
     changed = true
     return withoutDesign(pick)
   })

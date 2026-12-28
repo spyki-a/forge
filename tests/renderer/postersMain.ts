@@ -135,7 +135,7 @@ export function playMain(): PlayedMain {
           if (main.uncut.delete(nameIn(ask.picture))) return { missing: 'cut' }
           if (ask.film) {
             if (main.unread.has(nameIn(ask.picture))) throw new Error(FILM_NOT_READ)
-            if (ask.cut === 'subject' && !main.person?.present) return { missing: 'cut' }
+            if (ask.cut === 'subject' && !main.person?.present) return { missing: main.person ? 'finder' : 'helper' }
             const name = `/prints/${String(++made).padStart(16, '0')}-1200`
             return { path: `${name}.mp4`, width: 900, height: 1200, size: 7000, frames: ask.film.runs[0].frames, ...(ask.cut === 'subject' ? { matte: `${name}.matte.mp4` } : {}) }
           }

@@ -1,4 +1,5 @@
 import type { CutFacts, Cutout, FilmStretch, PictureBox, PrintLook } from '../cutout'
+import type { WholeBecause } from '../cutoutCalls'
 import { filmSize } from '../render/dots'
 import { DEFAULT_TEXT, type CardShape, type TextSpec, type Transform } from '../timeline'
 import { numberIn, signOf, turnIn, withoutIn } from './kinds'
@@ -27,6 +28,8 @@ export interface KnownPicture {
   facts: CutFacts
   /** It has clear parts of its own, so it needs no finder: every prop, a logo. */
   clear: boolean
+  /** Of a video: whoever is in it was not looked for, and why. Until then it stands whole. */
+  lacks?: Exclude<WholeBecause, 'none'>
 }
 
 /** A printed picture a poster needs, before there is one. Equal `key`, equal print. */

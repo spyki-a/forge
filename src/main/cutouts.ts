@@ -409,8 +409,9 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
     const there = await ready(cut === 'subject')
     if (there) return there
     let person = cut === 'subject'
-    if (person && (await finder()) !== 'here') {
-      if (!asItCan) return { missing: 'cut' }
+    const state = person ? await finder() : 'here'
+    if (state !== 'here') {
+      if (!asItCan) return { missing: state }
       person = false
       const whole = await ready(false)
       if (whole) return whole
@@ -419,7 +420,18 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
       inWork(async (at) => {
         const [rgb, light, masks] = [at('rgb'), at('light'), at('person')]
         await smallFrames(opened, { rgb, light }, signal)
-        if (person) await masksOf(opened, rgb, masks, signal)
+        if (person) {
+          try {
+            await masksOf(opened, rgb, masks, signal)
+          } catch (err) {
+            if (signal.aborted) throw new CancelledError()
+            // It was there a moment ago.
+            const now = await askFinder(signal, SIDECAR_METHODS.peopleModel)
+            if (now === 'here') throw err
+            if (!asItCan) return { missing: now }
+            person = false
+          }
+        }
         const file = printName(name, cell, person || cut === 'whole' ? 'film' : 'uncut-film')
         await printFilm(opened, { light, person: person ? masks : null, box, look, width, height, cell }, { colour: join(prints, file), matte: join(prints, printName(name, cell, 'matte')), work: at('') }, signal)
         const made = await ready(person)

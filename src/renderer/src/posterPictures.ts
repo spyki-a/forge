@@ -1,7 +1,7 @@
 import { appPropFile, entriesOfKind, isAppProp, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
 import { assetPath } from '@shared/assetPath'
 import type { FilmStretch } from '@shared/cutout'
-import { cutoutProgressLine, type FoundFilm, type FoundPicture, type PrintAsk, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
+import { cutoutProgressLine, TO_CUT_A_PHOTO, TO_CUT_THEM, type FoundFilm, type FoundPicture, type PrintAsk, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
 import { wholePicture } from '@shared/cutoutFacts'
 import { freshId } from '@shared/edit/recipes'
 import type { PosterFiles } from '@shared/posters/lay'
@@ -18,6 +18,16 @@ export interface Shown {
 
 /** A Build that lacks one of its pictures: said in words of its own, and nothing is placed. */
 export class PictureGone extends Error {}
+/** Somebody stands cut out on a poster and has to be cut out once more, and what does that is not here. */
+export class NotCut extends Error {
+  /** For the person. */
+  readonly says: string
+  constructor(because: WholeBecause, film: boolean) {
+    const says = `${(film ? TO_CUT_THEM : TO_CUT_A_PHOTO)[because === 'none' ? 'failed' : because]}.`
+    super(says)
+    this.says = says
+  }
+}
 
 /**
  * What is known of the pictures of posters, their small prints and their large
@@ -54,7 +64,7 @@ export interface PosterPictures {
   face(want: PrintWant): string | null
   /** Makes those that are not there, four at a time, and waits while a Build prints. A newer call takes the place of an older one. */
   faces(project: Project, wants: readonly PrintWant[]): void
-  /** The large prints of a Build, each once; null when it was stopped, or when one was not known any more and has to be found again. Rejects when one could not be made (`PictureGone`: its file is not there). */
+  /** The large prints of a Build, each once; null when it was stopped, or when one was not known any more and has to be found again. Rejects when one could not be made (`PictureGone`: its file is not there; `NotCut`: it cannot be cut out now). */
   print(project: Project, wants: readonly PrintWant[], said: (line: string, at: number, of: number) => void, signal: AbortSignal): Promise<PosterFiles | null>
   /** Called after each thing that was found out or printed small. Hands back the way out. */
   onNews(run: (what: 'found' | 'printed') => void): () => void
@@ -139,7 +149,8 @@ export function createPictures(store: { get: () => { project: Project; personFet
     const name = 'asset' in picture ? keyOf(`a:${picture.asset}`, film) : `p:${picture.prop}`
     const same = kept.get(name)
     if (same?.facts === found.facts) return same
-    const value: KnownPicture = { picture, facts: found.facts, clear: found.cut === 'clear' }
+    const lacks = film && found.because !== 'none' ? found.because : undefined
+    const value: KnownPicture = { picture, facts: found.facts, clear: found.cut === 'clear', ...(lacks ? { lacks } : {}) }
     kept.set(name, value)
     return value
   }
@@ -374,20 +385,31 @@ export function createPictures(store: { get: () => { project: Project; personFet
       if (signal.aborted) return null
       let gone = false
       let again = false
+      let cannot: NotCut | null = null
       made.forEach((file, i) => {
         if ('path' in file) return void prints.set(list[i].key, file)
-        again = true
-        gone ||= file.missing === 'picture'
+        const { missing } = file
         const { picture, film: frames } = asks[i]!
         // Of a video whatever was found before: its file, or its finder, is not there for any part of it.
         const keys = frames ? [...known.keys()].filter((key) => key.startsWith(`${picture}|`)) : [picture]
-        for (const key of keys) {
-          if (file.missing === 'picture') known.set(key, 'gone')
-          else known.delete(key)
+        if (missing === 'picture') {
+          gone = true
+          for (const key of keys) known.set(key, 'gone')
+          return
         }
+        // Whoever is known as cut out is looked for once more: a poster that is new stands whole then. One that stands cut out would be asked for like this for ever.
+        const whole = (key: string): WholeBecause | undefined => {
+          const found = known.get(key)
+          return isSeen(found) ? found.because : undefined
+        }
+        const cut = keys.filter((key) => !whole(key))
+        for (const key of cut) known.delete(key)
+        if (cut.length > 0) again = true
+        else cannot ??= new NotCut(missing === 'cut' ? whole(picture)! : missing, frames !== undefined)
       })
-      if (again) news('found')
+      if (again || gone) news('found')
       if (gone) throw new PictureGone()
+      if (cannot) throw cannot
       if (again) return null
       for (const { picture } of list) {
         if ('asset' in picture || own.has(picture.prop)) continue

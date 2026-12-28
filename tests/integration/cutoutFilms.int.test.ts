@@ -4,7 +4,7 @@ import { rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import ffprobeInstaller from '@ffprobe-installer/ffprobe'
 import sharp from 'sharp'
-import { FILM_NOT_READ, NO_PRESS, cellIn, isUncut, type CutoutProgress, type FoundFilm, type PrintAsk, type PrintedFile } from '@shared/cutoutCalls'
+import { FILM_NOT_READ, NO_PRESS, PRINTING_FAILED, cellIn, isUncut, type CutoutProgress, type FoundFilm, type PrintAsk, type PrintedFile } from '@shared/cutoutCalls'
 import type { FilmStretch, PrintLook } from '@shared/cutout'
 import type { PeopleParams } from '@shared/sidecar/protocol'
 import { FILM_FILE, PRINT_FILE } from '../../src/main/cacheSweep'
@@ -51,12 +51,12 @@ beforeAll(async () => {
   await run(FFMPEG, ['-v', 'error', '-y', ...input(there, 1), ...sound, '-map', '0:v', '-map', '1:a', ...x264, '-c:a', 'aac', films.cover])
 }, 60_000)
 
-let helper: { finder: boolean | 'off'; cuts: boolean; asked: number[][]; atOnce: number; most: number; gate: Promise<void> | null; reached: () => void }
+let helper: { finder: boolean | 'off'; cuts: boolean; /** What the finder is once a cut has failed. */ then: boolean | 'off'; asked: number[][]; atOnce: number; most: number; gate: Promise<void> | null; reached: () => void }
 let told: CutoutProgress[] = []
 let cut: Cutouts
 
 beforeEach(() => {
-  helper = { finder: true, cuts: true, asked: [], atOnce: 0, most: 0, gate: null, reached: () => undefined }
+  helper = { finder: true, cuts: true, then: true, asked: [], atOnce: 0, most: 0, gate: null, reached: () => undefined }
   userData = join(dir, `u${made++}`)
   told = []
   cut = createCutouts({
@@ -73,7 +73,10 @@ beforeEach(() => {
           helper.reached()
           await helper.gate
           if (options?.signal?.aborted) throw new Error('Cancelled')
-          if (!helper.cuts) throw new Error(`could not read ${params.frames}`)
+          if (!helper.cuts) {
+            helper.finder = helper.then
+            throw new Error(`could not read ${params.frames}`)
+          }
           const rgb = readFileSync(params.frames)
           expect(rgb.length).toBe(params.runs.reduce((sum, n) => sum + n, 0) * 256 * 256 * 3)
           await writeFile(params.out, Uint8Array.from({ length: rgb.length / 3 }, (_, i) => (rgb[3 * i] > 120 && rgb[3 * i + 2] < 100 ? 255 : 0)))
@@ -211,13 +214,28 @@ describe('printing it', () => {
   }, 30_000)
 
   it('when the finder has gone since, it says so; a project’s own, that nobody asked for, is printed whole in its place', async () => {
+    helper.finder = 'off'
+    expect(await print('a', ask())).toEqual([{ missing: 'helper' }])
     helper.finder = false
-    expect(await print('a', ask())).toEqual([{ missing: 'cut' }])
+    expect(await print('a', ask())).toEqual([{ missing: 'finder' }])
     const [whole] = (await print(`${NO_PRESS}1`, ask())).map(file)
     expect([isUncut(whole.path), whole.matte]).toEqual([true, undefined])
     helper.finder = true
     const [again] = (await print('b', ask())).map(file)
     expect([isUncut(again.path), again.matte !== undefined]).toEqual([false, true])
+  })
+
+  it('when it goes in the middle of a print, that is what is said of it, and a project’s own is printed whole; a cut that failed with the finder here is a print that failed', async () => {
+    helper.cuts = false
+    for (const then of [false, 'off'] as const) {
+      Object.assign(helper, { finder: true, then })
+      expect(await print('a', ask())).toEqual([{ missing: then === 'off' ? 'helper' : 'finder' }])
+    }
+    helper.finder = true
+    const [whole] = (await print(`${NO_PRESS}1`, ask())).map(file)
+    expect([isUncut(whole.path), whole.matte]).toEqual([true, undefined])
+    Object.assign(helper, { finder: true, then: true })
+    await expect(print('a', ask())).rejects.toThrow(PRINTING_FAILED)
   })
 
   it('as it was, for one that was made before: its own size and its own dot', async () => {

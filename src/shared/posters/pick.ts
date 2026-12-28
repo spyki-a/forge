@@ -1,11 +1,12 @@
 import type { Matched, MatchLine } from './ask'
-import { bigOf, shapeOf, standsAsBuilt } from './inputs'
+import { bigOf, readInputs, shapeOf, standsAsBuilt } from './inputs'
+import { TO_CUT_THEM } from '../cutoutCalls'
 import { kindsOf, listsIn, type LineKind } from './kinds'
 import type { Measure } from './letters'
 import { designOf, LAYOUTS, type Layout } from './layouts'
-import { KNOWN_BY_ITS_ENDS, photoFor, propAt, type DealRow } from './pictures'
+import { KNOWN_BY_ITS_ENDS, photoFor, propAt, samePicture, type DealRow } from './pictures'
 import { FIRST_LOOK } from './looks'
-import { placePoster, TOO_LONG, type KnownPicture, type Placing, type PosterInput } from './place'
+import { placePoster, TOO_LONG, WHY, type KnownPicture, type Placing, type PosterInput } from './place'
 import { inOtherLetters, resetIn } from './refaced'
 import type { BigWords, PosterChoice, PosterLook, PosterPick, PosterPicture, PosterRole } from './types'
 import { wordsOf } from './words'
@@ -30,8 +31,12 @@ export interface PosterSetting {
   photos: readonly string[]
 }
 
-/** `waits`: its picture is not known yet. `again`: it could not be read, and a Build asks once more. */
-export type RowPoster = Placing | { ok: false; why: string; waits: true } | { ok: false; why: string; again: true }
+/**
+ * `waits`: its picture is not known yet. `again`: it could not be read, and a
+ * Build asks once more. `lacks`: its design is for somebody who is cut out, and
+ * what that takes was not here: nothing about the line itself is in the way.
+ */
+export type RowPoster = Placing | { ok: false; why: string; waits: true } | { ok: false; why: string; again: true } | { ok: false; why: string; lacks: true }
 
 /** Said of a row whose picture is not known yet. */
 export const NOT_READY = 'Its picture is not ready yet'
@@ -96,9 +101,11 @@ export function placeRow(line: string, pick: PosterPick, setting: PosterSetting,
   const problem = held(shown)
   if (problem) return problem
   const { look, canvas, measure } = setting
-  const place = (as: PosterLook): Placing =>
-    placed({ line, big, bigByHand: owns(pick, 'big'), design, pictures: shown.map((p) => setting.known(p) as KnownPicture), look: as, canvas, measure })
+  const known = shown.map((p) => setting.known(p) as KnownPicture)
+  const place = (as: PosterLook): Placing => placed({ line, big, bigByHand: owns(pick, 'big'), design, pictures: known, look: as, canvas, measure })
   const got = place(look)
+  const lacks = !got.ok && got.why === WHY.whole ? known.find((one) => one.lacks)?.lacks : undefined
+  if (lacks) return { ok: false, why: TO_CUT_THEM[lacks], lacks: true }
   if (got.ok || design !== pick.design || !standsAsBuilt(line, pick, canvas)) return got
   // It stands on the timeline in this design, which holds its words in the other letters only: they were changed there (dress.ts).
   const other = inOtherLetters(look)
@@ -258,6 +265,12 @@ const foundIn = (setting: PosterSetting, picture: PosterPicture): boolean => {
   return known !== null && known !== 'gone' && known.facts.found
 }
 
+/** Whether a line's poster was laid with the pictures and the design it has now, whatever its words and its time. */
+function standsWithThem({ built, design, pictures = [] }: PosterPick): boolean {
+  const was = readInputs(built)?.pick
+  return was?.design === design && was?.pictures?.length === pictures.length && pictures.every((p, i) => samePicture(p, was.pictures![i]))
+}
+
 /** One row's picture and design, or its pick as it was when there is nothing to choose. `like`: the design its list has. */
 function fillRow(rows: readonly Row[], at: number, setting: PosterSetting, like: string | undefined): PosterPick {
   const { line, big } = rows[at]
@@ -271,7 +284,8 @@ function fillRow(rows: readonly Row[], at: number, setting: PosterSetting, like:
   if (pick.design && (pick.pictures || owns(pick, 'design'))) {
     if (pick.pictures) {
       const now = placeRow(line, pick, setting)
-      if (now.ok || 'waits' in now || owns(pick, 'design')) return pick
+      // A poster that stands with somebody cut out stays so while nobody can be cut out: made whole it would lose its design for good.
+      if (now.ok || 'waits' in now || owns(pick, 'design') || ('lacks' in now && standsWithThem(pick))) return pick
     } else if (layoutOf(pick.design)?.pictures === 0) return { ...pick, pictures: [] }
     else {
       // The person's own design, and a picture for it.

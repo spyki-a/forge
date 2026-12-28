@@ -20,7 +20,7 @@ vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
-const { BUILD_STOPPED, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
+const { BUILD_STOPPED, LOOK_STOPPED, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
 
 const s = useEditor.getState
 const steps = (): number => s().past.length
@@ -366,6 +366,84 @@ describe('another look on posters with a video', () => {
     expect(now.path).not.toBe(was.path)
     expect(now.cutout).toMatchObject({ film: was.cutout!.film, look: { ink: LOOKS[1].ink } })
     expect(now.matte).toMatch(/\.matte\.mp4$/)
+  })
+})
+
+describe('while nobody can be cut out', () => {
+  const look = async (n: number): Promise<void> => {
+    s().setPosterLook({ ink: LOOKS[n].ink, paper: LOOKS[n].paper, accent: LOOKS[n].accent })
+    await rest(3000)
+  }
+  /** Three lines built, the first one with the person of a video cut out in a circle of the person's own choice. */
+  const stands = async (): Promise<void> => {
+    await ready()
+    await show(0, TALK)
+    s().setPosterDesign(pick(0).id, 'disc.0')
+    await rest()
+    await build()
+    expect(assetOf(pictureOf(pick(0).id)).matte).toBeDefined()
+    main.prints = []
+  }
+
+  it.each([['finder', 'To cut the person out, 3dit needs the person finder. The posters are as they were.'], ['helper', 'To cut the person out, 3dit needs the AI helper. The posters are as they were.']] as const)('another look ends with what is missing (the %s), the posters stay, and one comes when it is here', async (lacks, said) => {
+    await stands()
+    const was = s().project
+    main.person = lacks === 'finder' ? { present: false, bytes: 1 } : null
+    await look(1)
+    expect([notices(), s().posterLook, s().posterWork, s().project === was]).toEqual([[said], null, null, true])
+    // Once with what was known, and once with what is.
+    expect(large().length).toBeLessThanOrEqual(2)
+    await look(2)
+    expect(notices()).toHaveLength(2)
+    main.person = { present: true, bytes: 1 }
+    s().cutPosterVideosAgain()
+    await look(1)
+    expect([notices().length, assetOf(pictureOf(pick(0).id)).cutout!.look]).toEqual([2, expect.objectContaining({ ink: LOOKS[1].ink })])
+  })
+
+  it('another look on a photo whose outline has gone and does not come again ends too', async () => {
+    await ready()
+    await build()
+    main.uncut = { delete: (name: string) => name === 'couple' } as unknown as Set<string>
+    const was = s().project
+    await look(1)
+    expect([notices(), s().posterLook, s().project === was]).toEqual([[LOOK_STOPPED], null, true])
+    main.without = 'finder'
+    await look(2)
+    expect(notices().slice(1)).toEqual(['To cut a photo out, 3dit needs the subject finder. The posters are as they were.'])
+    expect(s().project.clips === was.clips).toBe(true)
+  })
+
+  it('a poster that stands with them keeps the design its line was given, and Build says what is missing, not that it was stopped', async () => {
+    await stands()
+    main.person = null
+    // It is looked at for longer.
+    s().setPosterSeconds(pick(0).id, 4)
+    await rest()
+    expect(pick(0).design).toBe('disc.0')
+    expect(s().posterRow('The light was perfect', pick(0))).toMatchObject({ ok: false, why: 'To cut the person out, 3dit needs the AI helper' })
+    const was = s().project
+    await build()
+    expect([notices().length, notices()[0]]).toEqual([1, expect.stringContaining('3dit needs the AI helper. Nothing was placed.')])
+    expect(s().project === was).toBe(true)
+    main.person = { present: true, bytes: 1 }
+    s().cutPosterVideosAgain()
+    await rest()
+    await build()
+    expect([pick(0).design, pictureOf(pick(0).id).duration, notices().length]).toEqual(['disc.0', 120, 1])
+  })
+
+  it('the same of a design 3dit chose itself, where its poster stands; a line with no poster yet is made whole', async () => {
+    await ready()
+    await show(0, TALK)
+    const { design } = pick(0)
+    await build()
+    main.person = { present: false, bytes: 1 }
+    s().setPosterSeconds(pick(0).id, 4)
+    await show(2, TALK)
+    expect(s().posterFilmsLack()).toBe('finder')
+    expect([pick(0).design, s().posterRow('The light was perfect', pick(0)).ok]).toEqual([design, false])
+    expect(s().posterRow('She said yes', pick(2)).ok).toBe(true)
   })
 })
 

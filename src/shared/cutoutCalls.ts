@@ -113,10 +113,11 @@ export interface PrintedFile {
 
 /**
  * A print on disk, with the size an asset records; or what was not there to
- * make it from: `picture`, its file, or `cut`, the matte of a `subject` (ask
- * `find` for it).
+ * make it from: `picture`, its file; `cut`, the matte of a photo's `subject`
+ * (ask `find` for it); of a video, whose person is found anew for each print,
+ * the person `finder`, or the `helper` it runs in.
  */
-export type PrintedPicture = PrintedFile | { missing: 'picture' | 'cut' }
+export type PrintedPicture = PrintedFile | { missing: 'picture' | 'cut' | 'finder' | 'helper' }
 
 export interface CutoutCancelRequest {
   id: string
@@ -180,6 +181,9 @@ export const NEEDS_THE_PERSON_FINDER = 'The person finder cuts people out of a v
 export const FILM_WITHOUT_IT_WHOLE = 'Without it all of the picture is printed.'
 export const FILM_CUTTING_FAILED = 'This video could not be cut out.'
 export const FILM_NOT_READ = 'This video could not be read.'
+/** Where only a cut-out will do and there is none: a design that is for one, or a poster that stands with one. Without their full stop, for a row says them. */
+export const TO_CUT_THEM = { finder: 'To cut the person out, 3dit needs the person finder', helper: 'To cut the person out, 3dit needs the AI helper', failed: 'The person in this video could not be cut out' } as const
+export const TO_CUT_A_PHOTO = { finder: 'To cut a photo out, 3dit needs the subject finder', helper: 'To cut a photo out, 3dit needs the AI helper', failed: 'This photo could not be cut out' } as const
 /** A project from another computer, whose cut-outs stand whole (isUncut); or a colour changed on a cut-out whose outline has gone and which cannot be cut again now: it stays as it is. */
 export const CUT_NOT_HERE = 'The cut-outs are not on this computer.'
 export const MAKE_THEM_AGAIN = 'Make them again'
