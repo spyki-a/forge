@@ -28,6 +28,9 @@ function partOf(clip: Clip, from: Frames, to: Frames): Clip | null {
   return right ? (to < clipEnd(right) ? (splitClip(right, to)?.[0] ?? null) : right) : null
 }
 
+/** Between two posters captions are there for so long at the least: less is a word that flashes, and nobody has read it. */
+const LEAST_SECONDS = 0.4
+
 /**
  * The clips of the caption track as every caption route reads them: each with
  * the stretches cut out in which a poster has its words. Cut as S cuts, so a
@@ -40,7 +43,9 @@ export function captionClips(project: Project, trackId: string): Clip[] {
   const shown = wordsShown(project)
   if (shown.length === 0) return onTrack
   const { fps } = project.settings
-  return onTrack.flatMap((clip): Clip[] => {
+  /** Where captions stop for a poster, and where they are back. */
+  const [stops, goesOn] = [new Set<Frames>(), new Set<Frames>()]
+  const pieces = onTrack.flatMap((clip): Clip[] => {
     const mine = shown.filter((s) => s.from < clipEnd(clip) && s.to > clip.start)
     const words = clip.hold ? undefined : project.transcripts[clip.assetId]?.words
     if (mine.length === 0 || !words) return [clip]
@@ -50,7 +55,8 @@ export function captionClips(project: Project, trackId: string): Clip[] {
       if (middle === null || middle <= clip.start || middle >= clipEnd(clip)) continue
       const span = spans.find((_, i) => middle >= mine[i].from && middle < mine[i].to)
       if (!span) continue
-      span.from = Math.min(span.from, captionFrameAt(clip, startMs, fps)!)
+      // The last frame before it begins: a word that begins inside a frame is drawn from that one on in an export (ass.ts).
+      span.from = Math.min(span.from, Math.max(clip.start, captionFrameAt(clip, startMs + 0.001, fps)! - 1))
       span.to = Math.max(span.to, captionFrameAt(clip, endMs, fps)!)
     }
     const out: Clip[] = []
@@ -60,6 +66,17 @@ export function captionClips(project: Project, trackId: string): Clip[] {
       if (piece) out.push({ ...piece, id: clip.id })
       from = Math.max(from, span.to)
     }
+    for (const span of spans) {
+      stops.add(span.from)
+      goesOn.add(span.to)
+    }
     return out
+  })
+  return pieces.filter((piece, i) => {
+    // A cut in the talk is no end of it: what goes on behind it is read on.
+    let [from, to] = [i, i]
+    while (from > 0 && !goesOn.has(pieces[from].start) && clipEnd(pieces[from - 1]) >= pieces[from].start) from--
+    while (to < pieces.length - 1 && !stops.has(clipEnd(pieces[to])) && clipEnd(pieces[to]) >= pieces[to + 1].start) to++
+    return !goesOn.has(pieces[from].start) || !stops.has(clipEnd(pieces[to])) || clipEnd(pieces[to]) - pieces[from].start >= LEAST_SECONDS * fps
   })
 }

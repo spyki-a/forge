@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { captionClips, wordsShown } from '@shared/captions/quiet'
 import { captionFrameAt } from '@shared/captions/placement'
-import { captionTrack } from '@shared/captions/timeline'
+import { CAPTION_STYLES } from '@shared/captions/style'
+import { buildTimelineCaptions, captionTrack } from '@shared/captions/timeline'
 import { hearLines, keptPicks, talkClips, talkFiles, talkHeard, withTalkSound } from '@shared/posters/talk'
 import { landSplit, splitOffer } from '@shared/edit/splitVocals'
 import { clipsHeard } from '@shared/render/audibility'
 import { addTrack, clipEnd, splitClip, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { frozen } from './fixtures/posters/laid'
 import { builtTalk, filmed, heard, SAID, takeOut } from './fixtures/posters/talk'
+import { TALKS } from './fixtures/talks'
 
 /*
  * Which clips a talk is read from, and what is left of its lines and its
@@ -155,6 +157,40 @@ describe('the captions beside the posters', () => {
     // A ground runs on under the next poster, and its own words are over by then.
     const ends = [...new Set(p.clips.flatMap((c) => (c.poster ? [c.poster.line] : [])))].map((id) => Math.max(...p.clips.filter((c) => c.poster?.line === id && c.poster.part !== 'ground').map(clipEnd)))
     expect(wordsShown(p).map((s) => s.to)).toEqual(ends.sort((a, b) => a - b))
+  })
+  it('none flashes between a poster and the next one: neither the first frame of a word that is the label\'s, nor a word or two nobody can read', () => {
+    let gaps = 0
+    for (const [name, text] of Object.entries(TALKS)) for (const fps of [24, 30, 60]) {
+      const p = builtTalk(filmed('', text, {}, fps))
+      const shown = wordsShown(p)
+      const pieces = captionClips(p, captionTrack(p)!.id)
+      // What an export writes begins with no word that stands on one of them.
+      const cues = (buildTimelineCaptions(p, CAPTION_STYLES[0], { width: 1080, height: 1920 }) ?? '').split('\n').filter((l) => l.startsWith('Dialogue')).map((l) => l.split(',').slice(1, 3).map((at) => at.split(':').reduce((sum, v) => sum * 60 + Number(v), 0) * 1000))
+        // On no frame at all: a time of nothing.
+        .filter(([from, to]) => Math.ceil((from * fps) / 1000 - 1e-6) < Math.ceil((to * fps) / 1000 - 1e-6))
+      for (const { startMs, endMs, text } of p.transcripts.film.words) {
+        const middle = captionFrameAt(talkOf(p), (startMs + endMs) / 2, fps)!
+        if (shown.some((s) => middle >= s.from && middle < s.to)) expect(cues.some(([at]) => Math.abs(at - startMs) < 12), `${name}: ${text} at ${startMs}, ${fps}`).toBe(false)
+      }
+      for (const [i, s] of shown.entries()) {
+        const next = shown[i + 1]
+        if (!next || next.from - s.to > fps || next.from <= s.to) continue
+        gaps++
+        const between = pieces.filter((c) => c.start < next.from && clipEnd(c) > s.to)
+        for (const c of between) expect(c.duration, `${name} at ${s.to}, ${fps}`).toBeGreaterThanOrEqual(0.4 * fps)
+      }
+    }
+    expect(gaps).toBeGreaterThan(6)
+  })
+  it('nor with a cut of the talk in between, and what is long enough to be read stays, cut or not', () => {
+    const cutAt = (p: Project, at: number): Project => ({ ...p, clips: p.clips.flatMap((c) => (c.id === 'talk' ? splitClip(c, at)!.map((half, i) => ({ ...half, id: `talk-${i}` })) : [c])) })
+    const read = (p: Project): [number, number][] => captionClips(p, captionTrack(p)!.id).map((c) => [c.start, clipEnd(c)])
+    const p = builtTalk(filmed('', TALKS.photographer))
+    const shown = wordsShown(p)
+    const [short, long] = [(n: number) => n < 14, (n: number) => n > 30].map((is) => shown.findIndex((s, i) => i > 0 && is(s.from - shown[i - 1].to) && s.from - shown[i - 1].to > 5))
+    expect(read(cutAt(p, shown[short].from - 4))).toEqual(read(p))
+    const at = shown[long].from - 4
+    expect(read(cutAt(p, at))).toEqual(read(p).flatMap(([from, to]) => (from < at && to > at ? [[from, at], [at, to]] : [[from, to]])))
   })
   const line = base.clips.find((c) => c.poster?.part === 'big' && c.start > 200)!.poster!.line
   const mine = (p: Project): Clip[] => p.clips.filter((c) => c.poster?.line === line)
