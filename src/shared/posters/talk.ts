@@ -30,6 +30,10 @@ const speaking = (project: Project): Clip[] => {
 /** The track the talk is on: the one its lines are said on, hidden or not; before there are any the one whose words are burned in as captions, or before anything was heard the lowest one that is seen, and heard where one is. */
 export function talkTrack(project: Project): Track | null {
   const track = captionTrack(project)
+  const said = new Set(project.talk?.lines.map((pick) => pick.said.asset))
+  const on = new Set(project.clips.flatMap((c) => (!c.poster && said.has(c.assetId) ? [c.trackId] : [])))
+  const own = project.tracks.filter((t) => t.kind === 'video' && on.has(t.id))
+  if (own.length > 0) return own.find((t) => t.id === track?.id) ?? own[0]
   if (track && project.clips.some((c) => c.trackId === track.id && project.transcripts[c.assetId])) return track
   const all = speaking(project)
   const first = (test: (t: Track, c: Clip) => boolean): Track | undefined => project.tracks.find((t) => all.some((c) => c.trackId === t.id && test(t, c)))

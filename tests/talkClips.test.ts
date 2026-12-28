@@ -83,6 +83,16 @@ describe('of two videos', () => {
     expect([...talkFiles(two)]).toEqual(['film'])
     expect(texts(two).join()).not.toMatch(/love/)
   })
+  it('hidden for a moment it is the talk still, though the words of the other one are the captions then', () => {
+    const talk = { ...two, talk: base.talk! }
+    const hidden = { ...talk, tracks: talk.tracks.map((t) => (t.id === talkOf(talk).trackId ? { ...t, hidden: true } : t)) }
+    expect(captionTrack(hidden)!.id).toBe(two.clips.find((c) => c.id === 'over')!.trackId)
+    expect([...talkFiles(hidden)]).toEqual(['film'])
+    expect(texts(hidden)).toEqual(texts(base))
+    // Taken off the timeline it is no talk any more, and the other one is.
+    const gone = { ...talk, clips: talk.clips.filter((c) => c.id !== 'talk') }
+    expect([...talkFiles(gone)]).toEqual(['song'])
+  })
   it('one that is ticked is, and of one that is unticked no word', () => {
     const only = { ...two, talk: { lines: [], look: base.talk!.look, of: ['song'] } }
     expect(talkClips(only).map((c) => c.id)).toEqual(['over'])
