@@ -6,7 +6,7 @@ import { clipsHeard, playsOwnSound } from '../render/audibility'
 import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
 import type { Clock } from './clock'
-import { bigSaid, getsOf } from './gets'
+import { bigSaid, getsOf, LEAST_LABEL, LEAST_POSTER, LENDS } from './gets'
 import { linesHeard, wordsHeard, type HeardWord } from './heard'
 import { LANDS_SECONDS } from './songTimes'
 import { opensAt, spokenLines, wholeOf } from './spoken'
@@ -345,7 +345,7 @@ export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number
   const frames = (seconds: number): Frames => Math.round(seconds * fps)
   const begins = lines.map((l) => Math.max(0, opensAt(words[l.from], fps) - frames(BEFORE_SECONDS)))
   const shows = (i: number): boolean => (lines[i]?.pick.gets ?? 'nothing') !== 'nothing'
-  return lines.map((line, i): PosterSpan => {
+  const spans = lines.map((line, i): PosterSpan => {
     const spoken = words[line.to].to
     const next = begins[i + 1]
     let start = begins[i]
@@ -373,6 +373,24 @@ export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number
     const duration = Math.max(1, to - start)
     return { start, duration, bigAt: Math.max(Math.min(frames(SOONEST), Math.floor(duration / 3)), Math.min(lands, duration - frames(SEEN_SECONDS + 2 * LANDS_SECONDS))) }
   })
+  // One that would flash is lent a little: it holds on over the first word of a line that shows nothing, or comes sooner.
+  const [least, most] = [Math.ceil(LEAST_POSTER * fps), frames(LENDS)]
+  const over = (span: PosterSpan): Frames => span.start + span.duration
+  spans.forEach((span, i) => {
+    if (lines[i].pick.gets !== 'poster' || span.duration >= least) return
+    const [before, after] = [lines.findLastIndex((_, k) => k < i && shows(k)), lines.findIndex((_, k) => k > i && shows(k))]
+    const later = after === i + 1 || i === lines.length - 1 ? 0 : Math.min(least - span.duration, most, after < 0 ? most : spans[after].start - over(span))
+    span.duration += Math.max(0, later)
+    const had = spans[before]
+    const spare = had && over(had) > span.start - most ? Math.max(0, span.start - over(had)) + Math.max(0, had.duration - (lines[before].pick.gets === 'label' ? Math.ceil(LEAST_LABEL * fps) : least)) : most
+    const sooner = Math.max(0, Math.min(least - span.duration, most, spare, span.start))
+    if (sooner === 0) return
+    span.start -= sooner
+    span.duration += sooner
+    if (span.bigAt !== undefined) span.bigAt += sooner
+    if (had && over(had) > span.start) had.duration = span.start - had.start
+  })
+  return spans
 }
 
 /** The heard word a line's big words begin on: in one put right by hand the one that is most like it. */
@@ -393,7 +411,9 @@ export function withGets(heard: TalkHeard, ends: Frames, fps: number): TalkHeard
   if (heard.lines.every((l) => l.pick.gets)) return heard
   const spans = talkTimes({ ...heard, lines: heard.lines.map((l) => ({ ...l, pick: { ...l.pick, gets: 'nothing' as const } })) }, ends, fps)
   const got = getsOf(heard.lines.map((l, i) => ({ text: l.text, from: spans[i].start / fps, to: (spans[i].start + spans[i].duration) / fps, ...wholeOf(heard.words, l.from, l.to), unsure: unsureIn(heard.words, l), ...(l.pick.gets ? { gets: l.pick.gets } : {}) })))
-  return { ...heard, lines: heard.lines.map((l, i) => (l.pick.gets ? l : { ...l, pick: { ...l.pick, gets: got[i].gets } })) }
+  // A poster at the end holds on after the video; a label stops with it.
+  const flashes = (i: number): boolean => got[i].gets === 'label' && ends - spans[i].start < LEAST_LABEL * fps
+  return { ...heard, lines: heard.lines.map((l, i) => (l.pick.gets ? l : { ...l, pick: { ...l.pick, gets: flashes(i) ? 'nothing' as const : got[i].gets } })) }
 }
 
 /* ----------------------------------------------- the engine, on this list of the two */

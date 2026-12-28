@@ -3,7 +3,7 @@ import { bigSaid, getsOf, saidAgain, weigh, type Gets } from '@shared/posters/ge
 import { spokenLines, wholeOf } from '@shared/posters/spoken'
 import { hearLines, talkEnds, talkTimes, unsureIn, withGets, type TalkHeard } from '@shared/posters/talk'
 import { wordsOf } from '@shared/posters/words'
-import { filmed, heard } from './fixtures/posters/talk'
+import { filmed, heard, SAID } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 import { listsIn, SAID_PLACES } from '@shared/posters/kinds'
 
@@ -38,6 +38,12 @@ describe('a list that is said', () => {
     const short = read(SEVEN.slice(0, SEVEN.indexOf(' My first year')))
     expect(counted(short)).toEqual(Array.from({ length: 7 }, () => 'nothing'))
   })
+  it('of which one would flash has none, and one that lacks a little is lent it', () => {
+    const talk = (...items: readonly string[]): string => `I pack my bag the same way every time. ${items.join(' ')} That is the whole of it. I learned it the hard way at a wedding by the sea. Nothing was in my bag that day but sand. So write it down and put it on your door.`
+    expect(counted(read(talk('One, two cameras and a strap.', 'Two, ice.', 'Three, all of the batteries.')))).toEqual(['poster', 'poster', 'poster'])
+    // None of these has any to spare for the one beside it.
+    expect(counted(read(talk('One, me.', 'Two, ice.', 'Three, tea.')))).toEqual(['nothing', 'nothing', 'nothing'])
+  })
   it('counts beside its big words, and is big only where nothing else is', () => {
     const big = (text: string): string => {
       const b = bigSaid(text, {})!
@@ -45,6 +51,78 @@ describe('a list that is said', () => {
     }
     expect(['Two, cards.', 'And ten, I sleep.', 'Third, it is you.', 'Second.'].map(big)).toEqual(['cards.', 'sleep.', 'Third,', 'Second.'])
   })
+})
+
+it('no poster flashes by: 1.5 seconds each at the least, at any pace, and one that is too short takes no label\'s time', () => {
+  const bursts = 'New camera. Big day. Look here. So shiny. Love it. Battery in. Card in. Lens on. First shot. Too dark. Try again. Much better. Wow. Okay. Now you. Big smile. Got it. Thank you.'
+  for (const [name, text] of Object.entries({ ...TALKS, SEVEN, SAID, bursts })) for (const fps of [24, 30, 60]) {
+    const p = filmed('', text, {}, fps)
+    const all = withGets(hearLines(p, [], ids()), talkEnds(p), fps)
+    const spans = talkTimes(all, talkEnds(p), fps)
+    all.lines.forEach((l, i) => {
+      if (l.pick.gets === 'poster') expect(spans[i].duration / fps, `${name}: ${l.text}`).toBeGreaterThanOrEqual(1.5)
+      if (l.pick.gets === 'label') expect(spans[i].duration / fps, `${name}: ${l.text}`).toBeGreaterThanOrEqual(1.1 - 1 / fps)
+      const next = all.lines.findIndex((m, k) => k > i && m.pick.gets !== 'nothing')
+      if (l.pick.gets !== 'nothing' && next > 0) expect(spans[i].start + spans[i].duration, `${name}: ${l.text} runs into the next`).toBeLessThanOrEqual(spans[next].start)
+    })
+  }
+  // The first line of the bursts was a poster for want of a longer one.
+  expect(read(bursts).got[0].gets).not.toBe('poster')
+})
+it('nor in two hundred talks put together at random, of short lines and long ones, with a list in them or none', () => {
+  let seed = 7
+  const any = <T>(from: readonly T[]): T => from[(seed = (seed * 16807) % 2147483647) % from.length]
+  const LINES = ['I came home late that night.', 'Tea.', 'New camera.', 'My camera died.', 'It was $40.', 'We had 300 guests in a small hall by the sea.', 'You know?', 'The rings were on the table.', 'Never do that.', 'So I called her mother and we talked for an hour.', 'It rained.', 'Light matters more than gear.', 'Look at the sky.', 'Two.', 'And that was the last wedding of the year for me.']
+  const THINGS = ['tea.', 'two cameras.', 'me.', 'all of the batteries.', 'a bag for the rain.', 'ice.', 'the names of the family.']
+  let posters = 0
+  for (let k = 0; k < 200; k++) {
+    const some = (n: number): string[] => Array.from({ length: n }, () => any(LINES))
+    const list = any([true, false]) ? ['One', 'Two', 'Three', 'Four'].map((n) => `${n}, ${any(THINGS)}`) : []
+    const text = [...some(2 + (k % 5)), ...list, ...some(3 + (k % 7))].join(' ')
+    // Every second one stops with its last word: a goodbye is no longer than it is said.
+    const whole = filmed('', text)
+    const p = k % 2 ? whole : { ...whole, clips: whole.clips.map((c) => ({ ...c, duration: c.duration - 41 })) }
+    const all = withGets(hearLines(p, [], ids()), talkEnds(p), 30)
+    const spans = talkTimes(all, talkEnds(p), 30)
+    let until = 0
+    all.lines.forEach((l, i) => {
+      if (l.pick.gets === 'nothing') return
+      if (l.pick.gets === 'poster') posters++
+      expect(spans[i].start, `${text}: ${l.text} begins in the one before`).toBeGreaterThanOrEqual(until)
+      until = spans[i].start + spans[i].duration
+      expect(spans[i].duration, `${text}: ${l.text}`).toBeGreaterThanOrEqual(l.pick.gets === 'poster' ? 45 : 33)
+    })
+  }
+  expect(posters).toBeGreaterThan(400)
+})
+it('a short line that somebody asked a poster for holds on over a line that shows nothing, and its big word is where it is said', () => {
+  const p = filmed('', 'I came home late that night. New camera. And then I went to bed.')
+  const heard = hearLines(p, [], ids())
+  const as = (gets: Gets): TalkHeard => ({ ...heard, lines: heard.lines.map((l, i) => ({ ...l, pick: { ...l.pick, gets: i === 1 ? gets : ('nothing' as const) } })) })
+  const [bare, asked] = [as('nothing'), as('poster')].map((h) => talkTimes(h, talkEnds(p), 30)[1])
+  expect(bare.duration).toBeLessThan(45)
+  expect(asked.duration).toBe(45)
+  expect(asked.start + asked.bigAt!).toBe(bare.start + bare.bigAt!)
+  // With one behind it, it comes sooner instead, and the one before it goes sooner.
+  const all = (first: Gets): TalkHeard => ({ ...heard, lines: heard.lines.map((l, i) => ({ ...l, pick: { ...l.pick, gets: i === 0 ? first : ('poster' as const) } })) })
+  for (const first of ['nothing', 'poster'] as const) {
+    const [had, short, next] = talkTimes(all(first), talkEnds(p), 30)
+    expect(short.duration, first).toBe(45)
+    expect(short.start, first).toBeLessThan(bare.start)
+    expect([short.start + short.duration, short.start + short.bigAt!], first).toEqual([next.start, bare.start + bare.bigAt!])
+    if (first === 'poster') expect(had.start + had.duration).toBe(short.start)
+  }
+})
+
+it('where the last line is to have none and every other is short, the one poster is a line that can be lent enough, or there is none', () => {
+  const of = (...seconds: readonly number[]): Gets[] => {
+    let at = 0
+    return getsOf(seconds.map((s, i) => ({ text: ['So.', 'You know?', 'Well.', 'Okay.'][i], from: at, to: (at += s), opens: true, ends: true, ...(i === 3 ? { gets: 'nothing' as const } : {}) }))).map((w) => w.gets!)
+  }
+  expect(of(0.6, 0.7, 0.8, 1.15)).toEqual(['nothing', 'nothing', 'nothing', 'nothing'])
+  expect(of(0.6, 0.7, 1, 1.15)).toEqual(['nothing', 'nothing', 'poster', 'nothing'])
+  // A film of one line is that poster from its first frame to its last.
+  expect(of(1)).toEqual(['poster'])
 })
 
 describe('over eight talks', () => {

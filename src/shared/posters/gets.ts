@@ -35,9 +35,11 @@ export interface Weighed {
   why: string[]
 }
 
-/** Shorter than this a poster is a flash: `SHORTEST` of a typed line (times.ts). One of a list is known by the last. A label leaves the face where it is, and may be gone sooner. */
+/** Shorter than this a poster is a flash: `SHORTEST` of a typed line (times.ts). A label leaves the face where it is, and may be gone sooner. */
 export const LEAST_POSTER = 1.5
 export const LEAST_LABEL = 1.1
+/** So much a poster that is too short is lent of the time on each side of it (talk.ts `talkTimes`): of a poster what that one can spare, of a line that shows nothing the first or the last word of it. */
+export const LENDS = 0.3
 /** What a line has to weigh for a poster, and it counts by what it weighs over that: a plain sentence, which weighs just this, gets one only where a long stretch would have none. */
 const WORTH = 2
 /** One line in so many, rounded up. */
@@ -133,7 +135,7 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   const seconds = lines.map((l) => l.to - l.from)
   // The first line that is no greeting opens the talk, a whole one before a piece of one; the last that is long enough to be seen closes it.
   const opening = lines.flatMap((l, i) => (MANNERS.test(l.text) || seconds[i] < LEAST_POSTER ? [] : [i])).slice(0, 3)
-  const first = opening.find((i) => lines[i].opens && lines[i].ends) ?? opening[0] ?? 0
+  const first = opening.find((i) => lines[i].opens && lines[i].ends) ?? opening[0] ?? -1
   const last = Math.max(0, lines.findLastIndex((_, i) => seconds[i] >= LEAST_POSTER || i === n - 1))
   const again = saidAgain(lines.map((l) => l.text))
   const loose = lines.filter((l) => l.opens && l.ends).length < n / 8
@@ -187,11 +189,13 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   }
   // "First", "second" and "third" get their posters all together or not at all: one of three is a mistake to whoever watches.
   // The film opens and closes on a poster, where there are three and more of them.
-  const ends = budget >= 3 && asked.filter(Boolean).length < budget - 1 ? [first, last] : []
+  const ends = budget >= 3 && asked.filter(Boolean).length < budget - 1 ? [first, last].filter((i) => i >= 0) : []
   let [forced, never] = [asked.map((is, i) => is || (ends.includes(i) && lines[i].gets === undefined)), again.map((is, i) => is && !ends.includes(i))]
   for (const head of new Set(lists.filter((at) => at >= 0))) {
     const own = lists.map((at) => at === head)
-    const free = own.every((is, i) => !is || (lines[i].gets === undefined && seconds[i] >= LEAST_LABEL))
+    /** What it could be lent, where the lines beside it are as they would be with the whole list on posters. */
+    const lent = (i: number): number => (own[i + 1] || i === n - 1 ? 0 : LENDS) + (i === 0 ? 0 : own[i - 1] ? Math.max(0, Math.min(LENDS, seconds[i - 1] - LEAST_POSTER)) : LENDS)
+    const free = own.every((is, i) => !is || (lines[i].gets === undefined && seconds[i] + lent(i) >= LEAST_POSTER))
     const without = never.map((no, i) => no || own[i])
     // Where there is no room for a list and both ends, the list has it: the ends stand on their own weight.
     const all = [forced, asked].map((is) => is.map((it, i) => it || own[i])).find((is) => is.filter(Boolean).length <= most)
@@ -201,8 +205,9 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   const best = chain(forced, never)
   if (best.at.length > 0) for (const i of best.at) out[i].gets = 'poster'
   else {
-    // Nothing weighs enough: the heaviest line it is, and of two the longer one, for one there has to be.
-    const open = lines.flatMap((l, i) => (l.gets === undefined ? [i] : []))
+    // Nothing weighs enough: the heaviest line it is, and of two the longer one, for one there has to be. None that would flash with all it could be lent.
+    const lent = (i: number): number => (i > 0 ? LENDS : 0) + (i < n - 1 ? LENDS : 0)
+    const open = lines.flatMap((l, i) => (l.gets === undefined && seconds[i] + lent(i) >= LEAST_POSTER ? [i] : []))
     if (open.length > 0) out[open.reduce((a, b) => (out[b].weight > out[a].weight || (out[b].weight === out[a].weight && seconds[b] > seconds[a]) ? b : a))].gets = 'poster'
   }
 
@@ -213,6 +218,8 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   lines.forEach((l, i) => {
     // Nor is a list half labels, "Seven" and "Nine" of ten.
     if (l.gets || again[i] || lists[i] >= 0 || out[i].gets === 'poster' || out[i - 1]?.gets === 'label' || fit.at(-1)?.i === i - 1 || seconds[i] < LEAST_LABEL) return
+    // A poster beside it that is too short is lent its time.
+    if ([i - 1, i + 1].some((k) => out[k]?.gets === 'poster' && seconds[k] < LEAST_POSTER)) return
     const own = out[i].weight - (out[i].why.includes(`a piece ${PIECE}`) ? PIECE : 0)
     const worth = own > 0 ? worthALabel(l.text, l.unsure) : null
     if (worth) fit.push({ i, worth })
