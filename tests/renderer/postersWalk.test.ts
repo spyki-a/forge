@@ -878,17 +878,20 @@ const walks = async (seeds: readonly number[], often: string[], sounds: boolean)
   return told.join('\n')
 }
 
+/** Beside the whole suite two minutes were not enough, and walks that are not waited for go on in the next test's store. */
+const PATIENT = 240_000
+
 it('90 walks with a song and a voice too, and photos an AI model picks meanwhile: no Build moves them, every cut is on a beat, every line is said under its own poster, and Undo brings back what stood', async () => {
   expect(await walks(Array.from({ length: 90 }, (_, i) => 1001 + i), WITH_SOUND, true)).toBe('')
-})
+}, PATIENT)
 
 it('60 walks with videos on the lines: each poster shows its own part of one to its end, and Undo brings back what stood', async () => {
   expect(await walks(Array.from({ length: 60 }, (_, i) => FILMS + i), WITH_VIDEOS, false)).toBe('')
-})
+}, PATIENT)
 
 it('30 walks with a talk under them and both lists of posters over it: no page touches the other\'s, or a clip of the person\'s, and no poster is over words or lips that are not its own but where that is told', async () => {
   expect(await walks(Array.from({ length: 30 }, (_, i) => TALKED + i), WITH_TALK, false)).toBe('')
-})
+}, PATIENT)
 
 it(`${WALKS} walks through posters and their sounds: every sound with its prop, none twice, none on another, none back that was deleted, and Undo, Redo and a saved file are what they were`, async () => {
   const told: string[] = []
@@ -900,4 +903,4 @@ it(`${WALKS} walks through posters and their sounds: every sound with its prop, 
     told.push(`walk ${seed}: ${least.wrong}\n${least.presses.map(([name, ...r]) => `    ${name} [${r.map((x) => x.toFixed(2)).join(', ')}]`).join('\n')}`)
   }
   expect(told.join('\n')).toBe('')
-})
+}, PATIENT)
