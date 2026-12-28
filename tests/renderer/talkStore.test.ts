@@ -814,6 +814,20 @@ describe('what the page asks', () => {
     expect(s().talkPlaces(id).filter((p) => p.free).map((p) => p.name)).toEqual(['Under the chin'])
     await press(s().buildTalk())
     expect(linesOn().has(id)).toBe(true)
+    // A place where a head would be is nobody's: the captions do not go by it.
+    expect(now().talk!.lines.some((l) => 'heads' in l)).toBe(false)
+  })
+  it('a head that was found stays with its line in the project, where every caption is drawn from, and is no step of its own', async () => {
+    await hearFilm()
+    const before = steps()
+    await rest()
+    const lines = now().talk!.lines
+    expect(lines.filter((l) => l.gets !== 'nothing').length).toBeGreaterThan(2)
+    for (const l of lines) expect(l.heads, l.gets).toEqual(l.gets === 'nothing' ? undefined : [{ x: 0.18, y: 0.12, width: 0.6, height: 0.4 }])
+    expect(steps()).toBe(before)
+    s().refreshTalk(true)
+    await rest()
+    expect(now().talk!.lines).toBe(lines)
   })
 })
 
