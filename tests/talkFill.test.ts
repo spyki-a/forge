@@ -4,12 +4,14 @@ import { withPerson } from '@shared/posters/gets'
 import { designOf, LABELS } from '@shared/posters/layouts'
 import { faceOf, labelPlaces } from '@shared/posters/label'
 import { fillTalk, labelIn, labelRoom, personIn, spansOf, type TalkEyes } from '@shared/posters/talkFill'
-import { hearLines, talkEnds, withGets, type TalkHeard, type TalkLine } from '@shared/posters/talk'
-import type { PosterSetting } from '@shared/posters/pick'
+import { dressPosters, dressPrints } from '@shared/posters/dress'
+import { wordsOf } from '@shared/posters/words'
+import { hearLines, talkEnds, talkView, withGets, type TalkHeard, type TalkLine } from '@shared/posters/talk'
+import { placeRow, type PosterSetting } from '@shared/posters/pick'
 import type { PosterPicture, TalkPick } from '@shared/posters/types'
 import type { Project } from '@shared/timeline'
 import { known, settingOf, SQUARE, TALL, WIDE, type PictureName } from './fixtures/posters'
-import { builtTalk, filmed, SAID } from './fixtures/posters/talk'
+import { builtTalk, filmed, SAID, talkSetting } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 
 /*
@@ -170,6 +172,34 @@ describe('where a label stands', () => {
     const back = { ...first, lines: first.lines.map((l) => (l.pick.id === one.pick.id ? { ...l, pick: { ...now.pick, gets: 'poster' as const } } : l)) }
     expect(fillTalk(p, back, settingFor(p), eyes()).lines.find((l) => l.pick.id === one.pick.id)!.pick.design).not.toMatch(/^label-/)
   })
+})
+
+it('a comma of the transcriber stands at the end of nothing that is shown, and stays in the line', () => {
+  let commas = 0
+  for (const text of Object.values(TALKS)) {
+    const p = builtTalk(filmed('', text))
+    for (const line of new Set(p.clips.flatMap((c) => (c.poster ? [c.poster.line] : [])))) {
+      const own = p.clips.filter((c) => c.poster?.line === line && c.text)
+      const last = own.find((c) => c.poster!.part === 'tail') ?? own.find((c) => c.poster!.part === 'big')!
+      for (const c of [last, own.find((one) => one.poster!.part === 'big')!]) expect(c.text!.content).not.toMatch(/[,;:]$/)
+    }
+    commas += hearLines(p, p.talk!.lines, () => 'x').lines.filter((l) => l.pick.gets !== 'nothing' && (/,$/.test(l.text) || /,$/.test(wordsOf(l.text)[l.pick.big!.from + l.pick.big!.count - 1]))).length
+  }
+  expect(commas).toBeGreaterThan(3)
+  // One that somebody typed is theirs, and stands as they typed it, whichever of the two was asked for first.
+  const typed = { ...talkSetting(filmed()), spoken: false }
+  const shown = (setting: PosterSetting): string => {
+    const got = placeRow('We had 40 guests,', { id: 'a', big: { from: 3, count: 1 } }, setting, 'wall.0')
+    return got.ok ? got.poster.parts.flatMap((part) => (part.part === 'big' ? [part.text!.content] : [])).join() : got.why
+  }
+  expect([{ ...typed, spoken: true }, typed].map(shown)).toEqual(['guests', 'guests,'])
+  // The same in another look: what is laid and what is compared with it are one.
+  const p = builtTalk(filmed('', TALKS.counts))
+  const setting = talkSetting(p)
+  const to = { ...setting.look, letters: 'typed' as const }
+  const view = talkView(p, p.talk!, p.talk!.lines.map((pick) => ({ text: '', pick })))
+  const got = dressPosters(view, to, setting, new Map(dressPrints(view, to, setting).map((want) => [want.key, { path: `/p/${want.key.length}.png`, width: 9, height: 9, size: 1 }])))!
+  expect(got.project.clips.filter((c) => c.poster?.part === 'big' && /,$/.test(c.text!.content))).toEqual([])
 })
 
 it('a line no design holds is no poster by itself, and one the person made a poster stays one', () => {

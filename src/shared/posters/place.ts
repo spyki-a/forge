@@ -254,6 +254,8 @@ function printFor(known: KnownPicture, whole: boolean, at: PictureAt, dots: numb
 export interface PosterInput {
   /** The line as it was typed. */
   line: string
+  /** Nobody typed it: a comma at its end, or at the end of the big words, is the transcriber's, and is not set. */
+  spoken?: boolean
   big: BigWords
   /** The words were chosen by hand: a design with big words of its own is then not offered. */
   bigByHand?: boolean
@@ -268,7 +270,8 @@ export interface PosterInput {
 const ONE_THING = /^(?:am|pm|a\.m|p\.m|k|x|%)$/
 
 /** The words as this layout parts them, or why it cannot. */
-export function partedFor(layout: Layout, line: string, big: BigWords, byHand: boolean): Parts | string {
+export function partedFor(layout: Layout, line: string, big: BigWords, byHand: boolean, spoken = false): Parts | string {
+  const bare = (words: string): string => (spoken ? words.replace(/[,;:]+$/, '') : words)
   const wall = layout.tall.words.kind
   if (wall === 'halves') {
     const at = turnIn(line)
@@ -276,7 +279,8 @@ export function partedFor(layout: Layout, line: string, big: BigWords, byHand: b
     const words = wordsOf(line)
     const halves: [string, string] = [words.slice(0, at).join(' '), words.slice(at).join(' ')]
     // Both are large; the row goes on marking its own.
-    return { lead: halves[0], big: halves[1], tail: '', halves, at: big }
+    const [first, second] = halves.map(bare)
+    return { lead: first, big: second, tail: '', halves: [first, second], at: big }
   }
   let at: BigWords = big
   if (layout.takes === 'number') {
@@ -291,7 +295,7 @@ export function partedFor(layout: Layout, line: string, big: BigWords, byHand: b
   }
   const { lead, big: said, tail } = partsOf(line, at)
   // Under a number as high as the frame a comma is a blot.
-  const parts: Parts = { lead: lead.replace(BETWEEN, ''), big: layout.takes === 'number' ? said.replace(/[.,;:]+$/, '') : said, tail: tail.replace(BETWEEN, ''), at }
+  const parts: Parts = { lead: lead.replace(BETWEEN, ''), big: layout.takes === 'number' ? said.replace(/[.,;:]+$/, '') : bare(said), tail: bare(tail.replace(BETWEEN, '')), at }
   if (layout.bigLast && parts.tail) return WHY.bigLast
   // Its floor is for the words after it, and an empty one is half a poster.
   if (layout.takes === 'number' && !parts.tail) return WHY.after
@@ -299,10 +303,10 @@ export function partedFor(layout: Layout, line: string, big: BigWords, byHand: b
   const mark = signOf(line)
   if (!mark) return WHY.mark
   const key = mark === '?' ? (parts.tail ? 'tail' : 'big') : parts.lead ? 'lead' : 'big'
-  const bare = mark === '?' ? parts[key].replace(/\s*\?(["”’']?)$/, '$1') : parts[key].replace(/^["“‘']\s*/, '')
+  const unmarked = mark === '?' ? parts[key].replace(/\s*\?(["”’']?)$/, '$1') : parts[key].replace(/^["“‘']\s*/, '')
   // "Why ?" with a space, or a mark that is the big word: nothing is left to set large.
-  if (/^["”’']?$/.test(bare)) return WHY.mark
-  return { ...parts, [key]: bare, mark }
+  if (/^["”’']?$/.test(unmarked)) return WHY.mark
+  return { ...parts, [key]: unmarked, mark }
 }
 
 /** Longer than any line a poster holds, in words and in characters: not even tried. */
@@ -333,7 +337,7 @@ function placeWith(input: PosterInput, gives: (typeof GIVES)[number]): Placing {
   const given = input.pictures.map(plainThing)
   const [W, H] = [canvas.width, canvas.height]
   if (line.length > MOST_CHARS || wordCount(line) > MOST_WORDS) return no(WHY.long)
-  const parts = partedFor(layout, line, input.big, input.bigByHand ?? false)
+  const parts = partedFor(layout, line, input.big, input.bigByHand ?? false, input.spoken)
   if (typeof parts === 'string') return no(parts)
   if (layout.pictures === 1 && given.length < 1 && !layout.live) return no(WHY.picture)
   if (layout.pictures === 3 && given.length < 2) return no(WHY.several)

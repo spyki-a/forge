@@ -62,7 +62,7 @@ export const HEAD: UnitRect = { x: 0.24, y: 0.12, width: 0.52, height: 0.4 }
 /** What the person finder says of the talk: a head and shoulders held at arm's length. */
 export const talkSetting = (p: Project, looks: PictureName = 'selfie'): PosterSetting => {
   const base = settingOf([], { width: p.settings.width, height: p.settings.height })
-  return { ...base, look: p.talk?.look ?? LOOK, known: (picture) => ('asset' in picture && picture.asset === 'film' ? { ...known(looks), picture } : base.known(picture)) }
+  return { ...base, spoken: true, look: p.talk?.look ?? LOOK, known: (picture) => ('asset' in picture && picture.asset === 'film' ? { ...known(looks), picture } : base.known(picture)) }
 }
 export const talkEyes = (heads: readonly UnitRect[] = [HEAD]): TalkEyes => ({ me: (l) => ({ asset: l.pick.said.asset, from: l.pick.said.from / 1000 }), heads: () => heads })
 

@@ -23,6 +23,8 @@ export interface PosterSetting {
   look: PosterLook
   canvas: { width: number; height: number }
   measure: Measure
+  /** The lines are what somebody said (`PosterInput.spoken`). */
+  spoken?: boolean
   /** What is known of a picture; null while it is still being cut out, 'gone' when the project has it no more. */
   known(picture: PosterPicture): KnownPicture | null | 'gone'
   /** Of one that is gone: its video is there, and could not be read just now (`full`: for want of room on the disk). Null: it is not there. */
@@ -61,10 +63,10 @@ const idOf = (thing: object): number => {
 }
 /** `placePoster`, asked once of the same: every line of a list is looked at again at each letter that is typed in one of them, and 30 long ones took 20 ms a letter. */
 function placed(of: PosterInput): Placing {
-  const { line, big, bigByHand, design, pictures, look, canvas, measure } = of
+  const { line, big, bigByHand, spoken, design, pictures, look, canvas, measure } = of
   const all = kept.get(measure) ?? new Map<string, Placing>()
   kept.set(measure, all)
-  const key = `${design}|${big.from}+${big.count}${bigByHand ? '!' : ''}|${pictures.map(idOf).join()}|${canvas.width}x${canvas.height}|${look.paper}${look.accent}${look.ink}${look.light}|${look.dot}${look.letters}|${line}`
+  const key = `${design}|${big.from}+${big.count}${bigByHand ? '!' : ''}${spoken ? ',' : ''}|${pictures.map(idOf).join()}|${canvas.width}x${canvas.height}|${look.paper}${look.accent}${look.ink}${look.light}|${look.dot}${look.letters}|${line}`
   const had = all.get(key)
   const got = had ?? placePoster(of)
   // Last in the map is asked for last.
@@ -100,9 +102,9 @@ export function placeRow(line: string, pick: PosterPick, setting: PosterSetting,
   const shown = layout && layout.pictures > 0 ? (pick.pictures ?? []).slice(0, layout.pictures) : []
   const problem = held(shown)
   if (problem) return problem
-  const { look, canvas, measure } = setting
+  const { look, canvas, measure, spoken } = setting
   const known = shown.map((p) => setting.known(p) as KnownPicture)
-  const place = (as: PosterLook): Placing => placed({ line, big, bigByHand: owns(pick, 'big'), design, pictures: known, look: as, canvas, measure })
+  const place = (as: PosterLook): Placing => placed({ line, big, bigByHand: owns(pick, 'big'), spoken, design, pictures: known, look: as, canvas, measure })
   const got = place(look)
   const lacks = !got.ok && got.why === WHY.whole ? known.find((one) => one.lacks)?.lacks : undefined
   if (lacks) return { ok: false, why: TO_CUT_THEM[lacks], lacks: true }

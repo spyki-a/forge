@@ -51,7 +51,7 @@ export function labelIn(line: TalkLine, pictures: readonly PosterPicture[], desi
     const one = setting.known(p)
     return one && one !== 'gone' ? [one] : []
   })
-  const got = big && placePoster({ line: line.text, big, design, pictures: known, look: setting.look, canvas: setting.canvas, measure: setting.measure })
+  const got = big && placePoster({ line: line.text, big, design, pictures: known, look: setting.look, canvas: setting.canvas, measure: setting.measure, spoken: setting.spoken })
   return got && got.ok ? got.poster.parts : null
 }
 

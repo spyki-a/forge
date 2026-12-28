@@ -350,7 +350,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
 
   const lookOf = (project: Project): PosterLook => project.talk?.look ?? project.posters?.look ?? FIRST_LOOK
   const settingIn = (project: Project, look: PosterLook, measure: Measure, seen: Seen, filling: boolean): PosterSetting => ({
-    look, measure, canvas: { width: project.settings.width, height: project.settings.height }, photos: NONE, known: (picture) => seen.known(picture, filling)
+    look, measure, spoken: true, canvas: { width: project.settings.width, height: project.settings.height }, photos: NONE, known: (picture) => seen.known(picture, filling)
   })
   const textOf = (heard: TalkHeard): string => heard.lines.map((l) => l.text).join('\n')
 
