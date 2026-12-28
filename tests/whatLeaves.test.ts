@@ -246,6 +246,12 @@ describe('the AI helper', () => {
     expect(hostsNamed(row('downloads'))).toEqual([...new Set([...pack, ...modelHosts(), ...library])].sort())
   })
 
+  it('and says of the one that comes without a press of its own that it does, and how large it is', () => {
+    expect(read('src/renderer/src/posters.ts')).toMatch(/async function finderFor\([\s\S]{0,600}?void get\(\)\.getPersonFinder\(\)/)
+    expect(Number(/^MODEL_BYTES = ([\d_]+)$/m.exec(read('sidecar/forge_sidecar/capabilities/people.py'))![1].replace(/_/g, '')) / 1e6).toBeCloseTo(0.25, 2)
+    expect(row('downloads')).toContain('The person finder, a quarter of a megabyte, comes by itself with the first video in a poster.')
+  })
+
   it('has its libraries\' own reports switched off, and no library that downloads by itself', () => {
     const started = helperLaunch({ kind: 'pack', python: 'python3', pack: 2, root: 'pack' } as never, { packaged: true, platform: 'darwin', base: {}, modelsDir: 'm', cacheDir: 'c' })
     expect(started?.env).toMatchObject({ HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_XET: '1', ORT_DISABLE_TELEMETRY: '1' })

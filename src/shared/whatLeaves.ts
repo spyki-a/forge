@@ -36,7 +36,7 @@ const DOWNLOADS: LeavesRow = {
   id: 'downloads',
   lead: 'Downloads you press',
   words:
-    'The AI helper comes from github.com and files.pythonhosted.org. Its models come from huggingface.co, storage.googleapis.com and downloads.3dit.meme, and the first depth move on a photo gets its own from huggingface.co. The Library comes from downloads.3dit.meme.'
+    'The AI helper comes from github.com and files.pythonhosted.org. Its models come from huggingface.co, storage.googleapis.com and downloads.3dit.meme, and the first depth move on a photo gets its own from huggingface.co. The person finder, a quarter of a megabyte, comes by itself with the first video in a poster. The Library comes from downloads.3dit.meme.'
 }
 
 const LINKS: LeavesRow = {
