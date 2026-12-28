@@ -90,7 +90,8 @@ describe('a trailer', () => {
     const half = (from: number): TalkLine[] => Array.from({ length: 2500 }, (_, i) => ({ start: from + i / 10, end: from + (i + 1) / 10, text: words(20, i * 20) }))
     const began = performance.now()
     expect(trailerOf([...half(0), ...half(600)]).size).toBe(2500)
-    expect(performance.now() - began).toBeLessThan(1000)
+    // 0.3 s, and 1.6 s beside the whole suite three times over; with every line's words counted through all of them it was 4.4 s.
+    expect(performance.now() - began).toBeLessThan(3000)
   })
 })
 

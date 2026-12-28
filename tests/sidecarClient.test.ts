@@ -312,8 +312,8 @@ describe('one helper process', () => {
     void client.idle().then(() => (idle = true))
     await sleep(100)
     expect(idle, 'a request waiting for the hello').toBe(false)
-    await sleep(350)
-    expect(client.info, 'the hello has answered by now').not.toBeNull()
+    // Not after a time of its own: on a busy machine the stand-in took longer to begin.
+    expect(await until(() => client.info !== null, 20_000), 'the hello has answered by now').toBe(true)
     expect(idle, 'the hello answered, and the request it held is in flight').toBe(false)
     await waiting
     await sleep(0)
