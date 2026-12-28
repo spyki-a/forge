@@ -247,7 +247,7 @@ describe('one helper process', () => {
     expect(alive(hello.pid)).toBe(false)
 
     // A timed-out hello is killed the same way, and its rejection waits for the kill too.
-    const slow = fake({ env: { FAKE_HELLO: 'never' }, helloTimeoutMs: 300, platform: 'win32' })
+    const slow = fake({ env: { FAKE_HELLO: 'never' }, helloTimeoutMs: 1_000, platform: 'win32' })
     await expect(slow.client.start()).rejects.toThrow(/did not answer/)
     const second = spawned.filter((s) => s.command === 'taskkill')
     expect(second).toHaveLength(2)

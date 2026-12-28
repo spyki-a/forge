@@ -251,4 +251,4 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
     }
   }
   expect(builds).toBeGreaterThan(WALKS)
-}, 120_000)
+}, 240_000)

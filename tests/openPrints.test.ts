@@ -186,7 +186,8 @@ describe('a project opened where its prints are not', () => {
     // The one it was at is made, the line goes, and the rest are not made.
     expect(electron.told).toEqual([{ id, stage: 'print', at, of: 9 }, { id, stage: 'print', at: 0, of: 0 }].map((update) => ({ channel: CUTOUT_CHANNELS.progress, update })))
     expect([files().length, p.assets.filter((a) => a.offline).length]).toEqual([at, 9 - at])
-    // Opened again, nothing of the Stop is left.
+    // Opened again, nothing of the Stop is left. Nobody presses it now: on a busy computer this opening is told of too.
+    electron.onTold = null
     expect((await opened(p)).assets.some((a) => a.offline)).toBe(false)
   })
 
