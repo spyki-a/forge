@@ -30,6 +30,8 @@ export const TOUCHES = 'It would touch your face there.'
 export const PART = 'Shows what was heard clearly.'
 /** Under one that gets nothing for its words alone. */
 export const HELD = 'Nothing yet: not heard clearly.'
+/** And once it was looked at, where it is the only one of its list that was: one of three alone is a mistake to whoever watches. */
+export const WITH_LIST = 'Waits for more of its list.'
 /** Whether that is so, until somebody has looked at them. */
 export const isHeld = (row: Row): boolean => row.pick.held === true && row.unsure.length > 0
 
@@ -96,9 +98,9 @@ export const TalkLine = memo(
                 {PART}
               </p>
             )}
-            {isHeld(row) && (
+            {pick.held && (
               <p data-talk-held="" className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
-                {HELD}
+                {isHeld(row) ? HELD : WITH_LIST}
               </p>
             )}
             {why !== null && (

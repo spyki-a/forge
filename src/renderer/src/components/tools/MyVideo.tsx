@@ -468,7 +468,7 @@ function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
   const { posters, labels } = useEditor((s) => s.talkPlan())
   const bare = rows.length - posters - labels
   const held = rows.filter(isHeld).length
-  const waits = held === 0 ? '' : left === 1 ? ' It gets nothing until you check it.' : held === 1 ? ' One of them gets nothing until you check it.' : ` ${held} of them get nothing until you check them.`
+  const waits = held === 0 ? '' : left === 1 ? ' It gets nothing until you check it.' : held === left ? ' They get nothing until you check them.' : held === 1 ? ' One of them gets nothing until you check it.' : ` ${held} of them get nothing until you check them.`
 
   /** Brought up to the top. */
   const show = (id: string): void => {
