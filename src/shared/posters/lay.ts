@@ -7,6 +7,7 @@ import { planPosters, songUnder, type PosterRow } from './build'
 import type { PrintedFile } from '../cutoutCalls'
 import type { Clock } from './clock'
 import type { PlacedPart, PrintWant } from './place'
+import { isFilm } from './types'
 import { withItsSong } from './songAgain'
 import { songsWhole } from './songWhole'
 import { bigAt, tailAt } from './times'
@@ -31,7 +32,7 @@ const SEEN_EARLY = 0.02
 
 /** The files the posters need, made before they are laid. */
 export interface PosterFiles {
-  /** Each print on disk, by `PrintWant.key`. */
+  /** Each print on disk, by `PrintWant.key`. Of a video there is none before it is laid (films.ts). */
   prints: ReadonlyMap<string, PrintedFile>
   /** For each prop that is printed, by its name, the asset the Library places it as. The project's own is used when it has that file. */
   props: ReadonlyMap<string, MediaAsset>
@@ -60,7 +61,7 @@ export interface Bringing {
   list: MediaAsset[]
   /** A card the app draws: it has no file until it is drawn. */
   card(id: string, name: string, duration: Frames): string
-  /** A print, and beside it the prop it was made from: the Trimmer's Photo goes back to it. */
+  /** A print, and beside it the prop it was made from: the Trimmer's Photo goes back to it. Of a video its place, with no file, while none is made. */
   print(want: PrintWant, files: PosterFiles): string
   /** One of the app's props, as it is. */
   prop(name: string, files: PosterFiles): string
@@ -86,16 +87,24 @@ export function bringing({ assets, settings: { fps, width, height } }: Pick<Proj
       const asset = files.props.get(name)!
       return bring(asset.path, () => asset).id
     },
-    print({ key, picture, cut, box, look }, files) {
+    print({ key, picture, cut, box, look, film, ...size }, files) {
       const prop = 'prop' in picture ? files.props.get(picture.prop) : undefined
       const source = 'asset' in picture ? list.find((a) => a.id === picture.asset) : prop && bring(prop.path, () => prop)
-      const file = files.prints.get(key)!
-      return bring(file.path, () => ({
-        ...still, id: newId('print'), path: file.path, name: `${source?.name ?? ('prop' in picture ? picture.prop : 'Picture')} (printed dots)`, width: file.width, height: file.height, size: file.size,
+      const file = files.prints.get(key)
+      const { path, width, height } = file ?? { path: '', ...size }
+      const made = (): MediaAsset => ({
+        ...still, ...(isFilm(picture) ? ({ kind: 'video', fps } as const) : {}), id: newId('print'), path, name: `${source?.name ?? ('prop' in picture ? picture.prop : 'Picture')} (printed dots)`, width, height, size: file?.size ?? 0,
+        ...(file?.frames ? { durationFrames: file.frames } : {}),
+        ...(file?.matte ? { matte: file.matte } : {}),
         ...(source?.credit ? { credit: source.credit } : {}),
         library: true,
-        ...(source ? { cutout: { of: source.id, cut, box, look } } : {})
-      })).id
+        ...(source ? { cutout: { of: source.id, ...(film ? { film } : {}), cut, box, look } } : {})
+      })
+      if (file) return bring(path, made).id
+      // Two that have no file yet are not one.
+      const asset = made()
+      list.push(asset)
+      return asset.id
     }
   }
 }
@@ -111,7 +120,7 @@ export function layPosters(
   if (plan.problem) return nothing(plan.problem)
   const talk = clock?.by === 'talk' ? clock : null
   const room = arrange(project, rows, plan.rows, { ...plan, ...(talk ? { live: true as const } : {}) })
-  if (room.blocks.some((b) => b.row?.poster.prints.some((want) => !files.prints.has(want.key)) || b.row?.poster.parts.some((part) => part.prop && !files.props.has(part.prop)))) return nothing(NOT_PRINTED)
+  if (room.blocks.some((b) => b.row?.poster.prints.some((want) => !isFilm(want.picture) && !files.prints.has(want.key)) || b.row?.poster.parts.some((part) => part.prop && !files.props.has(part.prop)))) return nothing(NOT_PRINTED)
 
   const { fps } = project.settings
   let next = project

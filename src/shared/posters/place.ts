@@ -1,4 +1,5 @@
 import type { CutFacts, Cutout, FilmStretch, PictureBox, PrintLook } from '../cutout'
+import { filmSize } from '../render/dots'
 import { DEFAULT_TEXT, type CardShape, type TextSpec, type Transform } from '../timeline'
 import { numberIn, signOf, turnIn, withoutIn } from './kinds'
 import { faceFor, type Measure } from './letters'
@@ -20,7 +21,7 @@ import { partsOf, plain, wordCount, wordsOf } from './words'
 
 export const TOO_LONG = 'Too long for one poster'
 
-/** A picture for a line, with what is known of it. A video answers the same from its masks, later. */
+/** A picture for a line, with what is known of it: of a video, over all the frames its poster stands for. */
 export interface KnownPicture {
   picture: PosterPicture
   facts: CutFacts
@@ -34,7 +35,7 @@ export interface PrintWant {
   picture: PosterPicture
   cut: Cutout['cut']
   box: PictureBox
-  /** The size it is made at, in pixels: a quarter larger than it stands, and never over 2048 long. */
+  /** The size it is made at, in pixels: a quarter larger than it stands, and never over 2048 long. Of a video as large as it stands (dots.ts `filmSize`). */
   width: number
   height: number
   /** How wide it stands on the canvas, and the canvas's shorter side, in pixels: the dot's step is counted there. */
@@ -219,12 +220,14 @@ function shapeOf(row: ShapeRow, box: Box, scale: (ratio: number) => number): Car
 const LONGEST = 2048
 const LARGER = 1.25
 
-/** A print that is to stand `size` large on the canvas. */
-export function printWant(what: Pick<PrintWant, 'picture' | 'cut' | 'box' | 'look'>, size: { w: number; h: number }, canvas: { width: number; height: number }): PrintWant {
+/** A print that is to stand `size` large on the canvas. `video`: the size of the video it is of. */
+export function printWant(what: Pick<PrintWant, 'picture' | 'cut' | 'box' | 'look' | 'film'>, size: { w: number; h: number }, canvas: { width: number; height: number }, video?: { width: number; height: number }): PrintWant {
   const k = Math.min(LARGER, LONGEST / Math.max(size.w, size.h))
   const even = (v: number): number => Math.max(2, 2 * Math.round(v / 2))
-  const { picture, cut, box, look } = what
-  const want: Omit<PrintWant, 'key'> = { picture, cut, box, width: even(size.w * k), height: even(size.h * k), shown: Math.round(size.w), side: Math.min(canvas.width, canvas.height), look }
+  const { picture, cut, box, look, film } = what
+  const shown = Math.round(size.w)
+  const made = video ? filmSize({ width: box.width * video.width, height: box.height * video.height }, shown) : { width: even(size.w * k), height: even(size.h * k) }
+  const want: Omit<PrintWant, 'key'> = { picture, cut, box, ...made, shown, side: Math.min(canvas.width, canvas.height), look, ...(film ? { film } : {}) }
   return { key: JSON.stringify(want), ...want }
 }
 
@@ -240,7 +243,7 @@ function printFor(known: KnownPicture, whole: boolean, at: PictureAt, dots: numb
       kind: 'dots', dot: Math.round(Math.max(DOT_LEAST, Math.min(DOT_MOST, look.dot * dots, fits)) * 1e5) / 1e5,
       ink: colourOf(look, 'ink'), paper: colourOf(look, 'light'), ...(ground ? { ground: colourOf(look, ground) } : {})
     }
-  }, rect, canvas)
+  }, rect, canvas, isFilm(known.picture) ? known.facts : undefined)
 }
 
 /* ------------------------------------------------------------- the poster */

@@ -165,7 +165,8 @@ function printFor(project: Project, clip: Clip, now: Clip, pair: Pair | undefine
   const asset = project.assets.find((a) => a.id === clip.assetId)
   const cutout = asset?.cutout
   // Shown as a photo again, or printed from one that has left the project: neither can be printed.
-  if (clip.poster!.part !== 'picture' || !cutout || !project.assets.some((a) => a.id === cutout.of)) return null
+  const photo = cutout && project.assets.find((a) => a.id === cutout.of)
+  if (clip.poster!.part !== 'picture' || !photo) return null
   const role = clip.poster!.role
   const swap = (color: string, was: PosterRole, becomes = was): string => (color.toLowerCase() === colourOf(from, was) ? colourOf(to, becomes) : color)
   const laid = pair?.was.print
@@ -180,5 +181,9 @@ function printFor(project: Project, clip: Clip, now: Clip, pair: Pair | undefine
   if (same(look, cutout.look) && same(box, cutout.box)) return null
   const { width, height } = setting.canvas
   const size = { w: Math.abs(now.transform.scale) * width, h: Math.abs(now.transform.scaleY ?? now.transform.scale) * height }
-  return printWant({ picture: { asset: cutout.of }, cut: cutout.cut, box, look }, size, setting.canvas)
+  // A film in other colours is the same frames of it.
+  const { of, cut, film } = cutout
+  return film
+    ? printWant({ picture: { asset: of, from: film.runs[0].at }, cut, box, look, film }, size, setting.canvas, { width: photo.width ?? 1, height: photo.height ?? 1 })
+    : printWant({ picture: { asset: of }, cut, box, look }, size, setting.canvas)
 }

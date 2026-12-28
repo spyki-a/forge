@@ -1,5 +1,5 @@
 import { choicesOf } from './saved'
-import type { BigWords, PosterPick } from './types'
+import type { BigWords, PosterPick, PosterPicture } from './types'
 import { bigWord, wordCount } from './words'
 
 /**
@@ -24,10 +24,14 @@ export interface PosterInputs {
 /** A video's shape: its size alone changes nothing on a poster, whose places are shares of the frame. */
 export const shapeOf = ({ width, height }: { width: number; height: number }): number => Math.round((width / height) * 1000) / 1000
 
+/** With where a video begins: another place in it is another picture. */
+const pictureOf = (picture: PosterPicture): PosterPicture =>
+  'prop' in picture ? { prop: picture.prop } : { asset: picture.asset, ...(picture.from === undefined ? {} : { from: picture.from }) }
+
 /** A line's inputs as one string: the same string, the same poster. The look is none of them: it is changed on the clips themselves (dress.ts). */
 export function inputsOf(line: string, pick: PosterPick, canvas: { width: number; height: number }): string {
   const { pictures, design, seconds } = pick
-  return JSON.stringify([line, bigOf(line, pick), pictures ?? null, design ?? null, seconds ?? null, shapeOf(canvas)])
+  return JSON.stringify([line, bigOf(line, pick), pictures?.map(pictureOf) ?? null, design ?? null, seconds ?? null, shapeOf(canvas)])
 }
 
 const AT = { line: 0, big: 1, pictures: 2, design: 3, seconds: 4, shape: 5 } as const

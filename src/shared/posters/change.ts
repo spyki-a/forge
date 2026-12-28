@@ -35,6 +35,13 @@ export function withPictures(pick: PosterPick, pictures: readonly PosterPicture[
   return fits ? next : notOwn(without(next, 'design'), 'design')
 }
 
+/** Where in the video its poster begins to show it, in seconds. */
+export function withBegin(pick: PosterPick, asset: string, from: number): PosterPick {
+  const at = Math.round(Math.max(0, from) * 1000) / 1000
+  if (!pick.pictures?.some((p) => 'asset' in p && p.asset === asset && p.from !== at)) return pick
+  return own({ ...pick, pictures: pick.pictures.map((p) => ('asset' in p && p.asset === asset ? { asset, from: at } : p)) }, 'pictures')
+}
+
 export const withDesign = (pick: PosterPick, design: string): PosterPick => (pick.design === design && pick.own?.includes('design') ? pick : own({ ...pick, design }, 'design'))
 /** Another design by itself, when the one it has cannot hold the line. */
 export const withoutDesign = (pick: PosterPick): PosterPick => notOwn(without(pick, 'design'), 'design')

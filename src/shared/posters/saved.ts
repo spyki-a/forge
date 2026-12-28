@@ -41,10 +41,18 @@ const bigOf = (value: unknown, line: string): BigWords | undefined => {
 
 function picturesOf(value: unknown): PosterPicture[] | undefined {
   if (!Array.isArray(value)) return undefined
-  const all = value.slice(0, 3).flatMap((one): PosterPicture[] => (!isRecord(one) ? [] : isName(one.asset) ? [{ asset: one.asset }] : isName(one.prop) ? [{ prop: one.prop }] : []))
+  const all = value.slice(0, 3).flatMap((one): PosterPicture[] => {
+    if (!isRecord(one)) return []
+    // A video that does not say where it begins gets that from its line (pictures.ts `withBegins`).
+    const from = isNumber(one.from) && one.from >= 0 && one.from <= MOST_TIME ? { from: one.from } : {}
+    return isName(one.asset) ? [{ asset: one.asset, ...from }] : isName(one.prop) ? [{ prop: one.prop }] : []
+  })
   // One that cannot be read is not a wish for words only.
   return all.length > 0 || value.length === 0 ? all : undefined
 }
+
+/** A day, in seconds: no film is longer. */
+const MOST_TIME = 86_400
 
 /** What was chosen for a line, by 3dit or by the person: each choice that is one, and the others gone. */
 export function choicesOf(value: Record<string, unknown>, line: string): Omit<PosterPick, 'id'> {
@@ -60,8 +68,6 @@ export function choicesOf(value: Record<string, unknown>, line: string): Omit<Po
   return { ...rest, ...made, ...(own.length > 0 ? { own } : {}), ...(typeof builtIs === 'string' && builtIs.length <= MOST_INPUTS ? { built: builtIs } : {}), ...(at ? { at } : {}) }
 }
 
-/** A day, in seconds: no film is longer. */
-const MOST_TIME = 86_400
 function placeOf(value: unknown): PosterPick['at'] {
   if (!isRecord(value)) return undefined
   const { by, from, to } = value

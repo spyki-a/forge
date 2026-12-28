@@ -1,7 +1,8 @@
+import { FILM_MOST, type FilmStretch } from '../cutout'
 import { PROP_TAGS, inflectionsOf, isOtherWord, normaliseToken } from '../automation/keywords'
 import { INDIC_WORDS, LOOSE_WORDS } from './looseWords'
 import { kindsOf } from './kinds'
-import type { BigWords, PosterPicture } from './types'
+import type { BigWords, PosterPick, PosterPicture } from './types'
 import { plain, wordsOf } from './words'
 
 /**
@@ -166,3 +167,38 @@ export function propAt(rows: readonly DealRow[], at: number): PosterPicture | nu
 
 /** The photos that are dealt: those added in the tile, and only when there are none, the project's own. */
 export const photosToDeal = (added: readonly string[], inProject: readonly string[]): readonly string[] => (added.length > 0 ? added : inProject)
+
+/* ------------------------------------------------------------------ the videos */
+
+/** So many seconds of a video from where its picture begins, in frames of the timeline. */
+export const stretchOf = ({ from }: { asset: string; from: number }, fps: number, seconds: number): FilmStretch => ({
+  fps, runs: [{ at: from, frames: Math.max(1, Math.min(Math.round(FILM_MOST.seconds * fps), Math.round(seconds * fps))) }]
+})
+
+/**
+ * Every video gets where it begins, where nothing says it: where the last line
+ * above that shows it ends, or 0, and so early that its poster does not run
+ * past its end. The very same picks when none lacked it. `secondsOfFile`: null
+ * for what is no video, `secondsOfLine` by the line's place in the list.
+ */
+export function withBegins(picks: readonly PosterPick[], secondsOfFile: (asset: string) => number | null, secondsOfLine: (at: number) => number): readonly PosterPick[] {
+  const next = new Map<string, number>()
+  let changed = false
+  const all = picks.map((pick, at) => {
+    if (!pick.pictures?.some((p) => 'asset' in p)) return pick
+    let own = false
+    const pictures = pick.pictures.map((picture): PosterPicture => {
+      const long = 'asset' in picture ? secondsOfFile(picture.asset) : null
+      if (!('asset' in picture) || long === null) return picture
+      const lasts = secondsOfLine(at)
+      const from = picture.from ?? Math.round(Math.max(0, Math.min(next.get(picture.asset) ?? 0, long - lasts)) * 1000) / 1000
+      next.set(picture.asset, from + lasts)
+      if (picture.from !== undefined) return picture
+      own = true
+      return { asset: picture.asset, from }
+    })
+    if (own) changed = true
+    return own ? { ...pick, pictures } : pick
+  })
+  return changed ? all : picks
+}
