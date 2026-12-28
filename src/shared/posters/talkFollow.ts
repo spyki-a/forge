@@ -6,7 +6,7 @@ import type { PosterRow } from './build'
 import { laidFrom, postersLocked } from './build'
 import { typedNow, type HeardWord } from './heard'
 import { alikeBut, inputsOf, readInputs } from './inputs'
-import { layPosters } from './lay'
+import { layPosters, withoutEmpty } from './lay'
 import { designOf } from './layouts'
 import { fromTalkView, goesWith, hearLines, nearEnough, ONE_PICTURE, secondsOfFilm, talkClips, talkClock, talkFiles, talkFilm, talkView, type TalkHeard, type TalkLine } from './talk'
 import { personIn, spansOf } from './talkFill'
@@ -57,11 +57,18 @@ export function talkFollows(before: Project, after: Project, found: Project = be
   return { ...next, assets: next.assets.filter((a) => had.has(a.id) || shown.has(a.id) || from.has(a.id)) }
 }
 
+const sounding = new WeakMap<Project, readonly { clip: Clip; loud: Clip }[]>()
+/** The talk's posters as a gesture found them, each as it is and with what its prop sounds like in it. */
+function postersOf(found: Project): readonly { clip: Clip; loud: Clip }[] {
+  const all = sounding.get(found) ?? found.clips.filter((c) => c.poster?.talk).map((clip) => ({ clip, loud: withSoundOf(found, clip) }))
+  sounding.set(found, all)
+  return all
+}
 /** What the steps before this one did to the talk's posters is taken back: their clips, what those show, and what their props sound like. */
 function asFound(found: Project, after: Project): Project {
   const there = new Set(after.assets.map((a) => a.id))
   const heard = new Set(after.clips.flatMap((c) => (isPropSound(c) ? [c.forGraphic!] : [])))
-  const own = found.clips.filter((c) => c.poster?.talk).map((c) => (heard.has(c.id) ? c : withSoundOf(found, c)))
+  const own = postersOf(found).map(({ clip, loud }) => (heard.has(clip.id) ? clip : loud))
   // With the last of them their tracks went as well, and they stand where they stood.
   const [now, on] = [new Map(after.tracks.map((t) => [t.id, t])), new Set(own.map((c) => c.trackId))]
   const had = new Set(found.tracks.map((t) => t.id))
@@ -97,12 +104,29 @@ export function notBuilt(pick: TalkPick): TalkPick {
   return rest
 }
 
-function follows(had: Project, given: Project): Project {
-  if (sameTalk(talkClips(had), talkClips(given))) return given
+interface Found {
+  picks: readonly TalkPick[]
+  own: ReadonlySet<string>
+  before: Project
+  was: Places
+}
+const foundAs = new WeakMap<Project, Found>()
+/** The project before the edit, read once: every step of a drag is worked out from the same one, and a talk of 25 minutes takes 10 ms to read. */
+function readFound(had: Project, picks: readonly TalkPick[]): Found {
+  const known = foundAs.get(had)
+  if (known?.picks === picks) return known
   // A picture that went with the voice in pieces is one again here, for the engine knows one, and is cut anew behind it (`picturesFollow`).
   const own = withTheVoice(had)
-  const [before, after] = [wholePictures(had, own), { ...wholePictures(given, own), talk: given.talk! }]
-  const was = placesOf(before, after.talk.lines)
+  const before = wholePictures(had, own)
+  const found = { picks, own, before, was: placesOf(before, picks) }
+  foundAs.set(had, found)
+  return found
+}
+
+function follows(had: Project, given: Project): Project {
+  if (sameTalk(talkClips(had), talkClips(given))) return given
+  const { own, before, was } = readFound(had, given.talk!.lines)
+  const after = { ...wholePictures(given, own), talk: given.talk! }
   let now = placesOf(after, after.talk.lines)
   const picks = after.talk.lines.map((pick) => {
     const [a, b] = [was.at.get(pick.id), now.at.get(pick.id)]
@@ -128,6 +152,25 @@ function follows(had: Project, given: Project): Project {
     const block = blocks.get(id)
     return block && !gone.has(id) && !(at && near(at.from * fps, block.from) && near(at.to * fps, block.to)) ? [id] : []
   }))
+  // Nor has the engine to do with one that stands as it stood. An edge that is pulled at the end of a talk changes one of sixty, and to lay them all took most of the time of a step. Those that meet go together: one slides in over the other, and a ground runs on under the next.
+  const still = (line: string): boolean => {
+    const [a, b, block] = [was.at.get(line), now.at.get(line), blocks.get(line)!]
+    if (moved.has(line)) return true
+    return !gone.has(line) && !!a && !!b && a.line.pick === b.line.pick && a.line.text === b.line.text && (['start', 'duration', 'bigAt'] as const).every((of) => a.span[of] === b.span[of]) &&
+      near(block.from, b.span.start) && near(block.to, b.span.start + b.span.duration)
+  }
+  let meets: string[] = []
+  let until = -Infinity
+  const settle = (): void => {
+    if (meets.every(still)) for (const line of meets) moved.add(line)
+    meets = []
+  }
+  for (const { line, from, to } of [...blocks.values()].sort((a, b) => a.from - b.from)) {
+    if (from > until + 2 * early(fps)) settle()
+    meets.push(line)
+    until = Math.max(until, to)
+  }
+  settle()
   const clips = after.clips.flatMap((c): Clip[] => {
     const line = c.poster?.talk && c.poster.line
     if (!line) return [c]
@@ -135,11 +178,11 @@ function follows(had: Project, given: Project): Project {
     const start = Math.max(0, (stood.get(c.id) ?? c).start + by(line))
     return [start === c.start ? c : { ...c, start }]
   })
-  const lines = picks.map((pick) => (gone.has(pick.id) ? notBuilt(pick) : pick.at && now.at.has(pick.id) ? { ...pick, at: { ...pick.at, from: pick.at.from + by(pick.id) / fps, to: pick.at.to + by(pick.id) / fps } } : pick))
+  const lines = picks.map((pick) => (gone.has(pick.id) ? notBuilt(pick) : pick.at && now.at.has(pick.id) && by(pick.id) !== 0 ? { ...pick, at: { ...pick.at, from: pick.at.from + by(pick.id) / fps, to: pick.at.to + by(pick.id) / fps } } : pick))
   const asMoved: Project = { ...after, clips, talk: { ...after.talk, lines } }
 
   const rows = picks.flatMap((pick): (PosterRow & { span: PosterSpan })[] => (of.has(pick.id) && !gone.has(pick.id) && !moved.has(pick.id) ? [{ line: now.at.get(pick.id)!.line.text, pick, poster: null, of: of.get(pick.id)!, span: now.at.get(pick.id)!.span }] : []))
-  if (rows.length === 0) return asMoved
+  if (rows.length === 0) return withoutEmpty(asMoved)
   // They get it from where they stood before the edit: the engine reads what a poster is from how its clips lie to one another.
   const stands: Project = { ...after, clips: clips.map((c) => (c.poster?.talk && !moved.has(c.poster.line) ? (stood.get(c.id) ?? c) : c)) }
   const talk = { ...after.talk, lines: picks.map((pick, i) => (gone.has(pick.id) || moved.has(pick.id) ? lines[i] : pick)) }
@@ -328,5 +371,5 @@ export function cutPictures(given: Project, lines: ReadonlySet<string>): Project
 export function picturesFollow(before: Project, after: Project, found: Project = before): Project {
   if (!after.talk || before.clips === after.clips || before.settings.fps !== after.settings.fps || pictures(after).length === 0 || postersLocked(after)) return after
   if (sameTalk(talkClips(before), talkClips(after))) return after
-  return cutPictures(after, withTheVoice(found))
+  return cutPictures(after, foundAs.get(found)?.own ?? withTheVoice(found))
 }

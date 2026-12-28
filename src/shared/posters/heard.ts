@@ -1,4 +1,5 @@
 import { captionFrameAt, captionPlayedWindowMs } from '../captions/placement'
+import { wordsBetween } from '../captions/quiet'
 import { claimTokens, CLAUSE_BREAK, numberSpansHeld } from '../director/claims'
 import { clipEnd, type Clip, type Frames } from '../timeline'
 import { endsSentence, type Transcript } from '../transcript'
@@ -41,7 +42,9 @@ export function wordsHeard(clips: readonly Clip[], transcripts: Readonly<Record<
   const plays = clips.map((clip) => ({ of: clip.assetId, ...captionPlayedWindowMs(clip, fps) }))
   for (const [i, clip] of clips.entries()) {
     const { startMs, endMs } = plays[i]
-    for (const { text, index, startMs: from, endMs: to, confidence } of transcripts[clip.assetId]?.words ?? []) {
+    const transcript = transcripts[clip.assetId]
+    if (!transcript) continue
+    for (const { text, index, startMs: from, endMs: to, confidence } of wordsBetween(transcript, startMs, endMs)) {
       // By its middle: a take cut inside a word has that word in two pieces, and it is said once.
       const middle = (from + to) / 2
       // A transcriber lets the first word after a silence begin in that silence: a recording begun a breath before the voice (head.ts) had lost it.

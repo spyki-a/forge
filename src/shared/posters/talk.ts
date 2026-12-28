@@ -11,7 +11,7 @@ import { linesHeard, wordsHeard, type HeardWord } from './heard'
 import { LANDS_SECONDS } from './songTimes'
 import { opensAt, spokenLines, wholeOf } from './spoken'
 import { LAST_HOLDS, type PosterSpan } from './times'
-import type { Said, TalkList, TalkPick } from './types'
+import type { BigWords, Said, TalkList, TalkPick } from './types'
 import { wordsOf } from './words'
 
 /**
@@ -76,12 +76,16 @@ export function talkClips(project: Project): Clip[] {
 }
 
 const read = new WeakMap<readonly Clip[], { by: readonly unknown[]; words: HeardWord[] }>()
-/** Every word of the talk where it is heard. A drag asks for those of the project it began with at every step, and of three hundred pieces they take 5 ms. */
+const readLast = new WeakMap<Project['transcripts'], { clips: readonly Clip[]; fps: number; words: HeardWord[] }>()
+/** Every word of the talk where it is heard. A drag asks for those of the project it began with at every step, and of three hundred pieces they take 5 ms. After an edit they are asked for again with every poster put in its place: then the clips of the talk are the same ones. */
 function talkWords(project: Project): HeardWord[] {
   const by = [project.transcripts, project.tracks, project.assets, filesOf(project.talk), project.settings.fps]
   const had = read.get(project.clips)
   if (had && by.every((one, i) => one === had.by[i])) return had.words
-  const words = wordsHeard(talkClips(project), project.transcripts, project.settings.fps)
+  const { transcripts, settings: { fps } } = project
+  const [clips, last] = [talkClips(project), readLast.get(transcripts)]
+  const words = last && last.fps === fps && last.clips.length === clips.length && last.clips.every((c, i) => c === clips[i]) ? last.words : wordsHeard(clips, transcripts, fps)
+  readLast.set(transcripts, { clips, fps, words })
   read.set(project.clips, { by, words })
   return words
 }
@@ -393,9 +397,15 @@ export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number
   return spans
 }
 
+const bigs = new WeakMap<TalkPick, { by: string; big: BigWords | null }>()
 /** The heard word a line's big words begin on: in one put right by hand the one that is most like it. */
 function bigHeard(line: TalkLine, words: readonly HeardWord[], fps: number): number | null {
-  const big = bigSaid(line.text, line.pick, unsureIn(words, line))
+  const unsure = unsureIn(words, line)
+  const by = `${[...unsure]} ${line.text}`
+  const known = bigs.get(line.pick)
+  const big = known?.by === by ? known.big : bigSaid(line.text, line.pick, unsure)
+  // The times of a talk are read several times at every step of a drag, and in an hour a thousand lines are read again for the same words.
+  bigs.set(line.pick, { by, big })
   if (!big) return null
   if (line.pick.words === undefined) return Math.min(line.to, line.from + big.from)
   const at = linesHeard([line.text], [big], words.slice(line.from, line.to + 1), fps)[0]

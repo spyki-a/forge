@@ -186,6 +186,8 @@ export interface TalkStore {
   stepNow: () => object | null
   /** Now, or after a drag that is held. */
   whenFree: () => Promise<void>
+  /** A drag is held (`begin`), and its `commit` is still to come. */
+  held: () => boolean
   /** Writes the project with no undo step. */
   land: (write: (project: Project) => Project) => void
   /** Another build is running: its name's sentence, or null. */
@@ -389,7 +391,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     const look = dressing?.to ?? lookOf(project)
     const { fontsEpoch: fonts } = useCatalog.getState()
     if (!project.talk) return null
-    if (read && read.look === look && read.news === talkNews && read.fonts === fonts && (read.project === project || PARTS.every((part) => project[part] === read!.project[part]))) return read
+    // While a drag is held the page is as the drag found it, and all of it is read once at its end: at every step it took three times as long as the step.
+    if (read && read.look === look && read.news === talkNews && read.fonts === fonts && (store.held() || read.project === project || PARTS.every((part) => project[part] === read!.project[part]))) return read
     const list = new Set(project.talk.lines.map((pick) => pick.id))
     const all = hearLines(project, project.talk.lines, () => '')
     // One that came with the last edit is a line once it is in the list: until then it has no name.

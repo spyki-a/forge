@@ -749,6 +749,23 @@ describe('what the page asks', () => {
     // The rows that are the same are the same objects still.
     expect(rows().filter((r) => first.includes(r) || (first[1] as TalkRow[]).includes(r)).length).toBe(rows().length - 1)
   })
+  it('stays as a drag found it until the drag is let go, but for what the page itself changes', async () => {
+    await built()
+    const [lines, plan] = [s().talkLines(), s().talkPlan()]
+    const film = theirs().at(-1)!
+    s().begin()
+    for (const by of [40, 200, 420]) {
+      s().trimClipEnd(film.id, clipEnd(film) - by)
+      expect([s().talkLines() === lines, s().talkPlan() === plan], `${by}`).toEqual([true, true])
+    }
+    s().setTalkLook({ letters: 'typed' })
+    expect(s().talkLook().letters).toBe('typed')
+    expect(s().talkPlan()).not.toBe(plan)
+    s().commit()
+    await rest()
+    expect(s().talkLines().length).toBeLessThan(lines.length)
+    expect(s().talkPlan().posters).toBeLessThan(plan.posters)
+  })
   it('the line that is said stays through the rest after it', async () => {
     await hearFilm()
     const [one, two] = rows()

@@ -1,5 +1,6 @@
 import { clipEnd, clipsOnTrack, splitClip, type Clip, type Frames, type Project } from '../timeline'
-import { captionFrameAt } from './placement'
+import type { Transcript, Word } from '../transcript'
+import { captionFrameAt, captionPlayedWindowMs } from './placement'
 
 /**
  * Captions rest while a poster or a label has the words: the same words are
@@ -22,6 +23,24 @@ export function wordsShown(project: Pick<Project, 'clips' | 'tracks'>): { from: 
   return [...lines.values()].filter((l) => l.text && l.to > l.from).map(({ from, to }) => ({ from, to })).sort((a, b) => a.from - b.from)
 }
 
+const inOrder = new WeakMap<Transcript, boolean>()
+/** The words that may be heard between these two moments of a file: of a long recording in three hundred pieces each was held against every word, at every step of a drag (25 ms for 25 minutes). A transcript whose words are out of order is read whole. */
+export function wordsBetween(transcript: Transcript, fromMs: number, toMs: number): readonly Word[] {
+  const { words } = transcript
+  if (!inOrder.has(transcript)) inOrder.set(transcript, words.every((w, i) => w.startMs <= w.endMs && (i === 0 || (words[i - 1].startMs <= w.startMs && words[i - 1].endMs <= w.endMs))))
+  if (!inOrder.get(transcript)) return words
+  const first = (is: (w: Word) => boolean): number => {
+    let [a, b] = [0, words.length]
+    while (a < b) {
+      const mid = (a + b) >> 1
+      if (is(words[mid])) b = mid
+      else a = mid + 1
+    }
+    return a
+  }
+  return words.slice(first((w) => w.endMs >= fromMs), first((w) => w.startMs > toMs))
+}
+
 /** One stretch of a clip. Always cut out of the clip itself: cut out of what the last cut left, a clip at another speed was a part of a frame further off at each. */
 function partOf(clip: Clip, from: Frames, to: Frames): Clip | null {
   const right = from > clip.start ? splitClip(clip, from)?.[1] : clip
@@ -36,9 +55,20 @@ const LEAST_SECONDS = 0.4
  * the stretches cut out in which a poster has its words. Cut as S cuts, so a
  * speed and a ramp stay what they are, and in whole words: the half of one
  * that looks out beside a poster would flash there for three frames. The very
- * clips themselves while there is no poster.
+ * clips themselves while there is no poster, and the same answer for the same
+ * clips: the preview asks at every frame it plays.
  */
-export function captionClips(project: Project, trackId: string): Clip[] {
+export function captionClips(project: Project, trackId: string): readonly Clip[] {
+  const by = [project.tracks, project.transcripts, project.settings.fps, trackId]
+  const known = rested.get(project.clips)
+  if (known && by.every((one, i) => one === known.by[i])) return known.clips
+  const clips = restedClips(project, trackId)
+  rested.set(project.clips, { by, clips })
+  return clips
+}
+const rested = new WeakMap<readonly Clip[], { by: readonly unknown[]; clips: readonly Clip[] }>()
+
+function restedClips(project: Project, trackId: string): Clip[] {
   const onTrack = clipsOnTrack(project, trackId)
   const shown = wordsShown(project)
   if (shown.length === 0) return onTrack
@@ -47,10 +77,11 @@ export function captionClips(project: Project, trackId: string): Clip[] {
   const [stops, goesOn] = [new Set<Frames>(), new Set<Frames>()]
   const pieces = onTrack.flatMap((clip): Clip[] => {
     const mine = shown.filter((s) => s.from < clipEnd(clip) && s.to > clip.start)
-    const words = clip.hold ? undefined : project.transcripts[clip.assetId]?.words
-    if (mine.length === 0 || !words) return [clip]
+    const transcript = clip.hold ? undefined : project.transcripts[clip.assetId]
+    if (mine.length === 0 || !transcript) return [clip]
+    const plays = captionPlayedWindowMs(clip, fps)
     const spans = mine.map((s) => ({ ...s }))
-    for (const { startMs, endMs } of words) {
+    for (const { startMs, endMs } of wordsBetween(transcript, plays.startMs, plays.endMs)) {
       const middle = captionFrameAt(clip, (startMs + endMs) / 2, fps)
       if (middle === null || middle <= clip.start || middle >= clipEnd(clip)) continue
       const span = spans.find((_, i) => middle >= mine[i].from && middle < mine[i].to)

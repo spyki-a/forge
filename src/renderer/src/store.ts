@@ -8868,6 +8868,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     get, set, inOneStep,
     stepNow: () => activeRunKey,
     whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())),
+    held: () => pendingSnapshot !== null,
     land: (write) => set({ project: write(get().project), dirty: true }),
     waits: () => {
       const s = get()

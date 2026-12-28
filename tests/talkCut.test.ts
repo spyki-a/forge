@@ -216,6 +216,30 @@ describe('the person on a poster says what is heard', () => {
     expect(pictures(now).some((c) => c.poster!.line === second)).toBe(true)
     expect([twice(now), slid(now), lipsOff(now)]).toEqual([[], slid(base) - 1, []])
   })
+  it('no poster changes its track when the end of the talk is pulled in, whichever of two that meet it reaches', () => {
+    for (const base of [SAID, ...Object.values(TALKS)].map((text) => builtTalk(filmed('', text)))) {
+      const [talk] = theirs(base)
+      const on = new Map(base.clips.map((c) => [c.id, c.trackId]))
+      for (const by of [10, 20, 40, 80, 160]) {
+        const now = edited(base, { ...base, clips: base.clips.map((c) => (c === talk ? { ...c, duration: c.duration - by } : c)) })
+        expect(now.clips.filter((c) => c.trackId !== on.get(c.id.replace(/-\d$/, ''))).map((c) => c.id), `${by}`).toEqual([])
+      }
+    }
+  })
+  it('a poster that is shorter than its words need is as long as they do after the next edit, wherever that was', () => {
+    const own = base.clips.filter((c) => c.poster?.talk)
+    const { line } = own.find((c) => c.poster!.part === 'big')!.poster!
+    const end = Math.max(...own.filter((c) => c.poster!.line === line).map(clipEnd))
+    const at = (p: Project): number[][] => p.clips.filter((c) => c.poster?.line === line).map((c) => [c.start, clipEnd(c)])
+    const short: Project = {
+      ...base, clips: base.clips.map((c) => (c.poster?.line === line && clipEnd(c) === end ? { ...c, duration: c.duration - 10 } : c)),
+      talk: { ...base.talk!, lines: base.talk!.lines.map((l) => (l.id === line ? { ...l, at: { ...l.at!, to: (end - 10) / 30 } } : l)) }
+    }
+    expect(at(short)).not.toEqual(at(base))
+    const last = theirs(short).at(-1)!
+    const pulled = edited(short, { ...short, clips: short.clips.map((c) => (c === last ? { ...c, duration: c.duration - 5 } : c)) })
+    expect(at(pulled)).toEqual(at(base))
+  })
   it('a cut in one line touches no other poster, and an edit beside the talk nothing at all', () => {
     const last = pictures(base).at(-1)!
     const { from } = wordsAt(base, last.poster!.line)

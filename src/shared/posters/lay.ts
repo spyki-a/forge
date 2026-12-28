@@ -285,7 +285,7 @@ export function sweepPosters(before: Project, edited: Project): Project {
 }
 
 /** The tracks made for posters, when nothing is on them any more. One video track always stays. */
-function withoutEmpty(project: Project): Project {
+export function withoutEmpty(project: Project): Project {
   const full = new Set(project.clips.map((c) => c.trackId))
   const tracks = project.tracks.filter((t) => !t.posters || full.has(t.id))
   return tracks.length === project.tracks.length || !tracks.some((t) => t.kind === 'video') ? project : { ...project, tracks }
