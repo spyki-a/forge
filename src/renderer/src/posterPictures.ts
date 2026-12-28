@@ -469,3 +469,11 @@ export function createPictures(store: { get: () => { project: Project; personFet
     }
   }
 }
+
+/** STAND-IN until the film build's `createPictures` is joined: it knows no picture and prints none, so My video lays its posters with words alone and no label. */
+export const NO_PICTURES: PosterPictures = {
+  known: () => 'gone', path: () => null, still: () => null, whole: () => null, unread: () => null, seconds: () => null,
+  find: async () => undefined, forget: () => false, retry: () => undefined, resume: () => undefined, face: () => null, faces: () => undefined,
+  print: async () => ({ prints: new Map(), props: new Map() }),
+  onNews: () => () => undefined
+}
