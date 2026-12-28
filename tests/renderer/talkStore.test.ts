@@ -585,7 +585,7 @@ describe('after an edit of the talk', () => {
     s().update((p) => takeOut(p, film.start + 20, film.start + 27))
     expect(lipsOff(now())).toEqual([])
     await rest()
-    expect(s().talkPlan().notes.join(' ')).not.toMatch(/last cut/)
+    expect(s().talkPlan().notes.join(' ')).not.toMatch(/last change/)
     s().undo()
 
     // A little taken out at the end of each longer word: more pieces than its picture is cut into, and every word is still said.
@@ -599,7 +599,8 @@ describe('after an edit of the talk', () => {
     expect(row().text).toBe(text)
     expect(talkBehind(now())).toBe(1)
     expect(s().talkPlan()).toMatchObject({ problem: null })
-    expect(s().talkPlan().notes).toContain('1 poster is from before your last cut. Press Build again.')
+    expect(s().talkPlan().notes).toEqual(['1 poster is from before your last change. Press Build again.'])
+    expect(s().talkToTell()).toBe('1 poster is from before your last change. Press Build again in My video.')
     const prints = world.prints.length
     await press(s().buildTalk())
     expect(talkBehind(now())).toBe(0)
@@ -607,6 +608,37 @@ describe('after an edit of the talk', () => {
     expect(world.prints.at(-1)).toHaveLength(1)
     expect(s().talkSaid()).toBe(WITH_YOUR_WORDS)
     expect(s().talkPlan().problem).toBe(NOTHING_CHANGED)
+  })
+  it('words that are cut out stand on no poster without its being said: the big ones take it along, and of the others the page and an Export tell', async () => {
+    await built()
+    const without = (...words: string[]): void => words.forEach((word) => s().update((p) => {
+      const at = wordsHeard(talkClips(p), p.transcripts, 30).find((w) => w.text === word)!
+      return takeOut(p, at.at, at.to)
+    }))
+    const lineOf = (text: string): string => rows().find((r) => r.text.includes(text))!.pick.id
+    const steps0 = steps()
+    for (const [text, ...words] of [['$40', '$40'], ['Eleven hundred', 'Eleven', 'hundred'], ['two cards', 'two', 'cards.']]) {
+      const id = lineOf(text)
+      expect(linesOn().has(id), text).toBe(true)
+      without(...words)
+      await rest()
+      expect(linesOn().has(id), text).toBe(false)
+      expect(s().talkToTell()).toBeNull()
+      // It is no poster somebody deleted: what is left of its line has one again.
+      expect(s().talkPlan().notes.join(' '), text).toMatch(/^1 (poster|label) is new\./)
+      while (steps() > steps0) s().undo()
+      await rest()
+      expect(linesOn().has(id), text).toBe(true)
+      expect(s().talkToTell()).toBeNull()
+    }
+    without('month.')
+    await rest()
+    expect(linesOn().has(lineOf('$40'))).toBe(true)
+    expect(s().talkToTell()).toBe('1 label is from before your last change. Press Build again in My video.')
+    // The page says what becomes of it, and says it once.
+    expect(s().talkPlan().notes.filter((note) => /1 label/.test(note))).toHaveLength(1)
+    await press(s().buildTalk())
+    expect(s().talkToTell()).toBeNull()
   })
   it('one whose cuts are closed again shows what it showed, and nothing is printed for it', async () => {
     await built()
@@ -630,7 +662,14 @@ describe('after an edit of the talk', () => {
     await press(s().buildTalk())
     expect(linesOn().has(id)).toBe(true)
     const zoom = (scale: number, y: number): void => s().update((p) => ({ ...p, clips: p.clips.map((c) => (c.poster || isPropSound(c) ? c : { ...c, transform: { ...c.transform, scale, y } })) }))
+    // With the tile shut nobody looks for another place, and an Export tells all the same.
+    useEditor.setState({ shelfTool: null })
+    expect(s().talkToTell()).toBeNull()
     zoom(3, 0.6)
+    await rest()
+    expect(s().talkToTell()).toMatch(/^\d+ labels? (is|are) from before your last change\./)
+    useEditor.setState({ shelfTool: 'narration' })
+    s().refreshTalk(true)
     await rest()
     expect(s().talkLabel(id)).toEqual({ ok: false, why: NO_ROOM })
     await press(s().buildTalk())

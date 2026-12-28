@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { sweepPosters } from '@shared/posters/lay'
-import { cutPictures, picturesFollow, talkBehind, talkFollows, wholePictures } from '@shared/posters/talkFollow'
+import { behindNote, cutPictures, linesBehind, picturesFollow, talkBehind, talkFollows, wholePictures } from '@shared/posters/talkFollow'
+import { laidFrom } from '@shared/posters/build'
+import { bigSaid } from '@shared/posters/gets'
+import { readInputs } from '@shared/posters/inputs'
 import { hearLines, talkEnds } from '@shared/posters/talk'
 import { spansOf } from '@shared/posters/talkFill'
 import { settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
 import { clipEnd, isPropSound, type Clip, type Project } from '@shared/timeline'
-import { frozen } from './fixtures/posters/laid'
+import type { TalkPick } from '@shared/posters/types'
+import { wordsOf } from '@shared/posters/words'
+import { frozen, newId } from './fixtures/posters/laid'
 import { builtTalk, filmed, lipsOff, SAID, takeOut } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 
@@ -38,6 +43,11 @@ const wordsAt = (p: Project, line: string): { from: number; to: number } => {
   const l = all.lines.find((one) => one.pick.id === line)!
   return { from: all.words[l.from].at, to: all.words[l.to].to }
 }
+/** The lines whose poster has other words than are said of them now. */
+const cutInto = (p: Project): string[] => {
+  const said = new Map(hearLines(p, p.talk!.lines, () => 'x').lines.map((l) => [l.pick.id, l.text]))
+  return [...laidFrom({ clips: p.clips.filter((c) => c.poster?.talk) })].flatMap(([line, of]) => (readInputs(of)!.line === said.get(line) ? [] : [line]))
+}
 const base = frozen(builtTalk(filmed()))
 
 describe('the person on a poster says what is heard', () => {
@@ -56,15 +66,17 @@ describe('the person on a poster says what is heard', () => {
         const [names, was] = [theirs(now).map((c) => [c.start, c.inPoint, c.duration]), theirs(takeOut(base, a, b)).map((c) => [c.start, c.inPoint, c.duration])]
         expect(names).toEqual(was)
         expect(lipsOff(now), `${poster.poster!.line} without ${a} to ${b}`).toEqual([])
-        expect(talkBehind(now), `${a} to ${b}`).toBe(0)
+        // Told is only one that a word was cut out of.
+        expect(talkBehind(now), `${a} to ${b}`).toBe(cutInto(now).length)
       }
     }
   })
   it('after two cuts one behind the other, and it is one piece again when both are closed', () => {
     const line = pictures(base).at(-1)!.poster!.line
     const { from } = wordsAt(base, line)
-    const one = edited(base, takeOut(base, from + 10, from + 18))
-    const two = edited(one, takeOut(one, from + 24, from + 30))
+    const one = edited(base, takeOut(base, from + 23, from + 28))
+    const two = edited(one, takeOut(one, from + 43, from + 48))
+    expect(talkBehind(two)).toBe(0)
     expect(lipsOff(two)).toEqual([])
     const own = pictures(two).filter((c) => c.poster!.line === line)
     expect(own.length).toBeGreaterThan(1)
@@ -72,7 +84,7 @@ describe('the person on a poster says what is heard', () => {
     const other = pictures(base)[1].poster!.line
     const at = wordsAt(base, other)
     const late = edited(base, takeOut(base, at.to - 14, at.to - 6))
-    const short = edited(late, takeOut(late, at.from + 6, at.to - 20))
+    const short = edited(late, takeOut(late, at.from + 6, at.from + 36))
     expect(pictures(short).filter((c) => c.poster!.line === other).length).toBeGreaterThan(1)
     expect(lipsOff(short)).toEqual([])
     const whole = wholePictures(two, new Set([line]))
@@ -242,5 +254,81 @@ describe('the person on a poster says what is heard', () => {
       expect(lipsOff(again), name).toEqual([])
       expect(talkBehind(again)).toBe(0)
     }
+  })
+})
+
+describe('no poster says what was cut out of the talk', () => {
+  /** The words that stand on the timeline, by their line, and the big ones. */
+  const standing = (p: Project): Map<string, { text: string; big: string }> => new Map(p.clips.flatMap((c) => {
+    if (!c.poster?.talk || c.poster.part !== 'big') return []
+    const { line, pick } = readInputs(c.poster.of)!
+    return [[c.poster.line, { text: line, big: wordsOf(line).slice(pick.big!.from, pick.big!.from + pick.big!.count).join(' ') }] as const]
+  }))
+  const said = (p: Project): Map<string, string> => new Map(hearLines(p, p.talk!.lines, () => 'x').lines.map((l) => [l.pick.id, l.text]))
+  /** Without this word of it, as somebody takes it out: from its first frame to its last. */
+  const without = (p: Project, line: string, ...texts: string[]): Project => texts.reduce((q, text) => {
+    const { lines, words } = hearLines(q, q.talk!.lines, () => 'x')
+    const { from, to } = lines.find((l) => l.pick.id === line)!
+    const w = words.slice(from, to + 1).find((one) => one.text === text)!
+    return edited(q, takeOut(q, w.at, w.to))
+  }, p)
+  /** Nothing big stands there that is not said, and whatever else of it is not is told. */
+  const honest = (p: Project): void => {
+    const now = said(p)
+    for (const [line, { text, big }] of standing(p)) expect(` ${now.get(line)} `, `${big} of ${text}`).toContain(` ${big} `)
+    const old = cutInto(p)
+    expect([...linesBehind(p)]).toEqual(old)
+    expect(behindNote(p) === null).toBe(old.length === 0)
+  }
+  it('with its big word goes the poster, or the label, in the same step; and Build makes it anew', () => {
+    const p = frozen(builtTalk(filmed('', TALKS.counts)))
+    const all = [...standing(p)]
+    expect(all.length).toBeGreaterThan(5)
+    for (const [line, { text, big }] of all) for (const word of big.split(' ')) {
+      const now = without(p, line, word)
+      expect(standing(now).has(line), `${text} without ${word}`).toBe(false)
+      expect([...standing(now).keys()], text).toEqual(all.map(([id]) => id).filter((id) => id !== line))
+      expect(now.talk!.lines.find((l) => l.id === line)!.built).toBeUndefined()
+      honest(now)
+      if (!said(now).has(line)) continue
+      const again = builtTalk(now)
+      honest(again)
+      expect(talkBehind(again)).toBe(0)
+    }
+  })
+  it('with another word it stays, and is told at Export until it is made again', () => {
+    const p = frozen(builtTalk(filmed('', TALKS.counts)))
+    expect(behindNote(p)).toBeNull()
+    for (const [line, { text, big }] of standing(p)) {
+      const word = wordsOf(text).find((w) => !big.split(' ').includes(w))!
+      const now = without(p, line, word)
+      expect(standing(now).get(line), `${text} without ${word}`).toEqual({ text, big })
+      honest(now)
+      expect(talkBehind(now)).toBe(1)
+      expect(behindNote(now)).toMatch(/^1 (poster|label) is from before your last change\. Press Build again in My video\.$/)
+      // Said again it is as it was, and no word is told.
+      const [talk] = theirs(p)
+      expect(behindNote(edited(now, { ...now, clips: [talk, ...now.clips.filter((c) => c.poster)] }))).toBeNull()
+      expect(behindNote(builtTalk(now))).toBeNull()
+    }
+  })
+  it('of words that were put right by hand too, and big words that were chosen stay the ones that were', () => {
+    const p = filmed()
+    const first = hearLines(p, [], () => newId('l')).lines
+    const at = first.findIndex((l) => l.text.startsWith('I called'))
+    const lines = first.map((l, i): TalkPick => (i === at ? { ...l.pick, gets: 'poster', getsOwn: true, words: 'I phoned the lovely couple that very night.', big: { from: 3, count: 2 }, own: ['big'] } : l.pick))
+    const built = frozen(builtTalk({ ...p, talk: { look: p.posters!.look, lines } }))
+    const { id } = lines[at]
+    expect(standing(built).get(id)!.big).toBe('lovely couple')
+    // A word before the big ones, and one behind them.
+    const less = without(built, id, 'the', 'night.')
+    expect(said(less).get(id)).toBe('I phoned lovely couple that very')
+    expect(bigSaid(said(less).get(id)!, less.talk!.lines[at])).toEqual({ from: 2, count: 2 })
+    expect(standing(less).get(id)!.big).toBe('lovely couple')
+    honest(less)
+    const [talk] = theirs(built)
+    const back = edited(less, { ...less, clips: [talk, ...less.clips.filter((c) => c.poster)] })
+    expect([said(back).get(id), back.talk!.lines[at].big, talkBehind(back)]).toEqual([lines[at].words, { from: 3, count: 2 }, 0])
+    expect(standing(without(built, id, 'couple')).has(id)).toBe(false)
   })
 })

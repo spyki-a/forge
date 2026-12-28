@@ -48,6 +48,13 @@ export function talkFiles(project: Project): ReadonlySet<string> {
   const track = talkTrack(project)
   return new Set(all.flatMap((c) => (c.trackId === track?.id ? [c.assetId] : [])))
 }
+const named = new WeakMap<TalkList, string>()
+/** What of the list says which files those are: for an answer that is kept. */
+export function filesOf(talk: TalkList | undefined): string {
+  if (!talk) return ''
+  if (!named.has(talk)) named.set(talk, JSON.stringify([talk.of, [...new Set(talk.lines.map((pick) => pick.said.asset))]]))
+  return named.get(talk)!
+}
 /** The videos on the timeline somebody may talk in, in their order. */
 export const filesThere = (project: Project): string[] => [...new Set([...speaking(project)].sort((a, b) => a.start - b.start).map((c) => c.assetId))]
 
@@ -71,7 +78,7 @@ export function talkClips(project: Project): Clip[] {
 const read = new WeakMap<readonly Clip[], { by: readonly unknown[]; words: HeardWord[] }>()
 /** Every word of the talk where it is heard. A drag asks for those of the project it began with at every step, and of three hundred pieces they take 5 ms. */
 function talkWords(project: Project): HeardWord[] {
-  const by = [project.transcripts, project.tracks, project.assets, project.talk?.of, project.settings.fps]
+  const by = [project.transcripts, project.tracks, project.assets, filesOf(project.talk), project.settings.fps]
   const had = read.get(project.clips)
   if (had && by.every((one, i) => one === had.by[i])) return had.words
   const words = wordsHeard(talkClips(project), project.transcripts, project.settings.fps)

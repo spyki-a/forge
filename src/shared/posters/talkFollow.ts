@@ -4,28 +4,37 @@ import { clipEnd, isPropSound, type Clip, type Frames, type Project } from '../t
 import { blocksOf, early } from './arrange'
 import type { PosterRow } from './build'
 import { laidFrom, postersLocked } from './build'
+import { typedNow, type HeardWord } from './heard'
+import { alikeBut, inputsOf, readInputs } from './inputs'
 import { layPosters } from './lay'
-import { fromTalkView, goesWith, hearLines, nearEnough, secondsOfFilm, talkClips, talkClock, talkFiles, talkFilm, talkView } from './talk'
+import { designOf } from './layouts'
+import { fromTalkView, goesWith, hearLines, nearEnough, secondsOfFilm, talkClips, talkClock, talkFiles, talkFilm, talkView, type TalkHeard, type TalkLine } from './talk'
 import { personIn, spansOf } from './talkFill'
 import type { PosterSpan } from './times'
 import type { TalkPick } from './types'
+import { bigNow } from './words'
 
 /**
  * The posters of a talk go where its words go. Whatever an edit did to the
  * talk (a cut, a silence taken out, another speed, a piece moved or deleted),
- * each poster stands on its own words afterwards, and one whose words are no
- * longer said is gone. In the same step as the edit, so one Undo takes both back.
+ * each poster stands on its own words afterwards, and one whose words, or whose
+ * big words, are no longer said is gone. In the same step as the edit, so one
+ * Undo takes both back.
  */
 
 /** What of a clip decides when its words are heard. */
 const heardBy = (c: Clip): string => JSON.stringify([c.assetId, c.start, c.inPoint, c.duration, c.speed, c.ramp, c.hold])
 const sameTalk = (a: readonly Clip[], b: readonly Clip[]): boolean => a.length === b.length && a.every((c, i) => c === b[i] || heardBy(c) === heardBy(b[i]))
 
-function placesOf(project: Project): { at: Map<string, { text: string; span: PosterSpan }>; person: ReadonlySet<string> } {
+interface Places {
+  heard: TalkHeard
+  at: Map<string, { line: TalkLine; span: PosterSpan }>
+}
+function placesOf(project: Project, picks: readonly TalkPick[]): Places {
   let n = 0
-  const heard = hearLines(project, project.talk!.lines, () => `new-${n++}`)
+  const heard = hearLines(project, picks, () => `new-${n++}`)
   const spans = spansOf(project, heard)
-  return { at: new Map(heard.lines.map((l, i) => [l.pick.id, { text: l.text, span: spans[i] }])), person: personIn(project, heard.lines) }
+  return { heard, at: new Map(heard.lines.map((line, i) => [line.pick.id, { line, span: spans[i] }])) }
 }
 
 /**
@@ -36,7 +45,8 @@ function placesOf(project: Project): { at: Map<string, { text: string; span: Pos
  * it passed.
  */
 export function talkFollows(before: Project, after: Project, found: Project = before): Project {
-  if (!after.talk || !found.talk || before.clips === after.clips || !found.clips.some((c) => c.poster?.talk) || postersLocked(after)) return after
+  if (!after.talk || !found.talk || before.clips === after.clips || postersLocked(after)) return after
+  if (!found.clips.some((c) => c.poster?.talk) && !found.talk.lines.some(byHand)) return after
   if (before.settings.fps !== after.settings.fps || before.transcripts !== after.transcripts || sameTalk(talkClips(before), talkClips(after))) return after
   if (found === before) return follows(before, after)
   const next = follows(found, asFound(found, after))
@@ -65,6 +75,22 @@ function asFound(found: Project, after: Project): Project {
   }
 }
 
+/** What somebody chose or typed that goes by the words of its line. */
+const byHand = (pick: TalkPick): boolean => pick.words !== undefined || pick.own?.includes('big') === true
+/** Of words that were put right by hand those that are still said, and the big words somebody chose where they are now: they are kept by their places. */
+function saidNow(pick: TalkPick, was: TalkHeard, before: TalkLine, now: TalkHeard, after: TalkLine): TalkPick {
+  if (!byHand(pick)) return pick
+  const wordsIn = ({ words }: TalkHeard, { from, to }: TalkLine): HeardWord[] => words.slice(from, to + 1)
+  const [had, here] = [wordsIn(was, before), wordsIn(now, after)]
+  if (had.length === here.length && had.every((w, i) => w.index === here[i].index)) return pick
+  const words = pick.words === undefined ? undefined : typedNow(before.text, had, here)
+  const big = pick.own?.includes('big') ? pick.big : undefined
+  const { big: _, own, ...rest } = pick
+  const at = big && bigNow(before.text, words ?? after.text, big)
+  const left = own?.filter((what) => what !== 'big')
+  return { ...(!big ? pick : at ? { ...pick, big: at } : { ...rest, ...(left?.length ? { own: left } : {}) }), ...(words === undefined ? {} : { words }) }
+}
+
 /** A line without its poster, and not because somebody deleted it: with that mark a Build would leave it away for ever. */
 export function notBuilt(pick: TalkPick): TalkPick {
   const { built: _, at: _at, ...rest } = pick
@@ -76,40 +102,49 @@ function follows(had: Project, given: Project): Project {
   // A picture that went with the voice in pieces is one again here, for the engine knows one, and is cut anew behind it (`picturesFollow`).
   const own = withTheVoice(had)
   const [before, after] = [wholePictures(had, own), { ...wholePictures(given, own), talk: given.talk! }]
-  const [{ at: was }, { at: now, person }] = [placesOf({ ...before, talk: after.talk }), placesOf(after)]
+  const was = placesOf(before, after.talk.lines)
+  let now = placesOf(after, after.talk.lines)
+  const picks = after.talk.lines.map((pick) => {
+    const [a, b] = [was.at.get(pick.id), now.at.get(pick.id)]
+    return a && b ? saidNow(pick, was.heard, a.line, now.heard, b.line) : pick
+  })
+  if (picks.some((pick, i) => pick !== after.talk.lines[i])) now = placesOf(after, picks)
   const { fps } = after.settings
   const stood = new Map(before.clips.map((c) => [c.id, c]))
-  const by = (line: string): Frames => now.get(line)!.span.start - (was.get(line)?.span.start ?? now.get(line)!.span.start)
+  const by = (line: string): Frames => now.at.get(line)!.span.start - (was.at.get(line)?.span.start ?? now.at.get(line)!.span.start)
   const blocks = new Map(blocksOf(before.clips.filter((c) => c.poster?.talk), fps).map((b) => [b.line, b]))
+  if (blocks.size === 0) return picks.every((pick, i) => pick === after.talk.lines[i]) ? given : { ...given, talk: { ...after.talk, lines: picks } }
+  const of = laidFrom({ clips: before.clips.filter((c) => c.poster?.talk) })
+  /** Of a poster whose big words are cut out nothing is left that is true, and Build makes it anew. */
+  const saysNoMore = (line: string): boolean => {
+    const [shown, a, b] = [readInputs(of.get(line)), was.at.get(line), now.at.get(line)]
+    const says = ({ line: { text } }: { line: TalkLine }): boolean => bigNow(shown!.line, text, shown!.pick.big!) !== null
+    return !b || (!!shown?.pick.big && !!a && a.line.text !== b.line.text && says(a) && !says(b))
+  }
+  const gone = new Set([...blocks.keys()].filter(saysNoMore))
   const near = (a: number, b: number): boolean => Math.abs(a - b) <= 2 * early(fps)
   /** What a hand has moved keeps its length and goes as far as its first word does; the rest gets its new time, as Build again gives it. */
-  const byHand = new Set(after.talk.lines.flatMap(({ id, at }) => {
+  const moved = new Set(picks.flatMap(({ id, at }) => {
     const block = blocks.get(id)
-    return block && now.has(id) && !(at && near(at.from * fps, block.from) && near(at.to * fps, block.to)) ? [id] : []
+    return block && !gone.has(id) && !(at && near(at.from * fps, block.from) && near(at.to * fps, block.to)) ? [id] : []
   }))
-  const moved = after.clips.flatMap((c): Clip[] => {
+  const clips = after.clips.flatMap((c): Clip[] => {
     const line = c.poster?.talk && c.poster.line
     if (!line) return [c]
-    if (!now.has(line)) return []
+    if (gone.has(line)) return []
     const start = Math.max(0, (stood.get(c.id) ?? c).start + by(line))
     return [start === c.start ? c : { ...c, start }]
   })
-  const lines = after.talk.lines.map((pick) => (!now.has(pick.id) && blocks.has(pick.id) ? notBuilt(pick) : pick.at && now.has(pick.id) ? { ...pick, at: { ...pick.at, from: pick.at.from + by(pick.id) / fps, to: pick.at.to + by(pick.id) / fps } } : pick))
-  const asMoved: Project = { ...after, clips: moved, talk: { ...after.talk, lines } }
+  const lines = picks.map((pick) => (gone.has(pick.id) ? notBuilt(pick) : pick.at && now.at.has(pick.id) ? { ...pick, at: { ...pick.at, from: pick.at.from + by(pick.id) / fps, to: pick.at.to + by(pick.id) / fps } } : pick))
+  const asMoved: Project = { ...after, clips, talk: { ...after.talk, lines } }
 
-  const of = laidFrom({ clips: moved.filter((c) => c.poster?.talk) })
-  const rows = after.talk.lines.flatMap((pick): (PosterRow & { span: PosterSpan })[] => {
-    const at = now.get(pick.id)
-    return at && of.has(pick.id) && !byHand.has(pick.id) ? [{ line: at.text, pick, poster: null, of: of.get(pick.id)!, span: at.span }] : []
-  })
+  const rows = picks.flatMap((pick): (PosterRow & { span: PosterSpan })[] => (of.has(pick.id) && !gone.has(pick.id) && !moved.has(pick.id) ? [{ line: now.at.get(pick.id)!.line.text, pick, poster: null, of: of.get(pick.id)!, span: now.at.get(pick.id)!.span }] : []))
   if (rows.length === 0) return asMoved
   // They get it from where they stood before the edit: the engine reads what a poster is from how its clips lie to one another.
-  const stands: Project = { ...after, clips: moved.map((c) => (c.poster?.talk && !byHand.has(c.poster.line) ? (stood.get(c.id) ?? c) : c)) }
-  const laid = layPosters(talkView(stands, after.talk, rows.map((r) => ({ text: r.line, pick: r.pick as TalkPick })), byHand), rows, { prints: new Map(), props: new Map() }, { clock: talkClock(rows.map((r) => r.span), person) })
-  if (!laid.done) return asMoved
-  const back = fromTalkView(laid.project, stands, after.talk)
-  const at = new Map(lines.map((pick) => [pick.id, pick]))
-  return { ...back, talk: { ...back.talk!, lines: back.talk!.lines.map((pick) => (byHand.has(pick.id) ? at.get(pick.id)! : pick)) } }
+  const stands: Project = { ...after, clips: clips.map((c) => (c.poster?.talk && !moved.has(c.poster.line) ? (stood.get(c.id) ?? c) : c)) }
+  const talk = { ...after.talk, lines: picks.map((pick, i) => (gone.has(pick.id) || moved.has(pick.id) ? lines[i] : pick)) }
+  const laid = layPosters(talkView(stands, talk, rows.map((r) => ({ text: r.line, pick: r.pick as TalkPick })), moved), rows, { prints: new Map(), props: new Map() }, { clock: talkClock(rows.map((r) => r.span), personIn(after, now.heard.lines)) })
+  return laid.done ? fromTalkView(laid.project, stands, talk) : asMoved
 }
 
 /* ----------------------------------------------------------- the lips go with the voice */
@@ -147,21 +182,39 @@ function withTheVoice(project: Project): ReadonlySet<string> {
   return new Set(all.flatMap((c) => (off.has(c.poster!.line) && !cut(c) ? [] : [c.poster!.line])))
 }
 
-const counted = new WeakMap<readonly Clip[], { of: readonly unknown[]; now: number }>()
-/** How many posters show the person as they were before a cut, with frames their print has not: Build again prints them anew. */
-export function talkBehind(project: Project): number {
+const counted = new WeakMap<readonly Clip[], { of: readonly unknown[]; now: ReadonlySet<string> }>()
+/**
+ * The lines whose poster or label shows something else than it would be made
+ * with now: words that were cut out, a choice that was changed since, a place
+ * the face has taken, or the person with other lips than are heard. None right
+ * after a Build.
+ */
+export function linesBehind(project: Project): ReadonlySet<string> {
   // Asked at every look at the window, and what decides it changes at an edit.
-  const of = [project.assets, project.transcripts, project.talk?.of, project.tracks, project.settings.fps]
+  const of = [project.assets, project.transcripts, project.talk, project.tracks, project.settings]
   const had = counted.get(project.clips)
   if (had && of.every((one, i) => one === had.of[i])) return had.now
-  const now = new Set(behind(project).map((c) => c.poster!.line)).size
+  const made = laidFrom({ clips: project.clips.filter((c) => c.poster?.talk) })
+  const lines = made.size > 0 && project.talk ? hearLines(project, project.talk.lines, () => '').lines : []
+  const now = new Set(behind(project).map((c) => c.poster!.line))
+  const said = new Map(lines.map((l) => [l.pick.id, l]))
+  for (const [line, was] of made) {
+    const is = said.get(line)
+    if (!is || is.pick.gets === 'nothing' || !alikeBut(was, inputsOf(is.text, is.pick, project.settings), 'seconds')) now.add(line)
+  }
   counted.set(project.clips, { of, now })
   return now
 }
+export const talkBehind = (project: Project): number => linesBehind(project).size
 
-/** What is said of them at the foot of an Export, and a shorter one at the page's own. */
-export const behindNote = (n: number, onPage = false): string | null =>
-  n === 0 ? null : `${n === 1 ? '1 poster is' : `${n} posters are`} from before your last cut. Press Build again${onPage ? '' : ' in My video'}.`
+/** What is said of them at the foot of an Export, and a shorter one at the page's own, of those only that `but` has not. */
+export function behindNote(project: Project, { onPage = false, but = new Set() }: { onPage?: boolean; but?: ReadonlySet<string> } = {}): string | null {
+  const lines = new Set([...linesBehind(project)].filter((line) => !but.has(line)))
+  if (lines.size === 0) return null
+  const labels = new Set(project.clips.flatMap((c) => (c.poster && lines.has(c.poster.line) && designOf(c.poster.design)?.layout.live ? [c.poster.line] : []))).size
+  const what = labels === 0 ? 'poster' : labels === lines.size ? 'label' : 'posters and labels'
+  return `${lines.size} ${lines.size === 1 ? `${what} is` : `${what}${what.endsWith('s') ? '' : 's'} are`} from before your last change. Press Build again${onPage ? '' : ' in My video'}.`
+}
 
 /** All of a clip that the pieces of one picture have in common. */
 function common({ id: _, start: _s, duration: _d, inPoint: _i, speed: _v, transitionIn: _t, ...rest }: Clip): string {

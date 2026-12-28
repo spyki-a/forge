@@ -269,6 +269,53 @@ export function linesHeard(lines: readonly string[], bigs: readonly ({ from: num
   }
 }
 
+/**
+ * A line in the words somebody typed for it, after the talk was cut: without
+ * those that were typed for a word that is gone, and with what is said again as
+ * it was heard. What was typed for no word of its own is there while one beside
+ * it is.
+ */
+export function typedNow(line: string, was: readonly HeardWord[], now: readonly HeardWord[]): string {
+  const typed = wordsOf(line)
+  const own = tokensOf(typed)
+  const heard = joinedAs(tokensOf(was.map((w) => w.text)), new Set(own.map((t) => t.key)))
+  const mine = joinedAs(own, new Set(heard.map((t) => t.key)))
+  /** Typed words, by their places, and those that were heard as them. */
+  const groups: { typed: number[]; heard: number[] }[] = []
+  let [t, h] = [0, 0]
+  const together = (toTyped: number, toHeard: number): void => {
+    const group = { typed: [] as number[], heard: [] as number[] }
+    while (t < toTyped) group.typed.push(t++)
+    while (h < toHeard) group.heard.push(h++)
+    if (group.typed.length + group.heard.length > 0) groups.push(group)
+  }
+  /** Between two that were found one for one, as far as they go. */
+  const between = (toTyped: number, toHeard: number): void => {
+    while (t < toTyped - 1 && h < toHeard) together(t + 1, h + 1)
+    together(h < toHeard ? toTyped : t, toHeard)
+    together(toTyped, toHeard)
+  }
+  matched(mine.map((token) => ({ ...token, line: 0 })), heard).forEach((at, i) => {
+    if (at < 0) return
+    between(mine[i].word, heard[at].word)
+    together(mine[i].end + 1, heard[at].end + 1)
+  })
+  between(typed.length, was.length)
+
+  const keyOf = (w: HeardWord): string => `${w.asset} ${w.index}`
+  const [had, here] = [was, now].map((words) => new Set(words.map(keyOf)))
+  const out: { at: number; text: string }[] = now.flatMap((w) => (had.has(keyOf(w)) ? [] : [{ at: w.fromMs, text: w.text.trim() }]))
+  const said = groups.map((g) => (g.heard.length > 0 ? g.heard.some((k) => here.has(keyOf(was[k]))) : null))
+  let at = -1
+  groups.forEach((group, i) => {
+    // Just before the next one: what is said again between two of them comes first.
+    if (group.heard.length > 0) at = was[group.heard[0]].fromMs
+    else if (groups[i + 1]) at = was[groups[i + 1].heard[0]].fromMs - 0.5
+    if (said[i] ?? (said[i - 1] || said[i + 1])) for (const k of group.typed) out.push({ at, text: typed[k] })
+  })
+  return (out.length > 0 ? out.sort((a, b) => a.at - b.at).map((w) => w.text) : now.map((w) => w.text.trim())).join(' ')
+}
+
 /** So much of what a line says has to be there for it to be that line. */
 const MOST_OF_IT = 0.6
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FILM_MOST } from '@shared/cutout'
+import { typedNow, type HeardWord } from '@shared/posters/heard'
 import { sourceMsAt } from '@shared/reframe/frameMap'
 import { filmUnder, hearLines, putRight, secondsOfFilm, talkUnder, unsureIn } from '@shared/posters/talk'
 import type { Clip, Project } from '@shared/timeline'
@@ -128,6 +129,20 @@ describe('a line put right', () => {
     const got = putRight(p, at(p, 3), 'All of our photos were gone.')
     expect(got.project).toBe(p)
     expect(got.words).toBe('All of our photos were gone.')
+  })
+  it('after a cut has the words that were typed for what is still said', () => {
+    const words = (text: string): HeardWord[] => text.split(' ').map((one, i) => ({ text: one, at: i * 10, to: i * 10 + 9, asset: 'film', index: i, fromMs: i * 300, toMs: i * 300 + 290 }))
+    const cut = (typed: string, said: string, ...out: number[]): string => typedNow(typed, words(said), words(said).filter((w) => !out.includes(w.index)))
+    // A name that was heard as two words is there while one of them is.
+    expect([cut('Ask Chaitra today', 'Ask chai tree today', 1), cut('Ask Chaitra today', 'Ask chai tree today', 1, 2)]).toEqual(['Ask Chaitra today', 'Ask today'])
+    // A number is said in several.
+    expect([cut('It cost $2,500 that year', 'It cost twenty five hundred that year', 3), cut('It cost $2,500 that year', 'It cost twenty five hundred that year', 2, 3, 4)]).toEqual(['It cost $2,500 that year', 'It cost that year'])
+    // A word nobody said stays while one beside it is said.
+    expect([cut('I always shoot on cards', 'I shoot on cards', 0), cut('I always shoot on cards', 'I shoot on cards', 0, 1)]).toEqual(['always shoot on cards', 'on cards'])
+    // Nothing of what was typed is left, and something is said.
+    expect(cut('really good', 'fine words', 0, 1)).toBe('')
+    // Said again, a word is there as it was heard.
+    expect(typedNow('We flew', words('We went'), words('We went home'))).toBe('We flew home')
   })
   it('emptied, or typed as it was, changes nothing', () => {
     const p = filmed()

@@ -370,6 +370,16 @@ export const bigWord = onceEach((line: string): BigWords | null => {
   return { from: at, count: 1 }
 })
 
+/** Where the big words of a line are after some of its words are gone, or back; null where it does not say them any more. */
+export function bigNow(was: string, now: string, big: BigWords): BigWords | null {
+  const [before, after] = [was, now].map((line) => wordsOf(line).map(plain))
+  const own = before.slice(big.from, big.from + big.count)
+  const places = (words: readonly string[]): number[] => words.flatMap((_, i) => (own.every((word, k) => words[i + k] === word) ? [i] : []))
+  const [had, there] = [places(before), places(after)]
+  // Said twice in one line, it is the same one of the two while there are two.
+  return there.length === 0 ? null : { ...big, from: there[Math.min(had.indexOf(big.from), there.length - 1)] }
+}
+
 /** The three parts a line is drawn in: what stands before the big words, the big words, and what stands after. */
 export function partsOf(line: string, big: BigWords): { lead: string; big: string; tail: string } {
   const words = wordsOf(line)

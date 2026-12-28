@@ -20,11 +20,11 @@ import { FIRST_LOOK } from '@shared/posters/looks'
 import { MOST_POSTERS, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { TOO_LONG, type KnownPicture, type PlacedPart, type PrintWant } from '@shared/posters/place'
 import {
-  filesThere, fromTalkView, hearLines, keepMended, keptPicks, putRight, talkClock, talkEnds, talkFiles, talkFilm, talkHeard, talkTimes, talkTrack, talkUnder, talkView, unsureIn, withGets, withTalkSound,
+  filesOf, filesThere, fromTalkView, hearLines, keepMended, keptPicks, putRight, talkClock, talkEnds, talkFiles, talkFilm, talkHeard, talkTimes, talkTrack, talkUnder, talkView, unsureIn, withGets, withTalkSound,
   type TalkHeard, type TalkLine
 } from '@shared/posters/talk'
 import { fillTalk, labelIn, labelPicture, labelRoom, personIn, spansOf, type TalkEyes } from '@shared/posters/talkFill'
-import { behindNote, cutPictures, notBuilt, talkBehind, wholePictures } from '@shared/posters/talkFollow'
+import { behindNote, cutPictures, notBuilt, wholePictures } from '@shared/posters/talkFollow'
 import type { PosterSpan } from '@shared/posters/times'
 import { isFilm, type BigWords, type Gets, type PosterLook, type PosterPicture, type TalkList, type TalkPick } from '@shared/posters/types'
 import { wordsOf } from '@shared/posters/words'
@@ -110,6 +110,8 @@ export interface TalkState {
   talkPlan: () => TalkPlan
   /** What the last press did, while nothing was changed after it. */
   talkSaid: () => string | null
+  /** What an Export says of its posters and labels, with this page open or not: that some of them are from before the last change. Null: all are as Build would make them. */
+  talkToTell: () => string | null
   /** Nothing of the video is heard on the timeline. Its lines and posters stay: they are where it is seen. */
   talkQuiet: () => boolean
   /** No person is in any stretch that was looked at. */
@@ -483,7 +485,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   let stood: { by: readonly unknown[]; at: TalkAt; files: readonly TalkFile[]; quiet: boolean } | null = null
   function standing(): NonNullable<typeof stood> {
     const { project, helperStatus, speechModel, transcribing } = get()
-    const by = [project.clips, project.tracks, project.assets, project.transcripts, project.talk?.of, project.settings.fps, helperStatus, speechModel, transcribing, hearing]
+    const by = [project.clips, project.tracks, project.assets, project.transcripts, filesOf(project.talk), project.settings.fps, helperStatus, speechModel, transcribing, hearing]
     if (stood && by.every((one, i) => one === stood!.by[i])) return stood
     const { fps } = project.settings
     const files = talkFiles(project)
@@ -750,12 +752,15 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
         return got.ok || got.waits === true
       }).length
       const counts = { posters: lines.filter((row) => row.gets === 'poster').length, labels, stands }
-      const behind = [behindNote(talkBehind(project), true)].filter((note) => note !== null)
-      if (!r.setting) return { ...counts, problem: null, notes: behind }
+      /** The posters that would stay as they are but for this. What becomes of the others is said by itself. */
+      const behind = (but?: ReadonlySet<string>): readonly string[] => [behindNote(project, { onPage: true, but })].filter((note) => note !== null)
+      if (!r.setting) return { ...counts, problem: null, notes: behind() }
       const { own, view, rows, problem, waits } = asked(r)
-      if (problem || waits || (own.length === 0 && !stands)) return { ...counts, problem, notes: problem ? NONE : behind }
+      if (problem || waits || (own.length === 0 && !stands)) return { ...counts, problem, notes: problem ? NONE : behind() }
       const plan = planPosters(view, rows, { clock: clockFor(r, own) })
-      return { ...counts, problem: plan.problem === NOTHING_CHANGED && behind.length > 0 ? null : plan.problem, notes: [...plan.notes, ...behind] }
+      const stay = new Set(rows.flatMap((row, i) => (plan.rows[i] === 'keep' || plan.rows[i] === 'time' ? [row.pick.id] : [])))
+      const notes = behind(new Set(project.talk!.lines.flatMap(({ id }) => (stay.has(id) ? [] : [id]))))
+      return { ...counts, problem: plan.problem === NOTHING_CHANGED && notes.length > 0 ? null : plan.problem, notes: [...plan.notes, ...notes] }
     })())
   }
 
@@ -1018,6 +1023,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     talkLook: () => dressing?.to ?? lookOf(get().project),
     talkPlan,
     talkSaid: () => (said && said.past === get().past ? said.words : null),
+    // A zoom under a label asks for another place for it, and with the page shut nobody has looked for one.
+    talkToTell: () => (get().project.clips.some((c) => c.poster?.talk) ? behindNote(filled(get().project)) : null),
     talkQuiet: () => standing().quiet,
     talkNobody: () => {
       const r = reading()

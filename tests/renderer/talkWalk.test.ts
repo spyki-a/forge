@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { hearLines } from '@shared/posters/talk'
-import { talkBehind } from '@shared/posters/talkFollow'
+import { readInputs } from '@shared/posters/inputs'
+import { linesBehind } from '@shared/posters/talkFollow'
 import { clipEnd, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
 import type { PlayedPictures } from './talkPictures'
@@ -113,10 +114,24 @@ function wrongWith(p: Project): string[] {
     on.slice(1).forEach((c, i) => c.poster!.line === on[i].poster!.line && c.start < clipEnd(on[i]) && out.push(`${c.id} lies on ${on[i].id}`))
   }
   const off = new Set(lipsOff(p).map((at) => at.split(' ')[0]))
-  if (off.size > talkBehind(p)) out.push(`the lips of ${off.size} are off and ${talkBehind(p)} are told`)
+  const behind = linesBehind(p)
+  if ([...off].some((line) => !behind.has(line))) out.push(`the lips of ${off.size} are off and ${behind.size} are told`)
   const said = new Map((p.talk ? hearLines(p, p.talk.lines, () => 'none') : { words: [], lines: [] }).lines.map((l) => [l.pick.id, l]))
-  for (const line of new Set(ofTalk(p).map((c) => c.poster!.line))) if (!said.has(line)) out.push(`${line} is said no more`)
+  for (const [line, of] of new Map(ofTalk(p).map((c) => [c.poster!.line, c.poster!.of]))) {
+    const text = said.get(line)?.text
+    if (text === undefined) out.push(`${line} is said no more`)
+    else if (text !== readInputs(of)!.line && !behind.has(line)) out.push(`${line} shows other words and nothing tells it`)
+  }
   return out
+}
+
+/** The lines whose poster stands on the big words of theirs that are said. */
+function bigSaidOn(p: Project): Set<string> {
+  const said = new Map((p.talk ? hearLines(p, p.talk.lines, () => 'none').lines : []).map((l) => [l.pick.id, ` ${l.text} `]))
+  return new Set(ofTalk(p).flatMap(({ poster }) => {
+    const { line, pick } = readInputs(poster!.of)!
+    return said.get(poster!.line)?.includes(` ${line.split(' ').slice(pick.big!.from, pick.big!.from + pick.big!.count).join(' ')} `) ? [poster!.line] : []
+  }))
 }
 
 beforeEach(() => {
@@ -173,6 +188,8 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
           s().commit()
         } else s().update(edit)
         expect(theirs(now()), told('their clips are not what the edit made of them')).toEqual(theirs(edit(bare(before))))
+        const big = bigSaidOn(now())
+        expect([...bigSaidOn(before)].filter((line) => !big.has(line) && ofTalk(now()).some((c) => c.poster!.line === line)), told('big words stand that are not said')).toEqual([])
       } else {
         const go = Promise.resolve(press.go!())
         await rest(1500)
@@ -186,7 +203,7 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
       }
       if (press.name === 'Build' && ofTalk(now()).length > 0 && s().talkSaid()) {
         builds++
-        expect([lipsOff(now()), talkBehind(now())], told('a Build left lips off')).toEqual([[], 0])
+        expect([lipsOff(now()), linesBehind(now()).size, s().talkToTell()], told('a Build left lips off')).toEqual([[], 0, null])
         expect(s().talkPlan().notes, told('a Build left something to be told')).toEqual([])
       }
       if (press.name === 'Clear' && !s().talkPlan().stands) expect(now().clips.some((c) => c.poster?.talk), told('Clear left some')).toBe(false)
