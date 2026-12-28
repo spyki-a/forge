@@ -177,6 +177,7 @@ interface Host extends TalkState {
   speechModel: Pick<ModelStatus, 'present'> | null
   transcribing: Record<string, { progress: number | null }>
   setPlayhead: (frame: Frames) => void
+  select: (clip: string | null) => void
   update: (recipe: (project: Project) => Project) => void
   notify: (message: string, kind?: 'info' | 'error') => void
   importDropped: (paths: string[], step?: object) => Promise<void>
@@ -743,7 +744,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
 
   /* -------------------------------------------------------------------- videos */
 
-  /** On the timeline behind the talk that is there; an empty timeline takes the video's shape. */
+  /** On the timeline behind the talk that is there; an empty timeline takes the video's shape. Nothing is left selected: the Trimmer of a selected clip takes the lower half of the column, and of twenty lines not one was seen. */
   function putOn(asset: MediaAsset, step: object): void {
     store.inOneStep(step, () => {
       const { project } = get()
@@ -751,6 +752,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       if (!project.clips.some((c) => c.assetId === asset.id && !c.poster)) get().addAssetToTimeline(asset.id, talkTrack(project)?.id)
       get().update((p) => (p.talk?.of && !p.talk.of.includes(asset.id) ? { ...p, talk: { ...p.talk, of: [...p.talk.of, asset.id] } } : p))
     })
+    get().select(null)
   }
   async function addTalkVideo(given?: string[]): Promise<void> {
     const { projectGeneration } = get()
@@ -1155,7 +1157,10 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     },
     hearTalk: async () => {
       const { project } = get()
-      if (standing().at === 'unheard') await hear([...talkFiles(project)].filter((id) => !project.transcripts[id]), null)
+      if (standing().at !== 'unheard') return
+      // A video they dropped on the timeline themselves is still selected (putOn).
+      get().select(null)
+      await hear([...talkFiles(project)].filter((id) => !project.transcripts[id]), null)
     },
     hearAgain: async (names) => {
       if (standing().at !== 'ready' || run) return

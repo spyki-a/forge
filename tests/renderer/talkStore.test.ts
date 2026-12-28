@@ -215,6 +215,22 @@ describe('from no video to a film', () => {
     await rest()
     expect(rows().length).toBe(before)
   })
+  it('leaves nothing selected, or the Trimmer would stand where the lines come: for a video that is added, one from Upload, and one that is there already', async () => {
+    const selected = (): unknown => [s().selectedClipIds, s().selectedClipId, s().selectedGap]
+    const nothing = [[], null, null]
+    await press(s().addTalkVideo())
+    expect([theirs().length, selected()]).toEqual([1, nothing])
+    s().select(theirs()[0].id)
+    await press(s().addTalkVideo(['/videos/film.mp4']))
+    expect([theirs().length, selected()]).toEqual([1, nothing])
+    // They put it there themselves, by its tile or by a drop, which selects it.
+    s().select(theirs()[0].id)
+    await press(s().hearTalk())
+    expect([rows().length, selected()]).toEqual([12, nothing])
+    open(openProject([], { assets: [video('film')] }))
+    s().useTalkFile('film')
+    expect([theirs().length, selected()]).toEqual([1, nothing])
+  })
   it('says what is in the way', async () => {
     open(openProject([], { assets: [video('film', SAID, { hasAudio: false })] }))
     expect(s().talkAt()).toBe('no-video')
