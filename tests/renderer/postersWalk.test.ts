@@ -11,7 +11,10 @@ import { spansByLength } from '@shared/posters/times'
 import type { PosterList } from '@shared/posters/types'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
-import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './postersMain'
+import { momentsOf } from '@shared/cutoutFilm'
+import { filmsNeeded, typedUnder } from '@shared/posters/films'
+import { readInputs } from '@shared/posters/inputs'
+import { catalog, FACES, openProject, photoAt, playMain, stubPage, videoAt } from './postersMain'
 
 /*
  * Posters and the sounds of their props in the real store, walked by chance:
@@ -22,7 +25,9 @@ import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './post
  * read. In some of them there are photos, and an AI model that picks one for
  * each line while the next presses are made, or never answers. In others there
  * are a song and a recording as well, whose beats and words are found out while
- * the next presses are made, or cannot be.
+ * the next presses are made, or cannot be. And in others there are videos,
+ * begun here and there on the lines, whose posters are cropped, trimmed and
+ * pulled longer.
  *
  * The two were made apart, and each was right by itself. What was wrong where
  * they meet was found by a walk like this one, in presses nobody had thought
@@ -147,7 +152,7 @@ function wrongBetween(before: Project, after: Project, hand: ReadonlySet<string>
 function tornBetween(before: Project, after: Project, name: string): string | null {
   const was = new Map(before.clips.map((c) => [c.id, c]))
   // How exactly those of a group go is told by tests/renderer/postersPush.test.ts.
-  if (name === 'some clips nudged') return null
+  if (name === 'some clips nudged' || name === 'a moving picture begun later') return null
   if (name.endsWith(' moved')) {
     // A song goes with all its times.
     const went = after.clips.filter((c) => !isPropSound(c) && !(name === 'their sound moved' && isAgain(c)) && was.has(c.id) && was.get(c.id)!.start !== c.start)
@@ -433,6 +438,43 @@ const BY_SOUND: typeof HANDS = {
   'their sound shorter': [2, (a, b) => void (aTheirs(a) && s().trimClipEnd(aTheirs(a)!.id, aTheirs(a)!.start + Math.max(20, Math.round(b * aTheirs(a)!.duration))))]
 }
 
+const VIDEOS = ['asset-bust-talk', 'asset-couple-talk']
+/** The picture of a poster that moves. */
+const aFilm = (r: number): Clip | undefined => oneOf(now().clips.filter((c) => c.poster?.part === 'picture' && now().assets.some((a) => a.id === c.assetId && a.cutout?.film)), r)
+const BY_VIDEO: typeof HANDS = {
+  'a video': [10, (a, b) => void (oneOf(list().lines, a) && s().setPosterPictures(oneOf(list().lines, a)!.id, [{ asset: oneOf(VIDEOS, b)! }]))],
+  'where it begins': [4, (a, b) => {
+    const line = oneOf(list().lines.filter((pick) => pick.pictures?.some((p) => 'asset' in p && VIDEOS.includes(p.asset))), a)
+    if (line) s().setPosterBegins(line.id, (line.pictures![0] as { asset: string }).asset, Math.round(b * 90) / 10)
+  }],
+  'a moving picture shorter or longer': [3, (a, b) => void (aFilm(a) && s().trimClipEnd(aFilm(a)!.id, clipEnd(aFilm(a)!) + Math.round((b - 0.5) * 60)))],
+  'a moving picture begun later': [2, (a, b) => void (aFilm(a) && s().trimClipStart(aFilm(a)!.id, aFilm(a)!.start + Math.round(b * 20)))],
+  'a moving picture cut in two': [2, (a, b) => void (aFilm(a) && s().splitAt(aFilm(a)!.start + Math.round(b * aFilm(a)!.duration), aFilm(a)!.id))],
+  'a moving picture cropped': [2, (a) => void (aFilm(a) && s().setCrop(aFilm(a)!.id, { x: 100, y: 100, width: 400, height: 500 }))]
+}
+
+/** What is not right about the moving pictures: one without a file, one a Build has just laid that is not its video from where it begins to the poster's end, or one that stood and shows another moment now. */
+function wrongFilm(before: Project, after: Project): string | null {
+  const had = new Map(before.clips.map((c) => [c.id, c]))
+  const first = (p: Project, c: Clip): number => momentsOf(p.assets.find((a) => a.id === c.assetId)!.cutout!.film!)[c.inPoint]
+  const file = new Map(after.assets.map((a) => [a.id, a]))
+  const lacks = new Set(filmsNeeded(after, typedUnder(after)).map(({ clip }) => clip))
+  for (const c of after.clips) {
+    const asset = file.get(c.assetId)
+    if (asset?.kind !== 'video' || !asset.cutout) continue
+    if (!asset.path || !asset.cutout.film) return 'a moving picture has no file'
+    if (c.poster?.part !== 'picture') continue
+    const was = had.get(c.id)
+    if (was && Math.abs(first(before, was) - first(after, c)) > 0.02) return 'a Build made a poster that stays show another moment'
+    if (was) continue
+    if (lacks.has(c.id)) return 'a new poster shows other frames than it asks for'
+    const [picture] = readInputs(c.poster.of)?.pick.pictures ?? []
+    const [begins, asked] = [first(after, c), (picture as { from?: number }).from]
+    if (asked === undefined || Math.abs(begins - asked) > 0.05) return `a moving picture begins at ${begins} and not at ${asked}`
+  }
+  return null
+}
+
 /** The person's sounds with no end that the posters gave one: no Build may make them others. */
 const soundsAsHad = (p: Project, all = false): string =>
   theirs(songsWhole(p, all)).map(({ id, trackId, start, inPoint, duration, speed = 1, muted = false }) => JSON.stringify([id, trackId, start, inPoint, duration, speed, muted])).sort().join()
@@ -544,6 +586,7 @@ function wrongOnSound(before: Project, after: Project, by: string): string | nul
 const QUIETENS = new Set(['a sound deleted', 'cut or copied, and pasted', 'a clip deleted and the rest closed up'])
 const oftenIn = (hands: typeof HANDS): string[] => Object.entries(hands).flatMap(([name, [often]]) => Array.from({ length: often }, () => name))
 const OFTEN = oftenIn(HANDS)
+const WITH_VIDEOS = [...OFTEN, ...oftenIn(BY_VIDEO), ...Array.from({ length: 6 }, () => 'Build')]
 const WITH_SOUND = [...OFTEN, ...oftenIn(BY_SOUND), ...Array.from({ length: 6 }, () => 'Build')]
 
 type Press = [name: string, a: number, b: number, c: number]
@@ -553,6 +596,9 @@ const pressesOf = (seed: number, often = OFTEN): Press[] => {
 }
 
 const TALK = { id: 'talk', assetId: 'talk', start: 0, duration: 300, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
+
+/** The walks from this one on have videos. */
+const FILMS = 2001
 
 /** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be; of two one has a talk before the posters; and of four one has photos, or three where there are `sounds`. */
 async function walk(seed: number, presses: readonly Press[], sounds = false): Promise<{ at: number; wrong: string } | null> {
@@ -565,6 +611,8 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
   useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: '/app/assets', loadedFonts: FACES })
   let project = openProject(seed % 4 === 3 || (sounds && seed % 4 !== 1) ? ['bust', 'couple', 'child'] : [], { id: 'walk' })
   if (seed % 2 === 0) project = { ...project, assets: [...project.assets, { ...photoAt('talk'), id: 'talk', kind: 'video', durationFrames: 300, hasAudio: true, fps: 30 } satisfies MediaAsset], clips: [{ ...TALK, trackId: project.tracks[0].id }] }
+  const films = seed >= FILMS
+  if (films) project = { ...project, assets: [...project.assets, ...VIDEOS.map((id) => videoAt(id.replace('asset-', '')))] }
   if (seed % 3 === 1) while (project.tracks.length < 8) project = addTrack(project, 'audio')
   if (sounds) {
     // One in two takes as long as some presses, and one in eight cannot be read.
@@ -605,7 +653,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       const by = sounds && name === 'Build' ? s().posterTimes().by : 'length'
       // Build waits until the photos are chosen.
       const built = name === 'Build' && s().posterMatching === null
-      const hand = (await { ...HANDS, ...BY_SOUND }[name][1](a, b, c)) ?? []
+      const hand = (await { ...HANDS, ...BY_SOUND, ...BY_VIDEO }[name][1](a, b, c)) ?? []
       const after = now()
       const back = name === 'Undo' || name === 'Redo'
 
@@ -617,6 +665,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       const wrong =
         wrongIn(after) ??
         (sounds ? wrongAgain(after, false) : null) ??
+        (films ? wrongFilm(built || name === 'Make this poster again' ? before : after, after) : null) ??
         (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
         (back ? null : (wrongBetween(before, after, hand === 'all' ? hand : new Set(hand)) ?? tornBetween(before, after, name))) ??
         (sounds && name === 'Clear' && after !== before && soundsAsHad(before, true) !== soundsAsHad(after) ? 'after Clear the sounds are not as they were' : null) ??
@@ -691,6 +740,10 @@ const walks = async (seeds: readonly number[], often: string[], sounds: boolean)
 
 it('90 walks with a song and a voice too, and photos an AI model picks meanwhile: no Build moves them, every cut is on a beat, every line is said under its own poster, and Undo brings back what stood', async () => {
   expect(await walks(Array.from({ length: 90 }, (_, i) => 1001 + i), WITH_SOUND, true)).toBe('')
+})
+
+it('60 walks with videos on the lines: each poster shows its own part of one to its end, and Undo brings back what stood', async () => {
+  expect(await walks(Array.from({ length: 60 }, (_, i) => FILMS + i), WITH_VIDEOS, false)).toBe('')
 })
 
 it(`${WALKS} walks through posters and their sounds: every sound with its prop, none twice, none on another, none back that was deleted, and Undo, Redo and a saved file are what they were`, async () => {

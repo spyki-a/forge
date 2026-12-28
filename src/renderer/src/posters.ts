@@ -1,29 +1,29 @@
-import { appPropFile, entriesOfKind, isAppProp, type AssetCatalog, type CatalogEntry } from '@shared/assets/catalog'
-import { assetPath } from '@shared/assetPath'
-import { cutoutProgressLine, type FoundPicture, type PrintAsk, type WholeBecause } from '@shared/cutoutCalls'
-import { wholePicture } from '@shared/cutoutFacts'
+import { FILM_MOST } from '@shared/cutout'
+import { cutoutProgressLine, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
 import { isPhoto } from '@shared/edit/photos'
+import { filmSeconds } from '@shared/edit/print'
 import { withPropSounds, withRemadeSounds } from '@shared/edit/propSounds'
 import { withoutLooks } from '@shared/director/eyes'
 import { readLook } from '@shared/director/look'
 import type { CompletionRequest } from '@shared/director/provider'
-import { freshId } from '@shared/edit/recipes'
 import { caughtError, unwrapError } from '@shared/errorText'
 import { matchPhotos, MOST_LOOKED, seenWords, type SeenPhoto, type Told } from '@shared/posters/ask'
-import { givingWay, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
+import { givingWay, withBegin, withBig, withDesign, withLook, withoutDesign, withPictures, withSeconds } from '@shared/posters/change'
 import { laidFrom, LOCKED, planPosters, postersLocked, readyRows, rowPlan, type PosterPlan, type RowPlan } from '@shared/posters/build'
 import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dress'
+import { filmsNeeded, typedUnder, withFilms } from '@shared/posters/films'
 import { inputsOf, readInputs } from '@shared/posters/inputs'
-import { clearPosters as withoutPosters, layPosters, posterCount, standsWhole, type PosterFiles } from '@shared/posters/lay'
+import { clearPosters as withoutPosters, layPosters, posterCount, standsWhole } from '@shared/posters/lay'
 import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/posters/letters'
 import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
 import { designOf } from '@shared/posters/layouts'
 import { FIRST_LOOK } from '@shared/posters/looks'
 import { dealNewPhotos, fillPicks, matchLines, MOST_POSTERS, notShown, notShownNote, NOT_READY, notSeenNote, offersFor, onNoPosterNote, photoOn, placeRow, takeMatched, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
-import { photosToDeal } from '@shared/posters/pictures'
+import { photosToDeal, samePicture, stretchOf, withBegins } from '@shared/posters/pictures'
 import type { KnownPicture, PrintWant } from '@shared/posters/place'
 import { MOST_ADDED } from '@shared/posters/saved'
-import type { BigWords, PosterList, PosterLook, PosterPick, PosterPicture } from '@shared/posters/types'
+import { secondsOf } from '@shared/posters/times'
+import { isFilm, type BigWords, type PosterList, type PosterLook, type PosterPick, type PosterPicture } from '@shared/posters/types'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { facesFor } from '@shared/render/textPaint'
 import { foundAgain } from '@shared/project/relink'
@@ -32,6 +32,8 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import type { MediaAsset, Project } from '@shared/timeline'
 import { faceSettled, useCatalog } from './catalog'
 import type { DrawnPart } from './posterCanvas'
+import { PictureGone, propName, type PosterPictures, type Shown } from './posterPictures'
+import type { PersonFinderState } from './personFinder'
 import { createPosterTimes, type PosterTimesState } from './posterTimes'
 
 /**
@@ -62,6 +64,8 @@ export interface PosterPhotos {
   here: number
   used: number
   away: number
+  /** The videos that were added here, when there are some. No line gets one by itself. */
+  videos?: { here: number; used: number }
 }
 
 /** What is drawn of a poster that is read off its clips. */
@@ -80,8 +84,8 @@ export interface PostersState extends PosterTimesState {
   posterPrints: number
   /** The row that is open, by its line. */
   posterOpen: string | null
-  /** The photo whose person or thing is being found now, for the line under the photos. */
-  posterCutting: { at: number; of: number } | null
+  /** The photo whose person or thing is being found now, or the video whose person is (`film`), for the line under the photos. */
+  posterCutting: { at: number; of: number; film?: true } | null
   /** The first page is on screen, with its three posters. */
   posterSamples: boolean
   postersBuilding: boolean
@@ -109,6 +113,8 @@ export interface PostersState extends PosterTimesState {
   setPosterBig: (line: string, big: BigWords) => void
   /** Empty: words only. */
   setPosterPictures: (line: string, pictures: PosterPicture[]) => void
+  /** Where in its video a line's poster begins to show it, in seconds: one undo step, and the person in it is looked for again. */
+  setPosterBegins: (line: string, asset: string, from: number) => void
   setPosterDesign: (line: string, design: string) => void
   /** The design cannot hold the line: 3dit finds another one. */
   freePosterDesign: (line: string) => void
@@ -125,6 +131,8 @@ export interface PostersState extends PosterTimesState {
   showPosterSamples: (on: boolean) => void
   /** The photos that could not be cut out for want of the finder or the helper, or that failed, once more. */
   cutPosterPhotosAgain: () => void
+  /** The same of the videos alone: the person finder is here. */
+  cutPosterVideosAgain: () => void
 
   buildPosters: () => Promise<void>
   /** This line's poster is made again, whatever was changed on it by hand. */
@@ -151,10 +159,14 @@ export interface PostersState extends PosterTimesState {
   posterPrint: (want: PrintWant) => string | null
   /** Where a picture stands on the disk. */
   posterPicturePath: (picture: PosterPicture) => string | null
-  /** Why a photo is printed whole, or null for one that is cut out or not known yet. */
+  /** Of a video that a line shows: a small picture of the middle of what its poster shows. Null until it is found, and for a photo. */
+  posterStill: (picture: PosterPicture) => string | null
+  /** Why a photo or a video is printed whole, or null for one that is cut out or not known yet. */
   posterWhole: (picture: PosterPicture) => WholeBecause | null
   /** What is missing on this computer to cut the photos out, or null. */
   posterLacks: () => 'finder' | 'helper' | null
+  /** The same for the people in the videos: `finder` is the person finder. */
+  posterFilmsLack: () => 'finder' | 'helper' | null
   /** What Build will do and what is in its way. While a picture is still being cut out there is no plan and nothing in the way: Build waits for it. */
   posterPlan: () => { count: number; problem: string | null; plan: PosterPlan | null }
   /** The sentence for photos that no design can show. */
@@ -173,7 +185,7 @@ export interface PostersState extends PosterTimesState {
   posterSaid: () => string | null
 }
 
-interface Host extends PostersState {
+interface Host extends PostersState, Pick<PersonFinderState, 'personModel' | 'personFetch' | 'askPersonFinder' | 'getPersonFinder'> {
   project: Project
   shelfTool: string | null
   projectGeneration: number
@@ -191,6 +203,8 @@ interface Host extends PostersState {
 }
 
 export interface PostersStore {
+  /** What is known of the pictures, and their prints: one for the app (posterPictures.ts). */
+  pictures: PosterPictures
   get: () => Host
   set: (patch: Partial<PostersState> & { dirty?: boolean }) => void
   inOneStep: (key: object, write: () => void) => void
@@ -213,6 +227,8 @@ export interface PostersStore {
   /** The AI model's answer, or null for one that cannot be read. Rejects when there is none. */
   askModel: (request: CompletionRequest, signal: AbortSignal) => Promise<unknown>
 }
+
+export { propName }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 
@@ -238,12 +254,10 @@ const FACE_REST_MS = 250
 const LOOK_REST_MS = 200
 /** Stop stood where Clear comes in. */
 export const CLEAR_WAITS_MS = 500
-/** The rows' pictures and the designs' cards are printed on a canvas this many pixels on its shorter side: they are the size of a stamp, and a whole print of each design would be a megabyte. */
-const FACE_SIDE = 360
-const FACES_AT_ONCE = 4
+/** A Build that finds something new each time it has printed ends after this many rounds. */
+const MOST_ROUNDS = 6
 
-export const VIDEOS_LATER = 'Videos in posters come later. What you dropped is in Upload.'
-export const NO_PICTURE = 'Only pictures go on posters. What you dropped is in Upload.'
+export const NO_PICTURE = 'Only photos and videos go on posters. What you dropped is in Upload.'
 export const PICTURE_GONE = 'A picture is missing. Press it and choose another one.'
 export const LINES_TAKEN_BACK = 'Undo took back your lines in Narration. Redo brings them back.'
 export const BUILD_STOPPED = 'The posters were stopped. Nothing was placed.'
@@ -271,32 +285,22 @@ function cannotSee(err: unknown): boolean {
   return /returned (?:400|404|415|422|500)\b/.test(said) && /(?<![\w./:-])(?:images?|image_url|vision|multi-?modal)(?![\w/:-])/i.test(said) && !/unsupported image/i.test(said)
 }
 
-/** What main said of a picture. */
-type Known = { facts: KnownPicture['facts']; cut: FoundPicture extends infer F ? (F extends { cut: infer C } ? C : never) : never; because?: WholeBecause } | 'gone'
-
-/** The app's own pictures, by the name a pick calls them. */
-export const propName = (file: string): string => file.replace(/\.png$/, '').replace(/_/g, ' ')
-
 export function createPosters(store: PostersStore): PostersState {
-  const { get, set } = store
-  /** By path. A photo cut out once stays so for as long as the app is open. */
-  const known = new Map<string, Known>()
-  /** The same object for a picture as long as what is known of it is the same: pick.ts asks by it. */
-  const kept = new Map<string, KnownPicture>()
-  const faces = new Map<string, string>()
-  /** Prints that could not be made: not asked for again before something changes. */
-  const faceless = new Set<string>()
-  /** Photos whose outline was found once more because it had left the disk: a disk that keeps none would have it found for ever. */
-  const soughtTwice = new Set<string>()
+  const { get, set, pictures } = store
+  /** What a film's poster knew of it while it is looked at for longer: half a word more is no other picture. */
+  const lastKnown = new Map<string, KnownPicture>()
+  /** Films whose poster stood longer than its line's own time: a song or a voice says how long. By the asset and where it begins. */
+  const stood = new Map<string, number>()
   let visit: object = {}
   /** The line that is being written for the first time, until the hand goes to another one or leaves the box. */
   let writing: string | null = null
   let typed: ReturnType<typeof setTimeout> | undefined
   let rested: ReturnType<typeof setTimeout> | undefined
-  /** The one that finds a photo's person or thing now. */
-  let looking: { id: string; path: string } | null = null
+  /** What was asked of the pictures ends with the project it was asked for. */
+  let looks = new AbortController()
+  let lookedOn = 0
   let waiters: (() => void)[] = []
-  let run: { stop: AbortController; id: string; past: readonly Project[] } | null = null
+  let run: { stop: AbortController; past: readonly Project[] } | null = null
   /** The undo steps there were when `posterNote` was said. */
   let saidAt: readonly Project[] | null = null
   let dressing: { to: PosterLook; key: object; version: number } | null = null
@@ -323,51 +327,56 @@ export function createPosters(store: PostersStore): PostersState {
 
   /* ------------------------------------------------------ what is known of a picture */
 
-  let listed: { catalog: AssetCatalog; props: Map<string, CatalogEntry> } | null = null
-  /** Null: there is no such picture. Undefined: they are not listed yet. */
-  function propEntry(name: string): CatalogEntry | null | undefined {
-    const { catalog } = useCatalog.getState()
-    if (!catalog) return undefined
-    if (listed?.catalog !== catalog) {
-      const props = entriesOfKind(catalog, 'prop').filter(isAppProp).flatMap((entry) => {
-        const file = appPropFile(entry.file)
-        return file ? [[propName(file), entry] as const] : []
-      })
-      listed = { catalog, props: new Map(props) }
-    }
-    return listed.props.get(name) ?? null
-  }
   const assetOf = (project: Project, picture: PosterPicture): MediaAsset | undefined => ('asset' in picture ? project.assets.find((a) => a.id === picture.asset) : undefined)
-  /** Null: not there. Undefined: the app's pictures are not listed yet. */
-  function pathOf(project: Project, picture: PosterPicture): string | null | undefined {
-    if ('asset' in picture) return assetOf(project, picture)?.path || null
-    const entry = propEntry(picture.prop)
-    return entry ? assetPath(useCatalog.getState().root, entry.file) : entry
-  }
-
-  /** `filling`: a photo whose disk is not here now is not one that has left: its line keeps it. */
-  function knownIn(project: Project, picture: PosterPicture, filling: boolean): KnownPicture | null | 'gone' {
-    const path = pathOf(project, picture)
-    if (path === null) return 'gone'
-    if (path === undefined) return null
-    if (assetOf(project, picture)?.offline) return filling ? null : 'gone'
-    const found = known.get(path)
-    if (!found) return null
-    if (found === 'gone') {
-      // A drive that was pulled out while the app is open: what was printed from the photo stands, so its line keeps it. One that never could be read is replaced.
-      const printed = 'asset' in picture && project.assets.some((a) => a.cutout?.of === picture.asset)
-      return filling && printed ? null : 'gone'
+  const filmKey = ({ asset, from }: { asset: string; from: number }): string => `${asset}|${from}`
+  /** How long a video is looked at: as long as its poster will stand, in whole seconds, or each letter typed would have it looked at anew. The next poster slides in over its end. */
+  const looked = (seconds: number): number => Math.min(FILM_MOST.seconds, Math.ceil(seconds + 0.3))
+  let lasting: { list: PosterList; clips: Project['clips']; of: Map<string, number> } | null = null
+  /** How long the posters are that show a video, by its asset and where it begins: those the lines ask for, and those that stand. */
+  function lengths(): Map<string, number> {
+    const { project } = get()
+    const now = list()
+    if (lasting?.list === now && lasting.clips === project.clips) return lasting.of
+    const of = new Map<string, number>()
+    const add = (line: string, pick: Pick<PosterPick, 'pictures' | 'seconds'>, last: boolean): void => {
+      for (const picture of pick.pictures ?? []) if (isFilm(picture)) of.set(filmKey(picture), Math.max(of.get(filmKey(picture)) ?? 0, looked(secondsOf(line, pick, last))))
     }
-    const name = 'asset' in picture ? `a:${picture.asset}` : `p:${picture.prop}`
-    const same = kept.get(name)
-    if (same?.facts === found.facts) return same
-    const value: KnownPicture = { picture, facts: found.facts, clear: found.cut === 'clear' }
-    kept.set(name, value)
-    return value
+    const lines = linesOf(now.words)
+    now.lines.forEach((pick, i) => i < lines.length && add(lines[i], pick, i === lines.length - 1))
+    for (const { poster } of project.clips) {
+      const inputs = poster?.part === 'ground' && !poster.talk ? readInputs(poster.of) : null
+      if (inputs) add(inputs.line, inputs.pick, false)
+    }
+    lasting = { list: now, clips: project.clips, of }
+    return of
+  }
+  /** What is looked at of a picture. */
+  function shownOf(picture: PosterPicture): Shown {
+    if (!isFilm(picture)) return { picture }
+    const seconds = Math.max(lengths().get(filmKey(picture)) ?? looked(0), stood.get(filmKey(picture)) ?? 0)
+    return { picture, film: stretchOf(picture, get().project.settings.fps, seconds) }
+  }
+  function knownIn(project: Project, picture: PosterPicture, filling: boolean): KnownPicture | null | 'gone' {
+    const known = pictures.known(project, shownOf(picture), filling)
+    if (!isFilm(picture)) return known
+    if (known !== null && known !== 'gone') lastKnown.set(filmKey(picture), known)
+    return known ?? lastKnown.get(filmKey(picture)) ?? null
   }
 
-  /** The photos added here that are still in the project. */
-  const added = (project: Project, { photos = [] }: PosterList): string[] => photos.filter((id) => project.assets.some((a) => a.id === id && !a.offline))
+  const isVideo = (project: Project, asset: string): boolean => project.assets.some((a) => a.id === asset && a.kind === 'video')
+  /** The picks with each video begun somewhere (posters/pictures.ts `withBegins`). */
+  const begun = (project: Project, lines: readonly string[], picks: readonly PosterPick[]): readonly PosterPick[] =>
+    withBegins(
+      picks,
+      (id) => {
+        const asset = project.assets.find((a) => a.id === id)
+        return asset?.kind === 'video' ? asset.durationFrames / project.settings.fps : null
+      },
+      (at) => secondsOf(lines[at] ?? '', picks[at], at === lines.length - 1)
+    )
+
+  /** The photos added here that are still in the project. Videos are added beside them, and no line gets one by itself. */
+  const added = (project: Project, { photos = [] }: PosterList): string[] => photos.filter((id) => project.assets.some((a) => a.id === id && !a.offline && a.kind !== 'video'))
   const inProject = (project: Project): string[] => project.assets.filter((a) => isPhoto(a) && !a.offline).map((a) => a.id)
 
   let measured: { faces: string; measure: Measure } | null = null
@@ -416,7 +425,7 @@ export function createPosters(store: PostersStore): PostersState {
     const setting = settingOf(project, of, true)
     if (!setting) return of
     const lines = linesOf(of.words)
-    const picks = fillPicks(lines, givingWay(lines, of.lines, setting, all), setting)
+    const picks = fillPicks(lines, givingWay(lines, begun(project, lines, of.lines), setting, all), setting)
     return picks === of.lines ? of : { ...of, lines: picks as PosterPick[] }
   }
 
@@ -498,72 +507,17 @@ export function createPosters(store: PostersStore): PostersState {
   /** The pictures the lines show; of more lines than a Build makes, the first. */
   const shownIn = (of: PosterList): PosterPicture[] => of.lines.slice(0, MOST_POSTERS).flatMap((pick) => pick.pictures ?? [])
   /** Those the posters on the timeline were laid from: a new look places them again. */
-  const laidIn = (project: Project): PosterPicture[] => project.clips.flatMap((c) => (c.poster?.part === 'ground' ? (readInputs(c.poster.of)?.pick.pictures ?? []) : []))
-  /** Of these, the paths of which nothing is known yet. */
-  function unknown(project: Project, pictures: readonly PosterPicture[], props: boolean): string[] {
-    const paths = pictures.flatMap((picture) => {
-      if ('prop' in picture !== props || assetOf(project, picture)?.offline) return []
-      const path = pathOf(project, picture)
-      return path && !known.has(path) ? [path] : []
-    })
-    return [...new Set(paths)]
-  }
-
-  async function find(paths: readonly string[], about: string, id: string): Promise<void> {
-    let answers: FoundPicture[]
-    try {
-      answers = await window.forge.findCutouts({ id, for: about, pictures: [...paths] })
-    } catch {
-      if (looking?.id !== id && about !== PROPS) return
-      // Nothing said may leave a line waiting for ever: the photo is used as it is.
-      answers = paths.map((path) => {
-        const asset = get().project.assets.find((a) => a.path === path)
-        return { path, cut: 'whole', facts: wholePicture(asset?.width ?? 1080, asset?.height ?? 1080), because: 'failed' }
-      })
-    }
-    for (const found of answers) known.set(found.path, 'gone' in found ? 'gone' : { facts: found.facts, cut: found.cut, ...('because' in found ? { because: found.because } : {}) })
-  }
-  const PROPS = 'posters-props'
-  let propsAsked = false
-  /** The app's own pictures have clear parts: they are read at once and wait for no photo. */
-  async function lookAtProps(): Promise<void> {
-    if (propsAsked) return
-    propsAsked = true
-    try {
-      for (let paths = propsWanted(); paths.length > 0; paths = propsWanted()) {
-        await find(paths, PROPS, freshId('posters'))
-        landed()
-        facesSoon()
-      }
-    } finally {
-      propsAsked = false
-    }
-  }
-  const propsWanted = (): string[] =>
-    unknown(get().project, [...shownIn(list()), ...(get().posterSamples ? SAMPLES.flatMap(({ pick }) => pick.pictures!) : []), ...(dressing ? laidIn(get().project) : [])], true)
+  const laidIn = (project: Project): PosterPicture[] => project.clips.flatMap((c) => (c.poster?.part === 'ground' && !c.poster.talk ? (readInputs(c.poster.of)?.pick.pictures ?? []) : []))
+  /** Of these, those of which nothing is known yet and something can be. */
+  const unknown = (project: Project, some: readonly PosterPicture[]): Shown[] =>
+    some.filter((picture) => !assetOf(project, picture)?.offline && pictures.path(project, picture)).map(shownOf).filter((shown) => pictures.known(project, shown) === null)
   /** First those the lines show, then the others that were added here. */
-  function photosWanted(): string[] {
+  function wanted(): Shown[] {
     const { project } = get()
     const now = list()
-    return unknown(project, [...shownIn(now), ...(dressing ? laidIn(project) : []), ...added(project, now).map((asset) => ({ asset }))], false)
-  }
-
-  /** One photo at a time: each is seconds of the whole computer. */
-  async function lookAtPhotos(): Promise<void> {
-    if (looking) return
-    for (let done = 0, wanted = photosWanted(); wanted.length > 0; done++, wanted = photosWanted()) {
-      const [path] = wanted
-      const mine = { id: freshId('posters'), path }
-      looking = mine
-      set({ posterCutting: { at: done + 1, of: done + wanted.length } })
-      await find([path], 'posters-photos', mine.id)
-      // It was not wanted any more, or its project is closed: whoever took its place goes on.
-      if (looking !== mine) return
-      looking = null
-      landed()
-      facesSoon()
-    }
-    if (get().posterCutting) set({ posterCutting: null })
+    return [
+      ...shownIn(now), ...(get().posterSamples ? SAMPLES.flatMap(({ pick }) => pick.pictures!) : []), ...(dressing ? laidIn(project) : []), ...added(project, now).map((asset) => ({ asset }))
+    ].map(shownOf)
   }
 
   /** Everything the rows show and the open row's cards. */
@@ -582,86 +536,47 @@ export function createPosters(store: PostersStore): PostersState {
         if (got && got.ok) wants.push(...got.poster.prints)
       }
     }
-    return [...new Map(wants.map((want) => [want.key, want])).values()].filter(({ key }) => !faces.has(key) && !faceless.has(key))
+    return [...new Map(wants.map((want) => [want.key, want])).values()]
   }
-  /** How main is asked for a print, at its own size or as small as a card. */
-  function askFor(project: Project, want: PrintWant, small: boolean): PrintAsk | null {
-    const picture = pathOf(project, want.picture)
-    const k = small ? Math.min(1, FACE_SIDE / want.side) : 1
-    return picture ? { picture, cut: want.cut, box: want.box, look: want.look, shown: want.shown * k, side: want.side * k } : null
-  }
-  let printing: string | null = null
   const facesSoon = (): void => {
     clearTimeout(rested)
-    rested = setTimeout(() => void printFaces(), FACE_REST_MS)
-  }
-  async function printFaces(): Promise<void> {
-    if (printing) return
-    try {
-      // While a build or a new look prints, the computer is theirs.
-      for (let wants = facesWanted(); wants.length > 0 && !run; wants = facesWanted()) {
-        const { project } = get()
-        const some = wants.slice(0, FACES_AT_ONCE).flatMap((want) => {
-          const ask = askFor(project, want, true)
-          if (!ask) faceless.add(want.key)
-          return ask ? [{ want, ask }] : []
-        })
-        if (some.length === 0) continue
-        printing = freshId('posters')
-        const made = await window.forge.printCutouts({ id: printing, for: 'posters-rows', prints: some.map(({ ask }) => ask) })
-        const cutLost: string[] = []
-        made.forEach((file, i) => {
-          if ('path' in file) faces.set(some[i].want.key, file.path)
-          else if (file.missing === 'cut' && !soughtTwice.has(some[i].ask.picture)) cutLost.push(some[i].ask.picture)
-          else {
-            faceless.add(some[i].want.key)
-            if (file.missing === 'picture') known.set(some[i].ask.picture, 'gone')
-          }
-        })
-        // Their outlines were taken off the disk meanwhile: they are found again, and then printed.
-        for (const path of cutLost) {
-          soughtTwice.add(path)
-          known.delete(path)
-        }
-        news('posterPrints')
-        if (made.some((file) => 'missing' in file)) {
-          landed()
-          lookOn()
-        }
-      }
-    } catch {
-      // A small picture less. The row shows the photo itself.
-    } finally {
-      printing = null
-    }
+    // While a build or a new look prints, the computer is theirs.
+    rested = setTimeout(() => !run && pictures.faces(get().project, facesWanted()), FACE_REST_MS)
   }
 
   /** The project the tile was opened in. Nobody pays for the outlines of a project whose posters they do not look at. */
   let openIn = -1
 
-  /** Whatever is still to be found out, in three queues that do not wait for one another. */
+  /** Whatever is still to be found out: what is not wanted any more is stopped. */
   function lookOn(): void {
     if (get().projectGeneration !== openIn) return
-    if (looking && !photosWanted().includes(looking.path)) {
-      const { id } = looking
-      looking = null
-      set({ posterCutting: null })
-      void window.forge.cancelCutouts({ id }).catch(() => undefined)
+    const mine = ++lookedOn
+    const cutting = (at: number, of: number, film: boolean): void => {
+      const next = { at, of, ...(film ? { film: true as const } : {}) }
+      if (mine === lookedOn && !same(get().posterCutting, next)) set({ posterCutting: next })
     }
-    void lookAtProps()
-    void lookAtPhotos()
+    let quiet = true
+    void pictures.find(get().project, wanted(), 'words', (at, of, film) => ((quiet = false), cutting(at, of, film)), looks.signal).then(() => {
+      if (mine === lookedOn && get().posterCutting) set({ posterCutting: null })
+    })
+    // One that waits for the person finder says nothing of its own.
+    if (quiet && get().posterCutting) set({ posterCutting: null })
     facesSoon()
   }
+  pictures.onNews((what) => {
+    if (what === 'printed') return news('posterPrints')
+    if (get().projectGeneration !== openIn) return
+    landed()
+    lookOn()
+  })
 
   function refreshPosters(opened = false): void {
     openIn = get().projectGeneration
     // Its photos are gone, a drive pulled out or taken from the project, and the line with the X with them.
     if (matching && posterPhotos().here === 0) cancelMatch()
     if (opened) {
-      faceless.clear()
-      soughtTwice.clear()
       // A photo whose file could not be read may be there again, and so may what cuts them out.
-      for (const [path, found] of known) if (found === 'gone') known.delete(path)
+      pictures.retry()
       if (cutAgain(['finder', 'helper'])) return
     }
     dealUploaded()
@@ -690,16 +605,15 @@ export function createPosters(store: PostersStore): PostersState {
 
   const LACKS: readonly WholeBecause[] = ['finder', 'helper', 'failed']
   /** True when there was something to do. */
-  function cutAgain(because: readonly WholeBecause[]): boolean {
-    const again = new Set<string>()
-    for (const [path, found] of known) if (found !== 'gone' && found.because && because.includes(found.because)) again.add(path)
-    if (again.size === 0) return false
-    for (const path of again) known.delete(path)
-    // A design was found for the whole photo. Where nobody chose it and no poster stands, the line gets the one it would have had.
+  function cutAgain(because: readonly WholeBecause[], only?: 'videos'): boolean {
     const { project } = get()
-    const shows = (pick: PosterPick): boolean => !!pick.pictures?.some((p) => again.has(pathOf(project, p) ?? ''))
+    const again = (picture: PosterPicture): boolean => (!only || isFilm(picture)) && because.includes(pictures.whole(project, shownOf(picture)) ?? 'none')
+    // A design was found for the whole photo. Where nobody chose it and no poster stands, the line gets the one it would have had.
     const now = list()
-    const lines = now.lines.map((pick) => (!pick.built && !pick.own?.includes('design') && shows(pick) ? without(pick, 'design') : pick))
+    const shows = new Set(now.lines.filter((pick) => pick.pictures?.some(again)))
+    if (!pictures.forget(because, only)) return false
+    lastKnown.clear()
+    const lines = now.lines.map((pick) => (!pick.built && !pick.own?.includes('design') && shows.has(pick) ? without(pick, 'design') : pick))
     if (lines.some((pick, i) => pick !== now.lines[i])) {
       if (get().posterDraft) set({ posterDraft: { ...now, lines } })
       else store.land((p) => ({ ...p, posters: { ...now, lines } }))
@@ -724,15 +638,15 @@ export function createPosters(store: PostersStore): PostersState {
     const healed = foundAgain(get().project, brought, new Set(paths))
     if (healed !== get().project) {
       // What was found out while a file was away.
-      for (const { path } of healed.assets) if (known.get(path) === 'gone') known.delete(path)
+      pictures.retry(new Set(healed.assets.map((a) => a.path)))
       store.land(() => healed)
     }
     const now = get()
     const from = (a: MediaAsset): number => paths.findIndex((path) => [a.source, a.path].some((own) => own !== undefined && (own === path || own.startsWith(`${path}/`) || own.startsWith(`${path}\\`))))
     // In the order dropped; a folder's own in the order it was read.
     const dropped = now.project.assets.map((asset) => ({ asset, at: from(asset) })).filter(({ asset, at }) => at >= 0 && (!had.has(asset.id) || paths.includes(asset.source ?? asset.path))).sort((a, b) => a.at - b.at).map(({ asset }) => asset)
-    const photos = dropped.filter(isPhoto).map((a) => a.id)
-    if (photos.length < dropped.length) set({ posterDropNote: dropped.some((a) => a.kind === 'video') ? VIDEOS_LATER : NO_PICTURE })
+    const photos = dropped.filter((a) => isPhoto(a) || a.kind === 'video').map((a) => a.id)
+    if (photos.length < dropped.length) set({ posterDropNote: NO_PICTURE })
     if (photos.length === 0) return
 
     settlePosters(true)
@@ -742,14 +656,20 @@ export function createPosters(store: PostersStore): PostersState {
     const next: PosterList = { ...list0, photos: [...new Set([...stay, ...photos])].slice(0, MOST_ADDED) }
     const setting = settingOf(now.project, next, true)
     const lines = linesOf(next.words)
-    const fresh = photos.filter((id) => !list0.photos?.includes(id))
+    const fresh = photos.filter((id) => !list0.photos?.includes(id) && !isVideo(now.project, id))
     const dealt = setting ? dealNewPhotos(lines, next.lines, fresh, setting) : next.lines
     const with_ = filled(now.project, { ...next, lines: dealt as PosterPick[] })
     // The drop is one thing: where the files brought an undo step, this is in it.
     if (get().past !== before.past) store.land((p) => ({ ...p, posters: with_ }))
     else keep(with_, {})
     set({ posterNote: null })
+    if (photos.some((id) => isVideo(now.project, id))) void finderForVideos()
     refreshPosters()
+  }
+  /** The person finder comes with the first video (shared/peopleModel.ts): a quarter of a megabyte, once. */
+  async function finderForVideos(): Promise<void> {
+    if (!get().personModel) await get().askPersonFinder()
+    if (get().personModel?.present === false) void get().getPersonFinder()
   }
 
   /* --------------------------------------------------------------------- rows */
@@ -772,12 +692,20 @@ export function createPosters(store: PostersStore): PostersState {
     const setting = settingOf(project, posterLook ? { ...now, look: posterLook } : now)
     if (!setting) return null
     const { look, measure, canvas } = setting
-    const facts = (pick.pictures ?? []).map(setting.known)
+    const facts = (begins(pick).pictures ?? []).map(setting.known)
     const had = placed.get(pick)
     if (had && had.line === line && had.look === look && had.measure === measure && had.width === canvas.width && had.height === canvas.height && had.known.length === facts.length && had.known.every((one, i) => one === facts[i])) return { of: had, setting }
     const of: Placed = { line, look, measure, ...canvas, known: facts, in: new Map() }
     placed.set(pick, of)
     return { of, setting }
+  }
+  /** A pick the row asks about before anything is chosen: a video in it begins where the line has it, or at its first picture. */
+  function begins(pick: PosterPick): PosterPick {
+    const { project } = get()
+    const lacks = (picture: PosterPicture): picture is { asset: string } => 'asset' in picture && picture.from === undefined && isVideo(project, picture.asset)
+    if (!pick.pictures?.some(lacks)) return pick
+    const had = list().lines.find((one) => one.id === pick.id)?.pictures ?? []
+    return { ...pick, pictures: pick.pictures.map((picture) => (lacks(picture) ? (had.find((one) => samePicture(one, picture) && isFilm(one)) ?? { ...picture, from: 0 }) : picture)) }
   }
   function posterIn(line: string, pick: PosterPick, design: string | undefined): RowPoster {
     const got = placedFor(line, pick)
@@ -785,30 +713,32 @@ export function createPosters(store: PostersStore): PostersState {
     const name = design ?? ''
     const had = got.of.in.get(name)
     if (had) return had
-    const made = placeRow(line, pick, got.setting, design)
+    const made = placeRow(line, begins(pick), got.setting, design)
     got.of.in.set(name, made)
     return made
   }
   const posterRow = (line: string, pick: PosterPick): RowPoster => posterIn(line, pick, pick.design)
   function posterOffers(line: string, pick: PosterPick): Offer[] {
     const got = placedFor(line, pick)
-    return got ? (got.of.offers ??= offersFor(line, pick, got.setting)) : NO_OFFERS
+    return got ? (got.of.offers ??= offersFor(line, begins(pick), got.setting)) : NO_OFFERS
   }
 
   /* -------------------------------------------------------------------- build */
 
-  /** Waits until the photos of these pictures are known. False: stopped. */
-  async function untilKnown(pictures: () => PosterPicture[], signal: AbortSignal): Promise<boolean> {
-    const all = (): string[] => [...unknown(get().project, pictures(), false), ...unknown(get().project, pictures(), true)]
-    const start = all().length
-    for (let left = all().length; left > 0 && !signal.aborted; left = all().length) {
-      const of = Math.max(start, left)
+  /** Waits until these pictures are known, the photos first. False: stopped. */
+  async function untilKnown(needed: () => PosterPicture[], signal: AbortSignal): Promise<boolean> {
+    const most = { photo: 0, film: 0 }
+    for (;;) {
+      const all = unknown(get().project, needed())
+      if (all.length === 0 || signal.aborted) return !signal.aborted
+      const photos = all.filter(({ film }) => !film)
+      const [kind, left] = photos.length > 0 ? (['photo', photos.length] as const) : (['film', all.length] as const)
+      const of = (most[kind] = Math.max(most[kind], left))
       const at = of - left + 1
-      set({ posterWork: { line: cutoutProgressLine({ stage: 'find', at, of }), at: at - 1, of } })
+      set({ posterWork: { line: cutoutProgressLine({ stage: 'find', at, of, ...(kind === 'film' ? { film: true } : {}) }), at: at - 1, of } })
       lookOn()
       await nextNews(signal)
     }
-    return !signal.aborted
   }
 
   /** The pictures a Build has to know: a poster that stays as it stands needs none. */
@@ -820,51 +750,31 @@ export function createPosters(store: PostersStore): PostersState {
     return lines.flatMap((line, i) => (rowPlan(made, now.lines[i], inputsOf(line, now.lines[i], project.settings), again) === 'make' ? (now.lines[i].pictures ?? []) : []))
   }
 
-  /** Every one of these pictures printed at its own size; null when it was stopped or one is not there. */
-  async function printAll(wants: readonly PrintWant[], mine: NonNullable<typeof run>): Promise<PosterFiles['prints'] | null> {
-    if (wants.length === 0) return new Map()
-    set({ posterWork: { line: cutoutProgressLine({ stage: 'print', at: 1, of: wants.length }), at: 0, of: wants.length } })
-    const { project } = get()
-    const asks = wants.map((want) => askFor(project, want, false))
-    if (asks.some((ask) => !ask)) throw new GoneError()
-    const stopListening = window.forge.onCutoutProgress((update) => {
-      if (update.id === mine.id && update.stage === 'print' && run === mine) set({ posterWork: { line: cutoutProgressLine(update), at: update.at - 1, of: update.of } })
-    })
-    try {
-      const made = await window.forge.printCutouts({ id: mine.id, for: 'posters', prints: asks as PrintAsk[] })
-      if (mine.stop.signal.aborted) return null
-      const out = new Map<string, { path: string; width: number; height: number; size: number }>()
-      let again = false
-      made.forEach((file, i) => {
-        if ('path' in file) out.set(wants[i].key, file)
-        else {
-          again = true
-          if (file.missing === 'cut') known.delete(asks[i]!.picture)
-          else known.set(asks[i]!.picture, 'gone')
-        }
-      })
-      if (!again) return out
-      landed()
-      if (made.some((file) => 'missing' in file && file.missing === 'picture')) throw new GoneError()
-      return null
-    } finally {
-      stopListening()
-    }
+  /** Every one of these pictures printed at its own size, into `files`. False when it was stopped, or one is to be found again first. */
+  async function printAll(wants: readonly PrintWant[], files: Files, mine: NonNullable<typeof run>): Promise<boolean> {
+    const missing = [...new Map(wants.map((want) => [want.key, want])).values()].filter(({ key }) => !files.prints.has(key))
+    const got = await pictures.print(get().project, missing, (line, at, of) => run === mine && set({ posterWork: { line, at, of } }), mine.stop.signal)
+    if (!got) return false
+    for (const [key, file] of got.prints) files.prints.set(key, file)
+    for (const [name, prop] of got.props) files.props.set(name, prop)
+    return true
   }
-  class GoneError extends Error {}
+  interface Files {
+    prints: Map<string, PrintedFile>
+    props: Map<string, MediaAsset>
+  }
 
   /** Runs `work` as the one thing the tile is doing. Whatever happens, the timeline has all of it or none. */
   async function working(work: (mine: NonNullable<typeof run>, still: () => boolean) => Promise<void>, building: boolean): Promise<void> {
-    const mine = { stop: new AbortController(), id: freshId('posters'), past: get().past }
+    const mine = { stop: new AbortController(), past: get().past }
     const generation = get().projectGeneration
     run = mine
     if (building) set({ postersBuilding: true })
     set({ posterNote: null })
-    if (printing) void window.forge.cancelCutouts({ id: printing }).catch(() => undefined)
     try {
       await work(mine, () => run === mine && !mine.stop.signal.aborted && get().projectGeneration === generation)
     } catch (err) {
-      if (run === mine && !mine.stop.signal.aborted) get().notify(err instanceof GoneError ? PICTURE_GONE : caughtError(err, 'posters'))
+      if (run === mine && !mine.stop.signal.aborted) get().notify(err instanceof PictureGone ? PICTURE_GONE : caughtError(err, 'posters'))
     } finally {
       if (run === mine) {
         run = null
@@ -889,7 +799,8 @@ export function createPosters(store: PostersStore): PostersState {
       if (!(await times.ready(signal, (line, share) => set({ posterWork: { line, at: share * 100, of: 100 } }))) || !still()) return
       // The words it read of a recording are an undo step, and no press of the person's: an Undo from now on still means Build.
       if (get().past.length === past.length + 1 && get().past[past.length - 1] === past[past.length - 1]) mine.past = get().past
-      for (let tries = 0; tries < 6; tries++) {
+      const files: Files = { prints: new Map(), props: new Map() }
+      for (let tries = 0; tries < MOST_ROUNDS; tries++) {
         if (!(await untilKnown(() => neededBy(again), signal)) || !still()) return
         settlePosters(true)
         const now = list()
@@ -905,14 +816,17 @@ export function createPosters(store: PostersStore): PostersState {
           get().notify(problem ?? plan!.problem!, 'info')
           return
         }
-        const wants = [...new Map(rows.flatMap((row, i) => (plan.rows[i] === 'make' ? row.poster!.prints : [])).map((want) => [want.key, want])).values()]
-        const prints = await printAll(wants, mine)
-        if (!still()) return
-        if (!prints) continue
-        const props = new Map<string, MediaAsset>()
-        for (const { picture } of wants) {
-          if ('asset' in picture || props.has(picture.prop)) continue
-          props.set(picture.prop, await window.forge.placeAsset(propEntry(picture.prop)!.file, get().project.settings.fps))
+        // A video's are printed once they are laid: which of its frames are seen is known then.
+        const wants = rows.flatMap((row, i) => (plan.rows[i] === 'make' ? row.poster!.prints : [])).filter((want) => !isFilm(want.picture))
+        if (!(await printAll(wants, files, mine))) {
+          if (!still()) return
+          continue
+        }
+        const clock = times.clock()
+        const trial = layPosters(get().project, rows, files, { again, clock })
+        if (trial.done && !(await filmsFor(trial.project, files, mine))) {
+          if (!still()) return
+          continue
         }
         await store.whenFree()
         if (!still()) return
@@ -921,22 +835,42 @@ export function createPosters(store: PostersStore): PostersState {
         // The video's shape or the look became another one meanwhile: they are placed again.
         const { project } = get()
         if (!same(project.settings, { ...project.settings, ...setting.canvas }) || !same(list().look, now.look)) continue
-        const laid = layPosters(project, rows, { prints, props }, { again, clock: times.clock() })
+        const laid = layPosters(project, rows, files, { again, clock: times.clock() })
         if (!laid.done) continue
+        const needs = filmsNeeded(laid.project, typedUnder(laid.project))
+        // It stands somewhere else by now than when its films were printed.
+        if (needs.some(({ want }) => !files.prints.has(want.key))) continue
+        const placed = withFilms(laid.project, needs, files.prints)
         const had = new Set(project.clips.map((c) => c.id))
         store.inOneStep({}, () => {
-          get().update(() => withRemadeSounds(project, laid.project))
+          get().update(() => withRemadeSounds(project, placed))
           // The new sounds are asked for once those that stay stand where their props went: beside one that is still to move there was no room for one.
-          get().update((p) => withPropSounds(p, laid.project.clips.flatMap((c) => (had.has(c.id) ? [] : [c.id]))))
+          get().update((p) => withPropSounds(p, placed.clips.flatMap((c) => (had.has(c.id) ? [] : [c.id]))))
         })
         set({ posterNote: laid.note })
         saidAt = get().past
         // At 0 the first poster is a bare background, and there was nothing else to look at.
-        if (project.clips.length === 0) get().setPlayhead(standsWhole(laid.project.clips.filter((c) => c.poster?.line === now.lines[0].id), project.settings.fps))
+        if (project.clips.length === 0) get().setPlayhead(standsWhole(placed.clips.filter((c) => c.poster?.line === now.lines[0].id), project.settings.fps))
         store.draw(laid.solidClipIds, laid.textClipIds)
         return
       }
+      if (still()) get().notify(BUILD_STOPPED, 'info')
     }, true)
+  }
+
+  /** The films these posters show, printed into `files`. False: one stands longer than it was looked at, and is looked at again; or it was stopped. */
+  async function filmsFor(project: Project, files: Files, mine: NonNullable<typeof run>): Promise<boolean> {
+    const needs = filmsNeeded(project, typedUnder(project))
+    let longer = false
+    for (const { want: { picture, film } } of needs) {
+      if (!isFilm(picture)) continue
+      const seconds = looked(filmSeconds(film) - 0.3)
+      const { runs } = shownOf(picture).film!
+      if (seconds * film.fps <= runs[0].frames) continue
+      stood.set(filmKey(picture), seconds)
+      longer = true
+    }
+    return !longer && printAll(needs.map(({ want }) => want), files, mine)
   }
 
   /* --------------------------------------------------------- a look on what stands */
@@ -983,14 +917,15 @@ export function createPosters(store: PostersStore): PostersState {
           await nextNews(mine.stop.signal)
           continue
         }
-        const prints = await printAll(dressPrints(get().project, to, asked), mine)
+        const files: Files = { prints: new Map(), props: new Map() }
+        const printed = await printAll(dressPrints(get().project, to, asked), files, mine)
         await store.whenFree()
         // Another look was written meanwhile, with no poster there for a moment: what was on its way is not wanted either.
         if (!still() || get().project.posters?.look !== before) return
-        if (changed() || !prints) continue
+        if (changed() || !printed) continue
         if (saysLocked()) return
         settlePosters(true)
-        const got = dressPosters(get().project, to, setting()!, prints)
+        const got = dressPosters(get().project, to, setting()!, files.prints)
         // The posters were changed meanwhile, and one of them needs another print.
         if (!got) continue
         store.inOneStep(key, () => get().update(() => ({ ...got.project, posters: filled(got.project, { ...got.project.posters!, look: to }, true) })))
@@ -1009,13 +944,12 @@ export function createPosters(store: PostersStore): PostersState {
 
   function cancelPosters(): void {
     if (!run) return
-    const { id, stop } = run
+    const { stop } = run
     run = null
     dressing = null
     endedAt = Date.now()
     stop.abort()
     set({ postersBuilding: false, posterWork: null, posterLook: null })
-    void window.forge.cancelCutouts({ id }).catch(() => undefined)
     lookOn()
   }
 
@@ -1198,14 +1132,20 @@ export function createPosters(store: PostersStore): PostersState {
     const shown = shownPhotos(now)
     const here = photosToDeal(added(project, now), inProject(project))
     const asked = new Set([...(now.photos ?? []), ...shown])
-    const got = { here: here.length, used: here.filter((id) => shown.has(id)).length, away: project.assets.filter((a) => a.offline && asked.has(a.id)).length }
+    const videos = (now.photos ?? []).filter((id) => project.assets.some((a) => a.id === id && !a.offline && a.kind === 'video'))
+    const got = {
+      here: here.length, used: here.filter((id) => shown.has(id)).length, away: project.assets.filter((a) => a.offline && asked.has(a.id)).length,
+      ...(videos.length > 0 ? { videos: { here: videos.length, used: videos.filter((id) => shown.has(id)).length } } : {})
+    }
     counted = { assets: project.assets, list: now, got }
     return got
   }
 
-  const wholeFor = (picture: PosterPicture): WholeBecause | null => {
-    const found = known.get(pathOf(get().project, picture) ?? '')
-    return !found || found === 'gone' ? null : (found.because ?? null)
+  const wholeFor = (picture: PosterPicture): WholeBecause | null => pictures.whole(get().project, shownOf(picture))
+  /** What is missing to cut these out. */
+  const lacking = (some: readonly PosterPicture[]): 'finder' | 'helper' | null => {
+    const why = some.map(wholeFor)
+    return why.includes('helper') ? 'helper' : why.includes('finder') ? 'finder' : null
   }
   let planned: { setting: PosterSetting; lines: PosterList['lines']; news: number; clock: unknown; plan: ReturnType<PostersState['posterPlan']> } | null = null
 
@@ -1236,7 +1176,8 @@ export function createPosters(store: PostersStore): PostersState {
       if (get().projectGeneration === generation) await addPosterPhotos(paths)
     },
     setPosterBig: (line, big) => changePick(line, (pick) => withBig(pick, big)),
-    setPosterPictures: (line, pictures) => changePick(line, (pick) => withPictures(pick, pictures)),
+    setPosterPictures: (line, some) => changePick(line, (pick) => withPictures(pick, some)),
+    setPosterBegins: (line, asset, from) => changePick(line, (pick) => withBegin(pick, asset, from)),
     setPosterDesign: (line, design) => changePick(line, (pick) => withDesign(pick, design)),
     freePosterDesign: (line) => changePick(line, withoutDesign),
     setPosterSeconds: (line, seconds) => changePick(line, (pick) => withSeconds(pick, seconds)),
@@ -1266,6 +1207,7 @@ export function createPosters(store: PostersStore): PostersState {
       if (on) refreshPosters()
     },
     cutPosterPhotosAgain: () => void cutAgain(LACKS),
+    cutPosterVideosAgain: () => void cutAgain(LACKS, 'videos'),
 
     buildPosters: () => build(),
     remakePoster: (line) => build(new Set([line])),
@@ -1290,8 +1232,10 @@ export function createPosters(store: PostersStore): PostersState {
       clearTimeout(rested)
       cancelMatch()
       cancelPosters()
-      if (looking) void window.forge.cancelCutouts({ id: looking.id }).catch(() => undefined)
-      looking = null
+      looks.abort()
+      looks = new AbortController()
+      stood.clear()
+      lastKnown.clear()
       if (get().posterCutting) set({ posterCutting: null })
       visit = {}
     },
@@ -1301,15 +1245,16 @@ export function createPosters(store: PostersStore): PostersState {
     posterRow,
     posterOffers,
     posterIn,
-    posterPrint: ({ key }) => faces.get(key) ?? null,
-    posterPicturePath: (picture) => pathOf(get().project, picture) ?? null,
+    posterPrint: (want) => pictures.face(want),
+    posterPicturePath: (picture) => pictures.path(get().project, picture) ?? null,
+    posterStill: (picture) => pictures.still(get().project, shownOf(picture)),
     posterWhole: wholeFor,
     posterLacks: () => {
       const { project } = get()
       const now = list()
-      const why = [...shownIn(now), ...added(project, now).map((asset) => ({ asset }))].map(wholeFor)
-      return why.includes('helper') ? 'helper' : why.includes('finder') ? 'finder' : null
+      return lacking([...shownIn(now).filter((picture) => !isFilm(picture)), ...added(project, now).map((asset) => ({ asset }))])
     },
+    posterFilmsLack: () => lacking(shownIn(list()).filter(isFilm)),
     // The same answer while nothing it is made from has changed: the page asks in a selector.
     posterPlan: () => {
       const { project, posterNews: news } = get()

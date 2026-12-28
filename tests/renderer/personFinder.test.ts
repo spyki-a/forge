@@ -8,6 +8,8 @@ type State = PersonFinderState & { shelfTool: string | null; notify: (message: s
 let state: State
 let said: string[]
 let here: number
+/** What the end of each fetch was told as. */
+let over: boolean[]
 let asked: { download?: boolean }[]
 let answer: (request: { download?: boolean }) => Promise<{ present: boolean; bytes: number }>
 let tell: (update: PeopleModelProgress) => void
@@ -15,7 +17,7 @@ let listening = 0
 let stopped = 0
 
 beforeEach(() => {
-  ;[said, asked, here, listening, stopped] = [[], [], 0, 0, 0]
+  ;[said, asked, over, here, listening, stopped] = [[], [], [], 0, 0, 0]
   answer = async ({ download }) => ({ present: download === true, bytes: 249_537 })
   vi.stubGlobal('window', {
     forge: {
@@ -32,7 +34,7 @@ beforeEach(() => {
     }
   })
   state = { shelfTool: 'narration', notify: (message: string) => void said.push(message) } as unknown as State
-  Object.assign(state, createPersonFinder({ get: () => state, set: (patch) => Object.assign(state, patch), here: () => here++ }))
+  Object.assign(state, createPersonFinder({ get: () => state, set: (patch) => Object.assign(state, patch), ended: (is) => (over.push(is), is && here++) }))
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -85,5 +87,5 @@ it('its X stops it, and says nothing', async () => {
   state.stopPersonFinder()
   refuse(new Error("Error invoking remote method 'vision:peopleModel': Error: Cancelled"))
   await press
-  expect([stopped, state.personFailed, state.personFetch, said, here]).toEqual([1, false, null, [], 0])
+  expect([stopped, state.personFailed, state.personFetch, said, over]).toEqual([1, false, null, [], [false]])
 })

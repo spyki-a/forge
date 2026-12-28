@@ -26,7 +26,7 @@ vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { saveTheOpen } = await import('../../src/renderer/src/store')
-const { BUILD_STOPPED, CLEAR_WAITS_MS, LINES_TAKEN_BACK, LOOK_STOPPED, TYPED_REST_MS, VIDEOS_LATER, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
+const { BUILD_STOPPED, CLEAR_WAITS_MS, LINES_TAKEN_BACK, LOOK_STOPPED, TYPED_REST_MS, NO_PICTURE, PICTURE_GONE } = await import('../../src/renderer/src/posters')
 
 const s = useEditor.getState
 const steps = (): number => s().past.length
@@ -262,22 +262,20 @@ describe('the photos', () => {
     expect(pick(0).design).toBeDefined()
   })
 
-  it('a drop is one undo step, a photo from an iPhone is one, and a film goes to Upload with a word', async () => {
+  it('a drop is one undo step, a photo from an iPhone is one, and a song goes to Upload with a word', async () => {
     type('She said yes')
     s().settlePosters(true)
     const before = steps()
-    await drop('bust.heic', 'film.mp4')
+    await drop('bust.heic', 'song.mp3')
     await rest()
     expect(steps()).toBe(before + 1)
     expect(list().photos).toEqual(['asset-bust'])
     expect(pick(0).pictures).toEqual([{ asset: 'asset-bust' }])
-    expect(s().posterDropNote).toBe(VIDEOS_LATER)
-    expect(s().project.assets.map((a) => a.kind)).toEqual(['image', 'video'])
+    expect(s().posterDropNote).toBe(NO_PICTURE)
+    expect(s().project.assets.map((a) => a.kind)).toEqual(['image', 'audio'])
     s().undo()
     expect(s().project.assets).toEqual([])
     expect(list().photos).toBeUndefined()
-    await drop('song.mp3')
-    expect(s().posterDropNote).toBe(NO_PICTURE)
   })
 
   it('one that is in Upload already is added too, and dropped twice it is there once', async () => {

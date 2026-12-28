@@ -24,8 +24,8 @@ export const personFetchText = ({ progress }: Pick<PeopleModelProgress, 'progres
 export function createPersonFinder(store: {
   get: () => PersonFinderState & { shelfTool: string | null; notify: (message: string) => void }
   set: (patch: Partial<PersonFinderState>) => void
-  /** It has just come. */
-  here: () => void
+  /** Its fetch is over, and it is here or not. */
+  ended: (here: boolean) => void
 }): PersonFinderState {
   const { get, set } = store
   return {
@@ -58,7 +58,7 @@ export function createPersonFinder(store: {
       }
       // The page says that it did not come; why, or that at all when the page is closed, is said here.
       if (failed !== null && (failed !== PEOPLE_MODEL_NOT_DOWNLOADED || get().shelfTool !== 'narration')) get().notify(failed)
-      if (get().personModel?.present) store.here()
+      store.ended(get().personModel?.present === true)
     },
     stopPersonFinder: () => {
       if (get().personFetch) void window.forge.cancelPeopleModel().catch(() => undefined)

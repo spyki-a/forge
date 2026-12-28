@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 import { APP_PROP_FILES, type AssetCatalog } from '@shared/assets/catalog'
 import type { CutFacts } from '@shared/cutout'
-import type { CutoutProgress, FindRequest, FoundPicture, PrintedPicture, PrintRequest, WholeBecause } from '@shared/cutoutCalls'
+import type { CutoutProgress, FilmsRequest, FindRequest, FoundFilm, FoundPicture, PrintedPicture, PrintRequest, WholeBecause } from '@shared/cutoutCalls'
 import { wholePicture } from '@shared/cutoutFacts'
 import { emptyProject, DEFAULT_SETTINGS, type MediaAsset, type Project } from '@shared/timeline'
 import { PICTURES, TALL, type PictureName } from '../fixtures/posters'
@@ -19,6 +19,8 @@ export const placeOf = (file: string): string => `/photos/${folder}/${file}`
 export const photoAt = (name: string): MediaAsset => ({
   id: `asset-${name}`, path: placeOf(`${name}.jpg`), name: `${name}.jpg`, kind: 'image', durationFrames: 300, width: 1200, height: 1500, fps: null, hasVideo: true, hasAudio: false, size: 1000
 })
+/** Ten seconds of film. */
+export const videoAt = (name: string): MediaAsset => ({ ...photoAt(name), path: placeOf(`${name}.mp4`), name: `${name}.mp4`, kind: 'video', fps: 30, hasAudio: true })
 export const catalog: AssetCatalog = {
   version: 1, entries: APP_PROP_FILES.map((file) => ({ id: file, kind: 'prop' as const, name: file.replace('.png', '').replace(/_/g, ' '), file: `app_props/${file}`, tags: [] }))
 } as unknown as AssetCatalog
@@ -27,6 +29,13 @@ const nameIn = (path: string): string => path.split('/').pop()!.replace(/\.\w+$/
 
 export interface PlayedMain {
   finds: FindRequest[]
+  /** The videos whose person was asked for. */
+  films: FilmsRequest[]
+  /** The person finder: here or not; null, there is no AI helper to ask. */
+  person: { present: boolean; bytes: number } | null
+  /** Its fetch waits while this is set, and fails with this error. */
+  fetchGate: Promise<void> | null
+  fetchFails: Error | null
   prints: PrintRequest[]
   cancelled: string[]
   drawn: string[]
@@ -51,7 +60,7 @@ export function playMain(): PlayedMain {
   const listeners = new Set<(update: CutoutProgress) => void>()
   let made = 0
   const main: PlayedMain = {
-    finds: [], prints: [], cancelled: [], drawn: [], held: new Map(), holding: new Set(), printGate: null, without: null, gone: new Set(), uncut: new Set(),
+    finds: [], films: [], person: { present: true, bytes: 249_537 }, fetchGate: null, fetchFails: null, prints: [], cancelled: [], drawn: [], held: new Map(), holding: new Set(), printGate: null, without: null, gone: new Set(), uncut: new Set(),
     say: (update) => listeners.forEach((hear) => hear(update)),
     hearing: () => listeners.size,
     forge: {}
@@ -83,14 +92,43 @@ export function playMain(): PlayedMain {
         return request.pictures.map(factsOf)
       })
     },
+    findFilms: (request: FilmsRequest) => {
+      main.films.push(request)
+      return only(request, async () => {
+        const answers: FoundFilm[] = []
+        for (const { path } of request.films) {
+          const name = nameIn(path)
+          if (main.holding.has(name)) await new Promise<void>((go) => main.held.set(name, go))
+          const facts: CutFacts = PICTURES[name.replace(/-.*/, '') as PictureName]
+          const whole = `/stills/${name}.${main.films.length}.jpg`
+          answers.push(main.gone.has(name) ? { gone: true } : !main.person?.present ? { cut: 'whole', facts: wholePicture(1200, 1500), still: { whole }, because: main.person ? 'finder' : 'helper' } : { cut: 'subject', facts, still: { whole, cut: whole.replace('.jpg', '.png') } })
+        }
+        return answers
+      })
+    },
+    peopleModel: async ({ download }: { download?: boolean }) => {
+      if (!main.person) throw new Error('There is no AI helper')
+      if (download) {
+        await main.fetchGate
+        if (main.fetchFails) throw main.fetchFails
+        main.person.present = true
+      }
+      return { ...main.person }
+    },
+    onPeopleModelProgress: () => () => undefined,
     printCutouts: (request: PrintRequest) => {
       main.prints.push(request)
       return only(request, async () => {
         if (main.printGate) await main.printGate
         return request.prints.map((ask, i): PrintedPicture => {
-          main.say({ id: request.id, stage: 'print', at: i + 1, of: request.prints.length })
+          main.say({ id: request.id, stage: 'print', at: i + 1, of: request.prints.length, ...(ask.film ? { film: true } : {}) })
           if (main.gone.has(nameIn(ask.picture))) return { missing: 'picture' }
           if (main.uncut.delete(nameIn(ask.picture))) return { missing: 'cut' }
+          if (ask.film) {
+            if (ask.cut === 'subject' && !main.person?.present) return { missing: 'cut' }
+            const name = `/prints/${String(++made).padStart(16, '0')}-1200`
+            return { path: `${name}.mp4`, width: 900, height: 1200, size: 7000, frames: ask.film.runs[0].frames, ...(ask.cut === 'subject' ? { matte: `${name}.matte.mp4` } : {}) }
+          }
           return { path: `/prints/${String(++made).padStart(16, '0')}-1200.png`, width: 900, height: 1200, size: 5000 }
         })
       })

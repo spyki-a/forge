@@ -258,6 +258,7 @@ import {
   trimStart
 } from '@shared/timeline'
 import { useCatalog } from './catalog'
+import { createPictures } from './posterPictures'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
 import { createPersonFinder, type PersonFinderState } from './personFinder'
 import { NO_TALK, type TalkState } from './talk'
@@ -3434,6 +3435,9 @@ function assetPathsFor(project: Project, ids: string[]): string[] {
     .map((id) => project.assets.find((a) => a.id === id)?.path)
     .filter((path): path is string => typeof path === 'string' && path.length > 0)
 }
+
+/** What is known of the posters' pictures, and their prints: one for both pages of Narration. */
+const posterPictures = createPictures({ get: () => useEditor.getState() })
 
 export const useEditor = create<EditorState>((set, get) => ({
   project: emptyProject(),
@@ -8829,11 +8833,18 @@ export const useEditor = create<EditorState>((set, get) => ({
   ...createPrinting({ get, set, inOneStep, stepNow: () => activeRunKey, whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())), land: (write, changed) => set((s) => ({ project: write(s.project), ...(changed ? { dirty: true } : {}) })) }),
 
   // The person finder's own press (personFinder.ts).
-  ...createPersonFinder({ get, set, here: () => get().cutPosterPhotosAgain() }),
+  ...createPersonFinder({
+    get, set,
+    ended: (here) => {
+      if (here) get().cutPosterVideosAgain()
+      posterPictures.resume()
+    }
+  }),
   // My video (talk.ts).
   ...NO_TALK,
   // My words, my photos (posters.ts).
   ...createPosters({
+    pictures: posterPictures,
     get, set, inOneStep,
     stepNow: () => activeRunKey,
     whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())),
