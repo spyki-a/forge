@@ -14,7 +14,7 @@ import { segmentIntoSentences, type Transcript, type Word } from '@shared/transc
 import { momentsOf } from '@shared/cutoutFilm'
 import { filmsNeeded, typedUnder } from '@shared/posters/films'
 import { readInputs } from '@shared/posters/inputs'
-import { catalog, FACES, openProject, photoAt, playMain, stubPage, videoAt } from './postersMain'
+import { catalog, FACES, openProject, photoAt, playMain, stubPage, videoAt, type PlayedMain } from './postersMain'
 
 /*
  * Posters and the sounds of their props in the real store, walked by chance:
@@ -27,7 +27,7 @@ import { catalog, FACES, openProject, photoAt, playMain, stubPage, videoAt } fro
  * are a song and a recording as well, whose beats and words are found out while
  * the next presses are made, or cannot be. And in others there are videos,
  * begun here and there on the lines, whose posters are cropped, trimmed and
- * pulled longer.
+ * pulled longer, while the person finder comes and goes.
  *
  * The two were made apart, and each was right by itself. What was wrong where
  * they meet was found by a walk like this one, in presses nobody had thought
@@ -54,6 +54,7 @@ const SPEEDS = [0.5, 0.8, 1, 1.5, 2, 4]
 /** The level a prop's sound is given beside the talk, whose every peak is TALKS. */
 const [TALKS, BESIDE_IT] = [0.2, 0.28]
 
+let main: PlayedMain
 const s = useEditor.getState
 const now = (): Project => s().project
 const list = (): PosterList => s().posterList()
@@ -92,8 +93,8 @@ const sorted = (value: unknown): unknown =>
   Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)])) : value
 /** By value, whatever the order of what is written. */
 const same = (a: Project, b: Project): boolean => a === b || JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
-/** What an AI model wrote of a photo is kept without an undo step, so it may have come after what Undo goes back to. */
-const unseen = (p: Project): Project => ({ ...p, vision: undefined })
+/** What an AI model wrote of a photo is kept without an undo step, so it may have come after what Undo goes back to; and so are the designs of lines whose video a Build finds nobody cut out of. */
+const unseen = (p: Project): Project => ({ ...p, vision: undefined, ...(main.person?.present ? {} : { posters: undefined }) })
 const opened = (p: Project): Project => deserializeProject(JSON.parse(JSON.stringify(serializeProject(p, { appVersion: '1' })))).project
 
 /** The clips of the track the talk is on, in their order. */
@@ -161,7 +162,7 @@ function tornBetween(before: Project, after: Project, name: string): string | nu
   const stood = standing(before)
   const placeOf = (p: Project, line: string): string => JSON.stringify(p.posters?.lines.find((l) => l.id === line)?.at)
   // What slides in begins a frame early, and just begins once the poster before it is gone.
-  const beside = ['Build', 'Make this poster again', 'a look'].includes(name) ? 1 : 0
+  const beside = ['Build', 'Make this poster again', 'a look', 'a look in another ink'].includes(name) ? 1 : 0
   for (const [id, { part, away }] of standing(after)) {
     const then = stood.get(id)
     // At the first frame there is no further to go, and a ground that came to begin before it is cut there; with the most tracks there can be no place beside a clip of the person's, and in a line with another time what was there for a blink begins sooner.
@@ -450,15 +451,32 @@ const BY_VIDEO: typeof HANDS = {
   'a moving picture shorter or longer': [3, (a, b) => void (aFilm(a) && s().trimClipEnd(aFilm(a)!.id, clipEnd(aFilm(a)!) + Math.round((b - 0.5) * 60)))],
   'a moving picture begun later': [2, (a, b) => void (aFilm(a) && s().trimClipStart(aFilm(a)!.id, aFilm(a)!.start + Math.round(b * 20)))],
   'a moving picture cut in two': [2, (a, b) => void (aFilm(a) && s().splitAt(aFilm(a)!.start + Math.round(b * aFilm(a)!.duration), aFilm(a)!.id))],
+  'a moving picture faster or slower': [1, (a, b) => void (aFilm(a) && s().setClipSpeed(aFilm(a)!.id, oneOf(SPEEDS, b)!))],
+  'a look in another ink': [6, async (a) => {
+    s().setPosterLook({ ink: a < 0.5 ? '#101010' : '#7a1f3d' })
+    await rest(900)
+  }],
+  'the person finder goes, or comes': [6, async (a) => {
+    main.person = a < 0.3 ? null : { present: a > 0.6, bytes: 249_537 }
+    if (a > 0.6) s().cutPosterVideosAgain()
+    await rest(200)
+  }],
   'a moving picture cropped': [2, (a) => void (aFilm(a) && s().setCrop(aFilm(a)!.id, { x: 100, y: 100, width: 400, height: 500 }))]
 }
 
 /** What is not right about the moving pictures: one without a file, one a Build has just laid that is not its video from where it begins to the poster's end, or one that stood and shows another moment now. */
 function wrongFilm(before: Project, after: Project): string | null {
   const had = new Map(before.clips.map((c) => [c.id, c]))
-  const first = (p: Project, c: Clip): number => momentsOf(p.assets.find((a) => a.id === c.assetId)!.cutout!.film!)[c.inPoint]
+  // Behind the end of its print a clip goes on from where that would have been.
+  const first = (p: Project, c: Clip): number => {
+    const moments = momentsOf(p.assets.find((a) => a.id === c.assetId)!.cutout!.film!)
+    const at = Math.min(c.inPoint, moments.length - 1)
+    return moments[at] + (c.inPoint - at) / p.settings.fps
+  }
   const file = new Map(after.assets.map((a) => [a.id, a]))
   const lacks = new Set(filmsNeeded(after, typedUnder(after)).map(({ clip }) => clip))
+  // One that places nothing may still have found out who is there.
+  if (after.clips !== before.clips && lacks.size > 0) return 'a Build left a moving picture that is not the one that belongs there'
   for (const c of after.clips) {
     const asset = file.get(c.assetId)
     if (asset?.kind !== 'video' || !asset.cutout) continue
@@ -603,7 +621,7 @@ const FILMS = 2001
 /** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be; of two one has a talk before the posters; and of four one has photos, or three where there are `sounds`. */
 async function walk(seed: number, presses: readonly Press[], sounds = false): Promise<{ at: number; wrong: string } | null> {
   vi.spyOn(Math, 'random').mockImplementation(chanceOf(seed * 7919))
-  const main = playMain()
+  main = playMain()
   main.forge.peaks = async (_: string, buckets: number) => ({ values: Array.from({ length: buckets * 2 }, (_, i) => (i % 2 ? TALKS : -TALKS)), buckets, durationMs: 10_000 })
   main.forge.fileKeys = async (paths: string[]) => Object.fromEntries(paths.map((path) => [path, path]))
   main.forge.directorComplete = answered
@@ -665,6 +683,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       const wrong =
         wrongIn(after) ??
         (sounds ? wrongAgain(after, false) : null) ??
+        (name.startsWith('a look') && s().posterLook !== null ? 'another look never ends' : null) ??
         (films ? wrongFilm(built || name === 'Make this poster again' ? before : after, after) : null) ??
         (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
         (back ? null : (wrongBetween(before, after, hand === 'all' ? hand : new Set(hand)) ?? tornBetween(before, after, name))) ??
