@@ -104,6 +104,12 @@ describe('the person on a poster says what is heard', () => {
       expect(pictures(now).length, `${v}`).toBeGreaterThan(0)
       expect(lipsOff(now), `${v}`).toEqual([])
     }
+    // Too fast for the frames there are, and slow again: each is one picture for all that, and as it was.
+    const fast = edited(base, speed(4))
+    expect(talkBehind(fast)).toBeGreaterThan(0)
+    const back = edited(fast, { ...fast, clips: fast.clips.map((c) => (c.id === talk.id ? talk : c)) })
+    expect([lipsOff(back), talkBehind(back)]).toEqual([[], 0])
+    expect(pictures(back).map((c) => [c.start, c.duration, c.inPoint, c.speed])).toEqual(pictures(base).map((c) => [c.start, c.duration, c.inPoint, c.speed]))
     const later = edited(base, { ...base, clips: base.clips.map((c) => (c === talk ? { ...c, start: 100 } : c)) })
     expect(lipsOff(later)).toEqual([])
     expect(pictures(later).map((c) => [c.duration, c.inPoint])).toEqual(pictures(base).map((c) => [c.duration, c.inPoint]))

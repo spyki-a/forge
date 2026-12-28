@@ -140,10 +140,11 @@ function behind(project: Project): Clip[] {
     return under !== null && !goesWith(c, film!, under, talk.said(c.poster!.line), project.settings.fps)
   })
 }
-/** The lines whose picture goes with the voice: one a hand has put elsewhere stays as it was put. */
+/** The lines whose picture goes with the voice: one a hand has put elsewhere stays as it was put. One that was cut here goes with it even where its print lacks some frames, or each of its pieces is taken for a picture by itself, and at the next edit they lie on one another. */
 function withTheVoice(project: Project): ReadonlySet<string> {
-  const off = new Set(behind(project).map((c) => c.poster!.line))
-  return new Set(pictures(project).flatMap((c) => (off.has(c.poster!.line) ? [] : [c.poster!.line])))
+  const [all, off] = [pictures(project), new Set(behind(project).map((c) => c.poster!.line))]
+  const cut = (c: Clip): boolean => all.some((next) => next.id === `${c.id}-1` && next.start === clipEnd(c))
+  return new Set(all.flatMap((c) => (off.has(c.poster!.line) && !cut(c) ? [] : [c.poster!.line])))
 }
 
 const counted = new WeakMap<readonly Clip[], { of: readonly unknown[]; now: number }>()
