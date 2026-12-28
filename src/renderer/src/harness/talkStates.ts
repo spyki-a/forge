@@ -372,6 +372,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
   let laid = stands === true
   let note = said ?? null
   let plan: { of: unknown[]; is: ReturnType<TalkState['talkPlan']> } | null = null
+  let doubts: { rows: readonly TalkRow[]; all: boolean; lines: string[] } | null = null
   const count = (gets: Gets): number => rows.filter((r) => r.gets === gets).length
   const to = (next: TalkAt): void => {
     state = next
@@ -392,6 +393,11 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
     talkQuiet: () => off,
     talkNobody: () => nobody === true,
     talkHere: () => rows.find((r) => getState().playhead >= r.from && getState().playhead < r.to)?.pick.id ?? null,
+    talkDoubted: () => {
+      const all = getState().project.captions.enabled
+      if (doubts?.rows !== rows || doubts.all !== all) doubts = { rows, all, lines: rows.flatMap((r) => (r.unsure.length > 0 && (all || r.gets !== 'nothing') ? [r.pick.id] : [])) }
+      return doubts.lines
+    },
     talkPoster, talkLabel, talkIn,
     talkPlaces: (id) => keep('places', id, (row, line) => LABELS.flatMap(({ id: label, name }): TalkPlace[] => (labelAt(row, line, `${label}.0`) ? [{ design: `${label}.0`, name, free: freeOf(id).includes(`${label}.0`) }] : []))),
     talkOffers: (id) => keep('offers', id, (row, line) => offersFor(row.shows, row.pick, setting(line))),

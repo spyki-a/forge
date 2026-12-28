@@ -7,7 +7,7 @@ import { GONE } from '@shared/posters/pick'
 import type { BigWords, Gets, PosterPicture } from '@shared/posters/types'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { helperParts } from '@shared/sidecar/row'
-import type { MediaAsset } from '@shared/timeline'
+import type { MediaAsset, Project } from '@shared/timeline'
 import type { TalkAt, TalkPlace, TalkRow, TalkState } from '../../src/renderer/src/talk'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
 import census from '../fixtures/ui-census.json'
@@ -37,7 +37,7 @@ vi.mock('../../src/renderer/src/components/ui/CardCanvas', () => ({ CardCanvas: 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { MyVideo, NOTHING_CHOSEN } = await import('../../src/renderer/src/components/tools/MyVideo')
-const { PART, TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
+const { NONE_LEFT, PART, TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
 const { ENDS_TOO_SOON } = await import('../../src/renderer/src/components/tools/BeginsAt')
 const { YOU } = await import('../../src/renderer/src/components/tools/PosterRow')
 const { SHELF_TOOLS } = await import('../../src/renderer/src/components/shelf/tools')
@@ -82,6 +82,7 @@ function open(at: TalkAt, { rows = [], files = [video('talk')], speech = true, .
   asked = []
   let lines: readonly TalkRow[] = rows
   const counted = (gets: Gets): number => lines.filter((r) => r.gets === gets).length
+  let doubts = { of: null as unknown, all: true, is: [] as string[] }
   let plan = { of: null as unknown, is: { posters: 0, labels: 0, problem: null as string | null, notes: [] as string[], stands: false } }
   const listed = files.map((a, i) => ({ asset: a.id, name: a.name, path: a.path, seconds: 30 + i, on: i === 0 }))
   const offers = [{ design: 'foot.0', layout: 'foot', name: 'Picture below', ground: 'paper' as const, ok: true }]
@@ -93,6 +94,11 @@ function open(at: TalkAt, { rows = [], files = [video('talk')], speech = true, .
     talkLines: () => lines,
     talkLook: () => FIRST_LOOK,
     talkPlan: () => (plan.of === lines ? plan.is : (plan = { of: lines, is: { posters: counted('poster'), labels: counted('label'), problem: null, notes: [], stands: false } }).is),
+    talkDoubted: () => {
+      const { enabled } = s().project.captions
+      if (doubts.of !== lines || doubts.all !== enabled) doubts = { of: lines, all: enabled, is: lines.flatMap((r) => (r.unsure.length > 0 && (enabled || r.gets !== 'nothing') ? [r.pick.id] : [])) }
+      return doubts.is
+    },
     talkSaid: () => null, talkQuiet: () => false, talkNobody: () => false, talkHere: () => null,
     talkPoster: () => notReady, talkLabel: () => notReady, talkPlaces: () => PLACES, talkOffers: () => offers, talkIn: () => notReady, talkStill: () => null, talkStanding: () => null,
     talkShare: null, talkFinding: null, talkWork: null, talkOpen: null
@@ -103,6 +109,10 @@ function open(at: TalkAt, { rows = [], files = [video('talk')], speech = true, .
     setGets: (line: string, gets: Gets) => {
       asked.push(['setGets', line, gets])
       lines = lines.map((r) => (r.pick.id === line ? { ...r, gets, pick: { ...r.pick, gets } } : r))
+    },
+    setTalkWords: (line: string, words: string) => {
+      asked.push(['setTalkWords', line, words])
+      lines = lines.map((r) => (r.pick.id === line ? { ...r, text: words, shows: words, unsure: [] } : r))
     },
     project: { ...openProject(), assets: at === 'no-video' ? [] : [...files, photo('cake')] },
     helperStatus: helper, speechModel: { present: speech, bytes: 464_000_000, label: 'the speech model', host: 'huggingface.co', model: 'small' }, speechChoice: 'small', personModel: HERE,
@@ -419,17 +429,110 @@ describe('the list', () => {
 /* ------------------------------------------------------- what may be misheard */
 
 describe('words that may be wrong', () => {
-  it('are underlined, and Next one opens the lines on the video that have some, one after the other', () => {
-    open('ready', { rows: rows() })
-    // The line between that has one is shown to nobody.
+  /** A project whose captions are off. */
+  const mute = (): Project => ({ ...openProject(), assets: [video('talk')], captions: { enabled: false, styleId: 'pop' } })
+  const box = (): El => m.all().find((el) => el.type === 'textarea')!
+  /** The list as the press finds it: its rows by their names, and the box of the one that is open. */
+  const taken: unknown[][] = []
+  const listed = (): void => {
+    const scroller = {
+      scrollTop: 0, getBoundingClientRect: () => ({ top: 100 }), querySelectorAll: () => [],
+      querySelector: (q: string) => {
+        const id = /data-poster-row="([^"]+)"/.exec(q)?.[1]
+        if (!id) return null
+        const area = { focus: () => taken.push(['focus', id]), setSelectionRange: (from: number, to: number) => taken.push(['take', from, to]) }
+        return { getBoundingClientRect: () => ({ top: 900 }), querySelector: () => (s().talkOpen === id ? area : null) }
+      }
+    }
+    taken.length = 0
+    hostOf = (el) => (has(el, 'data-talk-next') || el.type === 'div' ? { closest: () => scroller } : null)
+  }
+
+  it('are underlined, and Next one opens the lines that have some, one after the other, with the word under the cursor', () => {
+    listed()
+    open('ready', { rows: rows(), project: mute() })
+    // With the captions off the line between that has one is shown to nobody.
     expect(said('Some words may be wrong in 2 lines.')).toBe(true)
     expect(all('data-unsure').map(wordsOf)).toEqual(['Mondays', 'ria'])
     for (const line of ['line-4', 'line-5', 'line-4']) {
-      click(button('Next one'))
+      click(all('data-talk-next')[0])
       expect(asked.at(-1)).toEqual(['openTalkRow', line])
     }
+    expect(taken.slice(0, 4)).toEqual([['focus', 'line-4'], ['take', 3, 10], ['focus', 'line-5'], ['take', 12, 15]])
     click(all('data-talk-fold')[0])
     expect(all('data-unsure').map(wordsOf)).toEqual(['why', 'Mondays', 'ria'])
+  })
+
+  it('are counted in the lines that get nothing too while the captions show them, and Next one opens the fold such a line lies in', () => {
+    listed()
+    open('ready', { rows: rows() })
+    expect(said('Some words may be wrong in 3 lines.')).toBe(true)
+    expect(places()).toEqual(['line-0', 'fold of line-1', 'line-3', 'line-4', 'line-5', 'fold of line-6'])
+    click(all('data-talk-next')[0])
+    drawn()
+    expect(places()).toEqual(['line-0', 'fold of line-1', 'line-1', 'line-2', 'line-3', 'line-4', 'line-5', 'fold of line-6'])
+    expect(taken).toEqual([['focus', 'line-2'], ['take', 20, 23]])
+    // Shut again it takes its open line with it, and stays shut.
+    click(all('data-talk-fold')[0])
+    drawn()
+    expect(places()).toEqual(['line-0', 'fold of line-1', 'line-3', 'line-4', 'line-5', 'fold of line-6'])
+    expect(s().talkOpen).toBeNull()
+  })
+
+  it('are right once somebody has looked at them: the box left as it was, by Enter, by a press elsewhere, or by Next one', () => {
+    listed()
+    open('ready', { rows: rows(), talkOpen: 'line-4' })
+    const area = {}
+    asked = []
+    const stop = { preventDefault: () => undefined, stopPropagation: () => undefined }
+    // Another window came up over it: that is no look.
+    vi.stubGlobal('document', { activeElement: area })
+    fire(m, box(), 'onBlur', { currentTarget: area })
+    // Nor is what Escape takes back, until something is typed again.
+    vi.stubGlobal('document', { activeElement: null })
+    fire(m, box(), 'onChange', { target: { value: 'So Tuesdays' } })
+    fire(m, box(), 'onKeyDown', { key: 'Escape', ...stop })
+    fire(m, box(), 'onBlur', { currentTarget: area })
+    expect(asked).toEqual([])
+    fire(m, box(), 'onFocus')
+    let left = 0
+    const enter = { key: 'Enter', ...stop, currentTarget: { blur: () => left++ } }
+    // The key that opened the box is still held.
+    fire(m, box(), 'onKeyDown', { ...enter, repeat: true })
+    expect(left).toBe(0)
+    fire(m, box(), 'onKeyDown', enter)
+    expect(left).toBe(1)
+    fire(m, box(), 'onBlur', { currentTarget: area })
+    expect(asked).toEqual([['setTalkWords', 'line-4', LINES[4][1]]])
+    drawn()
+    expect(said('Some words may be wrong in 2 lines.')).toBe(true)
+    // Left once more, there is nothing in it to be sure of.
+    fire(m, box(), 'onBlur', { currentTarget: area })
+    expect(asked).toHaveLength(1)
+    // On to the next from the row itself: the head is out of sight by then. The press does not leave the box before the click.
+    let kept = 0
+    fire(m, all('data-talk-next')[1], 'onMouseDown', { preventDefault: () => kept++ })
+    expect(kept).toBe(1)
+    click(all('data-talk-next')[1])
+    drawn()
+    vi.stubGlobal('document', { activeElement: { blur: () => fire(m, box(), 'onBlur', { currentTarget: area }) } })
+    click(all('data-talk-next')[1])
+    drawn()
+    expect(asked.slice(1)).toEqual([['openTalkRow', 'line-5'], ['setTalkWords', 'line-5', LINES[5][1]], ['openTalkRow', 'line-2']])
+    click(all('data-talk-next')[1])
+    drawn()
+    expect(asked.at(-1)).toEqual(['setTalkWords', 'line-2', LINES[2][1]])
+    // None is left, and both places say so.
+    expect(all('data-talk-next')).toHaveLength(0)
+    expect(m.all().filter((el) => (el.type === 'p' || el.type === 'span') && wordsOf(el) === NONE_LEFT)).toHaveLength(2)
+    expect(s().talkOpen).toBe('line-2')
+  })
+
+  it('a second press of a double one is not another look: the line it opened is still to be read', () => {
+    open('ready', { rows: rows() })
+    click(all('data-talk-next')[0])
+    const second = Object.assign(new Event('click', { cancelable: true }), { detail: 2 })
+    expect(page.dispatchEvent(second)).toBe(false)
   })
 
   it('that are not on the poster 3dit made of a line: its row has them all, says so, and draws the poster that is', () => {
@@ -440,12 +543,12 @@ describe('words that may be wrong', () => {
   })
 
   it('whose last one is put right leaves the place of its line, or the list would come up under the pointer', () => {
-    open('ready', { rows: rows() })
-    expect(one('data-talk-doubted').props.className).toBe('')
+    open('ready', { rows: rows(), project: mute() })
+    expect(wordsOf(one('data-talk-doubted'))).toContain('Some words may be wrong in 2 lines.')
     s().setGets('line-4', 'nothing')
     s().setGets('line-5', 'nothing')
     drawn()
-    expect(one('data-talk-doubted').props.className).toBe('invisible')
+    expect(wordsOf(one('data-talk-doubted'))).toBe(NONE_LEFT)
     open('ready', { rows: [rows()[0]] })
     expect(all('data-talk-doubted')).toHaveLength(0)
   })
@@ -454,7 +557,6 @@ describe('words that may be wrong', () => {
     open('ready', { rows: rows(), talkOpen: 'line-4' })
     expect(said('What you said')).toBe(true)
     expect(said('Heard wrong? Type it right.')).toBe(true)
-    const box = (): El => m.all().find((el) => el.type === 'textarea')!
     fire(m, box(), 'onChange', { target: { value: 'So Monday’s  loaf is two days old ' } })
     expect(asked.some(([name]) => name === 'setTalkWords')).toBe(false)
     fire(m, box(), 'onBlur')
@@ -469,7 +571,7 @@ describe('words that may be wrong', () => {
     fire(m, box(), 'onChange', { target: { value: '  ' } })
     fire(m, box(), 'onBlur')
     expect(asked).toHaveLength(count)
-    expect(box().props.value).toBe(LINES[4][1])
+    expect(box().props.value).toBe('So Monday’s loaf is two days old')
   })
 
   it('are heard once more with the names that are typed, which are those of the project at first', () => {

@@ -586,6 +586,92 @@ describe('words that may be wrong', () => {
     expect(lineOf('Buy')).toMatchObject({ shows: 'Buy a second card today.', unsure: [4] })
     expect(drawn(id)).toMatch(/today/i)
   })
+  it('are sure once their line was looked at, changed or not: one undo step, and no word of the transcript is touched', async () => {
+    await hearDoubted('photos.')
+    await press(s().buildTalk())
+    const { pick: { id }, text } = lineOf('Third')
+    const [before, { transcripts }] = [steps(), now()]
+    expect(s().talkDoubted()).toEqual([id])
+    s().setTalkWords(id, text)
+    expect([steps(), now().transcripts === transcripts]).toEqual([before + 1, true])
+    expect(pick(id)).toMatchObject({ sure: true })
+    expect(pick(id).words).toBeUndefined()
+    expect(lineOf('Third')).toMatchObject({ shows: text, unsure: [] })
+    expect(s().talkDoubted()).toEqual([])
+    // Looked at again there is nothing to change, and an Undo gives the doubt back with the poster it had.
+    s().setTalkWords(id, text)
+    expect(steps()).toBe(before + 1)
+    s().undo()
+    expect(lineOf('Third')).toMatchObject({ shows: 'Third, I never delete', unsure: [5] })
+    expect([s().talkDoubted(), s().talkPlan().problem]).toEqual([[id], NOTHING_CHANGED])
+    s().redo()
+    expect(s().talkDoubted()).toEqual([])
+  })
+  it('stay sure when the video is heard again, as they were looked at, and so does a line with another number of words', async () => {
+    await hearDoubted('photos.', 'Goa', 'perfect.')
+    const [looked, typed, left] = [lineOf('Third'), lineOf('Everything'), lineOf('I shot')]
+    s().setTalkWords(looked.pick.id, looked.text)
+    s().setTalkWords(typed.pick.id, 'It was all just perfect.')
+    await rest()
+    expect(s().talkDoubted()).toEqual([left.pick.id])
+    says.set('film', async () => {
+      const t = heard('film', SAID, ['photos.'])
+      return { ...t, words: t.words.map((w) => ({ ...w, startMs: w.startMs + 12, endMs: w.endMs + 12, text: w.text === 'Goa' ? 'Gokarna' : w.text === 'photos.' ? 'fotos.' : w.text })) }
+    })
+    await press(s().hearAgain('Gokarna'))
+    expect(rows().map((r) => r.text)).toEqual(expect.arrayContaining(['Third, I never delete the photos.', 'It was all just perfect.', 'I shot a wedding in Gokarna last year.']))
+    expect(s().talkDoubted()).toEqual([])
+  })
+  it('on a poster that was deleted by hand bring it back only when they are changed', async () => {
+    await hearDoubted('photos.')
+    await press(s().buildTalk())
+    const { pick: { id }, text } = lineOf('Third')
+    useEditor.setState({ project: { ...now(), clips: now().clips.filter((c) => c.poster?.line !== id) } })
+    s().setTalkWords(id, text)
+    await rest()
+    await press(s().buildTalk())
+    expect(linesOn().has(id)).toBe(false)
+    s().setTalkWords(id, 'Third, I never delete the pictures.')
+    await rest()
+    await press(s().buildTalk())
+    expect(linesOn().has(id)).toBe(true)
+  })
+  it('are counted where somebody sees them: in every line with the captions on, else on posters and labels, and it is one answer while nothing changed', async () => {
+    await hearDoubted('photos.', 'dead.')
+    const [bare, list] = [lineOf('And then'), lineOf('Third')]
+    expect(bare.gets).toBe('nothing')
+    expect(s().talkDoubted()).toEqual([bare.pick.id, list.pick.id])
+    const captions = (enabled: boolean): void => s().update((p) => ({ ...p, captions: { ...p.captions, enabled } }))
+    captions(false)
+    const only = s().talkDoubted()
+    expect(only).toEqual([list.pick.id])
+    s().setPlayhead(200)
+    s().update((p) => ({ ...p, clips: [...p.clips], talk: { ...p.talk! } }))
+    expect(s().talkDoubted()).toBe(only)
+    captions(true)
+    expect(s().talkDoubted()).toHaveLength(2)
+  })
+  it('in a talk of a thousand lines are gone through one by one, each its own undo step, and the others keep their doubt', async () => {
+    const things = ['light', 'cake', 'song', 'dog', 'rain', 'door', 'boat', 'lamp', 'tent', 'road']
+    const text = Array.from({ length: 1000 }, (_, i) => `The ${things[i % 10]} by the ${things[(i * 7 + 3) % 10]} was number ${i + 2} for me.`).join(' ')
+    says.set('film', async () => heard('film', text, ['light', 'boat']))
+    main.forge.probe = async () => ({ assets: [video('film', text)], failed: [] })
+    // Nobody has to be found for it.
+    world.findGate = new Promise(() => undefined)
+    await hearFilm()
+    expect(rows().length).toBeGreaterThan(990)
+    const all = s().talkDoubted()
+    expect(all.length).toBeGreaterThan(300)
+    const before = steps()
+    for (const [i, id] of all.slice(0, 6).entries()) {
+      s().openTalkRow(id)
+      s().setTalkWords(id, rows().find((r) => r.pick.id === id)!.text)
+      expect(s().talkDoubted()).toEqual(all.slice(i + 1))
+    }
+    expect(steps()).toBe(before + 6)
+    s().undo()
+    expect(s().talkDoubted()).toEqual(all.slice(5))
+  }, 60_000)
 })
 
 describe('heard again', () => {

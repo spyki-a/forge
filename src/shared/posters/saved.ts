@@ -138,13 +138,16 @@ export function savedTalk(value: unknown, isKey: (id: unknown) => id is string):
     let id = isKey(one.id) && one.id.length <= 100 ? one.id : `said-${i}`
     for (let n = 1; taken.has(id); n++) id = `said-${i}-${n}`
     taken.add(id)
-    const { gets: getsIs, words: wordsAre, getsOwn, heads: headsAre, ...rest } = one
+    const { gets: getsIs, words: wordsAre, getsOwn, sure, heads: headsAre, ...rest } = one
     const heads = headsOf(headsAre)
     const gets = GETS.includes(getsIs as string) ? (getsIs as TalkPick['gets']) : undefined
     const words = typeof wordsAre === 'string' && wordsAre.trim() !== '' && !/[\r\n]/.test(wordsAre) ? wordsAre.slice(0, MOST_SAID) : undefined
     // Its words are the transcript's, which is not here: its big words are held to its own when they are read (`bigOf`).
     const pick = choicesOf(rest, words ?? 'x '.repeat(200))
-    return [{ ...pick, id, said: { asset, from, to }, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}), ...(heads.length > 0 ? { heads } : {}) }]
+    return [{
+      ...pick, id, said: { asset, from, to }, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}), ...(sure === true ? { sure } : {}),
+      ...(heads.length > 0 ? { heads } : {})
+    }]
   })
   // Nothing ticked is an answer too: then no line is read.
   const { of: ofIs, ...rest } = value

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Ear, Loader2, Sparkles, Square, Video, X } from 'lucide-react'
 import { PEOPLE_MODEL_GET, PEOPLE_MODEL_GETTING, STOP_PEOPLE_MODEL } from '@shared/peopleModel'
 import { clock } from '@shared/phoneWords'
@@ -15,7 +15,7 @@ import { HelperPointer } from '../SettingsPanel'
 import { BigButton } from '../ui/Tile'
 import { DropHere, useDrop } from './DropFiles'
 import { useStillRow } from './PosterRow'
-import { Between, TalkLine } from './TalkRow'
+import { Between, NextOne, NONE_LEFT, TalkLine, useDoubts } from './TalkRow'
 import { VideoFrame } from './VideoFrame'
 import { once } from './shared'
 
@@ -388,6 +388,11 @@ function TalkRows({ open }: { open: string | null }): ReactNode {
     }
     setUnfolded(next)
   }
+  const shutOn = groups.flatMap((g) => ('between' in g && g.between.some((r) => r.pick.id === open) && !g.between.some((r) => unfolded.has(r.pick.id)) ? [g.between] : []))[0]
+  // Next one opens a line that lies in a fold too.
+  useLayoutEffect(() => {
+    if (shutOn) fold(shutOn, false)
+  }, [open])
   const line = (row: TalkRow): ReactNode => <TalkLine key={row.pick.id} row={row} open={open === row.pick.id} tall={high.current.has(row.pick.id)} />
   return (
     <div ref={(node) => hold(node?.closest<HTMLDivElement>('[data-card-scroll]') ?? null)} className="border-t border-ink-800 px-3">
@@ -398,7 +403,11 @@ function TalkRows({ open }: { open: string | null }): ReactNode {
           const lines = group.between
           const isOpen = lines.some((r) => unfolded.has(r.pick.id))
           return (
-            <Between key={`between:${lines[0].pick.id}`} rows={lines} unfolded={isOpen} onFold={() => fold(lines, isOpen)}>
+            <Between key={`between:${lines[0].pick.id}`} rows={lines} unfolded={isOpen} onFold={() => {
+                if (isOpen && lines.some((r) => r.pick.id === open)) useEditor.getState().openTalkRow(null)
+                fold(lines, isOpen)
+              }}
+            >
               {lines.map(line)}
             </Between>
           )
@@ -422,35 +431,20 @@ const placeOf = (rows: readonly TalkRow[], id: string, root: ParentNode): HTMLEl
 
 function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
   const fps = useEditor((s) => s.project.settings.fps)
-  const open = useEditor((s) => s.talkOpen)
   const here = useEditor((s) => s.talkHere())
   const busy = useEditor((s) => s.postersBuilding || s.talkAt() !== 'ready')
-  const { openTalkRow } = useEditor.getState()
+  const { left, none } = useDoubts()
   const [asking, setAsking] = useState(false)
   const bar = useRef<HTMLDivElement | null>(null)
   const far = useFar(bar, here, rows)
   const of = (gets: TalkRow['gets']): number => rows.filter((r) => r.gets === gets).length
   const bare = of('nothing')
-  // A line that gets nothing shows its words to nobody.
-  const doubted = rows.filter((r) => r.gets !== 'nothing' && r.unsure.length > 0)
-  const doubts = useRef(false)
-  if (doubted.length > 0) doubts.current = true
 
-  /** Brought up to the top: `after` a row that has just been opened, which moves what is under it. */
-  const show = (id: string, after: boolean): void => {
-    const go = (): void => {
-      const scroller = bar.current?.closest<HTMLElement>('[data-card-scroll]')
-      const place = scroller && placeOf(rows, id, scroller)
-      if (place) scroller.scrollTop += place.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6
-    }
-    if (after) requestAnimationFrame(go)
-    else go()
-  }
-  const next = (): void => {
-    const at = rows.findIndex((r) => r.pick.id === open)
-    const to = doubted.find((r) => rows.indexOf(r) > at) ?? doubted[0]
-    openTalkRow(to.pick.id)
-    show(to.pick.id, true)
+  /** Brought up to the top. */
+  const show = (id: string): void => {
+    const scroller = bar.current?.closest<HTMLElement>('[data-card-scroll]')
+    const place = scroller && placeOf(rows, id, scroller)
+    if (place) scroller.scrollTop += place.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6
   }
   const line = here === null ? undefined : rows.find((r) => r.pick.id === here)
   return (
@@ -458,7 +452,7 @@ function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
       {/* No higher than nothing: it stands over the list, and the list does not move for it. */}
       <div ref={bar} className="pointer-events-none sticky top-1 z-10 flex h-0 justify-end">
         {far && line && (
-          <button type="button" data-talk-here="" title="Show the line that is said here" onClick={() => show(line.pick.id, false)} className="pointer-events-auto h-fit shrink-0 rounded border border-ink-600 bg-ink-800 px-2 py-0.5 text-[10.5px] text-ink-200 shadow-sm hover:bg-ink-700 hover:text-ink-100">
+          <button type="button" data-talk-here="" title="Show the line that is said here" onClick={() => show(line.pick.id)} className="pointer-events-auto h-fit shrink-0 rounded border border-ink-600 bg-ink-800 px-2 py-0.5 text-[10.5px] text-ink-200 shadow-sm hover:bg-ink-700 hover:text-ink-100">
             {`Go to ${clock(line.from / fps)}`}
           </button>
         )}
@@ -476,18 +470,10 @@ function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
         >
           {bare === 0 ? 'Every line gets one.' : bare === rows.length ? 'All lines get nothing.' : bare === 1 ? 'The other line gets nothing.' : `The other ${bare} lines get nothing.`}
         </Beside>
-        {doubts.current && (
-          // Its place stays when the last one is put right: the rows under it would move up under the pointer.
-          <div data-talk-doubted="" className={doubted.length === 0 ? 'invisible' : ''}>
-            <Beside
-              press={
-                <button type="button" data-talk-next="" title="Open the next line with a word that may be wrong" onClick={next} className={link}>
-                  Next one
-                </button>
-              }
-            >
-              {`Some words may be wrong in ${some(doubted.length, 'line')}.`}
-            </Beside>
+        {/* Its place stays when the last one is put right: the rows under it would move up under the pointer. */}
+        {(left > 0 || none) && (
+          <div data-talk-doubted="">
+            <Beside press={left > 0 && <NextOne />}>{none ? NONE_LEFT : `Some words may be wrong in ${some(left, 'line')}.`}</Beside>
           </div>
         )}
       </div>

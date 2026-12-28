@@ -1,5 +1,6 @@
 import { appPropFile, entriesOfKind, isAppProp } from '@shared/assets/catalog'
 import { samePath } from '@shared/assetPath'
+import { captionTrack } from '@shared/captions/timeline'
 import type { FilmStretch } from '@shared/cutout'
 import { cutoutProgressLine, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
 import { withPropSounds, withRemadeSounds } from '@shared/edit/propSounds'
@@ -121,6 +122,8 @@ export interface TalkState {
   talkNobody: () => boolean
   /** The line under the playhead. */
   talkHere: () => string | null
+  /** The lines with a word that may be misheard, where anybody sees it: on a poster, on a label, or in the captions. */
+  talkDoubted: () => readonly string[]
   talkPoster: (line: string) => RowPoster
   talkLabel: (line: string) => TalkLabel
   /** Chosen with `setTalkDesign`. */
@@ -144,6 +147,7 @@ export interface TalkState {
   turnTalkSoundOn: () => void
   stopHearing: () => void
   setGets: (line: string, gets: Gets) => void
+  /** Its words as somebody typed them or left them: either way they were looked at, and none of them is doubted any more. */
   setTalkWords: (line: string, words: string) => void
   setTalkBig: (line: string, big: BigWords) => void
   setTalkPictures: (line: string, pictures: PosterPicture[]) => void
@@ -557,6 +561,18 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     return now.line
   }
 
+  let doubts: { by: readonly unknown[]; lines: readonly string[] } | null = null
+  function talkDoubted(): readonly string[] {
+    const { project } = get()
+    const rows = reading()?.rows ?? NONE
+    const by = [rows, project.captions, project.tracks, project.clips]
+    if (doubts && by.every((one, i) => one === doubts!.by[i])) return doubts.lines
+    const read = project.captions.enabled && captionTrack(project)?.id === talkTrack(project)?.id
+    const lines = rows.flatMap((row) => (row.unsure.length > 0 && (read || row.gets !== 'nothing') ? [row.pick.id] : []))
+    doubts = { by, lines: same(lines, doubts?.lines) ? doubts!.lines : lines }
+    return doubts.lines
+  }
+
   /* ----------------------------------------------------------------- looking */
 
   /** What the lines show: their pictures, and for a label where the head is. */
@@ -651,15 +667,17 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   }
   function setTalkWords(line: string, words: string): void {
     store.inOneStep({}, () => get().update((p) => {
-      const at = p.talk && hearLines(p, p.talk.lines, () => '').lines.find((l) => l.pick.id === line)
-      if (!at) return p
+      const heard = p.talk && hearLines(p, p.talk.lines, () => '')
+      const at = heard?.lines.find((l) => l.pick.id === line)
+      if (!heard || !at) return p
       const { project, words: own } = putRight(p, at, words)
-      const { words: had, ...bare } = at.pick
-      if (project === p && own === had) return p
+      const { words: had, sure: _, ...bare } = at.pick
+      const left = project === p && own === had
+      if (left && unsureIn(heard.words, at).size === 0) return p
       // The big words were chosen by their places: with more words or fewer those are others.
       const count = own === undefined ? at.to - at.from + 1 : wordsOf(own).length
-      const pick: TalkPick = { ...(count === wordsOf(at.whole).length ? bare : withoutBig(bare)), ...(own === undefined ? {} : { words: own }) }
-      return filled({ ...project, talk: { ...project.talk!, lines: project.talk!.lines.map((one) => (one.id === line ? askedFor(pick, p) : one)) } })
+      const pick: TalkPick = { ...(count === wordsOf(at.whole).length ? bare : withoutBig(bare)), ...(own === undefined ? {} : { words: own }), ...(wordsOf(words).length > 0 ? { sure: true } : {}) }
+      return filled({ ...project, talk: { ...project.talk!, lines: project.talk!.lines.map((one) => (one.id === line ? (left ? pick : askedFor(pick, p)) : one)) } })
     }))
     foundOut()
   }
@@ -1096,6 +1114,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       return own.length > 0 && own.every((l) => pictures.whole(r!.project, r!.seen.shown(mine(l))) === 'none')
     },
     talkHere,
+    talkDoubted,
     talkPoster: (line) => talkIn(line, of(line)?.line.pick.design),
     talkLabel,
     talkPlaces,

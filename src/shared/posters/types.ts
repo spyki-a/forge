@@ -69,6 +69,8 @@ export interface TalkPick extends PosterPick {
   words?: string
   /** The heads that were seen while it is said, each as the room it moves in, in shares of the upright picture: the captions of the talk stand under them (captions/chin.ts). Absent: nobody has looked. */
   heads?: { x: number; y: number; width: number; height: number }[]
+  /** The person has looked at its words: none of them is doubted any more. */
+  sure?: true
 }
 
 /** "My video": the lines of a talk on the timeline, with a poster or a label on some. A list of its own beside `PosterList`, whose lines were typed. */

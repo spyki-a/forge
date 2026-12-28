@@ -177,19 +177,19 @@ export function putRight(project: Project, line: TalkLine, text: string): { proj
   return { project: next }
 }
 
-/** For a file that is about to be heard once more: each line with a word somebody put right (`correctWord` leaves such a word no confidence) keeps its words, or the second hearing brings the misheard ones back. */
+/** For a file that is about to be heard once more: each line somebody looked at, or with a word that was put right (`correctWord` leaves such a word no confidence), keeps its words, or the second hearing brings the misheard ones back. */
 export function keepMended(project: Project, asset: string): Project {
   const all = project.transcripts[asset]?.words ?? []
+  if (!project.talk) return project
   // A transcriber that tells no confidence leaves nothing to know it by.
-  if (!project.talk || all.every((w) => w.confidence === null)) return project
-  const mended = new Set(all.flatMap((w) => (w.confidence === null ? [w.index] : [])))
-  if (mended.size === 0) return project
+  const mended = new Set(all.every((w) => w.confidence === null) ? [] : all.flatMap((w) => (w.confidence === null ? [w.index] : [])))
+  if (mended.size === 0 && !project.talk.lines.some((pick) => pick.sure)) return project
   const { words, lines: said } = hearLines(project, project.talk.lines, () => '')
   const here = new Map(said.map((l) => [l.pick.id, words.slice(l.from, l.to + 1)]))
   const lines = project.talk.lines.map((pick) => {
     if (pick.said.asset !== asset || pick.words !== undefined) return pick
     const own = here.get(pick.id) ?? all.flatMap((w) => ((w.startMs + w.endMs) / 2 >= pick.said.from && (w.startMs + w.endMs) / 2 < pick.said.to ? [w] : []))
-    return own.some((w) => mended.has(w.index)) ? { ...pick, words: own.map((w) => w.text.trim()).join(' ') } : pick
+    return own.length > 0 && (pick.sure || own.some((w) => mended.has(w.index))) ? { ...pick, words: own.map((w) => w.text.trim()).join(' ') } : pick
   })
   return lines.every((pick, i) => pick === project.talk!.lines[i]) ? project : { ...project, talk: { ...project.talk, lines } }
 }
@@ -423,9 +423,9 @@ function bigHeard(line: TalkLine, words: readonly HeardWord[], fps: number): num
   return at ? line.from + at.big : null
 }
 
-/** The words of a line the transcriber doubted, by their places in it; none in one whose words were put right by hand. */
+/** The words of a line the transcriber doubted, by their places in it; none in one somebody has looked at. */
 export const unsureIn = (words: readonly HeardWord[], line: Pick<TalkLine, 'pick' | 'from' | 'to'>): ReadonlySet<number> =>
-  new Set(line.pick.words !== undefined ? [] : words.slice(line.from, line.to + 1).flatMap((w) => wordsOf(w.text).map(() => w.unsure === true)).flatMap((is, i) => (is ? [i] : [])))
+  new Set(line.pick.words !== undefined || line.pick.sure ? [] : words.slice(line.from, line.to + 1).flatMap((w) => wordsOf(w.text).map(() => w.unsure === true)).flatMap((is, i) => (is ? [i] : [])))
 
 /** What every line gets, where that is not chosen yet (gets.ts): what was chosen, by 3dit or by the person, stays. */
 export function withGets(heard: TalkHeard, ends: Frames, fps: number): TalkHeard {

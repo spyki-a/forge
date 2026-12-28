@@ -1,4 +1,4 @@
-import { memo, useState, type ReactNode } from 'react'
+import { memo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, ImageOff } from 'lucide-react'
 import { clock } from '@shared/phoneWords'
 import { bigOf } from '@shared/posters/inputs'
@@ -141,22 +141,76 @@ function TalkTime({ row, onGo }: { row: Row; onGo: () => void }): ReactNode {
 /* ------------------------------------------------------------- the row opened */
 
 function Opened({ row }: { row: Row }): ReactNode {
+  const { left, none } = useDoubts()
   return (
     <div data-poster-picker="" className="mb-2 select-none space-y-3 rounded-md bg-ink-900 p-2">
-      <Said key={row.text} row={row} />
+      <div className="space-y-1">
+        <Said key={row.text} row={row} />
+        {/* Next one stands here as well: the one over the list goes out of sight with the first press. */}
+        <div className="flex flex-wrap justify-between gap-x-3 text-[10.5px] leading-snug text-ink-500">
+          <span>Heard wrong? Type it right.</span>
+          {left > 0 ? <NextOne /> : none && <span>{NONE_LEFT}</span>}
+        </div>
+      </div>
       {row.gets === 'poster' && <OfPoster row={row} />}
       {row.gets === 'label' && <OfLabel row={row} />}
     </div>
   )
 }
 
-/** The words, to be put right: written when the box is left, for each letter would else be another line. */
+/** Said where Next one stood. */
+export const NONE_LEFT = 'No more words to check.'
+/** In how many lines a word may be wrong, and whether there is none left of those there were. */
+export function useDoubts(): { left: number; none: boolean } {
+  const left = useEditor((s) => s.talkDoubted().length)
+  const had = useRef(false)
+  if (left > 0) had.current = true
+  return { left, none: left === 0 && had.current }
+}
+/** To the next line with a word that may be wrong, with that word taken hold of in its box: there it is not underlined. */
+export function NextOne(): ReactNode {
+  const button = useRef<HTMLButtonElement | null>(null)
+  const next = (): void => {
+    const scroller = button.current?.closest<HTMLElement>('[data-card-scroll]')
+    // Whoever goes on has looked at the words the cursor was in.
+    const held = document.activeElement as HTMLElement | null
+    held?.blur()
+    const { talkLines, talkDoubted, talkOpen, openTalkRow } = useEditor.getState()
+    const [rows, left] = [talkLines(), new Set(talkDoubted())]
+    const after = rows.findIndex((r) => r.pick.id === talkOpen) + 1
+    const to = [...rows.slice(after), ...rows.slice(0, after)].find((r) => left.has(r.pick.id))
+    if (!to) return
+    openTalkRow(to.pick.id)
+    requestAnimationFrame(() => {
+      const row = scroller?.querySelector<HTMLElement>(`[data-poster-row="${CSS.escape(to.pick.id)}"]`)
+      if (!scroller || !row) return
+      scroller.scrollTop += row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6
+      const box = row.querySelector('textarea')
+      const words = wordsOf(to.text)
+      const from = words.slice(0, to.unsure[0]).join(' ').length + (to.unsure[0] > 0 ? 1 : 0)
+      box?.focus({ preventScroll: true })
+      box?.setSelectionRange(from, from + words[to.unsure[0]].length)
+    })
+  }
+  return (
+    // The box is left by the click and not by the press before it: once its words are written the page may move, and the click would land on something else.
+    <button ref={button} type="button" data-talk-next="" title="Open the next line with a word that may be wrong" onMouseDown={(e) => e.preventDefault()} onClick={once(next)} className="text-ink-500 underline decoration-dotted underline-offset-2 hover:text-ink-200">
+      Next one
+    </button>
+  )
+}
+
+/** The words, to be put right: written when the box is left, for each letter would else be another line. Left as they are, they were looked at and are right. */
 function Said({ row }: { row: Row }): ReactNode {
   const [words, setWords] = useState(row.text)
-  const settle = (): void => {
+  /** Escape takes back what was typed, and is no word that the rest is right. */
+  const back = useRef(false)
+  const settle = (box: HTMLTextAreaElement): void => {
     const typed = words.replace(/\s+/g, ' ').trim()
-    if (typed === '') setWords(row.text)
-    else if (typed !== row.text) useEditor.getState().setTalkWords(row.pick.id, typed)
+    if (typed === '') return setWords(row.text)
+    // Another window came up: nobody has left the box.
+    if (typed === row.text && (row.unsure.length === 0 || back.current || document.activeElement === box)) return
+    useEditor.getState().setTalkWords(row.pick.id, typed)
   }
   return (
     <label className="block space-y-1">
@@ -165,19 +219,25 @@ function Said({ row }: { row: Row }): ReactNode {
         dir="auto"
         rows={Math.min(5, Math.max(2, Math.ceil(row.text.length / 34)))}
         value={words}
-        onChange={(e) => setWords(e.target.value)}
-        onBlur={settle}
+        onFocus={() => (back.current = false)}
+        onChange={(e) => {
+          back.current = false
+          setWords(e.target.value)
+        }}
+        onBlur={(e) => settle(e.currentTarget)}
         onKeyDown={(e) => {
           if (e.key !== 'Enter' && e.key !== 'Escape') return
           // Escape closes the row, and closing it leaves the box: what was typed would be kept by the key that takes it back.
           e.preventDefault()
           e.stopPropagation()
+          // Enter on Next one is held a moment longer than the box takes to open.
+          if (e.repeat) return
+          back.current = e.key === 'Escape'
           if (e.key === 'Enter') return e.currentTarget.blur()
           setWords(row.text)
         }}
         className="block w-full resize-none rounded border border-ink-700 bg-ink-950 px-2 py-1 text-[11.5px] leading-[1.45] text-ink-200 focus:border-accent-500 focus:outline-none"
       />
-      <span className="block text-[10.5px] leading-snug text-ink-500">Heard wrong? Type it right.</span>
     </label>
   )
 }
