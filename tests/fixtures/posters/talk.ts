@@ -108,16 +108,19 @@ export function lipsOff(p: Project): string[] {
   const words = wordsHeard(talkClips(p), p.transcripts, fps)
   const lines = hearLines(p, p.talk?.lines ?? [], () => 'none').lines
   return p.clips.flatMap((c) => {
-    const film = c.poster?.talk && c.poster.part === 'picture' ? p.assets.find((a) => a.id === c.assetId)?.cutout?.film : undefined
-    if (!film) return []
-    const line = lines.find((l) => l.pick.id === c.poster!.line)
+    const line = lines.find((l) => l.pick.id === c.poster?.line)
+    const cutout = c.poster?.talk && c.poster.part === 'picture' ? p.assets.find((a) => a.id === c.assetId)?.cutout : undefined
+    const film = cutout?.film
+    // One of another video says nothing.
+    if (!film || (line && cutout.of !== line.pick.said.asset)) return []
     const said = new Set(line ? words.slice(line.from, line.to + 1).flatMap((w) => Array.from({ length: w.to - w.at }, (_, i) => w.at + i)) : [])
     return secondsShown(c, film).flatMap((shows, i) => {
       const frame = c.start + i
-      const under = p.clips.find((o) => !o.poster && o.assetId === 'film' && o.start <= frame && clipEnd(o) > frame)
+      // In a crossfade two of them are heard, and either is right.
+      const under = p.clips.filter((o) => !o.poster && o.assetId === line?.pick.said.asset && o.start <= frame && clipEnd(o) > frame)
       // What still slides in is not read.
-      const is = i > (c.transitionIn?.durationFrames ?? -1) && said.has(frame) && under ? sourceMsAt(under, fps, frame - under.start)! / 1000 : null
-      return is !== null && Math.abs(shows - is) > (1.6 / fps) * Math.max(1, under!.speed ?? 1) ? [`${c.poster!.line} at ${frame}: ${shows.toFixed(2)} for ${is.toFixed(2)}`] : []
+      const is = i > (c.transitionIn?.durationFrames ?? -1) && said.has(frame) ? under.map((o) => ({ at: sourceMsAt(o, fps, frame - o.start)! / 1000, speed: o.speed ?? 1 })) : []
+      return is.length > 0 && is.every(({ at, speed }) => Math.abs(shows - at) > (1.6 / fps) * Math.max(1, speed)) ? [`${c.poster!.line} at ${frame}: ${shows.toFixed(2)} for ${is[0].at.toFixed(2)}`] : []
     })
   })
 }

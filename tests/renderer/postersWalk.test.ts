@@ -8,12 +8,17 @@ import { early } from '@shared/posters/arrange'
 import { endedByPosters, goesOn, isAgain, songsWhole } from '@shared/posters/songWhole'
 import { namedSong, songsFor, voicesOf } from '@shared/posters/sounds'
 import { spansByLength } from '@shared/posters/times'
+import { hearLines, talkClips } from '@shared/posters/talk'
+import { linesBehind } from '@shared/posters/talkFollow'
+import { LENDS } from '@shared/posters/gets'
+import { wordsHeard } from '@shared/posters/heard'
 import type { PosterList } from '@shared/posters/types'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
 import { momentsOf } from '@shared/cutoutFilm'
 import { filmsNeeded, typedUnder } from '@shared/posters/films'
 import { readInputs } from '@shared/posters/inputs'
+import { heard, lipsOff, SAID as TOLD } from '../fixtures/posters/talk'
 import { catalog, FACES, openProject, photoAt, playMain, stubPage, videoAt, type PlayedMain } from './postersMain'
 
 /*
@@ -27,7 +32,9 @@ import { catalog, FACES, openProject, photoAt, playMain, stubPage, videoAt, type
  * are a song and a recording as well, whose beats and words are found out while
  * the next presses are made, or cannot be. And in others there are videos,
  * begun here and there on the lines, whose posters are cropped, trimmed and
- * pulled longer, while the person finder comes and goes.
+ * pulled longer, while the person finder comes and goes. And in the last ones
+ * somebody talks in the video under all this, and "My video" lays the posters
+ * of what is said beside the typed ones: two lists over one timeline.
  *
  * The two were made apart, and each was right by itself. What was wrong where
  * they meet was found by a walk like this one, in presses nobody had thought
@@ -94,7 +101,11 @@ const sorted = (value: unknown): unknown =>
 /** By value, whatever the order of what is written. */
 const same = (a: Project, b: Project): boolean => a === b || JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(sorted(a)) === JSON.stringify(sorted(b))
 /** What an AI model wrote of a photo is kept without an undo step, so it may have come after what Undo goes back to; and so are the designs of lines whose video a Build finds nobody cut out of. */
-const unseen = (p: Project): Project => ({ ...p, vision: undefined, ...(main.person?.present ? {} : { posters: undefined }) })
+const unseen = (p: Project): Project => ({
+  ...p, vision: undefined, ...(main.person?.present ? {} : { posters: undefined }),
+  // What a line of the talk gets, and its design, is found out as well: only what was built and what a hand chose is looked at.
+  ...(p.talk ? { talk: { ...p.talk, lines: p.talk.lines.filter((l) => l.built || l.own || l.getsOwn || l.words !== undefined).map(({ design: _, pictures: _p, gets: _g, big: _b, ...line }) => line) } } : {})
+})
 const opened = (p: Project): Project => deserializeProject(JSON.parse(JSON.stringify(serializeProject(p, { appVersion: '1' })))).project
 
 /** The clips of the track the talk is on, in their order. */
@@ -160,12 +171,15 @@ function tornBetween(before: Project, after: Project, name: string): string | nu
     return went.length > (name === 'a sound moved' ? 0 : 1) ? `${went.length} clips went where one was moved` : null
   }
   const stood = standing(before)
+  const grounds = new Map(after.clips.filter((c) => c.poster?.part === 'ground').map((c) => [c.poster!.line, c]))
   const placeOf = (p: Project, line: string): string => JSON.stringify(p.posters?.lines.find((l) => l.id === line)?.at)
   // What slides in begins a frame early, and just begins once the poster before it is gone.
   const beside = ['Build', 'Make this poster again', 'a look', 'a look in another ink'].includes(name) ? 1 : 0
   for (const [id, { part, away }] of standing(after)) {
     const then = stood.get(id)
     // At the first frame there is no further to go, and a ground that came to begin before it is cut there; with the most tracks there can be no place beside a clip of the person's, and in a line with another time what was there for a blink begins sooner.
+    // On a talk the big word comes as it is said, and goes nearer when that does; and one with a part that a hand has moved is laid anew by a frame more or less.
+    if (part.poster!.talk && !ON_CLIPS.has(name) && (placedByHand.has(part.poster!.line) || (part.start > 0 && away >= 0 && away < (grounds.get(part.poster!.line)?.duration ?? 0)))) continue
     if (!then || Math.abs(then.away - away) <= beside || part.start === 0 || (part.start === away && away < then.away && /closed up|cut out|Build/.test(name)) || trackCount(after) === MAX_TRACKS || then.part.poster!.of !== part.poster!.of || then.part.poster!.later !== part.poster!.later || placeOf(before, part.poster!.line) !== placeOf(after, part.poster!.line)) continue
     return `the ${part.poster!.part} of a poster stood ${then.away} frames from its ground and stands ${away}`
   }
@@ -199,6 +213,63 @@ function shortIn(before: Project, after: Project): string | null {
     if (long < spans[i].duration) return `the poster of line ${i + 1} is there for ${long} frames and not ${spans[i].duration}`
   }
   return null
+}
+
+/** Presses that a hand makes on the clips themselves, a poster's among them. */
+const ON_CLIPS = new Set(['a part of a poster moved', 'a prop moved', 'a prop deleted', 'a clip deleted and the rest closed up', 'a gap closed up', 'some clips nudged', 'cut or copied, and pasted', 'a moving picture shorter or longer', 'a moving picture begun later', 'a moving picture cut in two', 'a moving picture faster or slower'])
+/** From where to where each poster of the talk stands, by its line. */
+const placesIn = (p: Project): Map<string, string> => {
+  const at = new Map<string, [number, number]>()
+  for (const c of theTalks(p)) at.set(c.poster!.line, [Math.min(at.get(c.poster!.line)?.[0] ?? c.start, c.start), Math.max(at.get(c.poster!.line)?.[1] ?? 0, clipEnd(c))])
+  return new Map([...at].map(([line, place]) => [line, place.join()]))
+}
+/** The lines whose poster a hand has put elsewhere, or made last longer or shorter: in every state there was, and now. */
+const byHandIn = new WeakMap<Project, ReadonlySet<string>>()
+let placedByHand: ReadonlySet<string> = new Set()
+function noteHands(before: Project, after: Project, name: string): void {
+  byHandIn.set(before, placedByHand)
+  const [was, is] = [placesIn(before), placesIn(after)]
+  const moved = ON_CLIPS.has(name) ? [...is.keys()].filter((line) => was.get(line) !== is.get(line)) : []
+  placedByHand = name === 'Undo' || name === 'Redo' ? (byHandIn.get(after) ?? placedByHand) : new Set([...placedByHand, ...moved])
+}
+const theTalks = (p: Project): Clip[] => p.clips.filter((c) => c.poster?.talk)
+/** A clip as it was laid: its card and its words are drawn a moment later, and a prop's sound gets its level. */
+const asLaid = (clips: readonly Clip[]): string => JSON.stringify(sorted(clips.map((c) => ({ ...c, solid: 0, text: c.text?.content }))))
+
+/** What is not right about the posters of the talk, and what a press on one page did to what is not its own. */
+function wrongTalk(before: Project, after: Project, name: string): string | null {
+  const page = name in BY_TALK ? 'talk' : ['Build', 'Make this poster again', 'Clear', 'a line more', 'a letter mended', 'a line less', 'two lines change places', 'a picture', 'a time', 'a design', 'a video', 'where it begins'].includes(name) || name.startsWith('a look') ? 'typed' : null
+  if (page) {
+    // A poster of typed lines that stays on longer puts off what stands behind it on its track.
+    const first = Math.min(...before.clips.filter((c) => c.poster && !c.poster.talk).map((c) => c.start))
+    const putOff = new Set(page === 'typed' ? before.clips.filter((c) => (c.poster ? c.poster.talk : true) && c.start >= first).map((c) => c.poster?.line ?? c.id) : [])
+    const others = (p: Project): Clip[] => p.clips.filter((c) => !isPropSound(c) && !putOff.has(c.poster?.line ?? c.id) && (!c.poster || (page === 'talk') !== !!c.poster.talk))
+    if (asLaid(others(before)) !== asLaid(others(after))) return `${name} touched clips that are not its own`
+  }
+  const lines = new Map((after.talk ? hearLines(after, after.talk.lines, () => 'none').lines : []).map((l) => [l.pick.id, l]))
+  const told = linesBehind(after)
+  const off = lipsOff(after).find((at) => !told.has(at.split(' ')[0]))
+  if (off) return `the lips are off and nothing tells it: ${off.replace(/^\S+/, '')}`
+  const words = wordsHeard(talkClips(after), after.transcripts, after.settings.fps)
+  for (const line of new Set(theTalks(after).map((c) => c.poster!.line))) {
+    const says = lines.get(line)
+    const nth = `line ${s().talkLines().findIndex((row) => row.pick.id === line) + 1}`
+    if (!says) return `the poster of ${nth} stands and nobody says it`
+    if (told.has(line) || placedByHand.has(line)) continue
+    const own = theTalks(after).filter((c) => c.poster!.line === line)
+    const [from, to] = [Math.min(...own.map((c) => c.start)), Math.max(...own.map(clipEnd))]
+    // One that would flash is lent a moment of its neighbour's words.
+    const lent = Math.round(LENDS * after.settings.fps) + 2 * early(after.settings.fps)
+    const other = words.find((w, i) => (i < says.from || i > says.to) && (w.at + w.to) / 2 > from + lent && (w.at + w.to) / 2 < to - lent)
+    if (other) return `the poster of ${nth} from ${from} to ${to} stands over a word that is not its own at ${other.at}`
+  }
+  return null
+}
+/** What a Build of the talk may not leave. */
+function leftBehind(p: Project): string | null {
+  if (!s().talkSaid() || !main.person?.present) return null
+  const [off, told] = [lipsOff(p), linesBehind(p)]
+  return off.length > 0 ? `a Build left lips that are off: ${off[0].replace(/^\S+/, '')}` : told.size > 0 ? `a Build left ${told.size} as they were, and tells it` : null
 }
 
 /* ----------------------------------------------------------------- the presses */
@@ -464,6 +535,36 @@ const BY_VIDEO: typeof HANDS = {
   'a moving picture cropped': [2, (a) => void (aFilm(a) && s().setCrop(aFilm(a)!.id, { x: 100, y: 100, width: 400, height: 500 }))]
 }
 
+/** "My video": its own presses, over the talk that the presses above cut, move and speed up. */
+const aLine = (r: number): ReturnType<typeof talkLines>[number] | undefined => oneOf(talkLines(), r)
+const talkLines = (): ReturnType<ReturnType<typeof s>['talkLines']> => s().talkLines()
+const BY_TALK: typeof HANDS = {
+  'Build My video': [16, () => build(() => s().buildTalk())],
+  'My video again': [3, async (a) => {
+    const line = aLine(a)
+    if (line) await build(() => s().remakeTalk(line.pick.id))
+  }],
+  'Clear My video': [1, async () => (await rest(600), s().clearTalk())],
+  'a line gets': [6, (a, b) => void (aLine(a) && s().setGets(aLine(a)!.pick.id, oneOf(['poster', 'label', 'nothing', 'poster'] as const, b)!))],
+  'a word put right': [3, (a, b) => void (aLine(a) && s().setTalkWords(aLine(a)!.pick.id, aLine(a)!.text.split(' ').map((w, i) => (i === 1 ? oneOf(['light', 'cake', 'March'], b)! : w)).join(' ')))],
+  'the big word': [2, (a, b) => void (aLine(a) && s().setTalkBig(aLine(a)!.pick.id, { from: Math.floor(b * aLine(a)!.text.split(' ').length), count: 1 }))],
+  'its picture': [3, (a, b) => void (aLine(a) && s().setTalkPictures(aLine(a)!.pick.id, b < 0.3 ? [] : b < 0.6 ? [{ prop: oneOf(PROPS, (b - 0.3) / 0.3)! }] : [{ asset: b < 0.8 ? 'talk' : VIDEOS[0] }]))],
+  'its design': [3, (a, b) => {
+    const line = aLine(a)
+    if (line?.gets === 'poster') s().setTalkDesign(line.pick.id, oneOf(s().talkOffers(line.pick.id).filter((o) => o.ok), b)?.design ?? null)
+    else if (line?.gets === 'label') s().setTalkDesign(line.pick.id, oneOf(s().talkPlaces(line.pick.id), b)?.design ?? null)
+  }],
+  'another look for My video': [1, async (a) => {
+    s().setTalkLook(a < 0.5 ? { accent: '#0f6a4a' } : { ink: '#7a1f3d' })
+    await rest(900)
+  }],
+  'heard again': [1, async (_, b) => {
+    const done = s().hearAgain(b < 0.5 ? 'Goa' : '')
+    await rest(300)
+    await done
+  }]
+}
+
 /** What is not right about the moving pictures: one without a file, one a Build has just laid that is not its video from where it begins to the poster's end, or one that stood and shows another moment now. */
 function wrongFilm(before: Project, after: Project): string | null {
   const had = new Map(before.clips.map((c) => [c.id, c]))
@@ -481,7 +582,8 @@ function wrongFilm(before: Project, after: Project): string | null {
     const asset = file.get(c.assetId)
     if (asset?.kind !== 'video' || !asset.cutout) continue
     if (!asset.path || !asset.cutout.film) return 'a moving picture has no file'
-    if (c.poster?.part !== 'picture') continue
+    // What the talk's own show is read by the voice under them (`lipsOff`).
+    if (c.poster?.part !== 'picture' || c.poster.talk) continue
     const was = had.get(c.id)
     if (was && Math.abs(first(before, was) - first(after, c)) > 0.02) return 'a Build made a poster that stays show another moment'
     if (was) continue
@@ -605,6 +707,7 @@ const QUIETENS = new Set(['a sound deleted', 'cut or copied, and pasted', 'a cli
 const oftenIn = (hands: typeof HANDS): string[] => Object.entries(hands).flatMap(([name, [often]]) => Array.from({ length: often }, () => name))
 const OFTEN = oftenIn(HANDS)
 const WITH_VIDEOS = [...OFTEN, ...oftenIn(BY_VIDEO), ...Array.from({ length: 6 }, () => 'Build')]
+const WITH_TALK = [...OFTEN, ...oftenIn(BY_VIDEO), ...oftenIn(BY_TALK), ...Array.from({ length: 6 }, () => 'the talk cut in two'), ...Array.from({ length: 6 }, () => 'a piece of the talk cut out')]
 const WITH_SOUND = [...OFTEN, ...oftenIn(BY_SOUND), ...Array.from({ length: 6 }, () => 'Build')]
 
 type Press = [name: string, a: number, b: number, c: number]
@@ -617,6 +720,8 @@ const TALK = { id: 'talk', assetId: 'talk', start: 0, duration: 300, inPoint: 0,
 
 /** The walks from this one on have videos. */
 const FILMS = 2001
+/** And from this one on somebody talks in the one that is under them all. */
+const TALKED = 3001
 
 /** One walk: the press after which a rule is broken, and which. Of three walks one begins with a prop placed by hand, and one with tracks enough that posters fill all there can be; of two one has a talk before the posters; and of four one has photos, or three where there are `sounds`. */
 async function walk(seed: number, presses: readonly Press[], sounds = false): Promise<{ at: number; wrong: string } | null> {
@@ -631,6 +736,14 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
   if (seed % 2 === 0) project = { ...project, assets: [...project.assets, { ...photoAt('talk'), id: 'talk', kind: 'video', durationFrames: 300, hasAudio: true, fps: 30 } satisfies MediaAsset], clips: [{ ...TALK, trackId: project.tracks[0].id }] }
   const films = seed >= FILMS
   if (films) project = { ...project, assets: [...project.assets, ...VIDEOS.map((id) => videoAt(id.replace('asset-', '')))] }
+  const talks = seed >= TALKED
+  if (talks) {
+    const words = heard('talk', TOLD)
+    const long = Math.ceil((words.durationMs / 1000 + 1) * 30)
+    const film: MediaAsset = { ...videoAt('selfie-talk'), id: 'talk', durationFrames: long, width: 1080, height: 1920 }
+    project = { ...project, assets: [...project.assets.filter((a) => a.id !== 'talk'), film], transcripts: { talk: words }, clips: [{ ...TALK, trackId: project.tracks[0].id, duration: long }] }
+    main.forge.transcribe = async () => heard('talk', TOLD)
+  }
   if (seed % 3 === 1) while (project.tracks.length < 8) project = addTrack(project, 'audio')
   if (sounds) {
     // One in two takes as long as some presses, and one in eight cannot be read.
@@ -655,8 +768,11 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       pickMedia: async () => [picks]
     })
   }
-  useEditor.setState({ ...useEditor.getInitialState(), project, projectGeneration: s().projectGeneration + 1, past: [], future: [], shelfTool: 'narration', aspect: '9:16', ...(sounds ? { helperStatus: { state: 'ready', hello: { capabilities: [SIDECAR_METHODS.beats, SIDECAR_METHODS.transcribe], degraded: {} } } as never, speechModel: { present: true } as never } : {}) })
+  useEditor.setState({ ...useEditor.getInitialState(), project, projectGeneration: s().projectGeneration + 1, past: [], future: [], shelfTool: 'narration', aspect: '9:16', ...(sounds || talks ? { helperStatus: { state: 'ready', hello: { capabilities: talks ? Object.values(SIDECAR_METHODS) : [SIDECAR_METHODS.beats, SIDECAR_METHODS.transcribe], degraded: {} } } as never, speechModel: { present: true } as never } : {}) })
   s().refreshPosters(true)
+  if (talks) s().refreshTalk(true)
+  // As the page does (MyVideo.tsx useTalkAsked).
+  const page = useEditor.subscribe((state, was) => void (talks && state.project !== was.project && state.refreshTalk()))
   if (seed % 3 === 2) await s().placeLibraryAsset('app_props/dog.png', '', 'v2', 0)
   type(LINES.slice(seed % 7, (seed % 7) + 3))
   await rest(500)
@@ -664,6 +780,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
   /** The props whose sound the person deleted, in every state there was: Undo goes back to one. */
   const quietIn = new WeakMap<Project, ReadonlySet<string>>()
   let quiet: ReadonlySet<string> = new Set()
+  placedByHand = new Set()
   try {
     for (const [at, [name, a, b, c]] of presses.entries()) {
       quietIn.set(now(), quiet)
@@ -671,8 +788,9 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       const by = sounds && name === 'Build' ? s().posterTimes().by : 'length'
       // Build waits until the photos are chosen.
       const built = name === 'Build' && s().posterMatching === null
-      const hand = (await { ...HANDS, ...BY_SOUND, ...BY_VIDEO }[name][1](a, b, c)) ?? []
+      const hand = (await { ...HANDS, ...BY_SOUND, ...BY_VIDEO, ...BY_TALK }[name][1](a, b, c)) ?? []
       const after = now()
+      noteHands(before, after, name)
       const back = name === 'Undo' || name === 'Redo'
 
       const deleted = QUIETENS.has(name) && hand !== 'all' ? hand : []
@@ -683,6 +801,7 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
       const wrong =
         wrongIn(after) ??
         (sounds ? wrongAgain(after, false) : null) ??
+        (talks ? (wrongTalk(before, after, name) ?? (name === 'Build My video' ? leftBehind(after) : null)) : null) ??
         (name.startsWith('a look') && s().posterLook !== null ? 'another look never ends' : null) ??
         (films ? wrongFilm(built || name === 'Make this poster again' ? before : after, after) : null) ??
         (returned ? `the sound of ${returned} was deleted, and is back` : null) ??
@@ -714,6 +833,8 @@ async function walk(seed: number, presses: readonly Press[], sounds = false): Pr
     }
     return null
   } finally {
+    page()
+    s().stopTalk()
     s().stopPosters()
     await rest(1000)
   }
@@ -763,6 +884,10 @@ it('90 walks with a song and a voice too, and photos an AI model picks meanwhile
 
 it('60 walks with videos on the lines: each poster shows its own part of one to its end, and Undo brings back what stood', async () => {
   expect(await walks(Array.from({ length: 60 }, (_, i) => FILMS + i), WITH_VIDEOS, false)).toBe('')
+})
+
+it('30 walks with a talk under them and both lists of posters over it: no page touches the other\'s, or a clip of the person\'s, and no poster is over words or lips that are not its own but where that is told', async () => {
+  expect(await walks(Array.from({ length: 30 }, (_, i) => TALKED + i), WITH_TALK, false)).toBe('')
 })
 
 it(`${WALKS} walks through posters and their sounds: every sound with its prop, none twice, none on another, none back that was deleted, and Undo, Redo and a saved file are what they were`, async () => {
