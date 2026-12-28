@@ -5470,6 +5470,13 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     if (editor().aspect !== '16:9') throw new Error(`census: a fresh project is ${editor().aspect}, not 16:9`)
     return {}
   },
+  // One video filmed upright, alone in a wide project. A state of its own: 'talk-upright' opens its page by the card on the Narration tile, which is not there while the canvas bar is counted.
+  'orientation-video': async () => {
+    const { settings } = editor().project
+    const film = await talkFilm('census-film-1', 'IMG_4127.MOV', 12, { width: settings.height, height: settings.width })
+    editor().update((p) => ({ ...p, assets: [...p.assets, film] }))
+    return {}
+  },
   /*
    * The reframe (docs/CLIPS.md §4.8). The harness's AI helper is not running
    * (bridge.ts sidecarStatus), so `reframe.helper` is 'missing' on this page;

@@ -371,6 +371,13 @@ describe('the census in the harness can build every row', () => {
     expect(unbuilt).toEqual([])
   })
 
+  it('counts a state of My video on the Narration tile only: it is opened by a card that no other home shows, and there the whole census stopped', () => {
+    const opened = [...recipes.matchAll(/^ {2}'?([\w-]+)'?: async \([^)]*\) => talk\(/gm)].map((m) => m[1])
+    expect(opened).toContain('talk-upright')
+    expect(opened.length).toBeGreaterThan(20)
+    expect(rows.filter((row) => opened.includes(row.needs) && row.home !== 'narration').map((row) => `${row.needs} ${row.home}`)).toEqual([])
+  })
+
   it('presses Props for the Props drawer’s states', () => {
     const from = census.indexOf('function libraryProps(')
     expect(from).toBeGreaterThan(-1)
