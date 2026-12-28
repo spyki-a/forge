@@ -34,7 +34,7 @@ beforeAll(async () => {
     await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=black:size=${w}x${h}:rate=${FPS}:duration=${FRAMES / FPS}`,
       '-vf', `drawbox=x=${Math.round(face.x * w)}:y=${Math.round(face.y * h)}:w=${Math.round(face.width * w)}:h=${Math.round(face.height * h)}:color=white:t=fill`, '-pix_fmt', 'yuv420p', '-crf', '4', join(dir, `${name}.mp4`)])
   }
-}, 60_000)
+})
 afterAll(async () => rm(dir, { recursive: true, force: true }).catch(() => undefined))
 
 function projectOf(name: 'wide' | 'tall', canvas: { width: number; height: number }, more: Partial<Clip>, follows = false): { project: Project; clip: Clip; asset: MediaAsset } {
@@ -97,5 +97,5 @@ describe('the face is where the file has it', () => {
       for (const side of ['x0', 'y0', 'x1', 'y1'] as const) expect(Math.abs(got[side] - seen[side]), `frame ${frame} ${side}: ${got[side].toFixed(1)} for ${seen[side]}`).toBeLessThanOrEqual(3)
     }
     expect(there).toBeGreaterThan(0)
-  }, 60_000)
+  })
 })

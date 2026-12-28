@@ -49,7 +49,7 @@ beforeAll(async () => {
   const sound = ['-f', 'lavfi', '-t', '4', '-i', 'sine=440']
   await run(FFMPEG, ['-v', 'error', '-y', ...input(gone, 30), ...input(there, 1), ...sound, '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]', '-map', '[v]', '-map', '2:a', ...x264, '-c:a', 'aac', films.talks])
   await run(FFMPEG, ['-v', 'error', '-y', ...input(there, 1), ...sound, '-map', '0:v', '-map', '1:a', ...x264, '-c:a', 'aac', films.cover])
-}, 60_000)
+})
 
 let helper: { finder: boolean | 'off'; cuts: boolean; /** What the finder is once a cut has failed. */ then: boolean | 'off'; asked: number[][]; atOnce: number; most: number; gate: Promise<void> | null; reached: () => void }
 let told: CutoutProgress[] = []
@@ -176,7 +176,7 @@ describe('finding the person in a video', () => {
     expect([made.frames, isUncut(made.path), made.matte !== undefined]).toEqual([20, false, true])
     const { stdout } = await run(FFMPEG, ['-v', 'error', '-i', made.matte!, '-f', 'framemd5', '-'])
     expect(String(stdout).split('\n').filter((l) => /^0,/.test(l))).toHaveLength(20)
-  }, 30_000)
+  })
 })
 
 describe('printing it', () => {
@@ -211,7 +211,7 @@ describe('printing it', () => {
       const [made] = (await print('a', ask({ picture: films.large, film: part(0, 3), box: { x: 0, y: 0, width: w / 900, height: h / 1400 }, shown: 271 }))).map(file)
       expect([made.width % 2, made.height % 2, made.frames]).toEqual([0, 0, 3])
     }
-  }, 30_000)
+  })
 
   it('when the finder has gone since, it says so; a project’s own, that nobody asked for, is printed whole in its place', async () => {
     helper.finder = 'off'
@@ -306,7 +306,7 @@ describe('one at a time', () => {
     expect(readdirSync(join(userData, 'prints'))).toEqual(['work'])
     expect(readdirSync(join(userData, 'prints', 'work'))).toEqual([])
     file((await print('d', ask()))[0])
-  }, 30_000)
+  })
 })
 
 describe('a film’s own name', () => {
@@ -330,7 +330,7 @@ describe('a film’s own name', () => {
     expect(await filmKeyOf(join(dir, 'nowhere.mov'), goes)).toBeNull()
     await expect(filmKeyOf(path, AbortSignal.abort())).rejects.toThrow('Cancelled')
     for (const file of [path, twin, other]) await rm(file)
-  }, 60_000)
+  })
 })
 
 it('a film that is held begins its thirty days anew, and its outline with it', async () => {

@@ -27,7 +27,7 @@ beforeAll(async () => {
   await run(FFMPEG, ['-v', 'error', '-y', '-framerate', String(FPS), '-i', file('m-%02d.png'), ...x264, file('outline.mp4')])
   await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=#c01090:s=${PW}x${PH}:r=${FPS}:d=2`, ...x264, file('colour.mp4')])
   await sharp({ create: { width: 64, height: 64, channels: 3, background: '#20c040' } }).png().toFile(file('ground.png'))
-}, 60_000)
+})
 
 const asset = (more: Partial<MediaAsset>): MediaAsset => ({ id: 'x', path: '', name: 'x', kind: 'video', durationFrames: 60, width: PW, height: PH, fps: FPS, hasVideo: true, hasAudio: false, size: 1, ...more })
 const base: Omit<Clip, 'id' | 'assetId' | 'trackId'> = {
@@ -90,7 +90,7 @@ describe('a film and its outline', () => {
       // The outline's own soft edge, one pixel of it.
       expect(wrong / all, `frame ${frame}`).toBeLessThan(0.013)
     })
-  }, 60_000)
+  })
 
   it('with Steady and no analysis of its motion: the outline stays on it', async () => {
     // Its film alone is steadied then, and is of one colour here, so what is seen is the outline as it was.
@@ -102,7 +102,7 @@ describe('a film and its outline', () => {
       for (let i = 0; i < all; i++) if ([0, 1, 2].every((c) => outline[f][i * 3 + c] > 128) === isGround(print[f], i)) wrong++
       expect(wrong / all, `frame ${frame}`).toBeLessThan(0.013)
     })
-  }, 60_000)
+  })
 
   it('on a clip that is longer than the film: the last picture stays, with its outline, to the clip’s end', async () => {
     // From its forty-first frame on there are twenty, and the clip is of sixty.
@@ -115,7 +115,7 @@ describe('a film and its outline', () => {
     for (const there of seen.slice(0, 4)) expect(there).toBeGreaterThan(0.05)
     expect(Math.abs(seen[3] - seen[1])).toBeLessThan(0.005)
     expect(seen[4]).toBeLessThan(0.001)
-  }, 60_000)
+  })
 
   it.each([['cut out', true], ['whole', false]] as const)('a moving print that is pulled longer, or cut in two behind its last picture, holds that one: %s', async (name, cut) => {
     const film: Partial<MediaAsset> = { cutout: { of: 'v', cut: cut ? 'subject' : 'whole', box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots', dot: 8, ink: '#000000', paper: '#ffffff' }, film: { fps: FPS, runs: [{ at: 0, frames: 60 }] } }, ...(cut ? {} : { matte: undefined }) }
@@ -129,5 +129,5 @@ describe('a film and its outline', () => {
     expect(longer[0]).toBeGreaterThan(0.05)
     for (const seen of [longer[1], longer[2], behind[0], behind[1]]) expect(Math.abs(seen - longer[0])).toBeLessThan(0.005)
     for (const seen of [longer[3], behind[2]]) expect(seen).toBeLessThan(0.001)
-  }, 60_000)
+  })
 })
