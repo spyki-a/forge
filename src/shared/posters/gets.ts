@@ -186,7 +186,8 @@ export const mayShow = (gets: Gets, text: string, unsure: ReadonlySet<number>): 
  * was surely heard. Where that leaves less than half a film, for the microphone
  * was bad, the surely heard beginnings of other lines come in. And where there
  * is no film even so there is none until somebody has looked at the lines: a
- * poster of a word that was not said is worse than none.
+ * poster of a word that was not said is worse than none. Those that get nothing
+ * for that alone are told apart (`held`).
  */
 export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   const budget = budgetOf(lines.length)
@@ -198,8 +199,8 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   const sure = said.map((words, i) => (doubts[i] === 0 || lists[i] >= 0 ? words : null))
   let got = getsBy(lines, sure, budget)
   if (2 * got.filter((w) => w.gets === 'poster').length < budget) got = getsBy(lines, said.map((words, i) => sure[i] ?? (words !== null && countsIn(wordsOf(words)) === 0 ? words : null)), budget)
-  /** One of a list with others on posters, or that would be on them as a whole. */
-  const held = (i: number): boolean => sure[i] === null && lists[i] >= 0 && lists.some((at, k) => at === lists[i] && (whole[k].gets === 'poster' || got[k].gets === 'poster'))
+  /** Nothing but its words is in its way: heard clearly it would have a poster or a label, or it is one of a list with others on posters. */
+  const held = (i: number): boolean => sure[i] === null && (whole[i].gets !== 'nothing' || (lists[i] >= 0 && lists.some((at, k) => at === lists[i] && got[k].gets === 'poster')))
   return got.map((w, i) => (w.gets === 'nothing' && !lines[i].gets && held(i) ? { ...w, held: true } : w))
 }
 const budgetOf = (lines: number): number => Math.min(MOST, Math.max(1, Math.ceil(lines / ONE_IN)))
@@ -226,23 +227,26 @@ export function letBack(lines: readonly TalkSpan[]): { gets: Gets; held: boolean
   const whole = getsBy(lines.map((l) => (l.own ? l : { ...l, gets: undefined })), lines.map((l) => l.text), budget)
   /** With the places that are kept for those of a list that are still to come. */
   const taken = (): number => count(isPoster) + count((i) => now[i].held && family(i).some(isPoster))
-  const inTheirStead = (i: number): boolean => isPoster(i) && !lines[i].own && lists[i] < 0 && whole[i].gets !== 'poster'
+  /** Those that would have none of this in a talk that was heard clearly, the nearest to a line first. */
+  const inTheirStead = (gets: Gets, at = 0): number[] =>
+    now.flatMap((one, i) => (one.gets === gets && lists[i] < 0 && whole[i].gets !== gets ? [i] : [])).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))
   const without = (i: number): void => {
     now[i] = { gets: 'nothing', held: false }
-    if (whole[i].gets === 'label' && !isLabel(i - 1) && !isLabel(i + 1) && count(isLabel) < count(isPoster) && count(isPoster) + count(isLabel) < MOST_BOTH) now[i].gets = 'label'
+    if (whole[i].gets !== 'label') return
+    const loose = inTheirStead('label', i)
+    const beside = [i - 1, i + 1].filter(isLabel)
+    if (!beside.every((k) => loose.includes(k))) return
+    const go = beside.length > 0 ? beside : count(isLabel) < Math.min(count(isPoster), MOST_BOTH - count(isPoster)) ? [] : loose.slice(0, 1)
+    for (const k of go) now[k].gets = 'nothing'
+    if (count(isLabel) < Math.min(count(isPoster), MOST_BOTH - count(isPoster))) now[i].gets = 'label'
   }
   lines.forEach((_, i) => {
     if (!comes(i)) return
-    const own = family(i).filter((k) => (now[k].held || !family(i).some(isPoster)) && !lines[k].own)
-    if (!family(i).some(isPoster) && (whole[i].gets !== 'poster' || taken() + own.length - count(inTheirStead) > budget)) return without(i)
+    const own = family(i).filter((k) => now[k].held || !family(i).some(isPoster))
+    if (!family(i).some(isPoster) && (whole[i].gets !== 'poster' || taken() + own.length - inTheirStead('poster').length > budget)) return without(i)
     const come = own.filter((k) => can[k])
     for (const k of come) now[k] = { gets: 'poster', held: false }
-    for (const k of come) for (const beside of [k - 1, k + 1]) if (inTheirStead(beside)) without(beside)
-    while (taken() > budget) {
-      const [nearest] = lines.flatMap((_, k) => (inTheirStead(k) ? [k] : [])).sort((a, b) => Math.abs(a - i) - Math.abs(b - i))
-      if (nearest === undefined) break
-      without(nearest)
-    }
+    for (const k of inTheirStead('poster', i)) if (taken() > budget || come.includes(k - 1) || come.includes(k + 1)) without(k)
   })
   return now
 }

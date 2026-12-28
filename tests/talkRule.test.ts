@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { bigSaid, getsOf, saidAgain, surelySaid, weigh, type Gets } from '@shared/posters/gets'
 import { spokenLines, wholeOf } from '@shared/posters/spoken'
 import { hearLines, talkEnds, talkTimes, unsureIn, withGets, type TalkHeard } from '@shared/posters/talk'
+import type { TalkPick } from '@shared/posters/types'
 import { joinsOthers, plain, wordsOf } from '@shared/posters/words'
 import { filmed, heard, SAID } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
@@ -415,10 +416,11 @@ describe('words that were doubted', () => {
     // Two of three are no list to anybody without what they count.
     expect(three('shoot', 'never')).toEqual(['nothing, held', 'nothing', 'nothing, held'])
   })
-  it('a talk most of which was not heard has no poster of what may be wrong, and its list waits', () => {
+  it('a talk most of which was not heard has no poster of what may be wrong: the lines that would have one wait', () => {
     const r = read(SAID, wordsOf(SAID).filter((w) => says(w)))
     expect(new Set(r.got.map((l) => l.gets))).toEqual(new Set(['nothing']))
-    expect(r.heard.lines.filter((l) => l.pick.held).map((l) => l.whole.split(' ')[0])).toEqual(['First,', 'Second,', 'Third,'])
+    const clear = read(SAID).heard.lines
+    expect(r.heard.lines.map((l) => l.pick.held === true)).toEqual(clear.map((l) => l.pick.gets !== 'nothing'))
   })
   it('and once they are looked at, one line after the other, each of a list comes with the next of it, and no more than one line in three has a poster', () => {
     const doubted = ['shoot', 'copy', 'delete']
@@ -439,6 +441,49 @@ describe('words that were doubted', () => {
     // The film is the one a clear recording would have had.
     expect(now.lines.map((l) => l.pick.gets === 'poster')).toEqual(whole.got.map((l) => l.gets === 'poster'))
     expect(now.lines.some((l) => l.pick.held)).toBe(false)
+  })
+  /** The talk after somebody has looked at these lines, one after the other. */
+  const lookedAt = (text: string, doubted: string[], at: (lines: Read['heard']['lines']) => number[], more: (pick: TalkPick) => Partial<TalkPick> = () => ({})): { was: Read['heard']; now: Read['heard']; steps: number[] } => {
+    const p = { ...filmed('', text), transcripts: { film: heard('film', text, doubted) } }
+    const was = withGets(hearLines(p, [], ids()), talkEnds(p), 30)
+    let now = { ...was, lines: was.lines.map((l) => ({ ...l, pick: { ...l.pick, ...more(l.pick) } })) }
+    const steps: number[] = []
+    for (const i of at(was.lines)) {
+      now = withGets(hearLines(p, now.lines.map((l, k) => (k === i ? { ...l.pick, sure: true as const } : l.pick)), ids()), talkEnds(p), 30)
+      steps.push(now.lines.filter((l) => l.pick.gets === 'poster').length)
+    }
+    return { was, now, steps }
+  }
+  const getsIn = ({ lines }: Read['heard'], words: string): string => {
+    const { pick } = lines.find((l) => l.whole.startsWith(words))!
+    return `${pick.gets}${pick.held ? ', held' : ''}`
+  }
+  it('of a line they took out: once it is looked at it gets what it would have had, and the one that stood in its stead goes back', () => {
+    const buy = (lines: Read['heard']['lines']): number[] => [lines.findIndex((l) => l.whole.startsWith('Buy'))]
+    const { was, now, steps } = lookedAt(SAID, ['today.'], buy)
+    expect(['Buy', 'Eleven'].map((words) => getsIn(was, words))).toEqual(['nothing, held', 'poster'])
+    expect(['Buy', 'Eleven'].map((words) => getsIn(now, words))).toEqual(['poster', 'label'])
+    expect(steps).toEqual([was.lines.filter((l) => l.pick.gets === 'poster').length])
+    // One that somebody chose something on stays, and then there is no room for another.
+    const kept = lookedAt(SAID, ['today.'], buy, (pick) => (pick.gets === 'poster' ? { getsOwn: true } : {}))
+    expect(['Buy', 'Eleven'].map((words) => getsIn(kept.now, words))).toEqual(['label', 'poster'])
+    // Nor is Nothing taken back that somebody has pressed.
+    const list = lookedAt(SAID, ['shoot', 'copy'], (lines) => lines.flatMap((l, i) => (/^(?:First|Third)/.test(l.whole) ? [i] : [])), (pick) => (pick.held ? { gets: 'nothing', getsOwn: true, held: undefined } : {}))
+    expect(['First', 'Second'].map((words) => getsIn(list.now, words))).toEqual(['nothing', 'nothing'])
+  })
+  it('and when all are looked at, they have the posters and the labels of a clear recording, and never more than one line in three on the way', () => {
+    for (const [name, text] of Object.entries({ ...TALKS, SEVEN, SAID })) {
+      const clear = read(text)
+      for (const share of [0.04, 0.1, 0.25, 0.5, 0.8]) {
+        const { was, now, steps } = lookedAt(text, doubtedIn(text, share), (lines) => lines.flatMap((_, i) => [i]))
+        const most = Math.ceil(now.lines.length / 3)
+        expect(Math.max(...steps), `${name}, ${share}`).toBeLessThanOrEqual(most)
+        expect(now.lines.filter((l) => l.pick.held), `${name}, ${share}`).toEqual([])
+        // No more labels than posters: of a talk that was hardly heard one can come before there are any.
+        const missing = clear.heard.lines.filter((l, i) => l.pick.gets !== now.lines[i].pick.gets && was.lines[i].pick.held && (l.pick.gets === 'poster' || share < 0.5))
+        expect(missing.map((l) => l.whole), `${name}, ${share}`).toEqual([])
+      }
+    }
   })
   it('a line somebody pressed Poster on, or put right, has all its words', () => {
     const p = { ...filmed('', SAID), transcripts: { film: heard('film', SAID, ['photos.']) } }

@@ -23,8 +23,8 @@ import { harnessCutouts } from './cutoutsStub'
  * as well as looked at; nothing is laid on the timeline.
  */
 
-/** A baker of wedding cakes. What the line gets, its words, the big ones, a picture of the app's own, whether they are in the poster, and the places of words that may be misheard. */
-const TALK: readonly { gets: Gets; text: string; big?: string; prop?: string; me?: true; unsure?: number[] }[] = [
+/** A baker of wedding cakes. What the line gets, its words, the big ones, a picture of the app's own, whether they are in the poster, the places of words that may be misheard, and whether it gets nothing for them alone. */
+const TALK: readonly { gets: Gets; text: string; big?: string; prop?: string; me?: true; unsure?: number[]; held?: true }[] = [
   { gets: 'poster', text: 'Stop choosing your wedding cake from a photo', big: 'wedding cake', me: true },
   { gets: 'label', text: 'I have baked for weddings for nine years', big: 'nine years', prop: 'cake' },
   { gets: 'nothing', text: 'and most couples start in the wrong place' },
@@ -35,7 +35,7 @@ const TALK: readonly { gets: Gets; text: string; big?: string; prop?: string; me
   { gets: 'label', text: 'A cake for sixty is not a cake for two hundred', big: 'sixty' },
   { gets: 'poster', text: 'Second, where will it stand?', big: 'where' },
   { gets: 'label', text: 'Outside in July the ganash melts', big: 'July', prop: 'sun', unsure: [4] },
-  { gets: 'nothing', text: 'I have seen one slide off the tabel', unsure: [7] },
+  { gets: 'nothing', text: 'I have seen one slide off the tabel', unsure: [7], held: true },
   { gets: 'poster', text: 'Third, who is cutting it?', big: 'who', me: true },
   { gets: 'nothing', text: 'because somebody has to' },
   { gets: 'nothing', text: 'and it is never the couple' },
@@ -272,14 +272,14 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
 
   let rows: TalkRow[] = []
   if (at === 'ready') {
-    rows = Array.from({ length: times }, () => TALK).flat().map(({ gets, text, big, prop, me, unsure = [] }, i): TalkRow => {
+    rows = Array.from({ length: times }, () => TALK).flat().map(({ gets, text, big, prop, me, unsure = [], held }, i): TalkRow => {
       const from = 0.6 + i * LINE_SECONDS
       // As the rule has it, 30 posters is the most; the rest of a long talk is bare.
       const has = i < TALK.length || (i % 11 === 0 && gets !== 'nothing') ? gets : 'nothing'
       const pictures: PosterPicture[] | undefined = me ? [{ asset: FILM, from }] : prop ? [{ prop }] : gets === 'poster' ? undefined : []
       const placed = placeOf(text, big)
       return {
-        pick: { id: `talk-${i}`, said: { asset: FILM, from: from * 1000, to: (from + 3) * 1000 }, gets: has, ...(placed ? { big: placed } : {}), ...(pictures ? { pictures } : {}) },
+        pick: { id: `talk-${i}`, said: { asset: FILM, from: from * 1000, to: (from + 3) * 1000 }, gets: has, ...(placed ? { big: placed } : {}), ...(pictures ? { pictures } : {}), ...(held && has === 'nothing' ? { held } : {}) },
         text, shows: surelySaid(text, new Set(unsure)) ?? text, gets: has, from: Math.round(from * fps), to: Math.round((from + 3) * fps), asset: FILM, at: from + 1, unsure
       }
     })
@@ -397,7 +397,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
     talkHere: () => rows.find((r) => getState().playhead >= r.from && getState().playhead < r.to)?.pick.id ?? null,
     talkDoubted: () => {
       const all = getState().project.captions.enabled
-      if (doubts?.rows !== rows || doubts.all !== all) doubts = { rows, all, lines: rows.flatMap((r) => (r.unsure.length > 0 && (all || r.gets !== 'nothing') ? [r.pick.id] : [])) }
+      if (doubts?.rows !== rows || doubts.all !== all) doubts = { rows, all, lines: rows.flatMap((r) => (r.unsure.length > 0 && (all || r.gets !== 'nothing' || r.pick.held) ? [r.pick.id] : [])) }
       return doubts.lines
     },
     talkPoster, talkLabel, talkIn,
@@ -417,7 +417,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
       news()
     },
     stopHearing: () => to(rows.length > 0 ? 'ready' : 'unheard'),
-    setGets: (id, gets) => change(id, (row) => ({ ...row, gets, shows: row.text, pick: { ...row.pick, gets, getsOwn: true, design: undefined } })),
+    setGets: (id, gets) => change(id, (row) => ({ ...row, gets, shows: row.text, pick: { ...row.pick, gets, getsOwn: true, held: undefined, design: undefined } })),
     setTalkWords: (id, words) => change(id, (row) => ({ ...row, text: words, shows: words, unsure: [], pick: { ...row.pick, words, big: undefined } })),
     setTalkBig: (id, big) => picked(id, { big }),
     setTalkPictures: (id, pictures) => picked(id, { pictures }, rows.find((r) => r.pick.id === id)?.gets === 'poster' ? ['design'] : []),
