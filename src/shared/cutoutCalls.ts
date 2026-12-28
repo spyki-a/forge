@@ -173,6 +173,7 @@ export const CUTTING_FAILED = 'This photo could not be cut out.'
 /** The same of a video, whose finder is the person finder. */
 export const NO_PERSON_FOUND = 'No clear person was found in this part of the video, so all of it is printed.'
 export const NEEDS_THE_PERSON_FINDER = 'The person finder cuts people out of a video. Without it all of the picture is printed.'
+export const FILM_WITHOUT_IT_WHOLE = 'Without it all of the picture is printed.'
 export const FILM_CUTTING_FAILED = 'This video could not be cut out.'
 export const FILM_NOT_READ = 'This video could not be read.'
 /** A project from another computer, whose cut-outs stand whole (isUncut); or a colour changed on a cut-out whose outline has gone and which cannot be cut again now: it stays as it is. */

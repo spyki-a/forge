@@ -1,5 +1,5 @@
 import { caughtError, unwrapError } from '@shared/errorText'
-import { PEOPLE_MODEL_NOT_DOWNLOADED, type PeopleModelProgress } from '@shared/peopleModel'
+import { PEOPLE_MODEL_GET, PEOPLE_MODEL_GETTING, PEOPLE_MODEL_NOT_DOWNLOADED, type PeopleModelProgress } from '@shared/peopleModel'
 import type { ModelStatus } from '@shared/sidecar/protocol'
 
 /** The person finder on this computer (shared/peopleModel.ts), as both pages of Narration show it. */
@@ -15,6 +15,11 @@ export interface PersonFinderState {
   getPersonFinder: () => Promise<void>
   stopPersonFinder: () => void
 }
+
+/** Its press, with its size in millions of bytes, as Settings gives it. */
+export const personFinderLabel = ({ bytes }: Pick<ModelStatus, 'bytes'>): string => `${PEOPLE_MODEL_GET} · ${(bytes / 1_000_000).toFixed(1)} MB`
+/** While it is fetched; the share once the size is known. */
+export const personFetchText = ({ progress }: Pick<PeopleModelProgress, 'progress'>): string => `${PEOPLE_MODEL_GETTING}${progress === null ? '' : ` ${Math.round(progress * 100)}%`}`
 
 export function createPersonFinder(store: {
   get: () => PersonFinderState & { shelfTool: string | null; notify: (message: string) => void }

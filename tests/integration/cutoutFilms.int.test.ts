@@ -203,6 +203,20 @@ describe('printing it', () => {
 })
 
 describe('one at a time', () => {
+  it('one that nobody pressed for says so only when it takes a while, and its line goes when it is stopped or done with', async () => {
+    const id = `${NO_PRESS}1`
+    await cut.print({ id, for: 'again', prints: [ask()], row: { at: 1, of: 2 } })
+    expect(told).toEqual([])
+    const open = gate()
+    const slow = cut.print({ id, for: 'again', prints: [ask({ film: part(1) })], row: { at: 2, of: 2 } })
+    while (told.length === 0) await new Promise((done) => setTimeout(done, 20))
+    expect(told).toEqual([{ id, stage: 'print', at: 2, of: 2, film: true }])
+    open()
+    await slow
+    cut.cancel({ id })
+    expect(told.slice(1)).toEqual([{ id, stage: 'print', at: 0, of: 0 }])
+  })
+
   it('two presses for different things never cut or print together, and the second one says that it waits', async () => {
     const [open, first] = [gate(), begun()]
     const one = print('a', ask())

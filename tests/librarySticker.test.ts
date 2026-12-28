@@ -48,6 +48,12 @@ describe('isLibrarySticker', () => {
   it('a video sticker is, with a cut-out or without one', () => {
     expect(asks('/anywhere/clip.mp4', { kind: 'video', matte: '/anywhere/clip.matte.mp4' })).toBe(true)
     expect(asks(`${MAC}/assets/memes/stickers/clip.mp4`, { kind: 'video' })).toBe(true)
+  })
+
+  it('a print is a person’s own picture: not one of a video either, which has a matte too', () => {
+    const cutout = { of: 'talk', cut: 'subject' as const, box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots' as const, dot: 0.01, ink: '#000000', paper: '#ffffff' } }
+    expect(asks(`${MAC}/prints/0123456789abcdef-1274.mp4`, { kind: 'video', matte: `${MAC}/prints/0123456789abcdef-1274.matte.mp4`, cutout })).toBe(false)
+    expect(asks('/Users/stickers/prints/0123456789abcdef-1274.png', { cutout })).toBe(false)
     expect(asks(`${MAC}/assets/other/clip.mp4`, { kind: 'video' })).toBe(false)
   })
 

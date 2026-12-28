@@ -199,6 +199,17 @@ describe('applying a relink', () => {
     expect(after.assets[0]).toEqual(asset({ path: '/found/0123456789abcdef.music.wav', half }))
   })
 
+  it('a moving print made again is two files, of the size it was made at; printed whole for now it is one', () => {
+    const cutout = { of: 'talk', film: { fps: 30, runs: [{ at: 1, frames: 90 }] }, cut: 'subject' as const, box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots' as const, dot: 0.01, ink: '#000000', paper: '#ffffff' } }
+    const lost = asset({ offline: true, matte: '/another/a.matte.mp4', cutout })
+    const made = { path: '/prints/a.mp4', width: 1080, height: 1440, size: 77, frames: 90, print: true as const }
+    const cut = applyRelink(project([lost]), { a: { ...made, matte: '/prints/a.matte.mp4' } }).assets[0]
+    expect(cut).toEqual(asset({ path: made.path, width: 1080, height: 1440, size: 77, matte: '/prints/a.matte.mp4', cutout }))
+    const whole = applyRelink(project([lost]), { a: { ...made, path: '/prints/a.uncut.mp4' } }).assets[0]
+    expect(whole).toEqual(asset({ path: '/prints/a.uncut.mp4', width: 1080, height: 1440, size: 77, cutout }))
+    expect('matte' in whole).toBe(false)
+  })
+
   it('leaves assets it was not asked about alone', () => {
     const before = project([asset(), asset({ id: 'b', path: '/other.mp4' })])
     const after = applyRelink(before, { a: '/found/shot.mp4' })

@@ -106,6 +106,10 @@ describe('what a clip is, for the eye', () => {
     expect(clipKind(clip({ paper: {} as never }), asset(), video, 30)).toBe('graphic')
     expect(clipKind(clip(), asset({ kind: 'image' }), video, 30)).toBe('image')
     expect(clipKind(clip(), asset({ matte: '/m.mp4' }), video, 30)).toBe('sticker')
+    // A video in dots is a picture as a photo in dots is, cut out or whole.
+    const cutout = { of: 'b', cut: 'subject' as const, box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots' as const, dot: 0.01, ink: '#000000', paper: '#ffffff' } }
+    expect(clipKind(clip(), asset({ matte: '/m.mp4', cutout }), video, 30)).toBe('image')
+    expect(clipKind(clip(), asset({ cutout }), video, 30)).toBe('image')
     expect(clipKind(clip({ voice: { id: 'deep' } }), asset(), video, 30)).toBe('voice')
   })
 

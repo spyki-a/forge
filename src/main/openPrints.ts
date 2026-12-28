@@ -22,11 +22,17 @@ import type { Cutouts } from './cutouts'
  * its place until it is cut again, which the window says and offers
  * (cutoutCalls.ts `isUncut`). One that stands whole here is looked at at each
  * opening, for the outline may have come since.
+ *
+ * A print of a film is seconds of work each, and nobody waits for them before
+ * the window opens: one that is not here is marked as such, and the window has
+ * it made (renderer/src/printing.ts `makeFilmsAgain`).
  */
 export type Reprinter = Pick<Cutouts, 'again' | 'hold' | 'row'>
 
 const there = (path: string): Promise<boolean> => access(path).then(() => true, () => false)
-const isHere = async ({ path, offline }: MediaAsset): Promise<boolean> => !offline && isLocalAbsolutePath(path) && (await there(path))
+/** A cut-out film whose outline has gone would play as a box where the person was. */
+const isHere = async ({ path, matte, offline }: MediaAsset): Promise<boolean> =>
+  !offline && (await Promise.all([path, matte ?? path].map(async (file) => isLocalAbsolutePath(file) && (await there(file))))).every(Boolean)
 const shorterSide = ({ width, height }: Project['settings']): number => Math.min(width, height)
 
 /** Never throws, and hands back the SAME object when every print is here. */
@@ -42,7 +48,7 @@ export async function withPrintsHere(project: Project, prints: Reprinter): Promi
     if (here && !isUncut(asset.path)) continue
     if (!here) changed.set(asset.id, { ...asset, offline: true })
     const photo = project.assets.find((a) => a.id === cutout.of)
-    if (shown.has(asset.id) && wanted.length < MOST_PICTURES && photo && (await isHere(photo))) wanted.push({ asset: { ...asset, cutout }, photo, here })
+    if (!cutout.film && shown.has(asset.id) && wanted.length < MOST_PICTURES && photo && (await isHere(photo))) wanted.push({ asset: { ...asset, cutout }, photo, here })
   }
   const row = prints.row(wanted.length)
   for (const { asset, photo, here } of wanted) {
@@ -56,14 +62,14 @@ export async function withPrintsHere(project: Project, prints: Reprinter): Promi
   return changed.size === 0 ? project : { ...project, assets: project.assets.map((a) => changed.get(a.id) ?? a) }
 }
 
-/** What Relink found, and with it the missing prints of the photos in it. `asked` is the page's list of what is missing. */
+/** What Relink found, and with it the missing prints of the photos in it; those of films are the window's again. `asked` is the page's list of what is missing. */
 export async function withPrintsOf(found: Record<string, Relinked>, asked: readonly unknown[], side: unknown, prints: Pick<Reprinter, 'again' | 'row'>): Promise<Record<string, Relinked>> {
   const out = { ...found }
   if (typeof side !== 'number') return out
   const wanted = (asked as (Pick<MediaAsset, 'id' | 'path' | 'width' | 'height'> & { cutout?: Cutout })[])
     .flatMap(({ id, path, width, height, cutout }) => {
       const how = printOf(cutout)
-      return how && !out[id] && Object.hasOwn(found, cutout!.of) ? [{ id, path, width, height, cutout: { of: cutout!.of, ...how } }] : []
+      return how && !cutout!.film && !out[id] && Object.hasOwn(found, cutout!.of) ? [{ id, path, width, height, cutout: { of: cutout!.of, ...how } }] : []
     })
     .slice(0, MOST_PICTURES)
   const row = prints.row(wanted.length)

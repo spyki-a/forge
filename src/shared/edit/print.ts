@@ -1,5 +1,5 @@
-import type { Cutout, PrintLook } from '../cutout'
-import { isUncut, type PrintAsk } from '../cutoutCalls'
+import type { Cutout, FilmStretch, PrintLook } from '../cutout'
+import { CUTS_LEFT_BEHIND, PRINTS_LEFT, isUncut, type PrintAsk } from '../cutoutCalls'
 import { safeCrop, scaleCrop } from '../render/crop'
 import { DOT_SIZES } from '../render/dots'
 import { clipBox } from '../render/plan'
@@ -68,6 +68,30 @@ export function missingFiles(project: Project): MediaAsset[] {
 export function standIns(project: Pick<Project, 'assets' | 'clips'>): Clip[] {
   const again = new Set(project.assets.filter((a) => a.cutout && (isUncut(a.path) || isNotMade(project, a))).map((a) => a.id))
   return again.size === 0 ? [] : project.clips.filter((c) => again.has(c.assetId))
+}
+
+/** The moving prints that clips show and that are not here, though their video is. */
+export function filmsToMake(project: Pick<Project, 'assets' | 'clips'>): MediaAsset[] {
+  const shown = new Set(project.clips.map((c) => c.assetId))
+  return project.assets.filter((a) => a.cutout?.film !== undefined && shown.has(a.id) && isNotMade(project, a))
+}
+
+/** Printing goes at half the speed of the film at the best: more than this at a stretch is asked for first. */
+export const FILMS_UNASKED_SECONDS = 120
+
+export const filmSeconds = ({ fps, runs }: FilmStretch): number => runs.reduce((sum, run) => sum + run.frames, 0) / fps
+
+/** Those of them that are made when a project opens, with nobody asking: from the first on, for as long as they are short enough together. */
+export function filmsUnasked(project: Pick<Project, 'assets' | 'clips'>, seconds = FILMS_UNASKED_SECONDS): MediaAsset[] {
+  let left = seconds
+  return filmsToMake(project).filter(({ cutout }) => (left -= filmSeconds(cutout!.film!)) >= 0)
+}
+
+/** What there is to say of the prints among `about` that are not as the project had them, or null. The button is in the Upload tile. */
+export function printsLeft(project: Project, about: (asset: string) => boolean): string | null {
+  const again = new Set(standIns(project).map((c) => c.assetId).filter(about))
+  if (again.size === 0) return null
+  return project.assets.some((a) => a.offline && again.has(a.id)) ? PRINTS_LEFT : CUTS_LEFT_BEHIND
 }
 
 /** How large the whole picture stands on the canvas in this clip, what its crop leaves out included. */

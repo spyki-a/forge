@@ -1379,6 +1379,8 @@ function redrawRestoredCards(left: Project, restored: Project): void {
     const was = left.clips.find((c) => c.id === clip.id)
     if (canvasMoved || was === undefined || was[field] !== clip[field]) void drawCardSaying(clip.id, generation)
   }
+  // The moving prints that were made since: the project it goes back to says they are not here.
+  void useEditor.getState().makeFilmsAgain(false)
 }
 
 /** A style change's graphic redraw, waiting for the control to rest (the accent colour well fires per move). */
@@ -8824,7 +8826,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   // Printed dots (printing.ts).
-  ...createPrinting({ get, set, inOneStep, stepNow: () => activeRunKey, whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())) }),
+  ...createPrinting({ get, set, inOneStep, stepNow: () => activeRunKey, whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())), land: (write, changed) => set((s) => ({ project: write(s.project), ...(changed ? { dirty: true } : {}) })) }),
 
   // The person finder's own press (personFinder.ts).
   ...createPersonFinder({ get, set, here: () => get().cutPosterPhotosAgain() }),
@@ -9415,6 +9417,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       get().update((p) => applyRelink(p, found))
       notify(`Relinked ${count} file${count === 1 ? '' : 's'}`, 'info')
+      // Those of a film that was found are seconds of work each.
+      void get().makeFilmsAgain(false)
     } catch (err) {
       notify(caughtError(err))
     }
@@ -10334,6 +10338,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       future: []
     }))
     runLeftLandings()
+    void get().makeFilmsAgain(false)
   },
 
   /*
@@ -10925,7 +10930,9 @@ function printPlaced(clipId: string, step: object): void {
   const { project, setPrintedDots } = editor()
   const clip = project.clips.find((c) => c.id === clipId)
   const asset = project.assets.find((a) => a.id === clip?.assetId)
-  if (asset && isNotMade(project, asset)) inOneStep(step, () => void setPrintedDots(clipId, {}))
+  if (!asset || !isNotMade(project, asset)) return
+  if (asset.cutout?.film) void editor().makeFilmsAgain(true)
+  else inOneStep(step, () => void setPrintedDots(clipId, {}))
 }
 
 /**

@@ -237,6 +237,54 @@ describe('a project opened where its prints are not', () => {
   })
 })
 
+describe('a print of a film', () => {
+  /** Its video is only looked for here, and never read. */
+  const talk = (): MediaAsset => ({ id: 'talk', path: join(wedding, 'Talk.mp4'), name: 'Talk.mp4', kind: 'video', durationFrames: 900, width: 1080, height: 1920, fps: 30, hasVideo: true, hasAudio: true, size: 4 })
+  const film = (folder: string, name = '0123456789abcdef-1274.mp4'): MediaAsset => ({
+    ...print('film', name, { of: 'talk', cut: 'subject', film: { fps: 30, runs: [{ at: 1, frames: 90 }] } }),
+    kind: 'video', path: join(folder, name), matte: join(folder, name.replace('.mp4', '.matte.mp4'))
+  })
+  const withTalk = (...prints: MediaAsset[]): Project => ({ ...project(...prints), assets: [talk(), ...prints] })
+  beforeEach(() => writeFileSync(talk().path, 'film'))
+
+  it('is not waited for: the project opens at once, and says that it is not here', async () => {
+    const p = await opened(withTalk(film(join(root, 'another', 'forge', 'prints'))))
+    expect([the(p, 'film').offline, the(p, 'talk').offline]).toEqual([true, undefined])
+    expect(electron.told).toEqual([])
+    expect(existsSync(join(electron.userData, 'prints'))).toBe(false)
+    // Nor counted among those that are made now.
+    const rows: number[] = []
+    const prints: Reprinter = { again: async () => { throw new Error('a film was asked for') }, hold: () => undefined, row: (of) => (rows.push(of), { next: () => true, done: () => undefined }) }
+    await withPrintsHere(withTalk(film('/x')), prints)
+    expect(rows).toEqual([0])
+  })
+
+  it('is here only with its outline, which stays with it when the working files are cleared', async () => {
+    const own = join(electron.userData, 'prints')
+    mkdirSync(own, { recursive: true })
+    const f = film(own)
+    writeFileSync(f.path, 'colours')
+    expect(the(await opened(withTalk(f)), 'film').offline).toBe(true)
+    writeFileSync(f.matte!, 'outline')
+    const old = new Date(Date.now() - 86_400_000)
+    for (const file of [f.path, f.matte!]) utimesSync(file, old, old)
+    const p = await opened(withTalk(f))
+    expect(the(p, 'film')).toMatchObject({ path: f.path, matte: f.matte })
+    expect(the(p, 'film').offline).toBeUndefined()
+    await call(FILES_CHANNELS.clear)
+    expect(readdirSync(own).sort()).toEqual([f.path, f.matte!].map((file) => basename(file)).sort())
+  })
+
+  it('is not made by Relink either, whatever else is', async () => {
+    const asked: string[] = []
+    const prints: Pick<Reprinter, 'again' | 'row'> = { again: async (_print, picture) => (asked.push(picture), { path: '/prints/made.png', size: 1 }), row: () => ({ next: () => true, done: () => undefined }) }
+    const lost = film('/x')
+    const still = { ...print('still', '0123456789abcdef-1274.png', { of: 'talk' }) }
+    expect(await withPrintsOf({ talk: '/found/Talk.mp4' }, [lost, still], 1080, prints)).toEqual({ talk: '/found/Talk.mp4', still: '/prints/made.png' })
+    expect(asked).toEqual(['/found/Talk.mp4'])
+  })
+})
+
 describe('a photo that is found again', () => {
   it('brings its prints with it, by its own file or by a folder', async () => {
     const moved = join(root, `found-${made}`)

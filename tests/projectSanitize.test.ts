@@ -270,7 +270,12 @@ describe('what a printed picture was made from', () => {
     const good = { of: 'asset-photo', cut: 'whole', box: { x: 0, y: 0, width: 1, height: 0.5 }, look }
     expect(opened(good).cutout).toEqual(good)
     expect(opened({ ...good, newer: 1 }).cutout).toEqual({ ...good, newer: 1 })
+    // Of a video: which of its frames is held to what one print may be, for it is made again with nobody pressing.
+    const run = { at: 2, frames: 90, speed: 2 }
+    expect(opened({ ...good, film: { fps: 30, runs: [{ ...run, more: 'x' }] } }).cutout).toEqual({ ...good, film: { fps: 30, runs: [run] } })
+    const films = [null, 'x', {}, { fps: 30, runs: [] }, { fps: 0, runs: [run] }, { fps: 30, runs: [{ ...run, frames: 901 }] }, { fps: 30, runs: [{ ...run, at: -1 }] }, { fps: 30, runs: [{ ...run, speed: 0 }] }]
     const bad = [
+      ...films.map((film) => ({ ...good, film })),
       'print', null, [], { ...good, of: '' }, { ...good, of: undefined }, { ...good, cut: 'half' }, { ...good, box: undefined },
       { ...good, box: { ...good.box, width: 1.5 } }, { ...good, look: undefined }, { ...good, look: { ...look, kind: 'lines' } },
       { ...good, look: { ...look, dot: 0 } }, { ...good, look: { ...look, dot: '0.009' } }, { ...good, look: { ...look, ink: 'red' } }, { ...good, look: { ...look, ground: 'url(x)' } }

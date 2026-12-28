@@ -37,7 +37,7 @@
  */
 
 import type { Clip, HalfPart, MediaAsset, Project } from '../timeline'
-import { printOf } from '../cutoutCalls'
+import { filmOf, printOf } from '../cutoutCalls'
 import { isLocalAbsolutePath } from '../localPath'
 import { savedPart, savedPosters, savedTalk } from '../posters/saved'
 import { isLoudnessTarget } from '../render/loudness'
@@ -249,7 +249,12 @@ const half: Check = (value) =>
     : INVALID
 
 /** What a printed picture was made from and how (cutout.ts). All of it or none: it is made again from these on opening. */
-const cutout: Check = (value) => (isRecord(value) && typeof value.of === 'string' && value.of !== '' && printOf(value) ? value : INVALID)
+const cutout: Check = (value) => {
+  if (!isRecord(value) || typeof value.of !== 'string' || value.of === '' || !printOf(value)) return INVALID
+  if (value.film === undefined) return value
+  const film = filmOf(value.film)
+  return film ? { ...value, film } : INVALID
+}
 
 const asset = obj({
   path: or(str, ''),

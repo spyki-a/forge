@@ -1,9 +1,11 @@
 import type { Cutout, PictureBox, PrintLook } from '@shared/cutout'
-import { CUT_NOT_HERE, PRINTING_FAILED, type CutoutProgress, type WholeBecause } from '@shared/cutoutCalls'
-import { canPrint, nextLook, printedFrom, shownSize, standIns, withPhoto, withPrint, type PrintPatch } from '@shared/edit/print'
+import { CUT_NOT_HERE, MOST_PICTURES, NO_PRESS, PRINTING_FAILED, cellIn, isUncut, type CutoutProgress, type PrintedFile, type WholeBecause } from '@shared/cutoutCalls'
+import { FILMS_UNASKED_SECONDS, canPrint, filmSeconds, filmsUnasked, nextLook, printedFrom, printsLeft, shownSize, standIns, withPhoto, withPrint, type PrintPatch } from '@shared/edit/print'
 import { freshId } from '@shared/edit/recipes'
-import { PLAIN_FILE_GONE, caughtError } from '@shared/errorText'
+import { PLAIN_FILE_GONE, caughtError, unwrapError } from '@shared/errorText'
+import { applyRelink } from '@shared/project/relink'
 import type { Project } from '@shared/timeline'
+import type { PersonFinderState } from './personFinder'
 
 /**
  * Printed dots, the window's half: a press on a photo's panel becomes a print
@@ -40,8 +42,18 @@ export interface PrintingState {
    * box dragged is one step however many prints it takes.
    */
   setPrintedDots: (clipId: string, patch: PrintPatch | null) => Promise<void>
-  /** Make them again: every cut-out on the timeline that stands whole (print.ts `standIns`), as one undo step. */
+  /** Make them again: every print on the timeline that is not here or stands whole (print.ts `standIns`), the still ones as one undo step. */
   makeCutOutsAgain: () => Promise<void>
+  /** Moving prints are being made again. */
+  filmsAgain: boolean
+  /**
+   * The project's moving prints that are not on this computer, one after the
+   * other, each landing by itself and with no undo step: it is the picture the
+   * project has already. When a project opens (`asked` false) no more than
+   * FILMS_UNASKED_SECONDS of them; at a press all, and those that stand whole.
+   */
+  makeFilmsAgain: (asked: boolean) => Promise<void>
+  stopFilmsAgain: () => void
   /** The panel's Stop, or every run's when a project is closed: nothing of it lands, nothing is said. */
   stopPrinting: (clipId?: string) => void
 }
@@ -54,7 +66,7 @@ interface Wanted {
   box: PictureBox
 }
 
-interface Host extends PrintingState {
+interface Host extends PrintingState, Pick<PersonFinderState, 'personModel' | 'askPersonFinder'> {
   project: Project
   projectGeneration: number
   update: (recipe: (project: Project) => Project) => void
@@ -88,6 +100,8 @@ export function createPrinting(store: {
   stepNow: () => object | null
   /** Now, or after a drag that is held. */
   whenFree: () => Promise<void>
+  /** Writes the project with no undo step. `changed`: it is to be saved. */
+  land: (write: (project: Project) => Project, changed: boolean) => void
 }): PrintingState {
   const { get, set } = store
   const runs = new Map<string, Run>()
@@ -182,12 +196,104 @@ export function createPrinting(store: {
       end(about)
       void window.forge.cancelCutouts({ id }).catch(() => undefined)
     }
+    if (clipId === undefined) stopFilmsAgain()
+  }
+
+  interface Films {
+    id: string
+    /** Assets, in turn. */
+    queue: string[]
+    asked: boolean
+    done: Promise<void>
+  }
+  let films: Films | null = null
+  /** Of the project that is open: how much more is made unasked, and what was made, for an Undo to a moment before it finds the old record again. */
+  let ofProject = { generation: -1, unasked: FILMS_UNASKED_SECONDS, made: new Map<string, PrintedFile>() }
+
+  function makeFilmsAgain(asked: boolean): Promise<void> {
+    const { project, projectGeneration: generation } = get()
+    if (ofProject.generation !== generation) ofProject = { generation, unasked: FILMS_UNASKED_SECONDS, made: new Map() }
+    const back = Object.fromEntries(project.assets.flatMap((a) => (a.offline && ofProject.made.has(a.id) ? [[a.id, { ...ofProject.made.get(a.id)!, print: true as const }]] : [])))
+    if (Object.keys(back).length > 0) store.land((p) => applyRelink(p, back), false)
+
+    const now = get().project
+    const shown = new Set(standIns(now).map((c) => c.assetId))
+    const wanted = (asked ? now.assets.filter((a) => a.cutout?.film && shown.has(a.id)) : filmsUnasked(now, ofProject.unasked)).map((a) => a.id)
+    if (films) {
+      if (asked) films.queue.push(...wanted.filter((id) => !films!.queue.includes(id)).slice(0, MOST_PICTURES - films.queue.length))
+      return films.done
+    }
+    if (wanted.length === 0) return Promise.resolve()
+    // The foot of the window shows this id's progress and its Stop (Notices.tsx).
+    const run: Films = { id: `${NO_PRESS}${freshId('films')}`, queue: wanted.slice(0, MOST_PICTURES), asked, done: Promise.resolve() }
+    films = run
+    set({ filmsAgain: true })
+    run.done = filmsInTurn(run)
+    return run.done
+  }
+
+  async function filmsInTurn(run: Films): Promise<void> {
+    let failed: string | null = null
+    for (let at = 0; at < run.queue.length; at++) {
+      const { project } = get()
+      const asset = project.assets.find((a) => a.id === run.queue[at])
+      const film = asset && printedFrom(project, asset)
+      if (!asset?.cutout?.film || !film || film.offline) continue
+      const { cut, box, look, film: frames } = asset.cutout
+      const { width, height } = { width: asset.width ?? 0, height: asset.height ?? 0 }
+      if (!run.asked) ofProject.unasked -= filmSeconds(frames)
+      try {
+        const [made] = await window.forge.printCutouts({
+          id: run.id,
+          for: 'films-again',
+          prints: [{ picture: film.path, film: frames, cut, box, look, shown: width, side: Math.min(project.settings.width, project.settings.height), as: { width, height, cell: cellIn(asset.path) } }],
+          row: { at: at + 1, of: run.queue.length }
+        })
+        if (films === run) await store.whenFree()
+        if (films !== run) return
+        if ('missing' in made) continue
+        ofProject.made.set(asset.id, made)
+        if (made.path !== asset.path || asset.offline) store.land((p) => applyRelink(p, { [asset.id]: { ...made, print: true } }), run.asked)
+      } catch (err) {
+        if (films !== run) return
+        if (/cancel/i.test(unwrapError(err))) {
+          ofProject.unasked = 0
+          break
+        }
+        failed = caughtError(err, 'moving prints')
+      }
+    }
+    films = null
+    set({ filmsAgain: false })
+    // Its line at the foot goes (main/cutouts.ts `cancel`).
+    void window.forge.cancelCutouts({ id: run.id }).catch(() => undefined)
+    const { project } = get()
+    const mine = (asset: string): boolean => run.queue.includes(asset)
+    // Upload says of those that stand whole why they do, and has the press.
+    const left = failed ?? (run.asked ? null : printsLeft(project, mine))
+    if (left) get().notify(left)
+    const whole = standIns(project).filter((c) => mine(c.assetId) && isUncut(project.assets.find((a) => a.id === c.assetId)?.path ?? ''))
+    if (whole.length === 0) return
+    await get().askPersonFinder()
+    const { personModel, printedWhole } = get()
+    const because: WholeBecause = !personModel ? 'helper' : personModel.present ? 'failed' : 'finder'
+    set({ printedWhole: { ...printedWhole, ...Object.fromEntries(whole.map((c) => [c.id, because])) } })
+  }
+
+  function stopFilmsAgain(): void {
+    if (!films) return
+    const { id } = films
+    films = null
+    ofProject.unasked = 0
+    set({ filmsAgain: false })
+    void window.forge.cancelCutouts({ id }).catch(() => undefined)
   }
 
   async function makeCutOutsAgain(): Promise<void> {
     const all: Promise<void>[] = []
     store.inOneStep({}, () => standIns(get().project).forEach((clip) => all.push(setPrintedDots(clip.id, {}))))
-    await Promise.all(all)
+    // A moving one is no picture its clip's panel could print.
+    await Promise.all([...all, makeFilmsAgain(true)])
   }
 
   async function setPrintedDots(clipId: string, patch: PrintPatch | null): Promise<void> {
@@ -241,6 +347,9 @@ export function createPrinting(store: {
     printBefore: {},
     stopPrinting,
     makeCutOutsAgain,
+    filmsAgain: false,
+    makeFilmsAgain,
+    stopFilmsAgain,
     setPrintedDots
   }
 }

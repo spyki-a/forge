@@ -1,8 +1,6 @@
 import type { LeaveAnswer } from '@shared/leaveWords'
 import type { NewProjectChoice } from '@shared/project/newProject'
-import { CUTS_LEFT_BEHIND, PRINTS_LEFT } from '@shared/cutoutCalls'
-import { standIns } from '@shared/edit/print'
-import { offlineAssets } from '@shared/project/relink'
+import { filmsUnasked, printsLeft } from '@shared/edit/print'
 import { flatDepthNote } from '@shared/project/flatDepth'
 
 /*
@@ -98,11 +96,11 @@ export async function saveOpenProject(deps: SaveDeps, forceDialog = false): Prom
   return 'changed'
 }
 
-/** What was not made as the project had it: said once, and the button is in the Upload tile. */
+/** What was not made as the project had it: said once. Not of the moving prints, which are being made now (printing.ts `makeFilmsAgain`). */
 function sayPrints(deps: ProjectRouteDeps, project: OpenedFile['project']): void {
-  const again = new Set(standIns(project).map((c) => c.assetId))
-  if (again.size === 0) return
-  deps.notify(offlineAssets(project).some((a) => again.has(a.id)) ? PRINTS_LEFT : CUTS_LEFT_BEHIND)
+  const now = new Set(filmsUnasked(project).map((a) => a.id))
+  const said = printsLeft(project, (asset) => !now.has(asset))
+  if (said) deps.notify(said)
 }
 
 /** How the project in the window was left: kept as it was ('stay'), or free to replace. */

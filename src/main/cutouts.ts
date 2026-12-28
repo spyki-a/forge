@@ -509,7 +509,9 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
         const made: PrintedPicture[] = []
         for (const { picture, shown, side, film, as, ...how } of asked) {
           goOn()
+          let quiet = madeWithNoPress(id)
           const tell = (waiting: boolean): void => {
+            if (quiet) return
             const where = row ?? (film ? { at: at.film, of: films } : { at: at.still, of: asked.length - films })
             if (!signal.aborted) deps.onProgress({ id, stage: 'print', ...where, ...(film ? { film: true } : {}), ...(waiting ? { waiting } : {}) })
           }
@@ -518,7 +520,12 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
           if (film) {
             const ask = { picture, shown, side, film, as, ...how }
             const finder = (): Promise<Finder> => (people ??= askFinder(signal, SIDECAR_METHODS.peopleModel))
-            made.push(await printFilmOf(ask, madeWithNoPress(id), finder, () => tell(true), signal).catch(inWords))
+            // One that nobody pressed for says something only when it takes a while.
+            const slow = setTimeout(() => {
+              quiet = false
+              tell(false)
+            }, QUIET_MS)
+            made.push(await printFilmOf(ask, madeWithNoPress(id), finder, () => tell(true), signal).catch(inWords).finally(() => clearTimeout(slow)))
             continue
           }
           const key = await contentsOf(picture)
@@ -542,6 +549,8 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
     cancel(payload) {
       const id = cutoutCancelRequest(payload)
       stopped = id
+      // Its line leaves the window's foot at once. Whoever asks for a project's films one by one says with this that there are no more.
+      if (madeWithNoPress(id)) deps.onProgress({ id, stage: 'print', at: 0, of: 0 })
       for (const run of running.values()) if (run.id === id) run.controller.abort()
     },
 
@@ -577,7 +586,7 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
           return true
         },
         done() {
-          if (told) deps.onProgress({ id, stage: 'print', at: 0, of: 0 })
+          if (told && stopped !== id) deps.onProgress({ id, stage: 'print', at: 0, of: 0 })
         }
       }
     },

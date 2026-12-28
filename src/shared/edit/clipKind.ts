@@ -163,6 +163,8 @@ export function clipKind(
     return seconds <= SFX_MAX_SECONDS ? 'sfx' : 'music'
   }
 
+  // A photo in dots, and a video in dots like it, though that has a matte.
+  if (asset?.cutout) return 'image'
   // A clip sticker carries its own cut-out matte; that is what makes it one.
   if (asset?.matte) return 'sticker'
   if (asset?.kind === 'image') return 'image'

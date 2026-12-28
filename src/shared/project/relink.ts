@@ -19,6 +19,7 @@
  *    is what makes "point me at the folder" work for a hundred files at once.
  */
 
+import type { PrintedFile } from '../cutoutCalls'
 import { isPropSound, type MediaAsset, type Project } from '../timeline'
 import { isLocalAbsolutePath } from '../localPath'
 import { appPropFile } from '../assets/catalog'
@@ -275,9 +276,10 @@ export function matchByName(
 /**
  * What a relink found for an asset: the file itself, or — for a still the
  * bundled ffmpeg cannot read — the converted copy to read and the file it was
- * made from (main/imports.ts converts it before answering).
+ * made from (main/imports.ts converts it before answering). Or a moving print
+ * that was made again (`PrintingState.makeFilmsAgain`), which is two files.
  */
-export type Relinked = string | { path: string; source: string }
+export type Relinked = string | { path: string; source: string } | (PrintedFile & { print: true })
 
 /** Repoint assets at the files found for them. Ids not present are untouched. */
 export function applyRelink(project: Project, found: Record<string, Relinked>): Project {
@@ -291,7 +293,12 @@ export function applyRelink(project: Project, found: Record<string, Relinked>): 
       // a false that reached the project file would be serialised noise. An old
       // `source` goes too: the asset now stands for whatever was found.
       const { offline: _gone, source: _old, ...rest } = asset
-      return typeof to === 'string' ? { ...rest, path: to } : { ...rest, path: to.path, source: to.source }
+      if (typeof to === 'string') return { ...rest, path: to }
+      if ('source' in to) return { ...rest, path: to.path, source: to.source }
+      // With no matte it is printed whole for now: the old one would cut it out by a file that is not here.
+      const { matte: _was, ...print } = rest
+      const { path, width, height, size, matte } = to
+      return { ...print, path, width, height, size, ...(matte ? { matte } : {}) }
     })
   }
 }
