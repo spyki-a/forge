@@ -17,7 +17,7 @@ import { LABELS } from '@shared/posters/layouts'
 import { clearPosters, freshId, layPosters } from '@shared/posters/lay'
 import type { Measure } from '@shared/posters/letters'
 import { FIRST_LOOK } from '@shared/posters/looks'
-import { MOST_POSTERS, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
+import { MOST_POSTERS, NOT_READ, NOT_READY, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { TOO_LONG, type KnownPicture, type PlacedPart, type PrintWant } from '@shared/posters/place'
 import {
   filesOf, filesThere, fromTalkView, hearLines, keepMended, keptPicks, putRight, talkClock, talkEnds, talkFiles, talkFilm, talkHeard, talkTimes, talkTrack, talkUnder, talkView, unsureIn, withGets, withTalkSound,
@@ -37,8 +37,8 @@ import type { SidecarStatus } from '@shared/sidecar/status'
 import { framesToSeconds, type Frames, type MediaAsset, type Project } from '@shared/timeline'
 import { useCatalog } from './catalog'
 import { createMeasure } from './posterMeasure'
-import type { PosterPictures, Shown } from './posterPictures'
-import { BUILD_STOPPED, CLEAR_WAITS_MS, LOOK_STOPPED, propName, type PosterWork, type StandingPoster } from './posters'
+import { NotCut, PictureGone, type PosterPictures, type Shown } from './posterPictures'
+import { BUILD_STOPPED, CLEAR_WAITS_MS, LOOK_AS_IT_WAS, LOOK_STOPPED, NOTHING_PLACED, PICTURE_GONE, propName, STAYS_AS_IT_WAS, type PosterWork, type StandingPoster } from './posters'
 
 /** Where the page is, from an empty timeline to the lines. `person` is not here: without it all of this works. */
 export type TalkAt =
@@ -97,7 +97,7 @@ export interface TalkState {
   talkShare: number | null
   /** Which stretch of the video is looked at, or null. */
   talkFinding: { at: number; of: number } | null
-  /** The Build that runs, or null. `postersBuilding` is true with it, as with the other page's. */
+  /** What Build, or a new look, is doing now, or null. `postersBuilding` is true with a Build, as with the other page's. */
   talkWork: PosterWork | null
   talkOpen: string | null
   /** Goes up when something was found out. */
@@ -206,6 +206,8 @@ const NONE: readonly never[] = []
 const NO_OFFERS: readonly Offer[] = NONE
 const NO_PLAN: TalkPlan = { posters: 0, labels: 0, problem: null, notes: NONE, stands: false }
 const NOT_THERE = { ok: false, why: '', waits: true } as const
+const NOT_LOOKED = { ok: false, why: NOT_READY, waits: true } as const
+const LACKS: readonly WholeBecause[] = ['finder', 'helper', 'failed']
 /** A head when nobody could look: its face may be anywhere above the lower third. A label then stands under it, or nowhere, and never on a face. */
 const SOMEWHERE: readonly UnitRect[] = [{ x: 0.05, y: -0.3, width: 0.9, height: 0.92 }]
 /** A picture of another video is looked at for so long: as long as a poster stands without the person of the talk. */
@@ -236,6 +238,8 @@ interface Reading {
   spans: readonly PosterSpan[]
   seen: Seen
   setting: PosterSetting | null
+  /** Somebody on a poster is still to be looked at: until then none that waits for its picture has a design (talkFill.ts). */
+  waits: boolean | null
   posters: Map<string, RowPoster>
   offers: Map<string, readonly Offer[]>
   rooms: Map<string, LabelAt[] | null>
@@ -249,6 +253,7 @@ interface Reading {
 interface Seen {
   shown(picture: PosterPicture): Shown
   known(picture: PosterPicture, filling?: boolean): KnownPicture | null | 'gone'
+  unread(picture: PosterPicture): 'failed' | 'full' | null
 }
 /** The lines a Build lays, and what is in its way. */
 interface Asked {
@@ -258,6 +263,8 @@ interface Asked {
   rows: PosterRow[]
   problem: string | null
   waits: boolean
+  /** A video of theirs could not be read: a Build looks at it once more before it says so. */
+  unread: string | null
 }
 
 const mine = ({ pick: { said } }: TalkLine): PosterPicture => ({ asset: said.asset, from: said.from / 1000 })
@@ -299,7 +306,11 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     if (get().projectGeneration === openIn) soon()
   }
   const measureFor = createMeasure(foundOut)
-  pictures.onNews(foundOut)
+  pictures.onNews((what) => {
+    // A small print changes nothing that is chosen: its row reads it by itself.
+    if (what === 'found') foundOut()
+    else if (what === 'forgotten') forgotten()
+  })
 
   /* ------------------------------------------------------------- what is known */
 
@@ -325,15 +336,13 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       shownBy.set(key, got)
       return got
     }
-    return {
-      shown,
-      known(picture, filling) {
-        const got = pictures.known(project, shown(picture), filling)
-        if (got === 'gone') return got
-        if (got) last.set(keyOf(picture), got)
-        return got ?? last.get(keyOf(picture)) ?? null
-      }
+    const known = (picture: PosterPicture, filling?: boolean): KnownPicture | null | 'gone' => {
+      const got = pictures.known(project, shown(picture), filling)
+      if (got === 'gone') return got
+      if (got) last.set(keyOf(picture), got)
+      return got ?? last.get(keyOf(picture)) ?? null
     }
+    return { shown, known, unread: (picture) => pictures.unread(project, shown(picture)) }
   }
 
   function eyesOn(project: Project, heard: TalkHeard, seen: Seen): TalkEyes {
@@ -352,7 +361,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
 
   const lookOf = (project: Project): PosterLook => project.talk?.look ?? project.posters?.look ?? FIRST_LOOK
   const settingIn = (project: Project, look: PosterLook, measure: Measure, seen: Seen, filling: boolean): PosterSetting => ({
-    look, measure, spoken: true, canvas: { width: project.settings.width, height: project.settings.height }, photos: NONE, known: (picture) => seen.known(picture, filling)
+    look, measure, spoken: true, canvas: { width: project.settings.width, height: project.settings.height }, photos: NONE, known: (picture) => seen.known(picture, filling), unread: seen.unread
   })
   const textOf = (heard: TalkHeard): string => heard.lines.map((l) => l.text).join('\n')
 
@@ -413,7 +422,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       at: new Map(heard.lines.map((l, i) => [l.pick.id, i])),
       spans: spansOf(project, heard),
       setting: measure && settingIn(project, look, measure, seen, false),
-      posters: new Map(), offers: new Map(), rooms: new Map(), labels: new Map(), places: new Map(), made: null, standing: new Map(), plan: null
+      waits: null, posters: new Map(), offers: new Map(), rooms: new Map(), labels: new Map(), places: new Map(), made: null, standing: new Map(), plan: null
     }
     return read
   }
@@ -432,7 +441,14 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     const got = of(id)
     if (!got) return NOT_THERE
     const { r, line, setting } = got
+    // Nothing is wrong with a line that has no design yet.
+    if (!design && (r.waits ??= r.heard.lines.some((l) => l.pick.gets === 'poster' && !l.pick.pictures && r.seen.known(mine(l), true) === null))) return once(r.posters, id, () => unreadOf(r, line) ?? NOT_LOOKED)
     return once(r.posters, `${id} ${design}`, () => placeRow(line.text, line.pick, setting, design))
+  }
+  /** The video could not be read where this line is said. */
+  function unreadOf({ seen }: Reading, line: TalkLine): Extract<RowPoster, { again: true }> | null {
+    const why = seen.unread(mine(line))
+    return why && { ok: false, why: NOT_READ[why], again: true }
   }
   /** Where its words touch no face; null while nobody has looked. */
   function roomFor(id: string): LabelAt[] | null {
@@ -452,7 +468,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       const room = roomFor(id)
       const { design, pictures } = line.pick
       const at = room?.find((one) => one.design === design)
-      if (!room || (!design && room.length > 0)) return NOT_THERE
+      if (!room) return unreadOf(r, line) ?? NOT_THERE
+      if (!design && room.length > 0) return NOT_THERE
       const unsure = unsureIn(r.heard.words, line)
       const parts = at && labelIn(line, at.bare ? NONE : (pictures ?? labelPicture(line.text, line.pick, unsure)), at.design, setting, unsure)
       return parts ? { ok: true, design: at.design, parts } : { ok: false, why: NO_ROOM }
@@ -533,14 +550,15 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
 
   /* ----------------------------------------------------------------- looking */
 
-  /** What the lines show and nobody has looked at yet: their pictures, and for a label where the head is. */
-  function wanted(r: Reading, lines: readonly TalkLine[] = r.heard.lines): Shown[] {
-    const all = lines.flatMap((line): PosterPicture[] => {
+  /** What the lines show: their pictures, and for a label where the head is. */
+  const picturesOf = (r: Reading, lines: readonly TalkLine[]): PosterPicture[] =>
+    lines.flatMap((line): PosterPicture[] => {
       const { gets, pictures: own } = line.pick
       return gets === 'poster' ? (own ?? [mine(line)]) : gets === 'label' ? [mine(line), ...labelPicture(line.text, line.pick, unsureIn(r.heard.words, line))] : []
     })
-    return [...new Map(all.map((picture) => [keyOf(picture), r.seen.shown(picture)])).values()].filter((shown) => pictures.known(r.project, shown) === null)
-  }
+  /** And nobody has looked at yet. */
+  const wanted = (r: Reading, lines: readonly TalkLine[] = r.heard.lines): Shown[] =>
+    [...new Map(picturesOf(r, lines).map((picture) => [keyOf(picture), r.seen.shown(picture)])).values()].filter((shown) => pictures.known(r.project, shown) === null)
   function facesWanted(r: Reading): PrintWant[] {
     const { talkOpen } = get()
     const rows = r.heard.lines.filter((l) => l.pick.gets === 'poster').slice(0, MOST_POSTERS).map((l) => talkIn(l.pick.id, l.pick.design))
@@ -554,7 +572,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     if (projectGeneration !== openIn || run) return
     const r = reading()
     const list = r ? wanted(r) : []
-    if (r) pictures.faces(project, facesWanted(r))
+    if (r) pictures.faces(project, facesWanted(r), 'talk')
     const keys = list.map(keyOfShown)
     if (finding && keys.length > 0 && keys.every((key) => finding!.keys.has(key))) return
     finding?.stop.abort()
@@ -582,6 +600,16 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     const next = filled(project, shape !== '' && shape !== is)
     shape = is
     if (next !== project) store.land(() => next)
+  }
+  /** What could not be cut out is looked at once more. The design was found for all of the picture: where nobody chose it and no poster stands, the line gets the one it would have had. */
+  function forgotten(): void {
+    sought = ''
+    const r = reading()
+    const again = new Set(r ? r.heard.lines.flatMap((line) => picturesOf(r, [line])).filter((p) => last.get(keyOf(p))?.facts.found === false && pictures.known(r.project, r.seen.shown(p)) === null).map(keyOf) : [])
+    for (const key of again) last.delete(key)
+    const loose = (pick: TalkPick): boolean => pick.design !== undefined && pick.built === undefined && !pick.own?.includes('design') && (pick.pictures ?? []).some((p) => again.has(keyOf(p)))
+    if (get().project.talk?.lines.some(loose)) store.land((p) => ({ ...p, talk: { ...p.talk!, lines: p.talk!.lines.map((pick) => (loose(pick) ? (without(pick, 'design') as TalkPick) : pick)) } }))
+    foundOut()
   }
   /** Not in the middle of a drag: what it passes on its way is no line of anybody's. */
   function soon(): void {
@@ -700,7 +728,11 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       if (!here()) return
       // The one that is missing, dropped again: it is that one, where it stands, and no second video.
       const healed = foundAgain(get().project, new Set(get().project.assets.flatMap((a) => (had.has(a.id) ? [] : [a.id]))), new Set(paths))
-      if (healed !== get().project) store.land(() => healed)
+      if (healed !== get().project) {
+        // What was found out while the file was away.
+        pictures.retry(new Set(healed.assets.map((a) => a.path)))
+        store.land(() => healed)
+      }
       const from = (a: MediaAsset): boolean => paths.some((path) => samePath(a.source ?? a.path, path))
       const brought = get().project.assets.filter((a) => !had.has(a.id) || from(a))
       const videos = brought.filter((a) => a.kind === 'video')
@@ -731,15 +763,18 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     const view = talkView(project, talk, own.map(({ line: { text, pick } }) => ({ text, pick })))
     const count = (gets: Gets): number => own.filter(({ line }) => line.pick.gets === gets).length
     const made = laidFrom(view)
-    const wrong = own.map(({ line }) => {
+    const wrong = own.flatMap(({ line }) => {
       const got = talkIn(line.pick.id, line.pick.design)
-      return got.ok || 'waits' in got || rowPlan(made, line.pick, inputsOf(line.text, line.pick, project.settings), again) !== 'make' ? null : trouble(r, line, got.why)
-    }).find((why) => why !== null)
+      return got.ok || 'waits' in got || rowPlan(made, line.pick, inputsOf(line.text, line.pick, project.settings), again) !== 'make' ? [] : [{ says: trouble(r, line, got.why), unread: 'again' in got }]
+    })
     const many = count('poster') > MOST_POSTERS ? MANY_POSTERS : own.length > MOST_BOTH ? MANY_BOTH : null
-    if (many || wrong) return { own, talk, view, rows: [], problem: many ?? wrong!, waits: false }
-    if (own.length === 0) return { own, talk, view, rows: [], problem: null, waits: false }
+    const refused = many ?? wrong.find((one) => !one.unread)?.says ?? null
+    // A label is no part of `own` until somebody has looked for its place.
+    const unseen = heard.lines.flatMap((line) => (line.pick.gets === 'label' ? [[line, unreadOf(r, line)] as const] : [])).find(([, got]) => got)
+    const unread = wrong.find((one) => one.unread)?.says ?? (unseen ? trouble(r, unseen[0], unseen[1]!.why) : null)
+    if (refused || own.length === 0) return { own, talk, view, rows: [], problem: refused, waits: false, unread }
     const { rows, problem, waits } = readyRows(own.map(({ line }) => line.text), own.map(({ line }) => line.pick), r.setting!, (_, pick) => talkIn(pick.id, pick.design), { project: view, again })
-    return { own, talk, view, rows, problem: waits ? null : problem, waits: waits === true }
+    return { own, talk, view, rows, problem: waits ? null : problem, waits: waits === true, unread }
   }
   const clockFor = (r: Reading, own: Asked['own']): ReturnType<typeof talkClock> => talkClock(own.map((o) => o.span), personIn(r.project, r.heard.lines))
 
@@ -768,17 +803,17 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   }
 
   /** Runs `work` as the one thing the page is doing. Whatever happens, the timeline has all of it or none. */
-  async function working(work: (mine: NonNullable<typeof run>, still: () => boolean) => Promise<void>): Promise<void> {
+  async function working(work: (mine: NonNullable<typeof run>, still: () => boolean) => Promise<void>, building: boolean): Promise<void> {
     const job = { stop: new AbortController(), past: get().past }
     run = job
     finding?.stop.abort()
     finding = null
     said = null
-    set({ postersBuilding: true, talkFinding: null, talkWork: null })
+    set({ ...(building ? { postersBuilding: true } : {}), talkFinding: null, talkWork: { line: building ? 'Starting…' : 'Changing the look…', at: 0, of: 1 } })
     try {
       await work(job, () => run === job && !job.stop.signal.aborted)
     } catch (err) {
-      if (run === job && !job.stop.signal.aborted) get().notify(caughtError(err, 'posters'))
+      if (run === job && !job.stop.signal.aborted) get().notify(err instanceof PictureGone ? PICTURE_GONE : err instanceof NotCut ? `${err.says} ${building ? NOTHING_PLACED : LOOK_AS_IT_WAS}` : caughtError(err, 'posters'))
     } finally {
       if (run === job) ended()
     }
@@ -791,11 +826,12 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     lookOn()
   }
 
-  const telling = (job: NonNullable<typeof run>) => (line: string, at: number, count: number): void => void (run === job && set({ talkWork: { line, at: at - 1, of: count } }))
+  /** `at`: how many are done. */
+  const telling = (job: NonNullable<typeof run>) => (line: string, at: number, count: number): void => void (run === job && set({ talkWork: { line, at, of: count } }))
   /** Looks at what a Build has to know. False: it was stopped. */
   async function lookFor(list: Shown[], job: NonNullable<typeof run>): Promise<boolean> {
     const tell = telling(job)
-    await pictures.find(get().project, list, 'talk', (at, count, film) => tell(film ? (count > 1 ? `Finding you in part ${at} of ${count}` : 'Finding you in your video') : cutoutProgressLine({ stage: 'find', at, of: count }), at, count), job.stop.signal)
+    await pictures.find(get().project, list, 'talk', (at, count, film) => tell(film ? (count > 1 ? `Finding you in part ${at} of ${count}` : 'Finding you in your video') : cutoutProgressLine({ stage: 'find', at, of: count }), at - 1, count), job.stop.signal)
     news()
     return !job.stop.signal.aborted
   }
@@ -848,6 +884,9 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     if (saysLocked()) return
     await working(async (job, still) => {
       const files: Has = { prints: new Map(), props: new Map() }
+      /** Pictures that stand with the person cut out and cannot be printed again now: they stay as they are, and the rest is built. */
+      const left = new Set<string>()
+      let lacks: NotCut | null = null
       for (let tries = 0; tries < TRIES; tries++) {
         await store.whenFree()
         if (!still()) return
@@ -855,6 +894,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
         settle()
         const r = reading()
         if (!r) return
+        // What could not be read before may be read now.
+        if (tries === 0) pictures.retry(new Set(picturesOf(r, r.heard.lines).flatMap((picture) => pictures.path(r.project, picture) ?? [])))
         if (!r.setting) {
           await nextNews(job.stop.signal)
           continue
@@ -865,8 +906,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
           if (!(await lookFor(unknown, job))) return
           continue
         }
-        const { own, talk, view, rows, problem, waits: waiting } = asked(r, again)
-        if (problem) return get().notify(problem, 'info')
+        const { own, talk, view, rows, problem, waits: waiting, unread } = asked(r, again)
+        if (problem ?? unread) return get().notify((problem ?? unread)!, 'info')
         if (waiting) {
           await nextNews(job.stop.signal)
           continue
@@ -893,21 +934,31 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
         const back = laid.done ? fromTalkView(laid.project, r.project, talk) : r.project
         // A line whose poster this took off is one without: with the mark of the last Build it would be one that was deleted by hand.
         const lines = back.talk!.lines.map((pick) => (here.has(pick.id) || pick.built === undefined ? pick : notBuilt(pick)))
-        const { project: ready, needs } = filmsFor(lines.every((pick, i) => pick === back.talk!.lines[i]) ? back : { ...back, talk: { ...back.talk!, lines } })
-        if (ready === r.project && needs.length === 0) return get().notify(NOTHING_CHANGED, 'info')
+        const { project: ready, needs: all } = filmsFor(lines.every((pick, i) => pick === back.talk!.lines[i]) ? back : { ...back, talk: { ...back.talk!, lines } })
+        const needs = all.filter(({ clip }) => !left.has(clip))
+        if (ready === r.project && needs.length === 0) return get().notify(lacks ? `${lacks.says} ${NOTHING_PLACED}` : NOTHING_CHANGED, 'info')
         const films = lacking(needs.map((need) => need.want), files)
         if (films.length > 0) {
-          await printed(films, files, job)
+          const standing = new Set(r.project.clips.map((c) => c.id))
+          const stay = needs.filter(({ clip, want }) => standing.has(clip) && want.cut === 'subject')
+          try {
+            await printed(films, files, job)
+          } catch (err) {
+            if (!(err instanceof NotCut) || stay.length === 0) throw err
+            for (const { clip } of stay) left.add(clip)
+            lacks = err
+          }
           continue
         }
         landed(withFilms(ready, needs, files.prints), {})
+        if (lacks) get().notify(`${lacks.says} ${STAYS_AS_IT_WAS}`, 'info')
         const nth = again && r.at.get([...again][0])
         say(nth !== undefined ? `Line ${nth + 1} is made again.` : laid.done ? laid.note : WITH_YOUR_WORDS)
         store.draw(laid.solidClipIds, laid.textClipIds)
         return
       }
       if (still()) get().notify(BUILD_STOPPED, 'info')
-    })
+    }, true)
   }
 
   /* ----------------------------------------------------- a look on what stands */
@@ -935,7 +986,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     dressing = { to, key, version: (dressing?.version ?? 0) + 1 }
     said = null
     news()
-    if (!run) void working(dress)
+    if (!run) void working(dress, false)
   }
   /** The pictures the posters that stand were laid from: a new look places them again. */
   const laidIn = (r: Reading): Shown[] =>
@@ -1007,8 +1058,9 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     openIn = get().projectGeneration
     if (opened) {
       sought = ''
-      const again: readonly WholeBecause[] = ['finder', 'helper', 'failed']
-      pictures.forget(again)
+      // A file that could not be read may be there again, and so may what cuts people out.
+      pictures.retry()
+      pictures.forget(LACKS, 'videos')
     }
     soon()
   }
@@ -1127,6 +1179,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       read = null
       shape = ''
       last.clear()
+      pictures.faces(get().project, [], 'talk')
       set({ talkFinding: null, talkOpen: null })
     }
   }

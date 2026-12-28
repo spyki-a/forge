@@ -613,7 +613,7 @@ describe('a design’s card', () => {
 
 describe('a video as a picture', () => {
   const FINDER = { present: true, bytes: 249_537 }
-  const film = (id: string, seconds = 60) => ({ id, name: `${id}.mov`, path: placeOf(`${id}.mov`), kind: 'video' as const, durationFrames: seconds * 30, width: 1920, height: 1080, fps: 25, hasVideo: true, hasAudio: true, size: 10 })
+  const film = (id: string, seconds = 60) => ({ id, name: `${id}.mov`, path: placeOf(`bust-${id}.mov`), kind: 'video' as const, durationFrames: seconds * 30, width: 1920, height: 1080, fps: 25, hasVideo: true, hasAudio: true, size: 10 })
   /** Beside the photos, as Add photos or videos puts them there. */
   const withFilms = async (ids: string[], seconds = 60): Promise<void> => {
     const { project } = s()
@@ -633,7 +633,11 @@ describe('a video as a picture', () => {
     await open(THREE, ['bust.jpg', 'couple.jpg', 'hung.jpg'])
     await withFilms(['cake', 'cut'])
     expect(status()).toBe('3 photos and 2 videos, 3 on posters.')
-    s().setPosterPictures(pick(0).id, [{ asset: 'cake', from: 0 }])
+    s().setPosterPictures(pick(0).id, [{ asset: 'cake' }])
+    m.render()
+    // While the person in it is looked for that is said there, of a video as it is of a photo.
+    expect(status()).toBe('Finding the person…')
+    await rest()
     m.render()
     expect(status()).toBe('3 photos and 2 videos, 3 on posters.')
     await open()
@@ -686,29 +690,39 @@ describe('a video as a picture', () => {
   })
 
   it('the first one brings the person finder; a project that has some already is shown its press, and nothing is fetched', async () => {
-    const got: string[] = []
-    const finder = (personModel: object | null): void => useEditor.setState({ personModel, personFetch: null, personFailed: false, getPersonFinder: async () => void got.push('asked') } as never)
+    const press = (): number => all('data-person-get').length
+    main.person = { ...FINDER, present: false }
+    main.fetchFails = new Error('Cancelled')
     await open(THREE, ['bust.jpg'])
-    finder({ ...FINDER, present: false })
     await withFilms(['cake'])
-    expect(got).toEqual(['asked'])
-    await withFilms(['cut'])
-    expect(got).toHaveLength(1)
-    expect(said('The person finder cuts people out of a video. Without it all of the picture is printed.')).toBe(true)
-    click(one('data-person-get'))
-    expect(got).toHaveLength(2)
-    m.unmount()
-    m = mountTree(createElement(Narration), (el) => (has(el, 'data-card-scroll') ? laidAnew() : null))
+    expect([s().personModel, press(), said('The person finder cuts people out of a video. Without it all of the picture is printed.')]).toEqual([null, 0, false])
+    useEditor.setState({ helperStatus: { state: 'ready', hello: { capabilities: Object.values(SIDECAR_METHODS), degraded: {} } } as never })
+    m.render()
     await rest()
     m.render()
-    expect(got).toHaveLength(2)
-    // Here already, or not known yet: nothing is asked for and nothing is said.
-    for (const known of [FINDER, null]) {
-      await open(THREE)
-      finder(known)
-      await withFilms(['cake'])
-      expect([got.length, all('data-person-get').length]).toEqual([2, 0])
-    }
+    // Opened with a video in it: its press, and nothing is on its way.
+    expect([press(), said('The person finder cuts people out of a video. Without it all of the picture is printed.'), s().personFetch]).toEqual([1, true, null])
+    let let_go = (): void => undefined
+    main.fetchGate = new Promise((go) => (let_go = go))
+    // The first that is put on a line brings it.
+    s().setPosterPictures(pick(0).id, [{ asset: 'cake' }])
+    await rest(10)
+    m.render()
+    expect([s().personFetch !== null, all('data-person-stop').length]).toEqual([true, 1])
+    main.fetchFails = null
+    let_go()
+    await rest()
+    m.render()
+    expect([s().personModel?.present, press(), all('data-person-stop').length]).toEqual([true, 0, 0])
+  })
+
+  it('and with no AI helper that is what is missing, said once', async () => {
+    await open(THREE, ['bust.jpg'])
+    await withFilms(['cake'])
+    useEditor.setState({ helperStatus: { state: 'absent' } as never, personModel: null })
+    m.render()
+    expect(said('Without it all of the picture is printed.')).toBe(true)
+    expect([all('data-helper-pointer').length, all('data-person-get').length]).toEqual([1, 0])
   })
 })
 

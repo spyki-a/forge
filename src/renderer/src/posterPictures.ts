@@ -53,8 +53,8 @@ export interface PosterPictures {
    * takes the place of its older one, which then resolves. Resolves when all of
    * it is known, or on the signal.
    */
-  find(project: Project, wanted: readonly Shown[], about: 'words' | 'talk', said: (at: number, of: number, film: boolean) => void, signal: AbortSignal): Promise<void>
-  /** Those that lacked a finder, or failed, are not known any more. True when there were some. `of`: only photos, whose finder is the subject finder, or only videos, whose is the person finder. */
+  find(project: Project, wanted: readonly Shown[], about: Page, said: (at: number, of: number, film: boolean) => void, signal: AbortSignal): Promise<void>
+  /** Those that lacked a finder, or failed, are not known any more: both pages hear it. True when there were some. `of`: only photos, whose finder is the subject finder, or only videos, whose is the person finder. */
   forget(because: readonly WholeBecause[], of?: 'photos' | 'videos'): boolean
   /** A file that could not be read may be there again, and what could not be printed small may be now. With `paths` only of those files. */
   retry(paths?: ReadonlySet<string>): void
@@ -62,13 +62,16 @@ export interface PosterPictures {
   resume(): void
   /** The small print of a row or a card, or null while there is none. A video's is a still one. */
   face(want: PrintWant): string | null
-  /** Makes those that are not there, four at a time, and waits while a Build prints. A newer call takes the place of an older one. */
-  faces(project: Project, wants: readonly PrintWant[]): void
+  /** Makes those that are not there, four at a time, and waits while a Build prints. A newer call of the same page takes the place of its older one. */
+  faces(project: Project, wants: readonly PrintWant[], about: Page): void
   /** The large prints of a Build, each once; null when it was stopped, or when one was not known any more and has to be found again. Rejects when one could not be made (`PictureGone`: its file is not there; `NotCut`: it cannot be cut out now). */
   print(project: Project, wants: readonly PrintWant[], said: (line: string, at: number, of: number) => void, signal: AbortSignal): Promise<PosterFiles | null>
-  /** Called after each thing that was found out or printed small. Hands back the way out. */
-  onNews(run: (what: 'found' | 'printed') => void): () => void
+  /** Called after each thing that was found out or printed small, and when something is to be found out once more (`forget`). Hands back the way out. */
+  onNews(run: (what: News) => void): () => void
 }
+/** The page of Narration that asks: the typed lines, or the person's video. */
+export type Page = 'words' | 'talk'
+export type News = 'found' | 'forgotten' | 'printed'
 
 type Seen = { facts: KnownPicture['facts']; cut: Extract<FoundPicture, { cut: unknown }>['cut']; because?: WholeBecause; still?: { whole: string; cut?: string } }
 /** What main said of a picture; or that it is not there, or could not be read (`unread`). */
@@ -87,7 +90,7 @@ export function createPictures(store: { get: () => { project: Project; personFet
   const known = new Map<string, Known>()
   /** The same object for a picture as long as what is known of it is the same: pick.ts asks by it. */
   const kept = new Map<string, KnownPicture>()
-  /** The small pictures of a video, by its file and where the stretch that was looked at last begins: a row asks by that. */
+  /** The small pictures of a video, by its file and where its picture begins: a row asks by that. A talk is looked at from a little before its line. */
   const stills = new Map<string, { whole: string; cut?: string }>()
   /** The second the pictures of a video end, by its file. */
   const ends = new Map<string, number>()
@@ -96,8 +99,8 @@ export function createPictures(store: { get: () => { project: Project; personFet
   const faceless = new Set<string>()
   /** Photos whose outline was found once more because it had left the disk: a disk that keeps none would have it found for ever. */
   const soughtTwice = new Set<string>()
-  const hears = new Set<(what: 'found' | 'printed') => void>()
-  const news = (what: 'found' | 'printed'): void => [...hears].forEach((hear) => hear(what))
+  const hears = new Set<(what: News) => void>()
+  const news = (what: News): void => [...hears].forEach((hear) => hear(what))
 
   /* ------------------------------------------------------- where a picture is */
 
@@ -165,15 +168,15 @@ export function createPictures(store: { get: () => { project: Project; personFet
     done: { photo: number; film: number }
     resolve: () => void
   }
-  const asked = new Map<'words' | 'talk', Asked>()
-  type One = { file: string; film?: FilmStretch; asset?: MediaAsset }
+  const asked = new Map<Page, Asked>()
+  type One = { file: string; film?: FilmStretch; from?: number; asset?: MediaAsset }
   /** What of it is to be found out, each once. */
   function unknownOf({ project, wanted }: Asked, kind: 'prop' | 'photo' | 'film'): One[] {
     const all = wanted.flatMap(({ picture, film }): One[] => {
       const asset = assetOf(project, picture)
       if (('prop' in picture ? 'prop' : asset?.kind === 'video' ? 'film' : 'photo') !== kind || asset?.offline || (kind === 'film' && !film)) return []
       const file = path(project, picture)
-      return file && !known.has(keyOf(file, film)) ? [{ file, film, asset }] : []
+      return file && !known.has(keyOf(file, film)) ? [{ file, film, asset, ...(isFilm(picture) ? { from: picture.from } : {}) }] : []
     })
     return [...new Map(all.map((one) => [keyOf(one.file, one.film), one])).values()]
   }
@@ -212,7 +215,7 @@ export function createPictures(store: { get: () => { project: Project; personFet
     }
     for (const found of answers) known.set(found.path, 'gone' in found ? 'gone' : { facts: found.facts, cut: found.cut, ...('because' in found ? { because: found.because } : {}) })
   }
-  async function film({ file, film: stretch, asset }: One & { film: FilmStretch }, id: string): Promise<void> {
+  async function film({ file, film: stretch, from = stretch.runs[0].at, asset }: One & { film: FilmStretch }, id: string): Promise<void> {
     let found: FoundFilm
     try {
       ;[found] = await window.forge.findFilms({ id, for: 'posters-films', films: [{ path: file, film: stretch }] })
@@ -220,7 +223,7 @@ export function createPictures(store: { get: () => { project: Project; personFet
       if (looking?.id !== id) return
       found = { cut: 'whole', facts: wholePicture(asset?.width ?? 1080, asset?.height ?? 1920), still: { whole: '' }, because: 'failed' }
     }
-    if ('still' in found) stills.set(`${file}|${stretch.runs[0].at}`, found.still)
+    if ('still' in found) stills.set(`${file}|${from}`, found.still)
     if ('ends' in found && found.ends !== undefined) ends.set(file, found.ends)
     known.set(keyOf(file, stretch), 'gone' in found ? 'gone' : 'unread' in found ? (found.full ? 'full' : 'failed') : { facts: found.facts, cut: found.cut, still: found.still, ...('because' in found ? { because: found.because } : {}) })
   }
@@ -267,7 +270,7 @@ export function createPictures(store: { get: () => { project: Project; personFet
     }
   }
 
-  function find(project: Project, wanted: readonly Shown[], about: 'words' | 'talk', saying: Asked['said'], signal: AbortSignal): Promise<void> {
+  function find(project: Project, wanted: readonly Shown[], about: Page, saying: Asked['said'], signal: AbortSignal): Promise<void> {
     const older = asked.get(about)
     return new Promise((resolve) => {
       const stop = (): void => {
@@ -314,19 +317,22 @@ export function createPictures(store: { get: () => { project: Project; personFet
     const picture = cut === 'subject' ? still?.cut : still?.whole
     return picture ? { picture, cut: cut === 'subject' ? 'clear' : 'whole', box, look, ...size } : null
   }
-  let wants: { project: Project; list: readonly PrintWant[] } | null = null
+  /** Of each page; the one that asked last goes first. */
+  const wants = new Map<Page, { project: Project; list: readonly PrintWant[] }>()
   /** The press that prints small now. */
   let printing: string | null = null
   /** How many Builds print. */
   let large = 0
   async function printFaces(): Promise<void> {
     if (printing) return
-    const wanted = (): PrintWant[] => (wants?.list ?? []).filter(({ key }) => !faces.has(key) && !faceless.has(key))
+    const wanted = (): { project: Project; want: PrintWant }[] => {
+      const all = [...wants.values()].reverse().flatMap(({ project, list }) => list.map((want) => ({ project, want })))
+      return [...new Map(all.map((one) => [one.want.key, one])).values()].filter(({ want: { key } }) => !faces.has(key) && !faceless.has(key))
+    }
     try {
       // While a build or a new look prints, the computer is theirs.
       for (let left = wanted(); left.length > 0 && large === 0; left = wanted()) {
-        const { project } = wants!
-        const some = left.slice(0, FACES_AT_ONCE).flatMap((want) => {
+        const some = left.slice(0, FACES_AT_ONCE).flatMap(({ project, want }) => {
           const ask = askFor(project, want, true)
           if (!ask) faceless.add(want.key)
           return ask ? [{ want, ask }] : []
@@ -447,6 +453,7 @@ export function createPictures(store: { get: () => { project: Project; personFet
       const isVideo = (found: Seen): boolean => found.still !== undefined
       const again = [...known].filter(([, found]) => isSeen(found) && found.because && because.includes(found.because) && (!only || isVideo(found) === (only === 'videos'))).map(([key]) => key)
       for (const key of again) known.delete(key)
+      if (again.length > 0) news('forgotten')
       return again.length > 0
     },
     retry: (paths) => {
@@ -458,8 +465,9 @@ export function createPictures(store: { get: () => { project: Project; personFet
     },
     resume: () => void inTurn(),
     face: ({ key }) => faces.get(key) ?? null,
-    faces: (project, list) => {
-      wants = { project, list }
+    faces: (project, list, about) => {
+      wants.delete(about)
+      wants.set(about, { project, list })
       void printFaces()
     },
     print,
@@ -468,12 +476,4 @@ export function createPictures(store: { get: () => { project: Project; personFet
       return () => hears.delete(run)
     }
   }
-}
-
-/** STAND-IN until the film build's `createPictures` is joined: it knows no picture and prints none, so My video lays its posters with words alone and no label. */
-export const NO_PICTURES: PosterPictures = {
-  known: () => 'gone', path: () => null, still: () => null, whole: () => null, unread: () => null, seconds: () => null,
-  find: async () => undefined, forget: () => false, retry: () => undefined, resume: () => undefined, face: () => null, faces: () => undefined,
-  print: async () => ({ prints: new Map(), props: new Map() }),
-  onNews: () => () => undefined
 }

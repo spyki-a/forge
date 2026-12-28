@@ -205,6 +205,9 @@ export function ExportStrip(): ReactNode {
       // A saved setting at another shape: clips that will not fill its frame get bars. Said now, after the dialog, and the export runs.
       const bars = barsNotice(current, aspect, wanted)
       if (bars) notify(bars, 'info')
+      // Posters of their talk from before its last change: told, and the export goes on.
+      const behind = useEditor.getState().talkToTell()
+      if (behind) notify(behind, 'info')
       // The Exports list's first row from here until the export is queued (Round 2, item 9).
       useEditor.getState().setExportPreparing({ id: exportId, name: baseNameOf(outputPath), stage: 'ready', done: 0, total: 0 })
 

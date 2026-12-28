@@ -97,7 +97,7 @@ describe('a video that is dropped', () => {
     await drop('bust-talk.mp4', 'couple.jpg', 'song.mp3')
     expect(steps()).toBe(before + 1)
     expect(list().photos).toEqual([TALK.asset, 'asset-couple'])
-    expect(s().posterPhotos()).toEqual({ here: 1, used: 1, away: 0, videos: { here: 1, used: 0 } })
+    expect(s().posterPhotos()).toEqual({ here: 1, used: 1, away: 0, videos: { here: 1, used: 0, away: 0 } })
     expect(list().lines.flatMap((p) => p.pictures ?? [])).not.toContainEqual(expect.objectContaining(TALK))
     expect(s().posterDropNote).toBe(NO_PICTURE)
     expect(NO_PICTURE).toBe('Only photos and videos go on posters. What you dropped is in Upload.')

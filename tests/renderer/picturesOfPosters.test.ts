@@ -200,14 +200,26 @@ describe('the small prints', () => {
     find('words', film('bust-talk'), film('bust-talk', 4))
     await rest()
     const [cut, whole] = [want(film('bust-talk', 4)), want(film('bust-talk', 4), { cut: 'whole' })]
-    pictures.faces(p, [cut, whole])
+    pictures.faces(p, [cut, whole], 'words')
     await rest()
     const asks = main.prints.flatMap((one) => one.prints)
     expect(asks.map(({ picture, cut, film }) => [picture, cut, film])).toEqual([['/stills/bust-talk.2.png', 'clear', undefined], ['/stills/bust-talk.2.jpg', 'whole', undefined]])
     expect([pictures.face(cut), pictures.face(want(film('bust-talk')))]).toEqual([expect.stringContaining('/prints/'), null])
     // Each once.
-    pictures.faces(p, [cut, whole])
+    pictures.faces(p, [cut, whole], 'words')
     await rest()
     expect(main.prints).toHaveLength(1)
+  })
+  it('of both pages: what one asks for does not throw out what the other waits for', async () => {
+    find('words', photo('bust'), film('bust-talk'))
+    await rest()
+    // Four at a time, and the fifth is still to come when the other page asks.
+    const words = [1, 2, 3, 4, 5].map((n) => want(photo('bust'), { shown: 900 + n }))
+    const talk = want(film('bust-talk'))
+    pictures.faces(p, words, 'words')
+    pictures.faces(p, [talk], 'talk')
+    await rest()
+    await rest()
+    expect([...words, talk].map((one) => pictures.face(one))).toEqual(Array(6).fill(expect.stringContaining('/prints/')))
   })
 })

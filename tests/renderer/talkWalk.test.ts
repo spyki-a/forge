@@ -26,7 +26,7 @@ const played = vi.hoisted(() => ({ pictures: null as unknown }))
 vi.mock('../../src/renderer/src/posterPictures', async (original) => {
   const { playPictures } = await import('./talkPictures')
   played.pictures = playPictures()
-  return { ...(await original<typeof import('../../src/renderer/src/posterPictures')>()), NO_PICTURES: played.pictures, createPictures: () => played.pictures }
+  return { ...(await original<typeof import('../../src/renderer/src/posterPictures')>()), createPictures: () => played.pictures }
 })
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')

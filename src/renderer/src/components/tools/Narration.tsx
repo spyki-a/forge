@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { modelReady } from '@shared/bestclips/session'
-import { isPhoto } from '@shared/edit/photos'
+import { cutoutProgressLine, NEEDS_THE_PERSON_FINDER } from '@shared/cutoutCalls'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { MOST_LOOKED } from '@shared/posters/ask'
 import { posterCount } from '@shared/posters/lay'
 import { frameShape } from '@shared/posters/layouts'
 import { LOOKS } from '@shared/posters/looks'
 import { MOST_POSTERS } from '@shared/posters/pick'
-import { photosToDeal } from '@shared/posters/pictures'
+import { typedView } from '@shared/posters/talk'
 import type { PosterLook } from '@shared/posters/types'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { DOT_SIZES } from '@shared/render/dots'
@@ -17,7 +17,7 @@ import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { useCatalog } from '../../catalog'
 import { stepStarts, writeInStep } from '../../oneStep'
 import { SAMPLES } from '../../posters'
-import { buildRunning, buildWaitsLine, useEditor } from '../../store'
+import { buildWaitsLine, narrationWaits, useEditor } from '../../store'
 import { WhyWhole } from '../CutOuts'
 import { shouldAskOnFocus } from '../Director'
 import { usePersonFinderAsked } from '../SettingsPanel'
@@ -235,8 +235,10 @@ function Words({ writing }: { writing: boolean }): ReactNode {
 }
 
 function Photos(): ReactNode {
-  const { photos: here, films, used, away, filmsAway } = usePictures()
-  useFinderWith(films)
+  const { here, used: photosUsed, away, videos } = useEditor((s) => s.posterPhotos())
+  const films = videos?.here ?? 0
+  const filmsAway = videos?.away ?? 0
+  const used = photosUsed + (videos?.used ?? 0)
   const typed = useEditor((s) => linesOf(s.posterList().words).length > 0)
   const cutting = useEditor((s) => s.posterCutting)
   const dropped = useEditor((s) => s.posterDropNote)
@@ -273,7 +275,7 @@ function Photos(): ReactNode {
             {matching ?? cutting ? (
               <>
                 <Loader2 size={11} className="shrink-0 animate-spin" />
-                {matching ?? (cutting!.of > 1 ? `Cutting out photo ${cutting!.at} of ${cutting!.of}` : 'Cutting out your photo')}
+                {matching ?? (cutting!.film ? cutoutProgressLine({ stage: 'find', ...cutting! }) : cutting!.of > 1 ? `Cutting out photo ${cutting!.at} of ${cutting!.of}` : 'Cutting out your photo')}
               </>
             ) : !typed ? (
               `${counted(here, films)}. Type a line to see ${one ? 'it' : 'them'}.`
@@ -300,7 +302,7 @@ function Photos(): ReactNode {
           .
         </p>
       )}
-      {films > 0 && <PersonFinder missing="The person finder cuts people out of a video. Without it all of the picture is printed." here={null} />}
+      {films > 0 && <PersonFinder missing={NEEDS_THE_PERSON_FINDER} here={null} />}
       {dropped && <p className={quiet}>{dropped}</p>}
       {notShown && <p className={quiet}>{notShown}</p>}
       {lacks && !cutting && (
@@ -314,36 +316,6 @@ function Photos(): ReactNode {
 
 const counted = (photos: number, films: number): string =>
   [photos > 0 ? (photos === 1 ? '1 photo' : `${photos} photos`) : '', films > 0 ? (films === 1 ? '1 video' : `${films} videos`) : ''].filter((words) => words !== '').join(' and ')
-
-/**
- * What the posters can show: the photos that are dealt, the videos that were
- * added here (dealt to no line by themselves), how many of both are on a
- * poster, and those whose files are not where they were.
- */
-function usePictures(): { photos: number; films: number; used: number; away: number; filmsAway: number } {
-  const list = useEditor((s) => s.posterList())
-  const assets = useEditor((s) => s.project.assets)
-  const shown = new Set(list.lines.flatMap(({ pictures = [] }) => pictures.flatMap((p) => ('asset' in p ? [p.asset] : []))))
-  const asked = new Set([...(list.photos ?? []), ...shown])
-  const here = assets.filter((a) => !a.offline)
-  const added = here.filter((a) => isPhoto(a) && list.photos?.includes(a.id)).map((a) => a.id)
-  const photos = photosToDeal(added, here.filter(isPhoto).map((a) => a.id))
-  const films = here.flatMap((a) => (a.kind === 'video' && asked.has(a.id) ? [a.id] : []))
-  const away = assets.filter((a) => a.offline && asked.has(a.id))
-  return { photos: photos.length, films: films.length, used: [...photos, ...films].filter((id) => shown.has(id)).length, away: away.length, filmsAway: away.filter((a) => a.kind === 'video').length }
-}
-
-/** The first video that is added brings the person finder; a project that has some already is shown its press. */
-function useFinderWith(films: number): void {
-  const model = useEditor((s) => s.personModel)
-  const { getPersonFinder } = useEditor.getState()
-  const had = useRef(films)
-  useEffect(() => {
-    if (films > 0 && !model) return
-    if (films > 0 && had.current === 0 && model && !model.present) void getPersonFinder()
-    had.current = films
-  }, [films, model, getPersonFinder])
-}
 
 /** The AI model picks a photo for each line, and the X that stops it. */
 function Match({ here }: { here: number }): ReactNode {
@@ -511,13 +483,13 @@ function Rows({ open }: { open: string | null }): ReactNode {
 
 function Foot(): ReactNode {
   const count = useEditor((s) => linesOf(s.posterList().words).length)
-  const standing = useEditor((s) => posterCount(s.project))
+  const standing = useEditor((s) => posterCount(typedView(s.project)))
   const planned = useEditor((s) => s.posterPlan())
-  const building = useEditor((s) => s.postersBuilding)
+  const building = useEditor((s) => s.postersBuilding && !s.talkWork)
   const work = useEditor((s) => s.posterWork)
   const dressing = useEditor((s) => s.posterLook !== null)
   const note = useEditor((s) => s.posterSaid())
-  const other = useEditor((s) => buildRunning(s, 'narration'))
+  const other = useEditor((s) => narrationWaits(s, 'words'))
   const matching = useEditor((s) => s.posterMatching !== null)
   const { buildPosters, cancelPosters, clearPosters } = useEditor.getState()
   const busy = building || dressing

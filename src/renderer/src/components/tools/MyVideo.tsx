@@ -7,8 +7,9 @@ import { helperCan } from '@shared/sidecar/helperCan'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { partMegabytes } from '@shared/sidecar/row'
 import { useCatalog } from '../../catalog'
-import { buildRunning, buildWaitsLine, useEditor } from '../../store'
+import { buildWaitsLine, narrationWaits, useEditor } from '../../store'
 import type { TalkFile, TalkRow } from '../../talk'
+import { WhyWhole } from '../CutOuts'
 import { SpeechModelPress } from '../MediaPool'
 import { HelperPointer } from '../SettingsPanel'
 import { BigButton } from '../ui/Tile'
@@ -316,11 +317,12 @@ function Finder(): ReactNode {
   return <PersonFinder missing="Posters show all of the picture. To cut you out of it, 3dit needs the person finder." here={nobody ? 'No person was found in this video, so posters show all of the picture.' : null} />
 }
 
-/** The person finder as either page shows it: on its way, not here with its press, or `here`. */
+/** The person finder as either page shows it: on its way, not here with its press, or `here`. It runs in the AI helper: where that is not there either, that is said first. */
 export function PersonFinder({ missing, here }: { missing: string; here: string | null }): ReactNode {
   const model = useEditor((s) => s.personModel)
   const fetching = useEditor((s) => s.personFetch)
-  const { getPersonFinder, stopPersonFinder } = useEditor.getState()
+  const noHelper = useEditor((s) => s.helperStatus !== null && s.helperStatus.state !== 'starting' && !helperCan(s.helperStatus, SIDECAR_METHODS.people))
+  const { getPersonFinder, stopPersonFinder, cutPosterVideosAgain } = useEditor.getState()
   if (fetching)
     return (
       <div className="flex items-center gap-2">
@@ -333,6 +335,7 @@ export function PersonFinder({ missing, here }: { missing: string; here: string 
         </button>
       </div>
     )
+  if (noHelper) return <WhyWhole because="helper" left={false} film cutAgain={cutPosterVideosAgain} />
   if (model && !model.present)
     return (
       <div className="space-y-1">
@@ -562,7 +565,8 @@ function TalkFoot(): ReactNode {
   const at = useEditor((s) => s.talkAt())
   const building = useEditor((s) => s.talkWork)
   const said = useEditor((s) => s.talkSaid())
-  const other = useEditor((s) => (s.talkWork ? null : (buildRunning(s, 'narration') ?? (s.postersBuilding ? 'My words, my photos' : null))))
+  const other = useEditor((s) => narrationWaits(s, 'video'))
+  const looking = useEditor((s) => !s.postersBuilding)
   const { buildTalk, cancelTalk, clearTalk } = useEditor.getState()
   const none = posters + labels === 0 && !stands
   const blocked = problem ?? (none ? NOTHING_CHOSEN : null)
@@ -600,7 +604,7 @@ function TalkFoot(): ReactNode {
         }}
       >
         {building ? (
-          <BigButton icon={Square} variant="secondary" data-talk-stop="" title="Stop: nothing is placed" onClick={once(cancelTalk)} className="w-full">
+          <BigButton icon={Square} variant="secondary" data-talk-stop="" title={looking ? 'Stop: the posters stay as they are' : 'Stop: nothing is placed'} onClick={once(cancelTalk)} className="w-full">
             Stop
           </BigButton>
         ) : (

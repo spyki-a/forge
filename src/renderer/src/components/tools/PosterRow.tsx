@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { ImageOff, Minus, Plus, Type } from 'lucide-react'
 import { APP_PROP_GROUPS } from '@shared/assets/catalog'
-import { CUTTING_FAILED, NOTHING_FOUND } from '@shared/cutoutCalls'
+import { CUTTING_FAILED, FILM_CUTTING_FAILED, NOTHING_FOUND, NO_PERSON_FOUND } from '@shared/cutoutCalls'
 import { isPhoto } from '@shared/edit/photos'
 import { bigOf } from '@shared/posters/inputs'
 import { designOf, frameShape } from '@shared/posters/layouts'
@@ -230,7 +230,7 @@ function OpenRow({ line, pick, at, last }: Omit<PosterRowProps, 'open'>): ReactN
   const away = useEditor((s) => s.posterAway(line, pick))
   const stands = useEditor((s) => s.project.clips.some((c) => c.poster?.line === pick.id))
   const busy = useEditor(posterBusy)
-  const { setPosterDesign, setPosterSeconds, setPosterPictures, posterOffers, remakePoster } = useEditor.getState()
+  const { setPosterDesign, setPosterSeconds, setPosterPictures, setPosterBegins, posterOffers, remakePoster } = useEditor.getState()
   const chosen = pick.pictures ?? []
   // On a song it stays to a beat, and a press is one of them; with a voice as long as the line is said.
   const timed = useEditor((s) => s.posterPlan().plan?.stays?.[at] ?? null)
@@ -245,7 +245,7 @@ function OpenRow({ line, pick, at, last }: Omit<PosterRowProps, 'open'>): ReactN
       <Pictures line={line} pick={pick} fits={got.ok} set={(pictures) => setPosterPictures(pick.id, pictures)} offersFor={(pictures) => posterOffers(line, { ...pick, pictures })} />
       {chosen.map((picture, i) =>
         isFilm(picture) ? (
-          <Begins key={picture.asset} picture={picture} number={chosen.length > 1 ? i + 1 : null} seconds={seconds} onChange={(from) => setPosterPictures(pick.id, chosen.map((p) => (p === picture ? { ...picture, from } : p)))} />
+          <Begins key={picture.asset} picture={picture} number={chosen.length > 1 ? i + 1 : null} seconds={seconds} onChange={(from) => setPosterBegins(pick.id, picture.asset, from)} />
         ) : null
       )}
       <Trouble pictures={chosen} gone={!got.ok && got.why === GONE} stands={stands} />
@@ -295,9 +295,6 @@ function Begins({ picture, number, seconds, onChange }: { picture: { asset: stri
     </div>
   )
 }
-
-export const NO_PERSON_FOUND = 'No clear person was found in this part of the video, so all of it is printed.'
-export const FILM_CUTTING_FAILED = 'This video could not be cut out.'
 
 /** What became of a line's pictures, where that is not what was asked for. */
 export function Trouble({ pictures, gone, stands }: { pictures: readonly PosterPicture[]; gone: boolean; stands: boolean }): ReactNode {
@@ -494,10 +491,8 @@ export function Pictures({ line, pick, fits, you, set, offersFor }: { line: stri
           <ImageOff size={13} />
           None
         </button>
-        {shownPhotos.map((id) => {
-          const asset = assets.find((a) => a.id === id)!
-          return cell(asset.kind === 'video' ? { asset: id, from: 0 } : { asset: id }, asset.name)
-        })}
+        {/* Where a video begins is found when it is chosen: after the last line that shows it. */}
+        {shownPhotos.map((id) => cell({ asset: id }, assets.find((a) => a.id === id)!.name))}
       </div>
       {(refused || (first && more)) && (
         <p data-poster-beside="" className="text-[10.5px] leading-snug text-ink-500">

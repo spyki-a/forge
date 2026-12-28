@@ -14,7 +14,7 @@ import { dressPosters, dressPrints, type DressSetting } from '@shared/posters/dr
 import { filmsNeeded, typedUnder, withFilms, type FilmNeed } from '@shared/posters/films'
 import { inputsOf, readInputs } from '@shared/posters/inputs'
 import { clearPosters as withoutPosters, layPosters, posterCount, standsWhole, type Laid } from '@shared/posters/lay'
-import { BIG_FACES, SMALL_FACE, measureWith, type Measure } from '@shared/posters/letters'
+import type { Measure } from '@shared/posters/letters'
 import { beingWritten, divideLine, followPicks } from '@shared/posters/lines'
 import { designOf } from '@shared/posters/layouts'
 import { FIRST_LOOK } from '@shared/posters/looks'
@@ -26,13 +26,12 @@ import { fromTypedView, typedView } from '@shared/posters/talk'
 import { secondsOf } from '@shared/posters/times'
 import { isFilm, type BigWords, type PosterList, type PosterLook, type PosterPick, type PosterPicture } from '@shared/posters/types'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
-import { facesFor } from '@shared/render/textPaint'
 import { foundAgain } from '@shared/project/relink'
 import type { ModelStatus } from '@shared/sidecar/protocol'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import type { MediaAsset, Project } from '@shared/timeline'
-import { faceSettled, useCatalog } from './catalog'
 import type { DrawnPart } from './posterCanvas'
+import { createMeasure } from './posterMeasure'
 import { NotCut, PictureGone, propName, type PosterPictures, type Shown } from './posterPictures'
 import type { PersonFinderState } from './personFinder'
 import { createPosterTimes, type PosterTimesState } from './posterTimes'
@@ -65,8 +64,8 @@ export interface PosterPhotos {
   here: number
   used: number
   away: number
-  /** The videos that were added here, when there are some. No line gets one by itself. */
-  videos?: { here: number; used: number }
+  /** The videos that were added here or are on a line, when there are some, and how many of `away` are videos. No line gets one by itself. */
+  videos?: { here: number; used: number; away: number }
 }
 
 /** What is drawn of a poster that is read off its clips. */
@@ -264,9 +263,9 @@ export const LINES_TAKEN_BACK = 'Undo took back your lines in Narration. Redo br
 const printedAgain = (lines: readonly number[]): string =>
   lines.length === 1 ? `Line ${lines[0]} has its moving picture printed again.` : `Lines ${lines.slice(0, -1).join(', ')} and ${lines[lines.length - 1]} have their moving pictures printed again.`
 const PRINTED_AGAIN = 'The moving pictures are printed again.'
-const NOTHING_PLACED = 'Nothing was placed.'
-const STAYS_AS_IT_WAS = 'The moving picture that was there stays as it is.'
-const LOOK_AS_IT_WAS = 'The posters are as they were.'
+export const NOTHING_PLACED = 'Nothing was placed.'
+export const STAYS_AS_IT_WAS = 'The moving picture that was there stays as it is.'
+export const LOOK_AS_IT_WAS = 'The posters are as they were.'
 export const BUILD_STOPPED = `The posters were stopped. ${NOTHING_PLACED}`
 export const LOOK_STOPPED = `The new look was stopped. ${LOOK_AS_IT_WAS}`
 export const MATCH_STOPPED = 'Match photos was stopped. Your list is as it was.'
@@ -387,31 +386,7 @@ export function createPosters(store: PostersStore): PostersState {
   const added = (project: Project, { photos = [] }: PosterList): string[] => photos.filter((id) => project.assets.some((a) => a.id === id && !a.offline && a.kind !== 'video'))
   const inProject = (project: Project): string[] => project.assets.filter((a) => isPhoto(a) && !a.offline).map((a) => a.id)
 
-  let measured: { faces: string; measure: Measure } | null = null
-  /** The faces that are being loaded. */
-  let asked = ''
-  /** The page's measure once every face the words need is there; until then what is measured would be another letter's. */
-  function measureFor(words: string): Measure | null {
-    const needed = [...new Set([BIG_FACES.capitals.font, SMALL_FACE.font].flatMap((font) => facesFor(font, words)))]
-    const waiting = needed.filter((face) => !faceSettled(face))
-    if (waiting.length > 0) {
-      if (asked === waiting.join()) return null
-      asked = waiting.join()
-      void Promise.all(waiting.map((face) => useCatalog.getState().ensureFont(face))).then(() => {
-        asked = ''
-        // Before the app's files are listed no face is found, and the tile asks again when they are.
-        if (waiting.every((face) => faceSettled(face))) refreshPosters()
-      })
-      return null
-    }
-    const key = `${useCatalog.getState().fontsEpoch}|${needed.join('|')}`
-    if (measured?.faces !== key) {
-      const context = document.createElement('canvas').getContext('2d')
-      if (!context) return null
-      measured = { faces: key, measure: measureWith(context) }
-    }
-    return measured.measure
-  }
+  const measureFor = createMeasure(() => refreshPosters())
 
   /** The last one asked for of each kind: thirty rows ask for the same one. */
   const lastSetting: Partial<Record<'filling' | 'shown' | 'wished', { project: Project; words: string; photos: unknown; setting: PosterSetting }>> = {}
@@ -549,7 +524,7 @@ export function createPosters(store: PostersStore): PostersState {
   const facesSoon = (): void => {
     clearTimeout(rested)
     // While a build or a new look prints, the computer is theirs.
-    rested = setTimeout(() => !run && pictures.faces(get().project, facesWanted()), FACE_REST_MS)
+    rested = setTimeout(() => !run && pictures.faces(get().project, facesWanted(), 'words'), FACE_REST_MS)
   }
 
   /** The project the tile was opened in. Nobody pays for the outlines of a project whose posters they do not look at. */
@@ -617,11 +592,12 @@ export function createPosters(store: PostersStore): PostersState {
     const { project } = get()
     const again = (picture: PosterPicture): boolean => (!only || isFilm(picture)) && because.includes(pictures.whole(project, shownOf(picture)) ?? 'none')
     // A design was found for the whole photo. Where nobody chose it and no poster stands, the line gets the one it would have had.
-    const now = list()
-    const shows = new Set(now.lines.filter((pick) => pick.pictures?.some(again)))
+    const shows = new Set(list().lines.flatMap((pick) => (pick.pictures?.some(again) ? [pick.id] : [])))
     if (!pictures.forget(because, only)) return false
     lastKnown.clear()
-    const lines = now.lines.map((pick) => (!pick.built && !pick.own?.includes('design') && shows.has(pick) ? without(pick, 'design') : pick))
+    // Read once more: both pages have heard that it was forgotten.
+    const now = list()
+    const lines = now.lines.map((pick) => (!pick.built && !pick.own?.includes('design') && shows.has(pick.id) ? without(pick, 'design') : pick))
     if (lines.some((pick, i) => pick !== now.lines[i])) {
       if (get().posterDraft) set({ posterDraft: { ...now, lines } })
       else store.land((p) => ({ ...p, posters: { ...now, lines } }))
@@ -1180,11 +1156,10 @@ export function createPosters(store: PostersStore): PostersState {
     const shown = shownPhotos(now)
     const here = photosToDeal(added(project, now), inProject(project))
     const asked = new Set([...(now.photos ?? []), ...shown])
-    const videos = (now.photos ?? []).filter((id) => project.assets.some((a) => a.id === id && !a.offline && a.kind === 'video'))
-    const got = {
-      here: here.length, used: here.filter((id) => shown.has(id)).length, away: project.assets.filter((a) => a.offline && asked.has(a.id)).length,
-      ...(videos.length > 0 ? { videos: { here: videos.length, used: videos.filter((id) => shown.has(id)).length } } : {})
-    }
+    const wished = project.assets.filter((a) => asked.has(a.id))
+    const films = wished.filter((a) => a.kind === 'video')
+    const videos = { here: films.filter((a) => !a.offline).length, used: films.filter((a) => !a.offline && shown.has(a.id)).length, away: films.filter((a) => a.offline).length }
+    const got = { here: here.length, used: here.filter((id) => shown.has(id)).length, away: wished.filter((a) => a.offline).length, ...(films.length > 0 ? { videos } : {}) }
     counted = { assets: project.assets, list: now, got }
     return got
   }
@@ -1289,6 +1264,7 @@ export function createPosters(store: PostersStore): PostersState {
       cancelPosters()
       looks.abort()
       looks = new AbortController()
+      pictures.faces(get().project, [], 'words')
       stood.clear()
       lastKnown.clear()
       if (get().posterCutting) set({ posterCutting: null })

@@ -262,7 +262,6 @@ import { createPictures } from './posterPictures'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
 import { createPersonFinder, type PersonFinderState } from './personFinder'
 import { createTalk, type TalkState } from './talk'
-import { NO_PICTURES } from './posterPictures'
 import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, UNREAD_AT_FIRST, type Told } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
@@ -1448,6 +1447,13 @@ export function buildRunning(
   if (s.stripsBuilding && self !== 'strips') return 'Strip flashes'
   if (s.postersBuilding && self !== 'narration') return 'Narration'
   return null
+}
+
+/** The page of Narration that is printing and is not `self`, or another build, by its name; or null. The two pages print by one printer. */
+export function narrationWaits(s: Parameters<typeof buildRunning>[0] & Pick<EditorState, 'talkWork' | 'posterWork' | 'posterLook' | 'posterMatching'>, self: 'words' | 'video'): string | null {
+  const other = buildRunning(s, 'narration')
+  if (other !== null || self === 'words') return other ?? (s.talkWork ? 'My video' : null)
+  return !s.talkWork && (s.postersBuilding || s.posterWork || s.posterLook || s.posterMatching !== null) ? 'My words, my photos' : null
 }
 
 /** Said under a build button, and by the build itself when pressed, while another build runs (Round 7, item 2). */
@@ -8871,12 +8877,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     held: () => pendingSnapshot !== null,
     land: (write) => set({ project: write(get().project), dirty: true }),
     waits: () => {
-      const s = get()
-      const other = buildRunning(s, 'narration') ?? (s.postersBuilding || s.posterWork || s.posterMatching ? 'My words, my photos' : null)
+      const other = narrationWaits(get(), 'video')
       return other === null ? null : buildWaitsLine(other)
     },
     draw: (solidClipIds, textClipIds) => void drawLaid(solidClipIds, textClipIds)
-  }, NO_PICTURES),
+  }, posterPictures),
   // My words, my photos (posters.ts).
   ...createPosters({
     pictures: posterPictures,
@@ -8886,9 +8891,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     land: (write) => set({ project: write(get().project), dirty: true }),
     landSound: (write) => set((s) => ({ project: withSoundLevels(write(s.project), s.project), dirty: true })),
     waits: () => {
-      const s = get()
-      // The two pages of Narration print by one printer.
-      const other = buildRunning(s, 'narration') ?? (s.postersBuilding ? 'My video' : null)
+      const other = narrationWaits(get(), 'words')
       return other === null ? null : buildWaitsLine(other)
     },
     draw: (solidClipIds, textClipIds) => void drawLaid(solidClipIds, textClipIds),

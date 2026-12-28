@@ -9475,6 +9475,24 @@
     "newHome": "Shelf tile Narration > My video"
   },
   {
+    "label": "Left",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-label",
+    "file": "src/shared/posters/layouts.ts",
+    "line": 685,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Right",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-label",
+    "file": "src/shared/posters/layouts.ts",
+    "line": 691,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
     "label": "It would touch your face there.",
     "match": "title",
     "home": "narration",

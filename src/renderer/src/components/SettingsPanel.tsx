@@ -323,8 +323,7 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
 export function usePersonFinderAsked(): void {
   const unknown = useEditor((s) => s.personModel === null)
   const ask = useEditor((s) => s.askPersonFinder)
-  // It runs beside the subject finder, on the same library.
-  const can = useEditor((s) => helperCan(s.helperStatus, SIDECAR_METHODS.salientModel))
+  const can = useEditor((s) => helperCan(s.helperStatus, SIDECAR_METHODS.peopleModel))
   useEffect(() => {
     if (can && unknown) void ask()
   }, [can, unknown, ask])

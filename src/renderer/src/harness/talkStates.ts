@@ -202,8 +202,6 @@ export async function talkFilm(id: string, name: string, seconds: number, canvas
 
 /* ---------------------------------------------------------------- the talk */
 
-const NAMES: Record<string, string> = { 'label-top': 'Over the hair', 'label-foot': 'Under the chin', 'label-side': 'Left', 'label-other': 'Right' }
-
 export interface TalkFace {
   at: TalkAt
   /** How often the talk is said, for a long one. Unset with 'ready': once. */
@@ -394,7 +392,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
     talkNobody: () => nobody === true,
     talkHere: () => rows.find((r) => getState().playhead >= r.from && getState().playhead < r.to)?.pick.id ?? null,
     talkPoster, talkLabel, talkIn,
-    talkPlaces: (id) => keep('places', id, (row, line) => LABELS.flatMap(({ id: name }): TalkPlace[] => (labelAt(row, line, `${name}.0`) ? [{ design: `${name}.0`, name: NAMES[name], free: freeOf(id).includes(`${name}.0`) }] : []))),
+    talkPlaces: (id) => keep('places', id, (row, line) => LABELS.flatMap(({ id: label, name }): TalkPlace[] => (labelAt(row, line, `${label}.0`) ? [{ design: `${label}.0`, name, free: freeOf(id).includes(`${label}.0`) }] : []))),
     talkOffers: (id) => keep('offers', id, (row, line) => offersFor(row.text, row.pick, setting(line))),
     talkStill: (id) => stills.get(`${frame.width}x${frame.height}x${rows.findIndex((r) => r.pick.id === id) % 6}`) ?? null,
     talkStanding: () => null,

@@ -43,7 +43,7 @@ const state = () => useEditor.getState()
 
 const ready = (without: string[] = []): SidecarStatus => ({
   state: 'ready',
-  hello: { protocolVersion: 1, python: '3.14.8', platform: 'x', capabilities: [...THIS_PACK.expects, SIDECAR_METHODS.splitModel].filter((m) => !without.includes(m)), degraded: {}, executable: 'python3', prefix: '', path: [] },
+  hello: { protocolVersion: 1, python: '3.14.8', platform: 'x', capabilities: [...THIS_PACK.expects, SIDECAR_METHODS.splitModel, SIDECAR_METHODS.people, SIDECAR_METHODS.peopleModel].filter((m) => !without.includes(m)), degraded: {}, executable: 'python3', prefix: '', path: [] },
   source: { kind: 'pack', pack: 2, root: 'pack' },
   selftest: Object.fromEntries(SELFTEST_GROUP_NAMES.map((g) => [g, 'ok']))
 })
@@ -65,6 +65,7 @@ const ANSWERS: Record<string, (options?: { model?: string }) => unknown> = {
   updateState: () => ({ version: '9.9.9', notice: true }),
   splitModel: () => ({ present: true, bytes: 59_074_342, label: 'the voice splitter', host: 'downloads.3dit.meme' }),
   faceModel: () => ({ present: false, bytes: 1_083_786, label: 'the face finder', host: 'storage.googleapis.com' }),
+  peopleModel: () => ({ present: false, bytes: 249_537, label: 'the person finder', host: 'storage.googleapis.com' }),
   speechModel: (options) => ({ present: false, bytes: 1, label: 'the speech model', host: 'huggingface.co', model: options?.model ?? 'small' })
 }
 /**
@@ -350,14 +351,15 @@ describe('what is on each page', () => {
     expect(m.all().filter((el) => el.type === 'button')).toHaveLength(7)
   })
 
-  it('AI helper, ready: the two parts with no press of their own there, each there or how it comes', async () => {
+  it('AI helper, ready: the three parts with no press of their own there, each there or how it comes', async () => {
     useEditor.setState({ helperStatus: ready() })
     const m = open('helper')
     await new Promise((done) => setTimeout(done, 0))
     const parts = one(m, has('data-helper-parts'), 'the parts')
     expect((parts.props.children as El[]).map((el) => wordsOf(el))).toEqual([
       'Voice splitter · 59 MB · on this computer',
-      'Face finder · 1.1 MB · comes the first time you follow a face'
+      'Face finder · 1.1 MB · comes the first time you follow a face',
+      'Person finder · 0.2 MB · comes with your first video in a poster'
     ])
   })
 
@@ -689,7 +691,7 @@ describe('what is asked of main as each page opens', () => {
     [null, [], []],
     ['ai', [['directorSettings'], ['directorStatus']], [['directorSettings'], ['directorStatus']]],
     ['voice', [], SPEECH],
-    ['helper', [], [['splitModel', {}], ['faceModel', {}]]],
+    ['helper', [], [['splitModel', {}], ['faceModel', {}], ['peopleModel', {}]]],
     ['telegram', [], []],
     // The saved addresses and no AI: the page that says what goes out sends nothing to a server.
     ['security', [['updateState'], ['directorSettings'], ['measureFiles']], [['updateState'], ['directorSettings'], ['measureFiles']]],

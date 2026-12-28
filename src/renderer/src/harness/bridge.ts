@@ -574,8 +574,8 @@ export const HARNESS_BEATS_FAILED = `beats ${VCRUNTIME_SENTENCE}`
 
 /**
  * A ready pack's status as main broadcasts it (service.ts `readyStatus`):
- * hello registers every method the manifest expects, and the splitter's two,
- * which came with the app's own code and changed no pack; a failed self-test
+ * hello registers every method the manifest expects, and the splitter's and the
+ * person finder's, which came with the app's own code and changed no pack; a failed self-test
  * group's methods are merged into `degraded`.
  */
 function readyStatus(selftest: SelftestRecord): SidecarStatus {
@@ -586,7 +586,7 @@ function readyStatus(selftest: SelftestRecord): SidecarStatus {
       protocolVersion: 1,
       python: HELPER_PACK.python.version,
       platform: 'harness',
-      capabilities: [...HARNESS_HELPER_PACK.expects, SIDECAR_METHODS.split, SIDECAR_METHODS.splitModel],
+      capabilities: [...HARNESS_HELPER_PACK.expects, SIDECAR_METHODS.split, SIDECAR_METHODS.splitModel, SIDECAR_METHODS.people, SIDECAR_METHODS.peopleModel],
       degraded: degradedBySelftest(selftest),
       executable: `${PACK_SOURCE.root}/${HARNESS_HELPER_PACK.python}`,
       prefix: PACK_SOURCE.root,

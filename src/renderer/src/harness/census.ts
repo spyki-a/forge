@@ -43,7 +43,7 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessBeats, harnessHelper, harnessHelperStatus, harnessLookFile, harnessPad, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessBeats, harnessHelper, harnessHelperStatus, harnessLookFile, harnessPad, harnessPeople, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
 import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
@@ -1762,11 +1762,12 @@ async function postersReady(): Promise<void> {
   const deadline = performance.now() + 30_000
   for (;;) {
     await frames()
-    const { posterList, posterRow, posterPrint, posterCutting } = editor()
+    const { posterList, posterRow, posterPrint, posterCutting, personFetch } = editor()
     const { words, lines } = posterList()
     const ready = words.split('\n').filter(Boolean).every((line, i) => {
       const row = lines[i] && posterRow(line, lines[i])
-      return row && (row.ok ? row.poster.prints.every((want) => posterPrint(want)) : !('waits' in row))
+      // While the person finder is fetched a video waits for it.
+      return row && (row.ok ? row.poster.prints.every((want) => posterPrint(want)) : !('waits' in row) || personFetch !== null)
     })
     if (ready && posterCutting === null) break
     if (performance.now() > deadline) throw new Error('census: the posters of the Narration tile were never ready')
@@ -1926,6 +1927,10 @@ async function narrationFilms(env: Env, { seconds = 12, person = { personModel: 
   const films = await Promise.all([talkFilm('census-film-1', 'IMG_4127.MOV', seconds, settings), talkFilm('census-film-2', 'IMG_4131.MOV', 8, settings)])
   editor().update((p) => ({ ...p, assets: [...p.assets, ...films] }))
   const { personModel, personFetch } = editor()
+  harnessHelper.status = harnessReadyHelper()
+  editor().setHelperStatus(harnessReadyHelper())
+  // It comes by itself with a first video, and so where it is not there that did not work.
+  Object.assign(harnessPeople, { onDisk: person.personModel?.present === true, fail: true })
   useEditor.setState(person)
   const built = await narration({
     photos,

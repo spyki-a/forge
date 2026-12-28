@@ -3,7 +3,7 @@ import { wholePicture } from '@shared/cutoutFacts'
 import type { KnownPicture, PrintWant } from '@shared/posters/place'
 import type { PosterPicture } from '@shared/posters/types'
 import type { MediaAsset } from '@shared/timeline'
-import type { PosterPictures, Shown } from '../../src/renderer/src/posterPictures'
+import type { News, PosterPictures, Shown } from '../../src/renderer/src/posterPictures'
 import { PICTURES, type PictureName } from '../fixtures/posters'
 import { photoAt } from './postersMain'
 
@@ -31,7 +31,7 @@ export interface PlayedPictures extends PosterPictures {
 const keyOf = ({ picture, film }: Shown): string => JSON.stringify([picture, film])
 export function playPictures(): PlayedPictures {
   const known = new Map<string, KnownPicture>()
-  const hearing = new Set<(what: 'found' | 'printed') => void>()
+  const hearing = new Set<(what: News) => void>()
   let made = 0
   const until = (gate: Promise<void> | null, signal: AbortSignal): Promise<unknown> => Promise.race([gate ?? Promise.resolve(), new Promise((go) => signal.addEventListener('abort', go, { once: true }))])
   const nameOf = (picture: PosterPicture): string => ('asset' in picture ? picture.asset : picture.prop)
@@ -59,6 +59,7 @@ export function playPictures(): PlayedPictures {
     forget: (because) => {
       const again = [...known].filter(([, one]) => !one.facts.found && because.includes(world.because))
       for (const [key] of again) known.delete(key)
+      if (again.length > 0) hearing.forEach((run) => run('forgotten'))
       return again.length > 0
     },
     unread: () => null,
@@ -72,7 +73,7 @@ export function playPictures(): PlayedPictures {
       const prints = new Map<string, PrintedFile>()
       const props = new Map<string, MediaAsset>()
       for (const [i, want] of wants.entries()) {
-        said(`Printing ${i + 1} of ${wants.length}`, i + 1, wants.length)
+        said(`Printing ${i + 1} of ${wants.length}`, i, wants.length)
         await until(world.printGate, signal)
         if (signal.aborted) return null
         if (world.failing) throw new Error('no')
