@@ -13521,3 +13521,96 @@ the app itself exported.
   -17.1). The track of a song somebody has called one is marked to step back, and one at full volume is laid at .35, as
   Best clips has its music.
 - **The big word is laid .15 s before its beat**: its zoom looks whole that much later.
+
+## 87. A video as a printed picture, and posters over a talk (2026-12-28)
+
+Measured on a talk of 95 s off a phone (720 x 1280, 30 a second) and a 4K clip, with both ffmpegs'
+rules in mind (`tests/oldestFfmpeg.test.ts`); the prints have run on Windows only in CI.
+
+**The person.** Google's selfie segmenter, 249,537 bytes, read by our own reader
+(`sidecar/forge_sidecar/workers/tflite_onnx.py`, five more steps) and run on onnxruntime: 256 by 256
+in, 256 by 256 out, 4 ms a frame, 123 MB for the helper at the most. Main decodes, so the frames
+that are cut are the very frames that are printed. Each mask is one part the frame before, two its
+own, one the frame after, and never over a jump: the outline trembles half as much.
+
+**The print** (`src/shared/render/dotsFilm.ts`, `src/main/render/dotsFilm.ts`): the still's rule
+(§82) as one filter graph.
+- What decides black and white is taken once for the whole stretch, from every fifth frame, or the
+  picture breathes. The dots' screen stands still and is drawn once.
+- Every blur is made on a copy so much smaller that it is a pixel or two there: a fifteenth of the
+  time, and no eye tells.
+- Both sides even: an odd one ends the print ("mergeplanes: SAR 811:810").
+- The colours are written in the file (BT.601, as a card's picture gets): a player takes a large film
+  for BT.709, and the paper of the print is not the paper of the card beside it. In the export the
+  red of both is 228,38,30.
+- 90 frames at 1088 wide: .8 s for the small frames of 4K, .5 to .9 s for the person, 6.2 s for the
+  dots and the writing. One film is printed at a time, whoever asks. Nine posters and three labels
+  of the talk: 37 to 45 s for the first Build, .2 to .4 s for one with the prints there.
+- A key frame twice a second, for the window seeks.
+
+**`tmix` begins a frame later in the Windows build** (read in the source at f22fcd4 against n4.4: it
+keeps its third frame to itself, and gives its first mix with the fourth). A run held by one frame
+at each end came out one short and one ahead: the face a picture before its outline, two after the
+next cut. One more is held in front now, and the mix of the held ones is told by its clock (`trim`
+at three quarters of a frame), which is the first of its three frames' in both builds. The Mac's
+test takes the first mix away and wants the same frames; it asks first whether this ffmpeg does so
+by itself (three frames are one mix, or none), or it takes two away there. CI on Windows found it,
+and nothing here could have.
+
+**The outline stands in a file of its own, and is joined to its picture before anything else**
+(`plan.ts`). Joined last, scaled to the clip's box, it was the whole outline over a part of the
+picture as soon as a clip was cropped, moved or longer than its file. Two rules came with it:
+`deshake` drops an alpha channel, so the film is steadied first and the outline merged after; and
+`alphamerge` ends with the shorter of the two, so the last frame is held behind it (`tpad`).
+
+**A film with no index of its key frames (`.ts`, `.mpg`)** begins at the next key frame when it is
+opened at a place, and where none comes any more ffmpeg crashes. A print opens it 12 s early (x264's
+usual 250 pictures are 10.4 s at 24 a second). Of 66 places in `.ts` files 53 were wrong by up to 11
+frames, now none; `.mpg` is still 2 or 3 frames off at about half the places, by the file's own
+clock. An ordinary `.ts` clip outside the posters still begins at its next key frame.
+
+**A printed film behind its end** is opened on its last frame and held there: opened behind it, ffmpeg
+makes no film at all. In the app it counts as having no end (`maxDurationAtSpeed`), so a poster can
+be pulled longer, and the next Build prints the rest. Whoever shows a frame of one asks `frameInFile`.
+
+**A key of a film**: its size and three pieces of 4 MB. All of a wedding's 40 GB would be minutes.
+
+**The lips go with the voice.** After a cut in the talk a moving print is shown in up to four pieces,
+each where its frames are said now, and a piece that has to wait does so at its start. Where the face
+would stand still for more than .35 s, Build prints it anew. No piece is shorter than three frames.
+
+**Times over a talk.** A poster stands 1.5 s at the least and 4.5 at the most; its big word is seen
+for a second. A label comes with the first word of its line, its small words at once and the big one
+when it is said: coming .8 s before the big word, it left up to two seconds that nothing on the
+screen said, for captions rest for the whole of a line that a poster or a label shows. They rest from
+the last frame before a word begins: an export draws a word that begins inside a frame from that
+frame on.
+
+**What runs at every frame that plays, or at every step of a drag, is kept by its clips.** Captions
+worked out anew at each frame cost 50 ms on a talk of 25 minutes in 300 pieces; now .06. A step of a
+drag there went from 104 ms to 19. `tests/talkSpeed.test.ts` counts the work, not the time. A talk of
+an hour and a half in 300 pieces is still 32 to 65 ms a step.
+
+**Captions under a face.** The finder's box ends below the chin that is seen: its foot is at .67 to .80
+of the frame where the chin is at .60 to .70. On 192 half-seconds of the talk no caption touches the box
+above .85, .87 or .90 of its height (33 did at .85 before, 89 at .90). To clear the whole box they would stand 3.5%
+lower, where a phone lays its own buttons.
+
+**One row, whoever draws it.** libass counts the spoken word at its larger size in its own wrap, so a
+card that just fits breaks into two all the same. Every line of a talk is written with `\q2` and no
+`\N`; the widths are measured before (`captionMeasure.ts` in the window, the font's own table in
+main), and a card that does not fit gives its words to the next one. No card is there for less than
+.4 s.
+
+**Words that were put right have no times.** Of a line typed with more words or fewer than were heard,
+those that were heard too keep their time, and the ones between share what lies between, the longer
+word the more of it, never over a rest (`src/shared/captions/typed.ts`).
+
+**Grouping a transcript's words is not free**: 1.8 s for 5,332 words in 200 pieces, because it was
+done again for each piece, three times a press. `groupsOf` keeps it by transcript: 80 to 100 ms once.
+
+**An outline is laid before the letters, whoever asks for it.** A text style without one of its own
+had the clip's outline painted after the fill. Captions bring one a sixth of a letter's height by
+themselves, half of it over the letter: in 31 of the 42 styles they were black bars (since
+2026-09-16, found by an export with a drawn style). `tests/textPaintColours.test.ts` asks it of
+every style.

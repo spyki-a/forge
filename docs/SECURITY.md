@@ -2955,3 +2955,32 @@ No new channel, host, request or program, and no new log line.
   none holds others.
 - The words of a recording go into the box at the person's own press, and from there they are what
   was typed: project data, in no log line.
+
+## 34. My video, and a video in a poster (2026-12-28)
+
+One new download, from a host the face finder's file comes from already; four new channels; no new
+program.
+
+- **The person finder** (`selfie_segmenter.tflite`, 249,537 bytes, Google, Apache 2.0) comes from
+  `storage.googleapis.com`, its sha256 pinned in `sidecar/forge_sidecar/capabilities/people.py`. It is
+  fetched with the first video that is put in a poster or heard in My video, **without a press of its
+  own**; the page says so at the press that brings it, and Settings > AI helper names it. After a Stop
+  or a failure only a press fetches it. It is read by our own reader: never Google's own library (§27).
+- Channels: `cutout:films` (which person is in a stretch of a video) and `cutout:print`, which now
+  takes a stretch too, both in `src/main/cutouts.ts`; and the finder's own three
+  (`src/main/peopleModel.ts`): its status or its fetch, its cancel, its progress. Every path goes
+  through `isLocalAbsolutePath`. A stretch is at most 30 s and 120 runs (`FILM_MOST`), speeds within
+  the app's own, a size even and at most 2,048 pixels: all of it is a project file's word.
+- **A project opens at once.** Its moving prints that are not here are made afterwards, two minutes of
+  film at most with nobody pressing. A stranger's project can cost that much of the processor, and
+  no more.
+- `prints/work/` holds what stands for a moment while a film is printed; every launch empties it. The
+  films themselves go after 30 days in which no project that uses them was opened.
+- New project fields, each with one check: `Cutout.film` (`filmOf`), `Project.talk` (`savedTalk`: at
+  most 5,000 lines of 400 letters, each with its asset and its times within a day), `from` of a
+  poster's picture, `poster.talk`; and of a line of the talk `heads` (at most twelve boxes of four
+  numbers within 2), `sure` and `held` (true or absent).
+- **What the page promises**: "Your video never leaves this computer." True while the hearing, the
+  finding and the choosing of lines are all local. The day an AI model is asked about a talk that
+  sentence goes; `tests/whatLeaves.test.ts` holds it.
+- Two new log lines, both fixed sentences: no name, no path, no word that was said.

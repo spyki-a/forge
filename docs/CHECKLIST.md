@@ -82,7 +82,8 @@ for 0.1.0-beta.2, UI Round 1: cards to choose from in five tiles, mixed
 colours, two tiles gone, and 138 props that come with the app
 (`docs/BETA.md`); the public 0.1.0-beta.1 has none of it, so skip them on
 it. The session has tried none of these on an installed app, nor on Windows
-by hand. After 15z the letters go on as 15za, 15zb, 15zc.)*
+by hand. After 15z the letters go on as 15za, 15zb, 15zc, and after 15zz as
+15zza.)*
 *(2026-12-25: 24zd to 24zg, 27c to 27g and 35k are new. They are for
 0.1.0-beta.2: Split vocals and music, the volume of a part of a clip, Level on a
 clip with a volume line, and an export that keeps what is quiet.)*
@@ -246,6 +247,14 @@ folder path.
 | 15zv | Press **Play it once** in the fold and **Build again**; then **Repeat it** and **Build again**. (For 0.1.0-beta.2 only.) | The song is over early, then it repeats again. |
 | 15zw | In a new project open the tile, press **Add a voice** and choose a recording of yourself saying a few sentences; press **Use the words I said**, then **Build**. Add a song as well and build again. (For 0.1.0-beta.2 only.) | Your sentences are in the box, one to a line. Each poster is there when you say its line, and its big word comes on the word. The song is quiet under your voice. |
 | 15zx | With an AI model that sees pictures running, add five photos and five lines and press **Match photos**; pick one photo yourself and press it again. (For 0.1.0-beta.2 only.) | It says which photo it is at. Most lines get a photo that fits, not all. The one you picked stays. |
+| 15zy | Open **Narration**, press **My video** and drop a video of yourself talking for a minute. Press **Hear what I say**. (For 0.1.0-beta.2 only.) | "Listening to what you say" with a bar, then your lines. About one in three has a poster, a few have a label. Words that may be wrong are underlined. |
+| 15zz | Press **Next one** and **Enter** until none is left; type one of the lines anew, with more words than you said. Then Undo twice. (For 0.1.0-beta.2 only.) | The count goes down to "No more words to check." A line that said "Nothing yet: not heard clearly." gets its poster or label. Each press comes back by itself. |
+| 15zza | Press **Build** and play it with **Captions** on. (For 0.1.0-beta.2 only.) | Captions stand in one row under your chin and never on your face, and rest while a poster or a label says the words. Where you are on a poster you move with your voice. The line you typed is said by the captions as you typed it. |
+| 15zzb | Give one line **Label**, one **Nothing**, and choose another design and picture on a third; **Build again**. Then **Clear**. (For 0.1.0-beta.2 only.) | Only those change. Clear takes the posters away and leaves your video and your lines. |
+| 15zzc | Cut a piece out of the video in the middle of a poster's line, and speed the talk up. Play it, then **Build again**. (For 0.1.0-beta.2 only.) | The posters go along with your words. Your lips on a poster go with your voice. |
+| 15zzd | Export the film of 15zza once with the captions as they are and once with another caption style, and hold both beside the preview. (For 0.1.0-beta.2 only.) | The same posters, words and places at the same moments. |
+| 15zze | In **My words, my photos** add a phone video beside the photos, put it on a poster and move **Begins at**. Build and export. (For 0.1.0-beta.2 only.) | The person moves on the poster, from the moment you chose. |
+| 15zzf | Do 15zy to 15zza on the Surface. (For 0.1.0-beta.2 only.) | The same. Write down how long **Hear** and **Build** take. |
 | 16 | From Finder or Explorer, drop a photo onto the tiles on the left, the OUTPUT strip and Settings; then a link dragged from a browser. Then drop a photo onto Upload, the preview and the timeline, and a folder onto Upload. | The first ones: nothing happens. The photo imports and lands where you dropped it. The folder becomes a project folder. |
 | 16a | Put a photo on a video track with nothing after it, and drag its right edge out past 5 seconds. (For 0.1.0-beta.2 only.) | The photo follows the edge as far as you drag. |
 | 16b | With room before the photo, drag its left edge to the left. (For 0.1.0-beta.2 only.) | The photo grows earlier. |

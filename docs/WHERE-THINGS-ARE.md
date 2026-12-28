@@ -1067,15 +1067,19 @@ Choose and no song through Choose a song….
 
 In 0.1.0-beta.1 a tile marked **soon**. Since 2026-12-27 (for 0.1.0-beta.2,
 `tools/Narration.tsx`) it opens on a choice: **My words, my photos**, with
-three small posters, and **Write it for me** (a topic, sheet 28), "Coming
-soon". The first page is the second one as soon as the project holds lines;
-the arrow at its top goes back.
+three small posters, **My video** (2026-12-28), and **Write it for me** (a
+topic, sheet 28), "Coming soon". The first page is the last one used as soon
+as the project holds lines; the arrow at its top goes back. One project can
+hold both, and each page's **Build** and **Clear** leave the other's posters
+alone.
 
 **My words, my photos**, from the top:
 
 1. **The box** "Your lines". One line is one poster; at most 30 are made. It
    is the person's text as typed: nothing in 3dit changes a word of it.
-2. **Add photos**, or drop them anywhere on the page. They are cut out one
+2. **Add photos or videos**, or drop them anywhere on the page. A video on a
+   poster moves, cut out and printed in dots like a photo; its row has
+   **Begins at**, the moment of it that is shown. Photos are cut out one
    after another ("Cutting out photo 2 of 3") while the person goes on. With
    no subject finder or no AI helper the whole photo is printed, and the page
    says so and offers them. Photos that were moved on the disk are named here:
@@ -1115,6 +1119,34 @@ the arrow at its top goes back.
 
 A prop on a poster lands with its own sound (Library > Props, below). Upload
 shows the person's own files and not the posters' cards and prints.
+
+**My video** (2026-12-28, `tools/MyVideo.tsx`): somebody talking to the
+camera, with posters and labels on top while they talk. From the top:
+
+1. **Add your video, or drop it here**. If there are videos in the project it
+   asks "Which one are you talking in?". An upright video in a wide project
+   says so, with **Switch to 9:16**, here and over the picture.
+2. **Hear what I say**. The AI helper writes down the words, and the person
+   finder (249 KB, once) comes with the press. Nothing leaves the computer.
+3. **The lines**. About one in three becomes a **Poster** that covers the
+   screen while it is said, some get a **Label** beside the face, and the rest
+   nothing: they are folded, "4 lines get nothing". Each row has the three
+   presses, and on a poster everything My words has: the big word, the picture
+   (oneself moving, whole or in dots, a photo, a prop), the design, the time.
+   Words that may be misheard are underlined; **Next one** goes to the next of
+   them and **Enter** says that a line is right. 3dit puts no doubted word on
+   the screen by itself: such a line says "Nothing yet: not heard clearly.",
+   and gets its poster or label when it was checked. Words that are typed over
+   are what the poster and the captions say. **Hear it again** takes names to
+   listen for; what was changed by hand stays.
+4. **Look**, as on the other page.
+5. **Build 9 posters, 2 labels**, **Build again**, **Clear**. What the person
+   says is never cut or moved.
+
+**Captions of such a talk** (OUTPUT > Captions) are one row that stands under
+the chin, and are silent while a poster or a label says the line. OUTPUT's
+**Margin** shows the place they have there; moved by hand they stay where the
+hand put them. Everything else about them is as it was.
 
 ### Library
 

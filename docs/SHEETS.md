@@ -851,8 +851,9 @@ Director's gear), the hosted voice, Pexels. Order (3).
 video" inside this tile: Narration opens on **My words, my photos** (the
 person's own lines and photos, made into posters; built, for 0.1.0-beta.2) and
 **Write it for me**, this sheet's topic page, "Coming soon". Its song and voice
-come next (`docs/BETA.md`, the block of that date). What follows is the state
-of the topic page before that day.
+came the same day, and on 2026-12-28 a door between the two: **My video**,
+posters and labels on a video of somebody talking (`docs/BETA.md`, the blocks
+of those dates). What follows is the state of the topic page before that.
 
 **Status — not started, pieces exist.** Sheet 4 is this sheet's first draft;
 Narration is a Shelf tile marked "soon" whose panel says what it will do

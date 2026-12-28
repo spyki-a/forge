@@ -2688,6 +2688,62 @@
 >
 > `docs/EFFECTS.md` §86, `docs/LLM.md` (Match photos), `docs/SECURITY.md` §33, `docs/WINDOW.md`
 > §8.9, `docs/CHECKLIST.md` rows 15zu to 15zx.
+>
+> **2026-12-28: My video** (`b31b0cd..4c28f57`, built for `0.1.0-beta.2`, not released). The third
+> card in **Narration**: a video of you talking, with posters and labels on it while you talk. You
+> asked for one poster in about three lines, and every part of it changeable.
+>
+> - **Hear what I say**: the AI helper writes down your words on this computer. About one line in
+>   three becomes a **Poster**, a few get a **Label** beside your face, the rest nothing. Each line
+>   has the three presses, and a poster has all that My words has.
+> - **You are the picture**: cut out of your own video, moving, in printed dots, with your lips on
+>   your voice. In My words, my photos a video can be a poster's picture too (**Begins at**).
+> - **Captions** of such a talk are one row under your chin, and rest while a poster says the words.
+> - **Words that were not heard clearly** are underlined, and 3dit puts none of them on the screen by
+>   itself. **Next one** and **Enter** go through them; what you type over a line is what the poster
+>   and the captions say.
+>
+> **What you may notice**:
+>
+> - Your own talk of 96 seconds gets 8 posters and 2 labels as it is heard, and 9 and 4 once its 14
+>   marked lines are checked. The words are as they were heard until you type them.
+> - The first Build prints you, which takes about half a minute; the next ones take a second or two.
+>   The film takes about five minutes to export on a busy Mac.
+> - Captions keep clear of the chin, not of the whole neck: lower down the phone lays its buttons.
+> - Where the cut-out is not good, the whole picture is one press away.
+> - Pauses and slips of the tongue stay. The press that cuts the long pauses is next: in that talk
+>   there are 23, and without them it would be about 76 seconds.
+>
+> **Found by two first users who only had the app and the film, and mended**: the list of lines was
+> hidden by the Trimmer; captions stood on the mouth; a poster of a misheard word; the same words
+> read twice; a poster with nothing but "THIRD"; one doubted word that took ten sure ones off the
+> screen; two silent seconds before a label; a talk of half an hour that held the window for ten
+> seconds at every press.
+>
+> **An older fault, mended on the way**: captions in 31 of the 42 text styles (Neon, Gold, Sunset and
+> others) were black bars, in `0.1.0-beta.1` too: the outline captions have by themselves was laid
+> over the letters. It goes under them now.
+>
+> **Not tried**: Windows by hand; two people who both talk; a talk of more than 35 minutes.
+>
+> Checked: 14,619 tests (one more only passes by itself, as ever), both typechecks; 1,934 rows of the
+> census; 287 states of the window at 1100 x 680, 1440 x 900 and 1920 x 1080 with nothing over
+> anything or cut off; 1,350 random walks after the join and 240 after the last mends; and in the
+> built app your own talk by real presses: 39 s to find you, 30 s to build, all 14 marked lines by
+> **Next one** and **Enter**, one typed longer, one Undo and one Redo for the whole Build, and two
+> exports, one with a drawn caption style. Twenty moments of window and file laid side by side: the
+> same picture and the same words.
+> CI on `ae23d9e`: Windows red, and rightly: the 2018 ffmpeg there mixes a frame with its neighbours
+> one frame late, so a face on a poster ran ahead of its outline and of the voice, more with every
+> cut. Mended in `e2aaece`, and both film tests that failed pass there now. That run was red once
+> more, by the fix's own new test alone: it takes the first mix away to be like the Windows build,
+> and on Windows that is done already. `4c28f57` asks first; its run is noted in the next block.
+> After the 14,619 tests came four small commits (the outline, a count of the census, these two), each
+> with the tests it touches; the whole suite is CI's there. The Mac's job has had no machine at
+> GitHub since `22e8670` ("not acquired by Runner"), so on macOS all this is this Mac's word alone.
+>
+> `docs/EFFECTS.md` §87, `docs/SECURITY.md` §34, `docs/WINDOW.md` §8.9, `docs/WHERE-THINGS-ARE.md`
+> (Narration), `docs/CHECKLIST.md` rows 15zy to 15zzf.
 
 ## 0. What "beta" means
 

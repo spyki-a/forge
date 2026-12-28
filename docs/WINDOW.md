@@ -2995,6 +2995,37 @@ voice), `songEnd.ts`, `songAgain.ts`, `songWhole.ts`, `ask.ts` (what the model i
 - In the page's own checks the two faces of a song that is too short are states of their own
   (`narration-song-short`, `narration-song-once`).
 
+**My video, and a video on a poster** (2026-12-28, `b31b0cd..4c28f57`). `components/tools/MyVideo.tsx`
+(the page), `TalkRow.tsx` (a line's row), `VideoFrame.tsx`; the store's half in
+`src/renderer/src/talk.ts`; the rest in `src/shared/posters/`: `heard.ts` and `spoken.ts` (from words
+to lines), `gets.ts` (what a line gets), `talk.ts` (where it stands), `talkFill.ts` (what is on it),
+`talkFollow.ts`. For whoever changes it:
+
+- **There are two lists of posters in one project**, `Project.posters` (typed) and `Project.talk`.
+  The engine is one: it reads the first through `typedView` and writes through `fromTypedView`, the
+  second through `talkView` and `fromTalkView`. Both pages share one set of made pictures, and what a
+  page asks of it is named by that page.
+- **What a line gets and whether it can be made are two things.** A label without room says so on
+  its row and comes back by itself when the frame has room again. What 3dit chose by itself gives
+  way; what the person chose never does (`byItself`, `givesWay`).
+- **What 3dit may show by itself is asked of `surelySaid` and `mayShow`** (`gets.ts`), and null means
+  nothing. A line that gets nothing for its words alone is `held`; checked, it gets what the rule
+  would have given it (`letBack`), never more than one line in three.
+- **The words of a talk are divided into caption cards in one place**, `captionsTold`
+  (`captions/timeline.ts`), which the window, the drawn export and the burned-in one all read, with
+  `underTheChin` (`captions/chin.ts`) for the place. A new caption route asks both and passes on
+  `oneRow`. `timeline.ts` never imports `chin.ts`: that is a ring.
+- A poster is taken for moved by hand by its own clips, also where the next one lies over its end.
+- An edit that pushes a track settles the talk's posters first (`talkStays`, then `postersFollow`).
+- The designs are filled in two rounds: first the lines that need nobody's face, then from the top
+  to the first line whose picture nobody has looked at. The first five are there after a second or
+  two, and none that was shown changes afterwards.
+- Poster, Label and Nothing keep a row's place and height; a line given something inside an open
+  fold stays there until the fold is shut. Video players are mounted only while they are on screen.
+- **A state of the page's own checks that is opened by a card has rows on that card's tile only.**
+- After a change to posters run `postersWalk`, `talkWalk` and `myVideoWhole`; after one to when a
+  poster or a label stands, `tests/talkRest.test.ts` too.
+
 ## 9. UI Round 2 (2026-12-25/26): the record
 
 Settings and the Notepad, from the owner's two sketches (`docs/SHEETS.md` 32 and
