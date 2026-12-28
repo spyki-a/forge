@@ -663,11 +663,15 @@ export function createPosters(store: PostersStore): PostersState {
     if (get().past !== before.past) store.land((p) => ({ ...p, posters: with_ }))
     else keep(with_, {})
     set({ posterNote: null })
-    if (photos.some((id) => isVideo(now.project, id))) void finderForVideos()
+    void finderFor(photos)
     refreshPosters()
   }
-  /** The person finder comes with the first video (shared/peopleModel.ts): a quarter of a megabyte, once. */
-  async function finderForVideos(): Promise<void> {
+  let broughtIn = -1
+  /** The person finder comes with the first video of a project (shared/peopleModel.ts): a quarter of a megabyte, once. Stopped, or not to be had, it waits for its own press. */
+  async function finderFor(assets: readonly string[]): Promise<void> {
+    const { project, projectGeneration } = get()
+    if (broughtIn === projectGeneration || !assets.some((id) => isVideo(project, id))) return
+    broughtIn = projectGeneration
     if (!get().personModel) await get().askPersonFinder()
     if (get().personModel?.present === false) void get().getPersonFinder()
   }
@@ -1176,7 +1180,10 @@ export function createPosters(store: PostersStore): PostersState {
       if (get().projectGeneration === generation) await addPosterPhotos(paths)
     },
     setPosterBig: (line, big) => changePick(line, (pick) => withBig(pick, big)),
-    setPosterPictures: (line, some) => changePick(line, (pick) => withPictures(pick, some)),
+    setPosterPictures: (line, some) => {
+      void finderFor(some.flatMap((picture) => ('asset' in picture ? [picture.asset] : [])))
+      changePick(line, (pick) => withPictures(pick, some))
+    },
     setPosterBegins: (line, asset, from) => changePick(line, (pick) => withBegin(pick, asset, from)),
     setPosterDesign: (line, design) => changePick(line, (pick) => withDesign(pick, design)),
     freePosterDesign: (line) => changePick(line, withoutDesign),

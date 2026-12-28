@@ -128,6 +128,25 @@ describe('a video that is dropped', () => {
     expect(s().personFetch).toBeNull()
   })
 
+  it('chosen from Upload for a line it brings it too, and once it was stopped nothing but its own press does', async () => {
+    main.person = { present: false, bytes: 249_537 }
+    main.fetchGate = new Promise(() => undefined)
+    let stopped = 0
+    main.forge.cancelPeopleModel = async () => void stopped++
+    open(openProject([], { assets: [videoAt('bust-talk'), videoAt('couple-talk')] }))
+    s().typePosterWords(THREE)
+    await rest()
+    expect(s().personFetch).toBeNull()
+    s().setPosterPictures(pick(0).id, [TALK])
+    await rest()
+    expect(s().personFetch).not.toBeNull()
+    s().stopPersonFinder()
+    useEditor.setState({ personFetch: null })
+    s().setPosterPictures(pick(1).id, [{ asset: 'asset-couple-talk' }])
+    await drop('child-talk.mp4')
+    expect([stopped, s().personFetch]).toEqual([1, null])
+  })
+
   it('with none to be had it is printed whole and says why, and is cut out once the finder is here', async () => {
     main.person = { present: false, bytes: 249_537 }
     main.fetchFails = new Error('getaddrinfo ENOTFOUND storage.googleapis.com')
@@ -220,8 +239,9 @@ describe('Build', () => {
     }
     // Nothing without a file is in the project.
     expect(s().project.assets.filter((a) => a.kind === 'video' && a.path === '')).toEqual([])
+    const stood = s().project
     await build()
-    expect(notices()).toEqual([NOTHING_CHANGED])
+    expect([notices(), s().project === stood]).toEqual([[NOTHING_CHANGED], true])
     expect(large()).toEqual([1, 2])
     // One line changed: only its film.
     s().setPosterBegins(pick(0).id, TALK.asset, 3)

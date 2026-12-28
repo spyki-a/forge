@@ -94,6 +94,19 @@ describe('finding out', () => {
     expect([second.over, pictures.known(p, photo('bust')), pictures.known(p, photo('couple'))]).toEqual([true, null, expect.anything()])
   })
 
+  it('asked again at each letter it keeps nothing of the calls before', async () => {
+    const { signal } = new AbortController()
+    const [add, remove] = [vi.spyOn(signal, 'addEventListener'), vi.spyOn(signal, 'removeEventListener')]
+    const hears = (): number => add.mock.calls.length - remove.mock.calls.length
+    main.holding = new Set(['bust'])
+    for (let i = 0; i < 20; i++) void pictures.find(p, [photo('bust')], 'words', () => undefined, signal)
+    expect(hears()).toBe(1)
+    await rest()
+    main.held.get('bust')!()
+    await rest()
+    expect(hears()).toBe(0)
+  })
+
   it('one place in a video is not another, nor is a longer look at it', async () => {
     find('words', film('bust-talk'))
     await rest()

@@ -248,16 +248,19 @@ export function createPictures(store: { get: () => { project: Project; personFet
   function find(project: Project, wanted: readonly Shown[], about: 'words' | 'talk', saying: Asked['said'], signal: AbortSignal): Promise<void> {
     const older = asked.get(about)
     return new Promise((resolve) => {
-      const mine: Asked = { project, wanted, said: saying, done: older?.done ?? { photo: 0, film: 0 }, resolve }
-      if (signal.aborted) mine.wanted = []
+      const stop = (): void => {
+        asked.delete(about)
+        mine.resolve()
+        drop()
+      }
+      const mine: Asked = {
+        project, wanted: signal.aborted ? [] : wanted, said: saying, done: older?.done ?? { photo: 0, film: 0 },
+        // The signal is there for as long as its project is open, and this is asked at each letter.
+        resolve: () => (signal.removeEventListener('abort', stop), resolve())
+      }
       asked.set(about, mine)
       older?.resolve()
-      signal.addEventListener('abort', () => {
-        if (asked.get(about) !== mine) return
-        asked.delete(about)
-        resolve()
-        drop()
-      }, { once: true })
+      signal.addEventListener('abort', stop)
       drop()
       settle()
       tell()
