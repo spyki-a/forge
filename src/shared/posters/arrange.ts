@@ -176,7 +176,8 @@ function inTurn(project: Project, rows: readonly PosterRow[], plan: readonly Row
       return after ? ends(after) : clipEnd(c)
     }
     const whole = (c: Clip): boolean => !all && stays.size === 0 && blocks.length > 0 && opens(c) <= from + early(fps) && ends(c) > blocks[0].to
-    const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : opens(c) >= from - early(fps) && !whole(c) && !locked.has(c.trackId) && !heard(c))
+    // A clip of one frame that is over as the cut begins stands before it.
+    const goes = (c: Clip): boolean => (c.poster ? !stays.has(c.poster.line) : opens(c) >= from - early(fps) && ends(c) > from && !whole(c) && !locked.has(c.trackId) && !heard(c))
     // A prop's sound goes where its prop goes, and the store's settling takes it there (edit/propSounds.ts): moved here as well it was seconds away from it. It is in nobody's way but where its prop stays: a poster that is lifted out has it with it.
     const byId = new Map(clips.map((c) => [c.id, c]))
     // The sound of a graphic goes with its graphic too, and nothing settles that one afterwards. By its own time a tick went on without a chart that lay over the cut.

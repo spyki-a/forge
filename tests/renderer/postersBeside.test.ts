@@ -109,6 +109,19 @@ describe('the typed list, beside the posters of a talk', () => {
     s().undo()
     expect(s().project).toBe(talk)
   })
+  it('a last frame of the talk that was cut off stays before the posters when a line comes in front of them', async () => {
+    const [whole] = theirs(talk)
+    s().splitAt(clipEnd(whole) - 1, whole.id)
+    await buildTyped()
+    const stood = theirs()
+    expect(stood.at(-1)!.duration).toBe(1)
+    expect(Math.min(...typed().map((c) => c.start))).toBe(clipEnd(whole))
+    s().typePosterWords(`Good light is free\n${WORDS}`)
+    await rest()
+    await press(s().buildPosters())
+    expect(new Set(typed().map((c) => c.poster!.line)).size).toBe(4)
+    expect(theirs()).toEqual(stood)
+  })
   it('a song that was ended with the typed posters is whole again when they go, and stays ended when the talk\'s do', () => {
     const audio = talk.tracks.find((t) => t.kind === 'audio')!.id
     const at = Math.max(...talk.clips.map(clipEnd))
