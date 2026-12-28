@@ -382,6 +382,8 @@ function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
   const counts = by && by.count > 1 ? countsIn(wordsOf(text)) : 0
   if (by && by.from < counts && by.from + by.count > counts) return { from: counts, count: (by.from + by.count - counts) as BigWords['count'] }
   if (!by || by.count > 1) return by
+  // "Every battery you own": the thing is what is remembered, and 3dit has its picture.
+  if (/^(?:i|you|we|they|he|she)$/.test(words[by.from - 1] ?? '') && propsFor(words[by.from - 2] ?? '', { from: 0, count: 1 }).some((p) => p.sure && p.thing)) return { from: by.from - 2, count: 1 }
   const but = without((i) => i === by.from || long.has(i))
   // "Second, I carry one": it counts nothing there, and a poster of "ONE." says nothing. Nor does "THIRD" of a list, where the others have what is to be done.
   const idle = (by.from === words.length - 1 && /^ones?$/i.test(words[by.from])) || (placeIn(text, SAID_PLACES) > 0 && placeIn(but, SAID_PLACES) === 0)

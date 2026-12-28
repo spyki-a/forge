@@ -307,6 +307,13 @@ describe('the big word of a line that was said', () => {
     expect(big('We only need one light.')).toBe('one light.')
     for (const text of ['Which one?', 'It is the one?']) expect(big(text)).toBe('one?')
   })
+  it('is the thing a line names, and not what somebody does with it', () => {
+    expect(big('First, charge every battery you own.')).toBe('battery')
+    expect(big('That is the lamp I bought.')).toBe('lamp')
+    // Where no thing stands before it, it is what the line says.
+    expect(big('The battery was dead and I cried.')).toBe('cried.')
+    expect(big('And then I slept.')).toBe('slept.')
+  })
   it('is never one the transcriber doubted, while the line has another', () => {
     for (const name of NAMES) {
       const doubted = wordsOf(TALKS[name]).filter((w, i) => i % 5 === 0 && w.length > 3)
