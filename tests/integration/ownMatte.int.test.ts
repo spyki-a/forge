@@ -92,6 +92,18 @@ describe('a film and its outline', () => {
     })
   }, 60_000)
 
+  it('with Steady and no analysis of its motion: the outline stays on it', async () => {
+    // Its film alone is steadied then, and is of one colour here, so what is seen is the outline as it was.
+    const at = [12, 22, 37]
+    const [print, outline] = [await frameOf('steady', 'print', TALL, { steady: true }, at), await frameOf('steady', 'outline', TALL, {}, at)]
+    at.forEach((frame, f) => {
+      let wrong = 0
+      const all = TALL[0] * TALL[1]
+      for (let i = 0; i < all; i++) if ([0, 1, 2].every((c) => outline[f][i * 3 + c] > 128) === isGround(print[f], i)) wrong++
+      expect(wrong / all, `frame ${frame}`).toBeLessThan(0.013)
+    })
+  }, 60_000)
+
   it('on a clip that is longer than the film: the last picture stays, with its outline, to the clip’s end', async () => {
     // From its forty-first frame on there are twenty, and the clip is of sixty.
     const frames = await frameOf('longer', 'print', TALL, { inPoint: 40, duration: 60 }, [18, 21, 40, 59, 61])

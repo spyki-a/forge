@@ -1728,10 +1728,13 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     // The shapes that arrive as inputs of their own, each scaled to the clip's box further down.
     const wipeIndex = transition?.mask ? maskInputs.get(clip.id) : undefined
     const ownMatte = assetMatteInputs.get(clip.id)
+    const steady = clip.steady && canSteady(clip, asset) ? (request.steady?.[clip.id] ?? { kind: 'deshake' as const }) : null
+    // `deshake` takes no picture with clear parts, and ffmpeg drops them in front of it: with an outline of its own the film is steadied first, and the outline stays where it is.
+    const steadyFirst = ownMatte && steady?.kind === 'deshake'
     if (ownMatte) {
       // A clip sticker, a moving print: its cut-out goes on the frames as they are read, so the crop, the move, the speed and the fit are done to both at once, as the window draws them. Held to the clip's end: `alphamerge` lets the last frame go.
       filters.push(
-        `${source}${[...(videoInputs[i].film?.picture ?? []), 'format=yuva420p'].join(',')}[sc${i}]`,
+        `${source}${[...(videoInputs[i].film?.picture ?? []), ...(steadyFirst ? [steadyFilter(steady)] : []), 'format=yuva420p'].join(',')}[sc${i}]`,
         `[${ownMatte.index}:v]${[...ownMatte.picture, 'format=gray'].join(',')}[sm${i}]`,
         `[sc${i}][sm${i}]alphamerge,tpad=stop_mode=clone:stop=${Math.max(1, Math.ceil(sourceFramesFor(clip)))}[so${i}]`
       )
@@ -1839,7 +1842,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * which were these (openFilm), and a stabiliser wants the camera's
        * own frames, not a crop of them.
        */
-      clip.steady && canSteady(clip, asset) ? steadyFilter(request.steady?.[clip.id] ?? { kind: 'deshake' }) : null,
+      steady && !steadyFirst ? steadyFilter(steady) : null,
       // Ahead of the hold and the move, the two that lose it. Baked planes carry their own format.
       bake ? null : keepClearParts(asset, [hold, move], clearPaletteFact(request, asset.id)),
       // Before anything else: a drawn animation is only as long as its movement,
