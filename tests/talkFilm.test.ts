@@ -90,7 +90,7 @@ describe('which frames belong on a picture of a talk', () => {
   const print = { id: 'print', path: '/p/print.mp4', cutout: { of: 'film', cut: 'subject' as const, box: { x: 0, y: 0, width: 1, height: 1 }, look: { kind: 'dots' as const, dot: 0.01, ink: '#000000', paper: '#ffffff' }, film } }
   const of = (p: Project, more: Partial<Clip> = {}): { p: Project; c: Clip } => {
     const c = clip('me', 'top', 60, 60, { assetId: 'print', poster: { line: 'a', part: 'picture', design: '', of: 'x', talk: true }, ...more })
-    return { p: { ...p, assets: [...p.assets, { ...p.assets[0], ...print }], clips: [...p.clips, c], talk: { lines: [{ id: 'a', said: { asset: 'film', from: 0, to: 9 } }], look: p.posters!.look } }, c }
+    return { p: { ...p, assets: [...p.assets, { ...p.assets[0], ...print }], clips: [...p.clips, c], talk: { lines: [{ id: 'a', said: { asset: 'film', from: 0, to: 20_000 } }], look: p.posters!.look } }, c }
   }
   it('none, where it shows them already: whole, in pieces, longer than its print', () => {
     for (const more of [{}, { start: 80, duration: 20, inPoint: 20 }, { duration: 40 }]) {

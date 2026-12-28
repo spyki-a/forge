@@ -119,7 +119,7 @@ export function layPosters(
   const nothing = (note: string): Laid => ({ project, solidClipIds: [], textClipIds: [], note, done: false })
   if (plan.problem) return nothing(plan.problem)
   const talk = clock?.by === 'talk' ? clock : null
-  const room = arrange(project, rows, plan.rows, { ...plan, ...(talk ? { live: true as const } : {}) })
+  const room = arrange(project, rows, plan.rows, { ...plan, ...(talk ? { live: true as const, shown: talk.shown } : {}) })
   if (room.blocks.some((b) => b.row?.poster.prints.some((want) => !isFilm(want.picture) && !files.prints.has(want.key)) || b.row?.poster.parts.some((part) => part.prop && !files.props.has(part.prop)))) return nothing(NOT_PRINTED)
 
   const { fps } = project.settings
@@ -145,7 +145,7 @@ export function layPosters(
     const next = room.blocks[nth + 1]
     // Over a live video a poster slides in as over another one, but for one that shows the person themselves: beside the live face there would be a second.
     const over = room.over.has(line) || (talk !== null && !talk.shown.has(line))
-    const under = room.over.has(next?.line ?? '') && !(talk?.shown.has(next!.line))
+    const under = room.over.has(next?.line ?? '')
     const lanes = room.lanes.get(line)!
     const { parts, design } = row.poster
     const sheet = sheetWay(parts, nth, project.settings)

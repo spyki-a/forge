@@ -2,7 +2,7 @@ import { captionTrack } from '../captions/timeline'
 import { FILM_MOST, type FilmRun, type FilmStretch } from '../cutout'
 import { correctWord } from '../edit/splitVocals'
 import { playsOwnSound } from '../render/audibility'
-import { MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
+import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
 import type { Clock } from './clock'
 import { bigSaid, getsOf } from './gets'
@@ -54,7 +54,20 @@ export function talkClips(project: Project): Clip[] {
   const of = talkFiles(project)
   const height = new Map(project.tracks.map((t, i) => [t.id, i]))
   const all = speaking(project).filter((c) => of.has(c.assetId) && !c.hold).sort((a, b) => a.start - b.start || height.get(a.trackId)! - height.get(b.trackId)!)
+  // Asked at every step of a drag, and three hundred pieces on one track have nothing over each other: 10 ms each time.
+  if (all.every((c) => c.trackId === all[0].trackId)) return all
   return all.filter((c) => !all.some((d) => d !== c && height.get(d.trackId)! < height.get(c.trackId)! && d.start < clipEnd(c) && clipEnd(d) > c.start))
+}
+
+const read = new WeakMap<readonly Clip[], { by: readonly unknown[]; words: HeardWord[] }>()
+/** Every word of the talk where it is heard. A drag asks for those of the project it began with at every step, and of three hundred pieces they take 5 ms. */
+function talkWords(project: Project): HeardWord[] {
+  const by = [project.transcripts, project.tracks, project.assets, project.talk?.of, project.settings.fps]
+  const had = read.get(project.clips)
+  if (had && by.every((one, i) => one === had.by[i])) return had.words
+  const words = wordsHeard(talkClips(project), project.transcripts, project.settings.fps)
+  read.set(project.clips, { by, words })
+  return words
 }
 
 /** One line as it is said now. */
@@ -71,6 +84,8 @@ export interface TalkHeard {
   lines: TalkLine[]
 }
 
+const holdsWord = (said: Said, { asset, fromMs, toMs }: HeardWord): boolean => said.asset === asset && (fromMs + toMs) / 2 >= said.from && (fromMs + toMs) / 2 < said.to
+
 /**
  * The lines of the talk as it stands on the timeline now. A line that is there
  * already keeps its words by where they are in the file, so it is the same one
@@ -79,20 +94,18 @@ export interface TalkHeard {
  * no line yet (a second take) is divided into lines of its own.
  */
 export function hearLines(project: Project, picks: readonly TalkPick[], newId: () => string): TalkHeard {
-  const { fps } = project.settings
-  const words = wordsHeard(talkClips(project), project.transcripts, fps)
+  const words = talkWords(project)
   const ofAsset = new Map<string, TalkPick[]>()
   for (const pick of picks) ofAsset.set(pick.said.asset, [...(ofAsset.get(pick.said.asset) ?? []), pick])
   const used = new Set<string>()
-  const holds = (pick: TalkPick, { asset, fromMs, toMs }: HeardWord): boolean => pick.said.asset === asset && (fromMs + toMs) / 2 >= pick.said.from && (fromMs + toMs) / 2 < pick.said.to
   // A clip that was pasted again says the same words twice: the second time they are the next line that holds them.
-  const pickOf = (word: HeardWord): TalkPick | null => ofAsset.get(word.asset)?.find((p) => holds(p, word) && !used.has(p.id)) ?? null
+  const pickOf = (word: HeardWord): TalkPick | null => ofAsset.get(word.asset)?.find((p) => holdsWord(p.said, word) && !used.has(p.id)) ?? null
   const lines: TalkLine[] = []
   const textOf = (from: number, to: number): string => words.slice(from, to + 1).map((w) => w.text.trim()).join(' ')
   for (let from = 0; from < words.length; ) {
     const pick = pickOf(words[from])
     let to = from
-    while (to + 1 < words.length && (pick ? holds(pick, words[to + 1]) && words[to + 1].fromMs >= words[to].fromMs : pickOf(words[to + 1]) === null)) to++
+    while (to + 1 < words.length && (pick ? holdsWord(pick.said, words[to + 1]) && words[to + 1].fromMs >= words[to].fromMs : pickOf(words[to + 1]) === null)) to++
     if (pick) {
       used.add(pick.id)
       lines.push({ pick, text: pick.words ?? textOf(from, to), from, to })
@@ -123,7 +136,7 @@ export function keptPicks(had: readonly TalkPick[], lines: readonly TalkLine[]):
 export function putRight(project: Project, line: TalkLine, text: string): { project: Project; words?: string } {
   const typed = wordsOf(text)
   if (typed.length === 0) return { project }
-  const heard = wordsHeard(talkClips(project), project.transcripts, project.settings.fps).slice(line.from, line.to + 1)
+  const heard = talkWords(project).slice(line.from, line.to + 1)
   // A word of the transcriber's may hold a space.
   const counts = heard.map((w) => wordsOf(w.text).length)
   if (typed.length !== counts.reduce((a, b) => a + b, 0)) return { project, words: typed.join(' ') }
@@ -144,10 +157,11 @@ function secondsAt(clip: Clip, frame: Frames, fps: number): number {
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6
 
 /** The frames of one file that are under this stretch of the timeline, run by run: cuts, speeds, ramps. Null where that file is not seen or stands frozen. */
-export function filmUnder(project: Project, asset: string, from: Frames, to: Frames): FilmStretch | null {
-  const { fps } = project.settings
+export const filmUnder = (project: Project, asset: string, from: Frames, to: Frames): FilmStretch | null =>
+  filmIn(talkClips(project).filter((c) => c.assetId === asset), project.settings.fps, from, to)
+
+function filmIn(clips: readonly Clip[], fps: number, from: Frames, to: Frames): FilmStretch | null {
   const end = Math.min(to, from + FILM_MOST.seconds * fps)
-  const clips = talkClips(project).filter((c) => c.assetId === asset)
   const runs: FilmRun[] = []
   /** The last picture, for as long as nothing of the film is there. At a tenth of its speed the first ten frames are one. */
   const waits = (at: number, frames: Frames): void => void (frames > 0 && runs.push({ at: r6(at), frames, speed: MIN_SPEED }))
@@ -185,9 +199,53 @@ export function secondsShown(clip: Pick<Clip, 'inPoint' | 'duration' | 'speed' |
   const speed = clip.hold ? 0 : clipSpeed(clip)
   return Array.from({ length: clip.duration }, (_, i) => all[Math.min(all.length - 1, Math.floor(clip.inPoint + i * speed + 1e-6))])
 }
-/** Whether two are the same pictures: half a frame is a rounding, and the last one stays in either. */
-export const samePictures = (a: readonly number[], b: readonly number[], fps: number): boolean =>
-  a.length > 0 && b.length > 0 && Array.from({ length: Math.max(a.length, b.length) }, (_, i) => Math.abs(a[Math.min(i, a.length - 1)] - b[Math.min(i, b.length - 1)])).every((far) => far <= 0.51 / fps)
+/** Lips that are a frame off are seen by nobody, and a slowed film shows each picture for several. */
+const ONE_PICTURE = 1.01
+/** How far a picture may be from the one of the film on this frame, in seconds of the file: a frame, at the speed the talk has there. */
+export function nearEnough(film: readonly number[], i: number, fps: number): number {
+  const step = (n: number): number => (n < 0 || n + 1 >= film.length ? 0 : Math.abs(film[n + 1] - film[n]) * fps)
+  // On both sides of it: at a cut the film leaps, and that is no speed.
+  return (ONE_PICTURE * Math.max(1, Math.min(MAX_SPEED, step(i - 1), step(i)))) / fps
+}
+
+export interface TalkFilm {
+  /** The film of this file under a stretch. */
+  under(asset: string, from: Frames, to: Frames): FilmStretch | null
+  /** The frames on which a word of this line is said. */
+  said(line: string): ReadonlySet<Frames>
+}
+/** The talk's own film, read once for all its posters: forty of them over three hundred pieces of a recording. */
+export function talkFilm(project: Project): TalkFilm {
+  const { fps } = project.settings
+  const clips = talkClips(project)
+  const of = new Map([...new Set(clips.map((c) => c.assetId))].map((id) => [id, clips.filter((c) => c.assetId === id)]))
+  const words = talkWords(project)
+  const lines = new Map((project.talk?.lines ?? []).map((pick) => [pick.id, pick.said]))
+  return {
+    under: (asset, from, to) => (of.has(asset) ? filmIn(of.get(asset)!, fps, from, to) : null),
+    said(line) {
+      const own = lines.get(line)
+      return new Set(words.flatMap((w) => (own && holdsWord(own, w) ? Array.from({ length: w.to - w.at }, (_, i) => w.at + i) : [])))
+    }
+  }
+}
+
+/**
+ * Whether a picture shows what is under it, as far as anybody can see it: while
+ * a word of its line is said. In the rest beside it the mouth is shut or
+ * another line begins, and after a silence was cut out there every poster would
+ * have to be printed anew for a tenth of a second. And nobody reads the lips of
+ * a picture that still slides in.
+ */
+export function goesWith(clip: Clip, print: FilmStretch, film: FilmStretch, said: ReadonlySet<Frames>, fps: number): boolean {
+  if (print.fps !== fps) return false
+  const [shows, is] = [secondsShown(clip, print), secondsOfFilm(film)]
+  const slides = clip.transitionIn?.durationFrames ?? -1
+  return shows.every((at, i) => {
+    const n = Math.min(i, is.length - 1)
+    return i <= slides || !said.has(clip.start + i) || Math.abs(at - is[n]) <= nearEnough(is, n, fps)
+  })
+}
 
 /**
  * For `filmsNeeded`: which frames belong on a picture of the talk's posters.
@@ -197,17 +255,21 @@ export const samePictures = (a: readonly number[], b: readonly number[], fps: nu
  */
 export function talkUnder(project: Project): (clip: Clip) => FilmStretch | null {
   const { fps } = project.settings
-  const files = talkFiles(project)
+  const [files, own] = [talkFiles(project), talkFilm(project)]
   const assets = new Map(project.assets.map((a) => [a.id, a]))
   const picks = new Map((project.talk?.lines ?? []).map((pick) => [pick.id, pick]))
   return (clip) => {
     const cutout = clip.poster?.talk && clip.poster.part === 'picture' ? assets.get(clip.assetId)?.cutout : undefined
     if (!cutout || assets.get(cutout.of)?.kind !== 'video') return null
+    if (files.has(cutout.of)) {
+      const film = own.under(cutout.of, clip.start, clipEnd(clip))
+      return film && cutout.film && goesWith(clip, cutout.film, film, own.said(clip.poster!.line), fps) ? null : film
+    }
     const from = picks.get(clip.poster!.line)?.pictures?.flatMap((p) => ('asset' in p && p.asset === cutout.of ? [p.from ?? 0] : []))[0]
-    const film = files.has(cutout.of)
-      ? filmUnder(project, cutout.of, clip.start, clipEnd(clip))
-      : from === undefined ? null : { fps, runs: [{ at: from, frames: Math.min(clip.duration, FILM_MOST.seconds * fps) }] }
-    return film && cutout.film?.fps === fps && samePictures(secondsShown(clip, cutout.film), secondsOfFilm(film), fps) ? null : film
+    if (from === undefined) return null
+    const film = { fps, runs: [{ at: from, frames: Math.min(clip.duration, FILM_MOST.seconds * fps) }] }
+    // It begins where it was chosen to, and past its end its last picture stays.
+    return cutout.film?.fps === fps && Math.abs(cutout.film.runs[0].at - from) <= ONE_PICTURE / fps && cutout.film.runs.length === 1 && cutout.film.runs[0].frames >= clip.duration ? null : film
   }
 }
 

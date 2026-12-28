@@ -201,6 +201,12 @@ function kept(project: Project, sound: Clip, clip: Clip): PropSoundWas {
   return { file: baseNameOf(assetById(project, sound.assetId)?.path ?? ''), start: sound.start - clip.start, trackId, duration, inPoint, volume, muted, fadeIn, fadeOut, speed, voice, keyframes, propSoundLevel }
 }
 
+/** A prop that comes back within one gesture, with what it sounded like: it left its sound behind when it went, and `settlePropSounds` gives it back. */
+export function withSoundOf(found: Project, clip: Clip): Clip {
+  const sound = soundWhole(found, clip)
+  return sound ? { ...clip, propSoundWas: kept(found, sound, clip) } : clip
+}
+
 /** The prop with the sound it had when the switch was turned off, as the person had left it, wherever the prop has gone since. While there is no room for that it waits. */
 function withKeptSound(project: Project, clip: Clip): Project {
   const { propSoundWas: was, ...bare } = clip

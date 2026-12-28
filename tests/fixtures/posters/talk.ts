@@ -1,6 +1,17 @@
+import { expect } from 'vitest'
+import { NOTHING_CHANGED, readyRows, type MadeRow } from '@shared/posters/build'
+import { wordsHeard } from '@shared/posters/heard'
+import { layPosters } from '@shared/posters/lay'
+import type { PosterSetting } from '@shared/posters/pick'
+import { fromTalkView, hearLines, keptPicks, secondsShown, talkClips, talkClock, talkEnds, talkUnder, talkView, withGets } from '@shared/posters/talk'
+import { fillTalk, personIn, spansOf, type TalkEyes } from '@shared/posters/talkFill'
+import type { TalkList } from '@shared/posters/types'
+import { sourceMsAt } from '@shared/reframe/frameMap'
+import type { UnitRect } from '@shared/reframe/types'
 import { clipEnd, splitClip, type Clip, type Project } from '@shared/timeline'
 import { segmentIntoSentences, type Transcript } from '@shared/transcript'
-import { clip, project } from './laid'
+import { known, LOOK, settingOf, type PictureName } from './index'
+import { clip, filesFor, newId, photo, project } from './laid'
 
 /* A talk nobody ever gave, for the tests of "My video". */
 export const SAID =
@@ -44,4 +55,69 @@ export function cutAt(p: Project, frames: readonly number[]): Project {
 /** S, S and Ripple delete: these frames are out of the talk, and what is left closes up. The posters stay where they were: following is what is tested. */
 export function takeOut(p: Project, from: number, to: number): Project {
   return { ...p, clips: cutAt(p, [from, to]).clips.flatMap((c) => (c.poster ? [c] : c.start >= from && clipEnd(c) <= to ? [] : [c.start >= to ? { ...c, start: c.start - (to - from) } : c])) }
+}
+
+/** A head in the middle of the picture, from the hair to the chin. */
+export const HEAD: UnitRect = { x: 0.24, y: 0.12, width: 0.52, height: 0.4 }
+/** What the person finder says of the talk: a head and shoulders held at arm's length. */
+export const talkSetting = (p: Project, looks: PictureName = 'selfie'): PosterSetting => {
+  const base = settingOf([], { width: p.settings.width, height: p.settings.height })
+  return { ...base, look: p.talk?.look ?? LOOK, known: (picture) => ('asset' in picture && picture.asset === 'film' ? { ...known(looks), picture } : base.known(picture)) }
+}
+export const talkEyes = (heads: readonly UnitRect[] = [HEAD]): TalkEyes => ({ me: (l) => ({ asset: l.pick.said.asset, from: l.pick.said.from / 1000 }), heads: () => heads })
+
+/** What the press Build does, whole: heard, chosen, filled, laid, and each moving picture printed for the frames it stands on. */
+export function builtTalk(p: Project, { again }: { again?: ReadonlySet<string> } = {}): Project {
+  const { fps } = p.settings
+  const setting = talkSetting(p)
+  const had: TalkList = p.talk ?? { lines: [], look: LOOK }
+  const first = hearLines(p, had.lines, () => newId('said'))
+  const all = fillTalk(p, withGets(first, talkEnds(p), fps), setting, talkEyes())
+  const spans = spansOf(p, all)
+  const own = all.lines.map((l, i) => ({ l, span: spans[i] })).filter(({ l }) => l.pick.gets === 'poster' || (l.pick.gets === 'label' && l.pick.design))
+  const talk: TalkList = { ...had, lines: keptPicks(had.lines, all.lines) }
+  const view = talkView(p, talk, own.map(({ l }) => ({ text: l.text, pick: l.pick })))
+  const { rows, problem } = readyRows(own.map(({ l }) => l.text), own.map(({ l }) => l.pick), setting, undefined, { project: view, again })
+  expect(problem).toBeNull()
+  const files = filesFor(rows.filter((r): r is MadeRow => r.poster !== null))
+  // A label shows its prop as it is, and so does the last line's button.
+  const real = rows.flatMap((r) => r.poster?.parts.flatMap(({ prop }) => (prop ? [[prop, { ...photo(`prop-${prop}`), path: `/props/${prop}.png`, name: prop, library: true as const }] as const] : [])) ?? [])
+  const made = layPosters(view, rows, { ...files, props: new Map([...files.props, ...real]) }, { newId, again, clock: talkClock(own.map((o) => o.span), personIn(p, all.lines)) })
+  expect(made.done || made.note === NOTHING_CHANGED, made.note).toBe(true)
+  return printedFilms(made.done ? fromTalkView(made.project, p, talk) : { ...p, talk })
+}
+/** Each picture of a video with a print of its own, as `withFilms` leaves it. */
+export function printedFilms(p: Project): Project {
+  const under = talkUnder(p)
+  const assets = [...p.assets]
+  const clips = p.clips.map((c) => {
+    const film = under(c)
+    const cutout = p.assets.find((a) => a.id === c.assetId)?.cutout
+    if (!film || !cutout) return c
+    const id = newId('print')
+    assets.push({ id, path: `/prints/${id}.mp4`, name: id, kind: 'video', library: true, durationFrames: film.runs.reduce((n, r) => n + r.frames, 0), width: 400, height: 600, fps: film.fps, hasVideo: true, hasAudio: false, size: 1, cutout: { ...cutout, film } })
+    return { ...c, assetId: id }
+  })
+  const used = new Set(clips.map((c) => c.assetId))
+  return { ...p, clips, assets: assets.filter((a) => used.has(a.id) || !a.cutout) }
+}
+
+/** The frames on which a poster's person says other words than the ones that are heard: none, or their lips are wrong. */
+export function lipsOff(p: Project): string[] {
+  const { fps } = p.settings
+  const words = wordsHeard(talkClips(p), p.transcripts, fps)
+  const lines = hearLines(p, p.talk?.lines ?? [], () => 'none').lines
+  return p.clips.flatMap((c) => {
+    const film = c.poster?.talk && c.poster.part === 'picture' ? p.assets.find((a) => a.id === c.assetId)?.cutout?.film : undefined
+    if (!film) return []
+    const line = lines.find((l) => l.pick.id === c.poster!.line)
+    const said = new Set(line ? words.slice(line.from, line.to + 1).flatMap((w) => Array.from({ length: w.to - w.at }, (_, i) => w.at + i)) : [])
+    return secondsShown(c, film).flatMap((shows, i) => {
+      const frame = c.start + i
+      const under = p.clips.find((o) => !o.poster && o.assetId === 'film' && o.start <= frame && clipEnd(o) > frame)
+      // What still slides in is not read.
+      const is = i > (c.transitionIn?.durationFrames ?? -1) && said.has(frame) && under ? sourceMsAt(under, fps, frame - under.start)! / 1000 : null
+      return is !== null && Math.abs(shows - is) > (1.6 / fps) * Math.max(1, under!.speed ?? 1) ? [`${c.poster!.line} at ${frame}: ${shows.toFixed(2)} for ${is.toFixed(2)}`] : []
+    })
+  })
 }

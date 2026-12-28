@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest'
+import { sweepPosters } from '@shared/posters/lay'
+import { cutPictures, picturesFollow, talkBehind, talkFollows, wholePictures } from '@shared/posters/talkFollow'
+import { hearLines, talkEnds } from '@shared/posters/talk'
+import { spansOf } from '@shared/posters/talkFill'
+import { settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
+import { clipEnd, isPropSound, type Clip, type Project } from '@shared/timeline'
+import { frozen } from './fixtures/posters/laid'
+import { builtTalk, filmed, lipsOff, SAID, takeOut } from './fixtures/posters/talk'
+import { TALKS } from './fixtures/talks'
+
+/*
+ * The lips go with the voice. A poster that shows the person has the very
+ * frames that stood under it at Build; whatever a cut does to the talk after
+ * that, the picture is cut with it, and nothing is printed for it.
+ */
+const pictures = (p: Project): Clip[] => p.clips.filter((c) => c.poster?.part === 'picture' && p.assets.find((a) => a.id === c.assetId)?.cutout?.film).sort((a, b) => a.start - b.start)
+/** As the store does an edit of the person's. `found`: where the gesture began. */
+function edited(before: Project, after: Project, found: Project = before): Project {
+  const now = frozen(sweepPosters(before, picturesFollow(before, talkFollows(before, after, found), found)))
+  // Whatever was done: no two clips of theirs lie on one another, and a picture in pieces is one all the same.
+  for (const track of now.tracks) {
+    const on = now.clips.filter((c) => c.trackId === track.id && c.poster).sort((a, b) => a.start - b.start)
+    on.slice(1).forEach((c, i) => c.poster!.line === on[i].poster!.line && expect(c.start, `${c.id} on ${on[i].id}`).toBeGreaterThanOrEqual(clipEnd(on[i])))
+  }
+  for (const line of new Set(pictures(now).map((c) => c.poster!.line))) {
+    const own = pictures(now).filter((c) => c.poster!.line === line)
+    own.slice(1).forEach((c, i) => expect([c.start, c.trackId, c.transitionIn], line).toEqual([clipEnd(own[i]), own[i].trackId, undefined]))
+    expect(own[0].duration, line).toBeGreaterThan(Math.min(own[0].transitionIn?.durationFrames ?? 0, 7))
+    expect(own.length, line).toBeLessThanOrEqual(4)
+  }
+  expect(new Set(now.clips.map((c) => c.id)).size).toBe(now.clips.length)
+  return now
+}
+const theirs = (p: Project): Clip[] => p.clips.filter((c) => !c.poster)
+const wordsAt = (p: Project, line: string): { from: number; to: number } => {
+  const all = hearLines(p, p.talk!.lines, () => 'x')
+  const l = all.lines.find((one) => one.pick.id === line)!
+  return { from: all.words[l.from].at, to: all.words[l.to].to }
+}
+const base = frozen(builtTalk(filmed()))
+
+describe('the person on a poster says what is heard', () => {
+  it('as it was built: in one piece each, and none is from before a cut', () => {
+    expect(pictures(base).length).toBeGreaterThan(1)
+    expect(lipsOff(base)).toEqual([])
+    expect(talkBehind(base)).toBe(0)
+    expect(builtTalk(base).clips).toEqual(base.clips)
+  })
+  it('after a pause was cut out of its line, before it, behind it, at its edge', () => {
+    for (const poster of pictures(base)) {
+      const { from, to } = wordsAt(base, poster.poster!.line)
+      for (const [a, b] of [[from + 20, from + 32], [from - 14, from - 6], [to + 1, to + 9], [poster.start - 4, poster.start + 12], [clipEnd(poster) - 10, clipEnd(poster) + 6], [from + 11, from + 14], [poster.start + 4, poster.start + 12]]) {
+        if (a < 1) continue
+        const now = edited(base, takeOut(base, a, b))
+        const [names, was] = [theirs(now).map((c) => [c.start, c.inPoint, c.duration]), theirs(takeOut(base, a, b)).map((c) => [c.start, c.inPoint, c.duration])]
+        expect(names).toEqual(was)
+        expect(lipsOff(now), `${poster.poster!.line} without ${a} to ${b}`).toEqual([])
+        expect(talkBehind(now), `${a} to ${b}`).toBe(0)
+      }
+    }
+  })
+  it('after two cuts one behind the other, and it is one piece again when both are closed', () => {
+    const line = pictures(base).at(-1)!.poster!.line
+    const { from } = wordsAt(base, line)
+    const one = edited(base, takeOut(base, from + 10, from + 18))
+    const two = edited(one, takeOut(one, from + 24, from + 30))
+    expect(lipsOff(two)).toEqual([])
+    const own = pictures(two).filter((c) => c.poster!.line === line)
+    expect(own.length).toBeGreaterThan(1)
+    // Nearly all of the line goes: what is left of its picture is shorter than its first piece was.
+    const other = pictures(base)[1].poster!.line
+    const at = wordsAt(base, other)
+    const late = edited(base, takeOut(base, at.to - 14, at.to - 6))
+    const short = edited(late, takeOut(late, at.from + 6, at.to - 20))
+    expect(pictures(short).filter((c) => c.poster!.line === other).length).toBeGreaterThan(1)
+    expect(lipsOff(short)).toEqual([])
+    const whole = wholePictures(two, new Set([line]))
+    expect(pictures(whole).filter((c) => c.poster!.line === line).length).toBe(1)
+    expect(cutPictures(whole, new Set([line])).clips).toEqual(two.clips)
+  })
+  it('in more pieces than four it is printed anew instead, and that is counted', () => {
+    const line = pictures(base).at(-1)!.poster!.line
+    const { from } = wordsAt(base, line)
+    let now: Project = base
+    for (let k = 0; k < 6; k++) now = edited(now, takeOut(now, from + 6 + 8 * k, from + 10 + 8 * k))
+    expect(talkBehind(now)).toBe(1)
+    expect([talkBehind(builtTalk(now)), lipsOff(builtTalk(now))]).toEqual([0, []])
+  })
+  it('a long line keeps its poster for as long as the person says it, at every cut elsewhere', () => {
+    const p = frozen(builtTalk(filmed('', `Forty guests were with me in the old town and so was my old dog. ${SAID}`, { speed: 0.6 })))
+    const [first] = pictures(p)
+    expect(first.duration).toBeGreaterThan(6 * 30)
+    const all = hearLines(p, p.talk!.lines, () => 'x').lines
+    const later = wordsAt(p, all.at(-2)!.pick.id)
+    const now = edited(p, takeOut(p, later.from, later.from + 9))
+    expect(pictures(now)[0]).toEqual(first)
+  })
+  it('when the talk plays faster, slower, or is moved', () => {
+    const [talk] = theirs(base)
+    const speed = (v: number): Project => ({ ...base, clips: base.clips.map((c) => (c === talk ? { ...c, speed: v, duration: Math.floor(talk.duration / v) } : c)) })
+    for (const v of [1.25, 1.5, 2, 0.8, 0.5]) {
+      const now = edited(base, speed(v))
+      expect(pictures(now).length, `${v}`).toBeGreaterThan(0)
+      expect(lipsOff(now), `${v}`).toEqual([])
+    }
+    const later = edited(base, { ...base, clips: base.clips.map((c) => (c === talk ? { ...c, start: 100 } : c)) })
+    expect(lipsOff(later)).toEqual([])
+    expect(pictures(later).map((c) => [c.duration, c.inPoint])).toEqual(pictures(base).map((c) => [c.duration, c.inPoint]))
+  })
+  it.each([['whole', false], ['in pieces', true]] as const)('an end pulled in and out again in one drag is as it was, to the last clip: %s', (_, pieces) => {
+    const line = pictures(base)[1].poster!.line
+    const { from } = wordsAt(base, line)
+    const p = pieces ? edited(base, takeOut(base, from + 12, from + 22)) : base
+    expect(pictures(p).length > pictures(base).length).toBe(pieces)
+    const talk = theirs(p).at(-1)!
+    let now = p
+    for (const duration of [talk.duration - 40, 150, talk.duration - 300, 20, talk.duration - 90, talk.duration]) {
+      now = edited(now, { ...now, clips: now.clips.map((c) => (c.id === talk.id ? { ...c, duration } : c)) }, p)
+      expect(lipsOff(now)).toEqual([])
+    }
+    const sorted = (p: Project): Clip[] => [...p.clips].sort((a, b) => a.id.localeCompare(b.id))
+    expect(sorted(now)).toEqual(sorted(p))
+    expect(now.tracks).toEqual(p.tracks)
+  })
+  it('a poster that went and came back in one drag has the sound of its prop again', () => {
+    const p = builtTalk(filmed('', 'We cooked for forty people that night. ' + SAID + ' I never go out without my camera and two cards.'))
+    const props = p.clips.filter((c) => c.poster?.talk && c.poster.part === 'picture' && !pictures(p).includes(c))
+    expect(props.length).toBeGreaterThan(0)
+    // Its sound, turned down by hand.
+    const loud = withPropSounds({ ...p, assets: p.assets.map((a) => (props.some((c) => c.assetId === a.id) ? { ...a, cutout: { ...a.cutout!, of: 'prop' } } : a)).concat({ ...p.assets[0], id: 'prop', library: true, path: '/Applications/3dit.app/Contents/Resources/assets/app_props/camera.png', name: 'camera' }) }, props.map((c) => c.id))
+    const heard = { ...loud, clips: loud.clips.map((c) => (isPropSound(c) ? { ...c, volume: 0.2 } : c)) }
+    const sounds = (q: Project): unknown => q.clips.filter(isPropSound).map((c) => [c.forGraphic, c.start, c.duration, c.volume]).sort()
+    expect(sounds(heard)).toHaveLength(props.length)
+    const [talk] = theirs(heard).filter((c) => c.assetId === 'film')
+    let now: Project = heard
+    for (const duration of [40, talk.duration]) {
+      const step = { ...now, clips: now.clips.map((c) => (c.id === talk.id ? { ...c, duration } : c)) }
+      now = settlePropSounds(now, sweepPosters(now, picturesFollow(now, talkFollows(now, step, heard), heard)))
+      if (duration === 40) expect(sounds(now)).toEqual([])
+    }
+    expect(sounds(now)).toEqual(sounds(heard))
+    expect(now.clips.some((c) => c.propSoundWas)).toBe(false)
+  })
+  it('where the film has frames the print has not, that is counted, and Build again prints them', () => {
+    // Built while some words of the line were cut out, and then its cut is taken back: a roll of its edge.
+    const line = pictures(base).at(-1)!.poster!.line
+    const { from } = wordsAt(base, line)
+    const cut = frozen(builtTalk({ ...takeOut({ ...base, clips: theirs(base) }, from + 12, from + 40), talk: base.talk }))
+    expect([talkBehind(cut), lipsOff(cut)]).toEqual([0, []])
+    const whole = edited(cut, { ...cut, clips: [...theirs(base), ...cut.clips.filter((c) => c.poster)] })
+    expect(talkBehind(whole)).toBe(1)
+    expect(new Set(lipsOff(whole).map((at) => at.split(' ')[0]))).toEqual(new Set([line]))
+    const again = builtTalk(whole)
+    expect([talkBehind(again), lipsOff(again)]).toEqual([0, []])
+  })
+  it('one a hand has put elsewhere stays as it was put, whatever is cut beside it', () => {
+    const line = pictures(base)[0].poster!.line
+    const moved: Project = frozen({ ...base, clips: base.clips.map((c) => (c.poster?.line === line ? { ...c, start: c.start + 40 } : c)) })
+    expect(talkBehind(moved)).toBe(1)
+    const at = pictures(moved).at(-1)!.start
+    const after = edited(moved, takeOut(moved, at + 30, at + 36))
+    const own = (p: Project): unknown => pictures(p).filter((c) => c.poster!.line === line).map((c) => [c.start, c.duration, c.inPoint, c.speed])
+    expect(own(after)).toEqual(own(moved))
+  })
+  it('beside the live face there is never a second one: a poster with the person slides in over another, and else is just there', () => {
+    /** The posters with the person that slide in where no ground of another runs on under them. */
+    const twice = (p: Project): string[] => {
+      const grounds = p.clips.filter((c) => c.poster?.part === 'ground')
+      return pictures(p).flatMap(({ poster }) => {
+        const own = grounds.find((g) => g.poster!.line === poster!.line)!
+        const slides = own.transitionIn?.durationFrames
+        return slides && !grounds.some((g) => g !== own && g.start < own.start && clipEnd(g) >= own.start + slides) ? [poster!.line] : []
+      })
+    }
+    const slid = (p: Project): number => pictures(p).filter((c) => c.transitionIn).length
+    expect(slid(base)).toBeGreaterThan(0)
+    for (const p of [base, ...Object.values(TALKS).map((text) => builtTalk(filmed('', text)))]) expect(twice(p)).toEqual([])
+    // The poster before it goes with its words, and the live face is there then.
+    const second = pictures(base).find((c) => c.transitionIn)!.poster!.line
+    const all = base.talk!.lines
+    const before = wordsAt(base, all[all.findIndex((l) => l.id === second) - 1].id)
+    const now = edited(base, takeOut(base, before.from - 4, before.to + 2))
+    expect(pictures(now).some((c) => c.poster!.line === second)).toBe(true)
+    expect([twice(now), slid(now), lipsOff(now)]).toEqual([[], slid(base) - 1, []])
+  })
+  it('a cut in one line touches no other poster, and an edit beside the talk nothing at all', () => {
+    const last = pictures(base).at(-1)!
+    const { from } = wordsAt(base, last.poster!.line)
+    const now = edited(base, takeOut(base, from + 10, from + 18))
+    const before = (p: Project): Clip[] => p.clips.filter((c) => c.poster && c.poster.line !== last.poster!.line && clipEnd(c) < from)
+    // A label beside it may begin a frame later, and its ground is there for it.
+    const shape = (p: Project): unknown => before(p).map(({ duration: _, ...c }) => c)
+    expect(shape(now)).toEqual(shape(base))
+    before(now).forEach((c, i) => expect(Math.abs(c.duration - before(base)[i].duration)).toBeLessThanOrEqual(1))
+    expect(before(now).length).toBeGreaterThan(10)
+    const beside: Project = { ...base, clips: [...base.clips] }
+    expect(picturesFollow(base, beside)).toBe(beside)
+    const none = filmed()
+    const cut = takeOut(none, 50, 60)
+    expect(picturesFollow(none, cut)).toBe(cut)
+  })
+  it('every pause of a talk cut out: no lips are wrong but the ones that are counted, and there are not too many pieces', () => {
+    for (const name of ['gym', 'photographer', 'nonumbers']) {
+      let p = builtTalk(filmed('', TALKS[name]))
+      expect(lipsOff(p), name).toEqual([])
+      const pauses = p.transcripts.film.words.flatMap((w, i, all) => (all[i + 1] && all[i + 1].startMs - w.endMs > 150 ? [[Math.round((w.endMs / 1000) * 30) + 1, Math.round((all[i + 1].startMs / 1000) * 30) - 1]] : []))
+      for (const [a, b] of pauses.reverse()) p = edited(p, takeOut(p, a, b))
+      const lines = new Set(lipsOff(p).map((at) => at.split(' ')[0]))
+      expect(lines.size, name).toBeLessThanOrEqual(talkBehind(p))
+      expect(talkBehind(p), name).toBeLessThanOrEqual(1)
+      const each = new Map<string, number>()
+      for (const c of pictures(p)) each.set(c.poster!.line, (each.get(c.poster!.line) ?? 0) + 1)
+      expect(Math.max(...each.values())).toBeLessThanOrEqual(4)
+      expect(spansOf(p, hearLines(p, p.talk!.lines, () => 'x')).every((s) => s.start + s.duration <= talkEnds(p) + 60)).toBe(true)
+      const again = builtTalk(p)
+      expect(lipsOff(again), name).toEqual([])
+      expect(talkBehind(again)).toBe(0)
+    }
+  })
+})

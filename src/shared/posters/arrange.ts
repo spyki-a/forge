@@ -301,7 +301,7 @@ function inPlace(project: Project, rows: readonly PosterRow[], plan: readonly Ro
 }
 
 /** `given`: the places of a song or a voice, null for a poster that gets none; absent, the posters go by length. `under`: new posters stay below what the person laid over the old ones. Given up where the timeline has no tracks for it, or a sticker would be the end of Build. */
-export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { spans: given, soundStays = false, live = false }: { spans?: OnClock['spans']; soundStays?: boolean; /** Over a talk (`Clock` by 'talk'). */ live?: boolean } = {}, under = true): Arranged {
+export function arrange(project: Project, rows: readonly PosterRow[], plan: readonly RowPlan[], { spans: given, soundStays = false, live = false, shown }: { spans?: OnClock['spans']; soundStays?: boolean; /** Over a talk (`Clock` by 'talk'). */ live?: boolean; /** The posters there with its own person on them. */ shown?: ReadonlySet<string> } = {}, under = true): Arranged {
   const { fps } = project.settings
   const spans = new Map((given ?? spansByLength(rows, fps)).flatMap((span, i) => (span ? [[rows[i].pick.id, span] as const] : [])))
   const { clips, removed, old, blocks } = given ? inPlace(project, rows, plan, given, live) : inTurn(project, rows, plan, spans, soundStays)
@@ -432,15 +432,16 @@ export function arrange(project: Project, rows: readonly PosterRow[], plan: read
       if (!before || !sameCut(before.to, block.from, fps) || !lies.has(before.line) || !lies.has(block.line) || lanesNow.indexOf(lies.get(before.line)!) > lanesNow.indexOf(lies.get(block.line)!)) return []
       const slidesIn = block.row ? block.row.poster.parts[0].comes !== 'cut' : groundOf(clips, block.line)!.transitionIn !== undefined
       // A ground that was cut short by hand is not there to be slid over.
-      const runs = before.row || asLaid(groundOf(clips, before.line)!, before.to, fps)
+      // Nor is a label, which has none: the live face is there.
+      const runs = before.row ? !before.row.poster.layout.live : asLaid(groundOf(clips, before.line)!, before.to, fps)
       return slidesIn && runs ? [block.line] : []
     })
   )
   const has = trackCount(project)
   const full = has + added > MAX_TRACKS ? { has, needs: added } : null
-  if (full && under) return arrange(project, rows, plan, { spans: given, soundStays, live }, false)
+  if (full && under) return arrange(project, rows, plan, { spans: given, soundStays, live, shown }, false)
   return {
-    clips: joined(clips, blocks, over, fps, live), removed, blocks, lanes, moves, order: lanesNow, over, spans, full,
+    clips: joined(clips, blocks, over, fps, (line) => over.has(line) || (live && !shown?.has(line))), removed, blocks, lanes, moves, order: lanesNow, over, spans, full,
     after: old.length === 0 && blocks.length > 0 && blocks[0].from > 0 && blocks[0].from === filmEnd(project)
   }
 }
@@ -485,11 +486,12 @@ function timed(c: Clip, was: Block, { from, to }: Pick<Block, 'from' | 'to'>, of
  * The posters that stay, beside the ones they stand beside now. A ground runs
  * on where the next poster slides in over it, and ends on the cut where none
  * does; one that slid in over a poster that is not there any more just begins,
- * but over a talk, which is there under every poster.
+ * but over a talk, which is there under every poster; one with the person of
+ * the talk just begins there too, or there would be two of them.
  * A ground that was cut by hand stays as it is.
  */
-function joined(clips: Clip[], blocks: readonly Block[], over: ReadonlySet<string>, fps: number, live: boolean): Clip[] {
-  const stays = new Map(blocks.flatMap((block, i) => (block.row ? [] : [[block.line, { ...block, runs: over.has(blocks[i + 1]?.line ?? ''), slides: live || over.has(block.line) }]])))
+function joined(clips: Clip[], blocks: readonly Block[], over: ReadonlySet<string>, fps: number, slides: (line: string) => boolean): Clip[] {
+  const stays = new Map(blocks.flatMap((block, i) => (block.row ? [] : [[block.line, { ...block, runs: over.has(blocks[i + 1]?.line ?? ''), slides: slides(block.line) }]])))
   return clips.map((c) => {
     const block = c.poster && stays.get(c.poster.line)
     if (!block) return c

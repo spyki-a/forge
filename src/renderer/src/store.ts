@@ -266,6 +266,7 @@ import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, t
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
 import { isAgain, songOf as songOfTime, songsWhole, timesOf } from '@shared/posters/songWhole'
+import { picturesFollow, talkFollows } from '@shared/posters/talkFollow'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
 import { bakeText, bakeTextSequence } from './textCanvas'
@@ -4654,8 +4655,12 @@ export const useEditor = create<EditorState>((set, get) => ({
      * is done to its sound, by the same rule; one that has just landed gets
      * its level (`atTheirLevel`), and one whose voice has gone gives it back.
      * And a poster's clip that has gone takes what was made for it along.
+     * The posters of a talk go with its words, and the person on them says
+     * what is heard (shared/posters/talkFollow.ts).
      */
-    const after = withSoundLevels(settlePropSounds(before, sweepPosters(before, realignScreenCards(before, made))), gestureFound() ?? before)
+    const found = gestureFound() ?? before
+    const follow = (after: Project): Project => picturesFollow(before, talkFollows(before, after, found), found)
+    const after = withSoundLevels(settlePropSounds(before, sweepPosters(before, follow(realignScreenCards(before, made)))), found)
     // A card realigned (its version moved) draws its moving frames again once the edit rests.
     for (const c of after.clips) {
       if (!isScreenCard(c)) continue
