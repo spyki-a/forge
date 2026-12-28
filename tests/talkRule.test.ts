@@ -141,6 +141,15 @@ describe('the big word of a line that was said', () => {
     expect(big('We had a hundred and forty thousand guests')).toBe('guests')
     expect(big('Thank you.')).toBe('Thank you.')
   })
+  it('is no "one" that ends a line and counts nothing', () => {
+    expect(big('Then I bought the one.')).toBe('bought')
+    expect(big('Second, I always carry one')).toBe('always carry')
+    expect(big('Your camera is the one.')).toBe('camera')
+    // With the word before it it says something, it counts something, or there is no other.
+    expect(big('See you in the next one.')).toBe('next one.')
+    expect(big('We only need one light.')).toBe('one light.')
+    for (const text of ['Which one?', 'It is the one?']) expect(big(text)).toBe('one?')
+  })
   it('is never one the transcriber doubted, while the line has another', () => {
     for (const name of NAMES) {
       const doubted = wordsOf(TALKS[name]).filter((w, i) => i % 5 === 0 && w.length > 3)

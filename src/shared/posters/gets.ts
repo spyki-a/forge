@@ -289,7 +289,12 @@ function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
     else if (count === 1 && !one && SAID_NUMBER.test(words[i])) one = { from: i, count: words[i + 1] && !joinsOthers(words[i + 1]) && /[\p{L}\p{N}]$/u.test(wordsOf(text)[i]) ? 2 : 1 }
     i = to
   }
-  return several ?? one ?? bigOf(long.size > 0 ? wordsOf(text).map((w, i) => (long.has(i) ? 'a' : w)).join(' ') : text, pick)
+  /** Read with "a" in the place of these words. */
+  const but = (out: (i: number) => boolean): BigWords | null => bigOf(wordsOf(text).map((w, i) => (out(i) ? 'a' : w)).join(' '), pick)
+  const by = several ?? one ?? but((i) => long.has(i))
+  // "Second, I carry one": it counts nothing there, and a poster of "ONE." says nothing.
+  if (!by || by.count > 1 || by.from !== words.length - 1 || !/^ones?$/i.test(words[by.from])) return by
+  return but((i) => i === by.from || long.has(i)) ?? by
 }
 
 /* ------------------------------------------------------------- who is on which poster */
