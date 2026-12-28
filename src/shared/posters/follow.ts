@@ -1,4 +1,4 @@
-import { addTrack, clipEnd, type Clip, type Frames, type Project } from '../timeline'
+import { addTrack, clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
 import { early } from './arrange'
 
 /**
@@ -27,6 +27,10 @@ import { early } from './arrange'
  * some words of two posters dragged together look the same there as words that
  * a push took along, and what a person moves by hand stays where they put it.
  *
+ * A poster of a talk goes by its words, and stands where they are when this is
+ * asked (`talkStays`, `talkFollows`). Only a clip that was pushed onto a part of
+ * one is this one's to mend.
+ *
  * Where a clip of the person's would then stand on a part's track, the part
  * takes another between its neighbours in the poster: a free one, or one made
  * for it. At the most tracks there can be it stays as the edit left it.
@@ -40,7 +44,7 @@ export function postersFollow(from: Project, after: Project): Project {
 
   const goes = new Map<string, Clip>()
   const wentOf = (c: Clip): Frames => left.get(c.id)!.start - c.start
-  for (const { place, leads, inRow, parts } of posters) {
+  for (const { place, leads, inRow, parts } of posters.filter((one) => !one.stays)) {
     const there = parts.filter((c) => left.has(c.id))
     if (there.length === 0) continue
     const by = leads && left.has(place.id) ? wentOf(place) : ((inRow ? alongRow(place) : null) ?? wentOf(there.reduce((a, b) => (isBehind(from, b, a) ? b : a))))
@@ -52,8 +56,10 @@ export function postersFollow(from: Project, after: Project): Project {
     }
   }
   let next = goes.size === 0 ? after : { ...after, clips: after.clips.map((c) => goes.get(c.id) ?? c) }
-  // Without the tracks an earlier step of the gesture made: this one finds what it needs itself.
-  if (next.tracks.some((t) => t.posters && !tracks.has(t.id))) next = { ...next, tracks: next.tracks.filter((t) => !t.posters || tracks.has(t.id)) }
+  // Without the tracks an earlier step of the gesture made: this one finds what it needs itself. One that the talk's posters were just laid on is theirs.
+  const used = new Set(next.clips.map((c) => c.trackId))
+  const spare = (t: Track): boolean => t.posters === true && !tracks.has(t.id) && !used.has(t.id)
+  if (next.tracks.some(spare)) next = { ...next, tracks: next.tracks.filter((t) => !spare(t)) }
 
   for (const { id } of posters.flatMap(({ parts }) => parts.filter((c) => left.has(c.id)))) {
     const part = next.clips.find((c) => c.id === id)!
@@ -122,6 +128,8 @@ interface Standing {
   leads: boolean
   /** It stands in the row, by itself or against others that do. */
   inRow: boolean
+  /** It is on its words, and not in the row. */
+  stays?: true
   /** What goes where the poster goes: all of it but a ground of the row, which stands where the edit left it. */
   parts: Clip[]
 }
@@ -130,7 +138,8 @@ interface Standing {
 function standing(p: Project): { posters: Standing[]; row: string | undefined } {
   const { fps } = p.settings
   const lines = new Map<string, Clip[]>()
-  for (const c of p.clips) if (c.poster && !c.poster.talk) lines.set(c.poster.line, [...(lines.get(c.poster.line) ?? []), c])
+  const talks = new Map<string, Clip[]>()
+  for (const c of p.clips) if (c.poster) (c.poster.talk ? talks : lines).set(c.poster.line, [...((c.poster.talk ? talks : lines).get(c.poster.line) ?? []), c])
   const isGround = (c: Clip): boolean => c.poster!.part === 'ground'
   const all = [...lines.values()].map((own) => ({ own, place: own.find(isGround) ?? own.reduce((a, b) => (b.start < a.start ? b : a)) })).sort((a, b) => a.place.start - b.place.start)
   const grounds = (trackId: string): number => all.filter(({ place }) => isGround(place) && place.trackId === trackId).length
@@ -148,7 +157,15 @@ function standing(p: Project): { posters: Standing[]; row: string | undefined } 
     end = Math.max(run.length > 1 ? end : -Infinity, ...(isGround(place) ? [place] : own).map(clipEnd))
     posters.push(one)
   }
+  for (const parts of talks.values()) posters.push({ place: parts[0], leads: false, inRow: false, stays: true, parts })
   return { posters, row }
+}
+
+/** `after` a push along a track that parts of the talk's posters are on as well: they stand where they stood. */
+export function talkStays(before: Project, after: Project): Project {
+  const stood = new Map(before.clips.flatMap((c) => (c.poster?.talk ? [[c.id, c.start] as const] : [])))
+  const strayed = (c: Clip): boolean => stood.has(c.id) && stood.get(c.id) !== c.start
+  return after.clips.some(strayed) ? { ...after, clips: after.clips.map((c) => (strayed(c) ? { ...c, start: stood.get(c.id)! } : c)) } : after
 }
 
 /** Whether `a` lies further back in their poster than `b`: its ground does, then what is on the lower track. */

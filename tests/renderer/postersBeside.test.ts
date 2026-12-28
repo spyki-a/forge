@@ -3,9 +3,9 @@ import { NOTHING_CHANGED } from '@shared/posters/build'
 import { clearPosters } from '@shared/posters/lay'
 import { endedByPosters } from '@shared/posters/songWhole'
 import { talkView } from '@shared/posters/talk'
-import { clipEnd, type Clip, type Project } from '@shared/timeline'
+import { addTrack, clipEnd, MAX_TRACKS, trackCount, type Clip, type Project } from '@shared/timeline'
 import { builtTalk, filmed, takeOut } from '../fixtures/posters/talk'
-import { catalog, FACES, openProject, playMain, stubPage, type PlayedMain } from './postersMain'
+import { catalog, FACES, openProject, photoAt, playMain, stubPage, type PlayedMain } from './postersMain'
 
 /*
  * "My words, my photos" in a project that has the posters of a talk as well:
@@ -109,6 +109,25 @@ describe('the typed list, beside the posters of a talk', () => {
     s().undo()
     expect(s().project).toBe(talk)
   })
+  it('a gap closed on a track that parts of the talk\'s posters are on moves none of them, and it is said why', () => {
+    const [first, second] = theTalks().flatMap((c) => {
+      const next = theTalks().filter((o) => o.trackId === c.trackId && o.start > clipEnd(c)).sort((a, b) => a.start - b.start)[0]
+      return next && next.poster!.line !== c.poster!.line && !theTalks().some((o) => o.trackId === c.trackId && o.start < next.start && clipEnd(o) > clipEnd(c)) ? [[c, next]] : []
+    })[0]
+    s().selectGapAt(first.trackId, second.start - 1)
+    expect(s().selectedGap).not.toBeNull()
+    s().rippleDeleteSelection()
+    expect(s().project).toBe(talk)
+    expect(s().past).toEqual([])
+    expect(s().notices.map((n) => n.text)).toEqual(['The parts of a poster stay with their poster. Drag one to move it by itself.'])
+    // What is the person's own on that track still closes up.
+    const own: Clip = { ...theirs(talk)[0], id: 'own', assetId: 'asset-own', trackId: first.trackId, start: Math.max(...talk.clips.map(clipEnd)) + 200, duration: 30 }
+    useEditor.setState({ project: { ...talk, assets: [...talk.assets, photoAt('own')], clips: [...talk.clips, own] }, past: [] })
+    s().selectGapAt(first.trackId, own.start - 1)
+    s().rippleDeleteSelection()
+    expect(s().project.clips.find((c) => c.id === 'own')!.start).toBeLessThan(own.start)
+    expect(theTalks()).toEqual(theTalks(talk))
+  })
   it('a last frame of the talk that was cut off stays before the posters when a line comes in front of them', async () => {
     const [whole] = theirs(talk)
     s().splitAt(clipEnd(whole) - 1, whole.id)
@@ -121,6 +140,23 @@ describe('the typed list, beside the posters of a talk', () => {
     await press(s().buildPosters())
     expect(new Set(typed().map((c) => c.poster!.line)).size).toBe(4)
     expect(theirs()).toEqual(stood)
+  })
+  it('with the talk taken out the typed posters come forward whole, though the most tracks there can be are in use', async () => {
+    let p = talk
+    while (trackCount(p) < MAX_TRACKS) p = addTrack(p, 'audio')
+    // Something of the person's where they are to stand, on a track of theirs.
+    const over: Clip = { ...theirs(talk)[0], id: 'over', trackId: talk.tracks.filter((t) => t.kind === 'video')[1].id, start: 0, duration: 40 }
+    useEditor.setState({ project: p, past: [] })
+    await buildTyped()
+    const lead = typed().find((c) => c.poster!.part === 'lead')!
+    useEditor.setState({ project: { ...s().project, clips: [...s().project.clips, { ...over, trackId: lead.trackId }] }, past: [] })
+    const apart = (): string[] => typed().map((c) => `${c.id} ${c.start - typed().find((g) => g.poster!.line === c.poster!.line && g.poster!.part === 'ground')!.start}`).sort()
+    const stood = apart()
+    s().selectMany([theirs(talk)[0].id])
+    s().rippleDeleteSelection()
+    expect(theTalks()).toEqual([])
+    expect(Math.min(...typed().map((c) => c.start))).toBe(0)
+    expect(apart()).toEqual(stood)
   })
   it('a song that was ended with the typed posters is whole again when they go, and stays ended when the talk\'s do', () => {
     const audio = talk.tracks.find((t) => t.kind === 'audio')!.id

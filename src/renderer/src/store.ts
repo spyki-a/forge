@@ -136,7 +136,7 @@ import {
   type PasteResult
 } from '@shared/edit/recipes'
 import { setPropSounds, settlePropSounds, withPropSounds, withSoundsLeft } from '@shared/edit/propSounds'
-import { postersFollow } from '@shared/posters/follow'
+import { postersFollow, talkStays } from '@shared/posters/follow'
 import { SONG_MUTED, songClip, songMuted, vocalsOf } from '@shared/edit/song'
 import { SPLIT_LANDED, SPLIT_LANDED_AGAIN, correctWord, landSplit, playingTooLine, quietBySplit, splitOffer, type SplitAsk, type SplitFiles } from '@shared/edit/splitVocals'
 import { SPLIT_BUSY, SPLIT_NOT_FETCHED, type SplitProgress } from '@shared/splitModel'
@@ -2359,7 +2359,8 @@ interface EditorState extends PrintingState, PostersState, PersonFinderState, Ta
    */
   begin: () => boolean
   commit: () => void
-  update: (recipe: (project: Project) => Project) => void
+  /** `settle`: what is still to be done once the posters of a talk stand on their words again (`push`). It hands back the project it was before when nothing came of the edit. */
+  update: (recipe: (project: Project) => Project, settle?: (before: Project, after: Project) => Project) => void
   undo: () => void
   redo: () => void
 
@@ -4651,7 +4652,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     for (const run of afterCommit.splice(0)) run()
   },
 
-  update: (recipe) => {
+  update: (recipe, settle = (_, after) => after) => {
     const before = get().project
     const made = recipe(before)
     if (made === before) return
@@ -4669,7 +4670,9 @@ export const useEditor = create<EditorState>((set, get) => ({
      */
     const found = gestureFound() ?? before
     const follow = (after: Project): Project => picturesFollow(before, talkFollows(before, after, found), found)
-    const after = withSoundLevels(settlePropSounds(before, sweepPosters(before, follow(realignScreenCards(before, made)))), found)
+    const settled = settle(before, follow(realignScreenCards(before, made)))
+    if (settled === before) return
+    const after = withSoundLevels(settlePropSounds(before, sweepPosters(before, settled)), found)
     // A card realigned (its version moved) draws its moving frames again once the edit rests.
     for (const c of after.clips) {
       if (!isScreenCard(c)) continue
@@ -10605,7 +10608,9 @@ const gestureFound = (): Project | null => {
  * through here, and no move by hand does. In a slider's drag each step is
  * worked out from where the drag found the posters: what stood in a part's way
  * halfway leaves no trace of itself. And the props' sounds on that track stay
- * with their props, but for the clip the edit is `about`.
+ * with their props, but for the clip the edit is `about`. The posters of a talk
+ * go first, where their words went: the others found them in their way where
+ * they had stood, and with the most tracks there can be were torn apart.
  *
  * False when everything it pushed stayed with its poster or its prop: that is
  * no edit, and no undo step.
@@ -10613,11 +10618,16 @@ const gestureFound = (): Project | null => {
 function push(edit: (project: Project) => Project, about?: string): boolean {
   const { past, project, update } = useEditor.getState()
   const found = pendingSnapshot === null && joinsRun(past) ? past[past.length - 1] : null
-  update((p) => {
-    const pushed = edit(p)
-    const settled = pushed === p ? p : postersFollow(found ?? p, withSoundsLeft(p, pushed, about))
-    return settled.tracks === p.tracks && settled.clips.length === p.clips.length && settled.clips.every((c, i) => sameFields(c, p.clips[i])) ? p : settled
-  })
+  update(
+    (p) => {
+      const pushed = edit(p)
+      return pushed === p ? p : talkStays(p, withSoundsLeft(p, pushed, about))
+    },
+    (p, pushed) => {
+      const settled = postersFollow(found ?? p, pushed)
+      return settled.tracks === p.tracks && settled.clips.length === p.clips.length && settled.clips.every((c, i) => sameFields(c, p.clips[i])) ? p : settled
+    }
+  )
   return useEditor.getState().project !== project
 }
 
