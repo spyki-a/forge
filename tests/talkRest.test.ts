@@ -35,18 +35,29 @@ const slowly = (text: string): Project => {
   const [talk] = filmed('', text).clips
   return builtTalk(filmed('', text, { speed: 0.5, duration: 2 * talk.duration }))
 }
-/** The talks nobody gave, and one line of each kind: its poster leaves before it is said to its end, or its label comes after it began. */
+/** The talks nobody gave, and a line whose poster leaves before it is said to its end. */
 const built = Object.values(TALKS).flatMap((text) => [builtTalk(filmed('', text)), slowly(text)])
 const beside = (which: 'after' | 'before'): { p: Project; line: string }[] =>
   built.flatMap((p) => wordsShown(p).flatMap(({ line, from, to }) => (heardIn(p).some((w) => w.line === line && (which === 'after' ? w.at >= to : w.at < from)) ? [{ p, line }] : [])))
-const [late] = beside('before')
 const [early] = beside('after')
+/** A label that stands from its third word on, and was put there: no Build waits for the big word any more, and a film may hold one that did. */
+const late = ((): { p: Project; line: string } => {
+  const p = built[0]
+  const { fps } = p.settings
+  const pick = p.talk!.lines.find((l) => l.gets === 'label' && l.at && heardIn(p).filter((w) => w.line === l.id).length > 5)!
+  const from = heardIn(p).filter((w) => w.line === pick.id)[2].at - 4
+  const clips = p.clips.map((c) => (c.poster?.line === pick.id && c.start < from ? splitClip(c, from)![1] : c))
+  const lines = p.talk!.lines.map((l) => (l === pick ? { ...l, at: { ...l.at!, from: from / fps } } : l))
+  return { p: { ...p, clips, talk: { ...p.talk!, lines } }, line: pick.id }
+})()
 
 describe('the captions rest for the whole of a line that a poster or a label shows', () => {
   it('before a label comes, and after a poster has left', () => {
-    expect(beside('before').length).toBeGreaterThan(3)
+    // Nothing is said before what shows it comes: a label came up to two seconds after its line began.
+    expect(beside('before').map(({ line }) => line)).toEqual([])
     expect(beside('after').length).toBeGreaterThan(1)
-    for (const p of built) {
+    expect(heardIn(late.p).filter((w) => w.line === late.line && w.at < shownOf(late.p, late.line)!.from).length).toBe(2)
+    for (const p of [...built, late.p]) {
       const lines = new Set(wordsShown(p).map((s) => s.line))
       const words = heardIn(p)
       expect(words.filter((w) => lines.has(w.line) && w.captions > 0)).toEqual([])
