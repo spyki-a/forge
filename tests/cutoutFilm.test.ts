@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import sharp from 'sharp'
-import { factsOfFilm, momentsOf, onlySure } from '../src/shared/cutoutFilm'
+import { factsOfFilm, factsOfFrame, momentsOf, onlySure } from '../src/shared/cutoutFilm'
 import { LAYOUTS } from '../src/shared/posters/layouts'
 import { placePicture, type PictureAt, type PictureProblem } from '../src/shared/posters/pictureAt'
 
@@ -21,7 +21,7 @@ async function mask(shapes: string, soft = 0): Promise<Uint8Array> {
   return new Uint8Array(await (soft ? drawn.blur(soft) : drawn).extractChannel(0).raw().toBuffer())
 }
 const frames = (count: number, each: (i: number) => Promise<Uint8Array>): Promise<Uint8Array[]> => Promise.all(Array.from({ length: count }, (_, i) => each(i)))
-const facts = (masks: Uint8Array[]): ReturnType<typeof factsOfFilm> => factsOfFilm(masks, SIDE, W, H)
+const facts = (masks: Uint8Array[]): ReturnType<typeof factsOfFilm> => factsOfFilm(masks.map((mask) => factsOfFrame(mask, SIDE, W, H)), W, H)
 
 describe('the person over a stretch of video', () => {
   it('a head that sways: its room is where it was in any frame', async () => {

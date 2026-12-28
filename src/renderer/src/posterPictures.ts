@@ -33,6 +33,10 @@ export interface PosterPictures {
   still(project: Project, shown: Shown): string | null
   /** Why it is printed whole, or null. */
   whole(project: Project, picture: Shown): WholeBecause | null
+  /** Of a video `known` calls 'gone': its file is there, and could not be read when it was looked at (`full`: for want of room on the disk). Null: it is not there. It is looked at again after `retry`. */
+  unread(project: Project, shown: Shown): 'failed' | 'full' | null
+  /** The second a video's last picture ends, once it was looked at: its sound may go on. */
+  seconds(project: Project, asset: string): number | null
   /**
    * Looks for what is not known yet: the app's own pictures at once, photos one
    * at a time, then videos one at a time. `about` is who asks: its newer call
@@ -56,8 +60,10 @@ export interface PosterPictures {
   onNews(run: (what: 'found' | 'printed') => void): () => void
 }
 
-/** What main said of a picture. */
-type Known = { facts: KnownPicture['facts']; cut: Extract<FoundPicture, { cut: unknown }>['cut']; because?: WholeBecause; still?: { whole: string; cut?: string } } | 'gone'
+type Seen = { facts: KnownPicture['facts']; cut: Extract<FoundPicture, { cut: unknown }>['cut']; because?: WholeBecause; still?: { whole: string; cut?: string } }
+/** What main said of a picture; or that it is not there, or could not be read (`unread`). */
+type Known = Seen | 'gone' | 'failed' | 'full'
+const isSeen = (found: Known | undefined): found is Seen => typeof found === 'object'
 
 /** The app's own pictures, by the name a pick calls them. */
 export const propName = (file: string): string => file.replace(/\.png$/, '').replace(/_/g, ' ')
@@ -73,6 +79,8 @@ export function createPictures(store: { get: () => { project: Project; personFet
   const kept = new Map<string, KnownPicture>()
   /** The small pictures of a video, by its file and where the stretch that was looked at last begins: a row asks by that. */
   const stills = new Map<string, { whole: string; cut?: string }>()
+  /** The second the pictures of a video end, by its file. */
+  const ends = new Map<string, number>()
   const faces = new Map<string, string>()
   /** Prints that could not be made: not asked for again before something changes. */
   const faceless = new Set<string>()
@@ -121,6 +129,8 @@ export function createPictures(store: { get: () => { project: Project; personFet
     if (asset?.kind === 'video' && !film) return null
     const found = known.get(keyOf(file, film))
     if (!found) return null
+    // Its line keeps what it has: it is read again at the next Build.
+    if (found === 'failed' || found === 'full') return filling ? null : 'gone'
     if (found === 'gone') {
       // A drive that was pulled out while the app is open: what was printed from the photo stands, so its line keeps it. One that never could be read is replaced.
       const printed = asset !== undefined && project.assets.some((a) => a.cutout?.of === asset.id)
@@ -200,7 +210,8 @@ export function createPictures(store: { get: () => { project: Project; personFet
       found = { cut: 'whole', facts: wholePicture(asset?.width ?? 1080, asset?.height ?? 1920), still: { whole: '' }, because: 'failed' }
     }
     if ('still' in found) stills.set(`${file}|${stretch.runs[0].at}`, found.still)
-    known.set(keyOf(file, stretch), 'gone' in found ? 'gone' : { facts: found.facts, cut: found.cut, still: found.still, ...('because' in found ? { because: found.because } : {}) })
+    if ('ends' in found && found.ends !== undefined) ends.set(file, found.ends)
+    known.set(keyOf(file, stretch), 'gone' in found ? 'gone' : 'unread' in found ? (found.full ? 'full' : 'failed') : { facts: found.facts, cut: found.cut, still: found.still, ...('because' in found ? { because: found.because } : {}) })
   }
 
   const PROPS = 'posters-props'
@@ -398,16 +409,21 @@ export function createPictures(store: { get: () => { project: Project; personFet
     path,
     still: (project, shown) => {
       const found = said(project, shown)
-      return (found && found !== 'gone' && found.still?.whole) || null
+      return (isSeen(found) && found.still?.whole) || null
     },
     whole: (project, shown) => {
       const found = said(project, shown)
-      return !found || found === 'gone' ? null : (found.because ?? null)
+      return (isSeen(found) && found.because) || null
     },
+    unread: (project, shown) => {
+      const found = said(project, shown)
+      return found === 'failed' || found === 'full' ? found : null
+    },
+    seconds: (project, asset) => ends.get(path(project, { asset }) ?? '') ?? null,
     find,
     forget: (because, only) => {
-      const isVideo = (found: Exclude<Known, 'gone'>): boolean => found.still !== undefined
-      const again = [...known].filter(([, found]) => found !== 'gone' && found.because && because.includes(found.because) && (!only || isVideo(found) === (only === 'videos'))).map(([key]) => key)
+      const isVideo = (found: Seen): boolean => found.still !== undefined
+      const again = [...known].filter(([, found]) => isSeen(found) && found.because && because.includes(found.because) && (!only || isVideo(found) === (only === 'videos'))).map(([key]) => key)
       for (const key of again) known.delete(key)
       return again.length > 0
     },
@@ -416,7 +432,7 @@ export function createPictures(store: { get: () => { project: Project; personFet
         faceless.clear()
         soughtTwice.clear()
       }
-      for (const [key, found] of known) if (found === 'gone' && (!paths || [...paths].some((file) => key === file || key.startsWith(`${file}|`)))) known.delete(key)
+      for (const [key, found] of known) if (!isSeen(found) && (!paths || [...paths].some((file) => key === file || key.startsWith(`${file}|`)))) known.delete(key)
     },
     resume: () => void inTurn(),
     face: ({ key }) => faces.get(key) ?? null,

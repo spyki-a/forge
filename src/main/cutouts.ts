@@ -6,6 +6,7 @@ import sharp, { type Sharp } from 'sharp'
 import { APP_PROPS_FOLDER } from '@shared/assets/catalog'
 import type { Cutout, FilmStretch } from '@shared/cutout'
 import {
+  FILM_NOT_READ,
   NO_PRESS,
   PRINTING_FAILED,
   cellIn,
@@ -25,7 +26,7 @@ import {
   type WholeBecause
 } from '@shared/cutoutCalls'
 import { factsOf, wholePicture } from '@shared/cutoutFacts'
-import { factsOfFilm, momentsOf, onlySure } from '@shared/cutoutFilm'
+import { factsOfFilm, factsOfFrame, momentsOf, onlySure, type FrameFacts } from '@shared/cutoutFilm'
 import { PLAIN_DISK_FULL } from '@shared/errorText'
 import { PRINT_LONGEST, cellOf, filmSize, printSize } from '@shared/render/dots'
 import { SMALL } from '@shared/render/dotsFilm'
@@ -293,24 +294,33 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
   }
 
   interface OpenFilm extends FilmToPrint {
-    /** The second its last picture ends, when the file says it. */
+    /** Of what is in it (`filmKeyOf`). */
+    key: string
+    /** The seconds its last picture begins and ends, when the file says it. */
+    last: number | null
     ends: number | null
   }
-  /** The film, when it is there and has pictures where each run begins. */
-  async function openedFilm(path: string, film: FilmStretch): Promise<OpenFilm | null> {
-    const pictures = await probePictures(path).catch(() => null)
-    if (!pictures || (pictures.ends !== null && film.runs.some((run) => run.at >= pictures.ends!))) return null
-    return { path, ...pictures, film }
+  /** Null: it is not there. Rejects with `NotRead` for one that is, and cannot be read. A run that begins after the last picture shows that one: a sound goes on after its pictures in many a file. */
+  async function openedFilm(path: string, film: FilmStretch, signal: AbortSignal): Promise<OpenFilm | null> {
+    const key = await filmKeyOf(path, signal)
+    const pictures = key === null ? null : await probePictures(path).catch(() => null)
+    if (key === null || !pictures) {
+      if (await isThere(path)) throw new NotRead()
+      return null
+    }
+    const { last } = pictures
+    return { path, key, ...pictures, film: { ...film, runs: film.runs.map((run) => (last !== null && run.at > last ? { at: last, frames: run.frames } : run)) } }
   }
 
-  /** The person in each of the frames at `rgb`, as masks, which the file at `person` then holds. */
-  async function masksOf({ film }: OpenFilm, rgb: string, person: string, signal: AbortSignal): Promise<Uint8Array[]> {
+  /** The person in each of the frames at `rgb`, as masks, which the file at `person` then holds. `each` hears them one by one. */
+  async function masksOf({ film }: OpenFilm, rgb: string, person: string, signal: AbortSignal, each?: (mask: Uint8Array) => void): Promise<Uint8Array[]> {
     const params: PeopleParams = { frames: rgb, out: person, runs: film.runs.map((run) => run.frames) }
     await deps.sidecar().request<PeopleResult>(SIDECAR_METHODS.people, params, { signal })
     const masks: Uint8Array[] = []
     for (const mask of await planesOf(person)) {
       masks.push(onlySure(mask, SMALL))
-      // Two thousandths of a second each: the rest of the app has its turn between.
+      each?.(masks[masks.length - 1])
+      // A few thousandths of a second each: the rest of the app has its turn between.
       if (masks.length % 5 === 0) await new Promise((done) => setImmediate(done))
       goesOn(signal)()
     }
@@ -319,20 +329,20 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
   }
 
   async function findFilm({ path, film }: FilmAsk, finder: () => Promise<Finder>, signal: AbortSignal): Promise<FoundFilm> {
-    const key = await filmKeyOf(path, signal)
-    const opened = key === null ? null : await openedFilm(path, film)
-    if (!opened) return { gone: true }
-    const { width, height } = opened
-    return inWork(async (at) => {
-      try {
+    try {
+      const opened = await openedFilm(path, film, signal)
+      if (!opened) return { gone: true }
+      const { width, height } = opened
+      return await inWork(async (at) => {
         const [rgb, light, person] = [at('rgb'), at('light'), at('person')]
         await smallFrames(opened, { rgb, light }, signal)
         const state = await finder()
         let because: WholeBecause = state === 'here' ? 'none' : state
         let masks: Uint8Array[] = []
+        const seen: FrameFacts[] = []
         if (state === 'here') {
           try {
-            masks = await masksOf(opened, rgb, person, signal)
+            masks = await masksOf(opened, rgb, person, signal, (mask) => seen.push(factsOfFrame(mask, SMALL, width, height)))
           } catch {
             if (signal.aborted) throw new CancelledError()
             // A file of the finder's that is damaged is taken away by the helper: then it is to be got again.
@@ -341,28 +351,29 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
             console.warn('[forge] nobody could be cut out of a video')
           }
         }
-        const facts = masks.length > 0 ? factsOfFilm(masks, SMALL, width, height) : wholePicture(width, height)
+        const facts = masks.length > 0 ? factsOfFilm(seen, width, height) : wholePicture(width, height)
         const middle = countOf(opened) >> 1
-        const still = await stillsOf(key!, opened, middle, facts.found ? masks[middle] : null, at('still.png'), signal)
-        return facts.found && still.cut !== undefined ? { cut: 'subject', facts, still: { whole: still.whole, cut: still.cut } } : { cut: 'whole', facts, still: { whole: still.whole }, because }
-      } catch {
-        if (signal.aborted) throw new CancelledError()
-        console.warn('[forge] a video could not be read')
-        return { gone: true }
-      }
-    })
+        const still = await stillsOf(opened, middle, facts.found ? masks[middle] : null, at('still.png'), signal)
+        const ends = opened.ends === null ? {} : { ends: opened.ends }
+        return facts.found && still.cut !== undefined ? { cut: 'subject', facts, still: { whole: still.whole, cut: still.cut }, ...ends } : { cut: 'whole', facts, still: { whole: still.whole }, because, ...ends }
+      })
+    } catch (err) {
+      if (signal.aborted) throw new CancelledError()
+      console.warn('[forge] a video could not be read')
+      return { unread: true, ...(isFull(err) ? { full: true } : {}) }
+    }
   }
 
   /** Two small pictures of a frame for the rows: all of it, and the person alone. */
-  async function stillsOf(key: string, opened: OpenFilm, frame: number, mask: Uint8Array | null, frameFile: string, signal: AbortSignal): Promise<{ whole: string; cut?: string }> {
-    const name = createHash('sha1').update(JSON.stringify([key, opened.film])).digest('hex').slice(0, 16)
+  async function stillsOf(opened: OpenFilm, frame: number, mask: Uint8Array | null, frameFile: string, signal: AbortSignal): Promise<{ whole: string; cut?: string }> {
+    const name = createHash('sha1').update(JSON.stringify([opened.key, opened.film])).digest('hex').slice(0, 16)
     const [whole, cut] = [join(prints, `${name}.still.jpg`), join(prints, `${name}.cut.png`)]
     held.add(basename(whole)).add(basename(cut))
     if (!(await isThere(whole)) || (mask && !(await isThere(cut)))) {
       const scale = Math.min(1, STILL_LONGEST / Math.max(opened.width, opened.height))
       const size = { width: Math.max(1, Math.round(opened.width * scale)), height: Math.max(1, Math.round(opened.height * scale)) }
       // The middle may be after the film's end, where its last picture stays.
-      await pictureOf(opened, Math.min(momentsOf(opened.film)[frame], (opened.ends ?? Infinity) - 0.1), size, frameFile, signal)
+      await pictureOf(opened, Math.min(momentsOf(opened.film)[frame], opened.last ?? Infinity), size, frameFile, signal)
       const put = async (made: Sharp, path: string): Promise<void> => {
         const part = `${frameFile}.${basename(path)}`
         await made.toFile(part)
@@ -380,13 +391,12 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
 
   /** A stretch of a film as a print. `asItCan`: with no finder it is printed whole in its place, as a project's own is that nobody asked for. */
   async function printFilmOf({ picture, film, cut, box, look, shown, side, as }: PrintAsk & { film: FilmStretch }, asItCan: boolean, finder: () => Promise<Finder>, onWait: () => void, signal: AbortSignal): Promise<PrintedPicture> {
-    const key = await filmKeyOf(picture, signal)
-    const opened = key === null ? null : await openedFilm(picture, film)
+    const opened = await openedFilm(picture, film, signal)
     if (!opened) return { missing: 'picture' }
     const size = as ?? filmSize({ width: box.width * opened.width, height: box.height * opened.height }, shown)
     const { width, height } = size
     const cell = as?.cell ?? cellOf(look.dot, side, width, shown)
-    const of = [key, film, cut, box.x, box.y, box.width, box.height, look.kind, look.dot, look.ink, look.paper, look.ground ?? null, width, height, Math.round(cell * 100)]
+    const of = [opened.key, film, cut, box.x, box.y, box.width, box.height, look.kind, look.dot, look.ink, look.paper, look.ground ?? null, width, height, Math.round(cell * 100)]
     const name = createHash('sha1').update(JSON.stringify(of)).digest('hex').slice(0, 16)
 
     const ready = async (person: boolean): Promise<PrintedFile | null> => {
@@ -607,11 +617,16 @@ async function ownShape(picture: Upright): Promise<{ data: Buffer; width: number
   return clear >= CLEAR_LEAST * data.length ? { data, width: info.width, height: info.height } : null
 }
 
+/** A film that is there, and that ffprobe finds no pictures in: damaged, or held by another program. */
+class NotRead extends Error {}
+
+/** ffmpeg says it in words, a write of main's own in a code. */
+const isFull = (err: unknown): boolean => (err as { code?: unknown }).code === 'ENOSPC' || /no space left on device/i.test(String((err as Error).message))
+
 /** What went wrong with a print, with no file in its words. */
 function inWords(err: unknown): never {
   if (err instanceof CancelledError) throw err
-  // ffmpeg says it in words, a write of main's own in a code.
-  const full = (err as { code?: unknown }).code === 'ENOSPC' || /no space left on device/i.test(String((err as Error).message))
+  const full = isFull(err)
   console.warn(`[forge] a picture could not be printed${full ? ': the disk is full' : ''}`)
-  throw new Error(full ? PLAIN_DISK_FULL : PRINTING_FAILED)
+  throw new Error(full ? PLAIN_DISK_FULL : err instanceof NotRead ? FILM_NOT_READ : PRINTING_FAILED)
 }

@@ -113,13 +113,13 @@ export async function probeWithClock(path: string): Promise<{ info: MediaInfo; t
 }
 
 /**
- * A film's pictures: how large they arrive, and the second the last of them
- * ends, counted as `-ss` counts. A file is as long as its longest stream, and
- * the bundled ffmpeg does not fail when it is opened past the last picture for
- * a frame that is to stay: it crashes. Null where the file does not say
- * (a Matroska file says it in a tag). Null altogether: no pictures in it.
+ * A film's pictures: how large they arrive, and the seconds the last of them
+ * begins and ends, counted as `-ss` counts. A file is as long as its longest
+ * stream, and the bundled ffmpeg does not fail when it is opened past the last
+ * picture for a frame that is to stay: it crashes. Null where the file does not
+ * say (a Matroska file says it in a tag). Null altogether: no pictures in it.
  */
-export async function probePictures(path: string): Promise<{ width: number; height: number; ends: number | null } | null> {
+export async function probePictures(path: string): Promise<{ width: number; height: number; last: number | null; ends: number | null } | null> {
   const { streams, format } = await runProbe(path)
   const video = streams?.find((s) => s.codec_type === 'video')
   const { width, height } = uprightSize(video)
@@ -128,7 +128,8 @@ export async function probePictures(path: string): Promise<{ width: number; heig
   const long = Number(video?.duration ?? h * 3600 + m * 60 + s)
   const late = Number(video?.start_time ?? 0) - Number(format?.start_time ?? 0)
   const ends = long + (Number.isFinite(late) ? late : 0)
-  return { width, height, ends: Number.isFinite(ends) && ends > 0 ? ends : null }
+  if (!Number.isFinite(ends) || ends <= 0) return { width, height, last: null, ends: null }
+  return { width, height, last: Math.max(0, ends - 1 / (parseFps(video?.avg_frame_rate) ?? 25)), ends }
 }
 
 /** How many ffprobes an import runs at once (POLISH.md Round 6 item 5): a drop of 300 files started 300 together. */

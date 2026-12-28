@@ -369,6 +369,56 @@ describe('another look on posters with a video', () => {
   })
 })
 
+describe('a video that is there and cannot be read now', () => {
+  it.each([['failed', 'This video could not be read'], ['full', 'There is not enough room on the disk']] as const)('says so (%s), its line keeps it, and the next Build reads it again', async (why, said) => {
+    main.unread.set('bust-talk', why)
+    await ready()
+    await show(0, TALK)
+    s().setPosterDesign(pick(0).id, 'disc.0')
+    s().setPosterSeconds(pick(0).id, 4)
+    await rest()
+    expect(pick(0).design).toBe('disc.0')
+    expect(s().posterRow('The light was perfect', pick(0))).toMatchObject({ ok: false, why: said })
+    // It stays pressable, and says it once more if nothing has changed.
+    expect(s().posterPlan().problem).toBeNull()
+    const looked = main.films.length
+    await build()
+    expect([notices(), main.films.length, s().project.clips]).toEqual([[`Line 1: ${said[0].toLowerCase()}${said.slice(1)}.`], looked + 1, []])
+    main.unread.clear()
+    await build()
+    expect(assetOf(pictureOf(pick(0).id))).toMatchObject({ kind: 'video', cutout: { of: TALK.asset } })
+    expect(notices()).toHaveLength(1)
+  })
+
+  it('while it is printed: that is said, and nothing is placed', async () => {
+    await ready()
+    await show(0, TALK)
+    main.unread.set('bust-talk', 'failed')
+    await build()
+    expect([notices(), s().project.clips]).toEqual([['This video could not be read.'], []])
+  })
+})
+
+describe('a video whose sound goes on after its pictures', () => {
+  it('begins no later than a second before they end, once it was looked at, with no undo step; and at 0 when it is one picture', async () => {
+    main.ends.set('bust-talk', 4)
+    await ready()
+    await show(0, TALK)
+    const before = steps()
+    s().setPosterBegins(pick(0).id, TALK.asset, 8)
+    await rest()
+    expect([steps(), pick(0).pictures]).toEqual([before + 1, [{ ...TALK, from: 3 }]])
+    // One that was given to a line before it was looked at.
+    main.ends.set('couple-talk', 0.04)
+    open(openProject([], { assets: [videoAt('couple-talk')], posters: { words: 'She said yes', look: LOOKS[0], lines: [{ id: 'l0', pictures: [{ asset: 'asset-couple-talk', from: 6 }], own: ['pictures'] }] } }))
+    await rest()
+    expect([steps(), pick(0).pictures, s().posterRow('She said yes', pick(0)).ok]).toEqual([0, [{ asset: 'asset-couple-talk', from: 0 }], true])
+    expect(films().at(-1)).toMatch(/^0\+/)
+    await build()
+    expect(momentsOf(assetOf(pictureOf('l0')).cutout!.film!)[0]).toBe(0)
+  })
+})
+
 describe('a project that is opened with a video on its lines', () => {
   it('has it looked at from where it begins, and one that says nothing of that gets it, with no undo step', async () => {
     const line = (id: string, pictures: PosterPicture[]): PosterPick => ({ id, pictures, own: ['pictures'] })

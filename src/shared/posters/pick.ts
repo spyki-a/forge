@@ -24,15 +24,19 @@ export interface PosterSetting {
   measure: Measure
   /** What is known of a picture; null while it is still being cut out, 'gone' when the project has it no more. */
   known(picture: PosterPicture): KnownPicture | null | 'gone'
+  /** Of one that is gone: its video is there, and could not be read just now (`full`: for want of room on the disk). Null: it is not there. */
+  unread?(picture: PosterPicture): 'failed' | 'full' | null
   /** The project's photos that are dealt by themselves, in their order (`photosToDeal`). */
   photos: readonly string[]
 }
 
-export type RowPoster = Placing | { ok: false; why: string; waits: true }
+/** `waits`: its picture is not known yet. `again`: it could not be read, and a Build asks once more. */
+export type RowPoster = Placing | { ok: false; why: string; waits: true } | { ok: false; why: string; again: true }
 
 /** Said of a row whose picture is not known yet. */
 export const NOT_READY = 'Its picture is not ready yet'
 export const GONE = 'Its picture is missing'
+export const NOT_READ = { failed: 'This video could not be read', full: 'There is not enough room on the disk' } as const
 export const NO_WORDS = 'There are no words in this line'
 /** Said instead of `TOO_LONG` where there is nothing to divide. */
 export const LONG_WORD = 'This word is too long for one poster'
@@ -77,6 +81,8 @@ export function placeRow(line: string, pick: PosterPick, setting: PosterSetting,
   if (!big) return { ok: false, why: NO_WORDS }
   const held = (pictures: readonly PosterPicture[]): RowPoster | null => {
     const all = pictures.map(setting.known)
+    const unread = all.includes('gone') ? setting.unread?.(pictures[all.indexOf('gone')]) : null
+    if (unread) return { ok: false, why: NOT_READ[unread], again: true }
     return all.includes('gone') ? { ok: false, why: GONE } : all.includes(null) ? { ok: false, why: NOT_READY, waits: true } : null
   }
   if (!design) {

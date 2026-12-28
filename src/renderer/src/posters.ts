@@ -370,7 +370,8 @@ export function createPosters(store: PostersStore): PostersState {
       picks,
       (id) => {
         const asset = project.assets.find((a) => a.id === id)
-        return asset?.kind === 'video' ? asset.durationFrames / project.settings.fps : null
+        // A file is as long as its sound: until it was looked at nobody knows where its pictures end.
+        return asset?.kind === 'video' ? (pictures.seconds(project, id) ?? asset.durationFrames / project.settings.fps) : null
       },
       (at) => secondsOf(lines[at] ?? '', picks[at], at === lines.length - 1)
     )
@@ -415,7 +416,7 @@ export function createPosters(store: PostersStore): PostersState {
     if (!measure) return null
     if (last && last.project === project && last.words === of.words && last.photos === of.photos && last.setting.look === of.look) return last.setting
     const { width, height } = project.settings
-    const setting: PosterSetting = { look: of.look, canvas: { width, height }, measure, known: (picture) => knownIn(project, picture, filling), photos: photosToDeal(added(project, of), inProject(project)) }
+    const setting: PosterSetting = { look: of.look, canvas: { width, height }, measure, known: (picture) => knownIn(project, picture, filling), unread: (picture) => pictures.unread(project, shownOf(picture)), photos: photosToDeal(added(project, of), inProject(project)) }
     lastSetting[kind] = { project, words: of.words, photos: of.photos, setting }
     return setting
   }
@@ -696,7 +697,7 @@ export function createPosters(store: PostersStore): PostersState {
     const setting = settingOf(project, posterLook ? { ...now, look: posterLook } : now)
     if (!setting) return null
     const { look, measure, canvas } = setting
-    const facts = (begins(pick).pictures ?? []).map(setting.known)
+    const facts = (begins(pick).pictures ?? []).map((picture) => setting.unread?.(picture) ?? setting.known(picture))
     const had = placed.get(pick)
     if (had && had.line === line && had.look === look && had.measure === measure && had.width === canvas.width && had.height === canvas.height && had.known.length === facts.length && had.known.every((one, i) => one === facts[i])) return { of: had, setting }
     const of: Placed = { line, look, measure, ...canvas, known: facts, in: new Map() }
@@ -804,6 +805,8 @@ export function createPosters(store: PostersStore): PostersState {
       // The words it read of a recording are an undo step, and no press of the person's: an Undo from now on still means Build.
       if (get().past.length === past.length + 1 && get().past[past.length - 1] === past[past.length - 1]) mine.past = get().past
       const files: Files = { prints: new Map(), props: new Map() }
+      // What could not be read before may be read now.
+      pictures.retry(new Set(neededBy(again).flatMap((picture) => pictures.path(get().project, picture) ?? [])))
       for (let tries = 0; tries < MOST_ROUNDS; tries++) {
         if (!(await untilKnown(() => neededBy(again), signal)) || !still()) return
         settlePosters(true)

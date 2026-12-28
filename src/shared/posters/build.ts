@@ -34,12 +34,13 @@ const count = (n: number, one: string, many: string): string => `${n} ${n === 1 
 /**
  * Every line as a poster, or the first thing in the way of Build, in words.
  * `prints`: the pictures to be printed before it, each once. `waits`: nothing
- * is wrong but that a picture is still being cut out, which a Build waits for;
- * so what is wrong with another line is said first. `place`: a caller that
- * keeps its rows' posters answers with those. `again` and `project`: as
- * `planPosters` takes them. A line whose poster stays as it is is ready
- * whatever became of its picture: somebody whose photos are on a drive that is
- * not plugged in changed one line of six, and could build nothing.
+ * is wrong but that a picture is still being cut out, or could not be read and
+ * is read once more, which a Build does; so what is wrong with another line is
+ * said first. `place`: a caller that keeps its rows' posters answers with
+ * those. `again` and `project`: as `planPosters` takes them. A line whose
+ * poster stays as it is is ready whatever became of its picture: somebody whose
+ * photos are on a drive that is not plugged in changed one line of six, and
+ * could build nothing.
  */
 export function readyRows(
   lines: readonly string[],
@@ -61,7 +62,7 @@ export function readyRows(
     const got = place(line, picks[i])
     const of = inputsOf(line, picks[i], setting.canvas)
     if (!got.ok && rowPlan(made, picks[i], of, again) !== 'make') rows.push({ line, pick: picks[i], poster: null, of })
-    else if ('waits' in got) waiting ??= `Line ${i + 1}: ${got.why[0].toLowerCase()}${got.why.slice(1)}.`
+    else if ('waits' in got || 'again' in got) waiting ??= `Line ${i + 1}: ${got.why[0].toLowerCase()}${got.why.slice(1)}.`
     else if (got.ok) rows.push({ line, pick: picks[i], poster: got.poster, of })
     else if (got.why === TOO_LONG) return none(`Line ${i + 1} is too long for one poster.`)
     else if (got.why === NO_WORDS) return none(`Line ${i + 1} has no words in it.`)

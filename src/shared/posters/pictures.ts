@@ -2,6 +2,7 @@ import { FILM_MOST, type FilmStretch } from '../cutout'
 import { PROP_TAGS, inflectionsOf, isOtherWord, normaliseToken } from '../automation/keywords'
 import { INDIC_WORDS, LOOSE_WORDS } from './looseWords'
 import { kindsOf } from './kinds'
+import { LEAST_SECONDS } from './times'
 import type { BigWords, PosterPick, PosterPicture } from './types'
 import { plain, wordsOf } from './words'
 
@@ -178,8 +179,10 @@ export const stretchOf = ({ from }: { asset: string; from: number }, fps: number
 /**
  * Every video gets where it begins, where nothing says it: where the last line
  * above that shows it ends, or 0, and so early that its poster does not run
- * past its end. The very same picks when none lacked it. `secondsOfFile`: null
- * for what is no video, `secondsOfLine` by the line's place in the list.
+ * past its end. One that begins so near its end, or past it, that a poster
+ * would be one still picture begins earlier. The very same picks when nothing
+ * of that is so. `secondsOfFile`: how long its pictures go on, null for what is
+ * no video. `secondsOfLine` by the line's place in the list.
  */
 export function withBegins(picks: readonly PosterPick[], secondsOfFile: (asset: string) => number | null, secondsOfLine: (at: number) => number): readonly PosterPick[] {
   const next = new Map<string, number>()
@@ -191,9 +194,10 @@ export function withBegins(picks: readonly PosterPick[], secondsOfFile: (asset: 
       const long = 'asset' in picture ? secondsOfFile(picture.asset) : null
       if (!('asset' in picture) || long === null) return picture
       const lasts = secondsOfLine(at)
-      const from = picture.from ?? Math.round(Math.max(0, Math.min(next.get(picture.asset) ?? 0, long - lasts)) * 1000) / 1000
+      const latest = Math.round(Math.max(0, long - (picture.from === undefined ? lasts : LEAST_SECONDS)) * 1000) / 1000
+      const from = Math.min(latest, picture.from ?? Math.round((next.get(picture.asset) ?? 0) * 1000) / 1000)
       next.set(picture.asset, from + lasts)
-      if (picture.from !== undefined) return picture
+      if (picture.from === from) return picture
       own = true
       return { asset: picture.asset, from }
     })

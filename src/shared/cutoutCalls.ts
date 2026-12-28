@@ -69,12 +69,16 @@ export interface FilmsRequest {
  * Who is in a stretch of a video. The facts are of all of it, not of one
  * frame. `still` are two small pictures of its middle for the rows, whole
  * paths: all of the frame, and the person alone with the rest clear.
- * `because` 'finder' is the person finder here.
+ * `because` 'finder' is the person finder here. `ends`: the second its last
+ * picture ends, when the file says it; its sound may go on, and a stretch past
+ * it shows that picture. `gone`: the file is not there. `unread`: it is, and
+ * could not be read now (`full`: for want of room on the disk).
  */
 export type FoundFilm =
-  | { cut: 'subject'; facts: CutFacts; still: { whole: string; cut: string } }
-  | { cut: 'whole'; facts: CutFacts; still: { whole: string }; because: WholeBecause }
+  | { cut: 'subject'; facts: CutFacts; still: { whole: string; cut: string }; ends?: number }
+  | { cut: 'whole'; facts: CutFacts; still: { whole: string }; because: WholeBecause; ends?: number }
   | { gone: true }
+  | { unread: true; full?: true }
 
 /** One picture to print, and how large it will be seen: the dots are of the canvas, not of the picture. */
 export interface PrintAsk extends Pick<Cutout, 'cut' | 'box' | 'look'> {

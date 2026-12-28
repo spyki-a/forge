@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, readFileSync, readdirSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
 import { rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import ffprobeInstaller from '@ffprobe-installer/ffprobe'
 import sharp from 'sharp'
-import { NO_PRESS, cellIn, isUncut, type CutoutProgress, type FoundFilm, type PrintAsk, type PrintedFile } from '@shared/cutoutCalls'
+import { FILM_NOT_READ, NO_PRESS, cellIn, isUncut, type CutoutProgress, type FoundFilm, type PrintAsk, type PrintedFile } from '@shared/cutoutCalls'
 import type { FilmStretch, PrintLook } from '@shared/cutout'
 import type { PeopleParams } from '@shared/sidecar/protocol'
 import { FILM_FILE, PRINT_FILE } from '../../src/main/cacheSweep'
@@ -24,8 +24,8 @@ const FPS = 30
 let dir = ''
 let userData = ''
 let made = 0
-/** `walks`: eight seconds of a red man before a blue wall, who has gone after 130 frames. `large`: three frames, 900 by 1400. */
-const films = { walks: '', large: '' }
+/** `walks`: eight seconds of a red man before a blue wall, who has gone after 130 frames. `large`: three frames, 900 by 1400. `talks`: the wall for a second and the man in one last picture, with four seconds of sound. `cover`: one picture of him, and the sound. */
+const films = { walks: '', large: '', talks: '', cover: '' }
 
 const man = (fill: string): string => `<g fill="${fill}" transform="translate(-70 -25) scale(.3)"><ellipse cx="500" cy="250" rx="90" ry="120"/><rect x="455" y="330" width="90" height="80"/><path d="M300 900L320 520C360 420 420 390 500 390C580 390 640 420 680 520L700 900Z"/></g>`
 const still = async (name: string, width: number, height: number, body: string): Promise<string> => {
@@ -40,10 +40,15 @@ beforeAll(async () => {
   const [there, gone, large] = [await still('there.png', 160, 240, man('#d02010')), await still('gone.png', 160, 240, ''), await still('large.png', 900, 1400, man('#d02010'))]
   films.walks = join(dir, 'Bride 5.30pm walks.mp4')
   films.large = join(dir, 'large.mp4')
+  films.talks = join(dir, 'talks.mp4')
+  films.cover = join(dir, 'cover.mp4')
   const input = (path: string, frames: number): string[] => ['-loop', '1', '-framerate', String(FPS), '-t', String(frames / FPS), '-i', path]
   // With a sound that goes on for four seconds after the last picture.
   await run(FFMPEG, ['-v', 'error', '-y', ...input(there, 130), ...input(gone, 110), '-f', 'lavfi', '-t', '12', '-i', 'sine=440', '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]', '-map', '[v]', '-map', '2:a', ...x264, '-c:a', 'aac', films.walks])
   await run(FFMPEG, ['-v', 'error', '-y', ...input(large, 3), ...x264, films.large])
+  const sound = ['-f', 'lavfi', '-t', '4', '-i', 'sine=440']
+  await run(FFMPEG, ['-v', 'error', '-y', ...input(gone, 30), ...input(there, 1), ...sound, '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]', '-map', '[v]', '-map', '2:a', ...x264, '-c:a', 'aac', films.talks])
+  await run(FFMPEG, ['-v', 'error', '-y', ...input(there, 1), ...sound, '-map', '0:v', '-map', '1:a', ...x264, '-c:a', 'aac', films.cover])
 }, 60_000)
 
 let helper: { finder: boolean | 'off'; cuts: boolean; asked: number[][]; atOnce: number; most: number; gate: Promise<void> | null; reached: () => void }
@@ -135,16 +140,40 @@ describe('finding the person in a video', () => {
     expect(await find(part())).toMatchObject([{ cut: 'whole', because: 'failed' }])
   })
 
-  it('a file that is no film, one that is not there and frames past the last picture are gone, and nothing crashes for them', async () => {
-    const text = join(dir, 'notes.mp4')
+  it('a file that is not there is gone; one that is there and cannot be read now is not, and is read as soon as it can be', async () => {
+    const [text, nowhere] = [join(dir, 'notes.mp4'), join(dir, 'nowhere.mp4')]
     writeFileSync(text, 'not a film')
-    // The file goes on for four seconds after its pictures: its own length says nothing of them.
-    for (const [path, film] of [[text, part()], [join(dir, 'nowhere.mp4'), part()], [films.walks, part(9)]] as const) expect(await find(film, path)).toEqual([{ gone: true }])
-    expect(await print('p', ask({ film: part(9) }))).toEqual([{ missing: 'picture' }])
-    expect(await find({ fps: FPS, runs: [{ at: 1, frames: 5 }, { at: 7.9, frames: 30 }] })).toMatchObject([{ cut: 'whole' }])
-    // On its very last picture.
-    expect(await find(part(7.99, 3))).toMatchObject([{ cut: 'whole' }])
+    expect(await find(part(), nowhere)).toEqual([{ gone: true }])
+    expect(await print('p', ask({ picture: nowhere }))).toEqual([{ missing: 'picture' }])
+    expect(await find(part(), text)).toEqual([{ unread: true }])
+    await expect(print('p', ask({ picture: text }))).rejects.toThrow(FILM_NOT_READ)
+    // Nothing can be written: a file stands where the working folder goes.
+    mkdirSync(join(userData, 'prints'), { recursive: true })
+    const inTheWay = join(userData, 'prints', 'work')
+    writeFileSync(inTheWay, '')
+    expect(await find(part())).toEqual([{ unread: true }])
+    await rm(inTheWay)
+    expect(await find(part())).toMatchObject([{ cut: 'subject' }])
   })
+
+  it('a stretch that begins after the last picture shows that one, for a sound may go on after it, and nothing crashes', async () => {
+    const seen = async (path: string, film: FilmStretch): Promise<string[]> => {
+      const [found] = await find(film, path)
+      if (!('still' in found)) throw new Error(JSON.stringify(found))
+      const { data } = await sharp(found.still.whole).resize(16, 24).raw().toBuffer({ resolveWithObject: true })
+      const [r, , b] = data.subarray((14 * 16 + 8) * 3)
+      return [found.cut, r > b ? 'the man' : 'the wall', found.ends!.toFixed(1)]
+    }
+    // Its pictures end after 1.03 seconds, and the man is in the last one alone.
+    for (const at of [1.02, 1.04, 2.4, 3.9]) expect(await seen(films.talks, part(at, 60)), String(at)).toEqual(['subject', 'the man', '1.0'])
+    expect(await seen(films.cover, part(0.8, 60))).toEqual(['subject', 'the man', '0.0'])
+    expect(await seen(films.walks, part(9))).toEqual(['whole', 'the wall', '8.0'])
+    expect(await seen(films.walks, { fps: FPS, runs: [{ at: 1, frames: 5 }, { at: 7.9, frames: 30 }] })).toEqual(['whole', 'the wall', '8.0'])
+    const [made] = (await print('p', ask({ picture: films.talks, film: part(2.4, 20) }))).map(file)
+    expect([made.frames, isUncut(made.path), made.matte !== undefined]).toEqual([20, false, true])
+    const { stdout } = await run(FFMPEG, ['-v', 'error', '-i', made.matte!, '-f', 'framemd5', '-'])
+    expect(String(stdout).split('\n').filter((l) => /^0,/.test(l))).toHaveLength(20)
+  }, 30_000)
 })
 
 describe('printing it', () => {

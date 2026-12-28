@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 import { APP_PROP_FILES, type AssetCatalog } from '@shared/assets/catalog'
 import type { CutFacts } from '@shared/cutout'
-import type { CutoutProgress, FilmsRequest, FindRequest, FoundFilm, FoundPicture, PrintedPicture, PrintRequest, WholeBecause } from '@shared/cutoutCalls'
+import { FILM_NOT_READ, type CutoutProgress, type FilmsRequest, type FindRequest, type FoundFilm, type FoundPicture, type PrintedPicture, type PrintRequest, type WholeBecause } from '@shared/cutoutCalls'
 import { wholePicture } from '@shared/cutoutFacts'
 import { emptyProject, DEFAULT_SETTINGS, type MediaAsset, type Project } from '@shared/timeline'
 import { PICTURES, TALL, type PictureName } from '../fixtures/posters'
@@ -46,6 +46,10 @@ export interface PlayedMain {
   printGate: Promise<void> | null
   without: WholeBecause | null
   gone: Set<string>
+  /** Videos that are there and cannot be read now, and why. */
+  unread: Map<string, 'failed' | 'full'>
+  /** The second the pictures of a video end. */
+  ends: Map<string, number>
   /** Prints whose outline is not on the disk any more, once each. */
   uncut: Set<string>
   say: (update: CutoutProgress) => void
@@ -60,7 +64,7 @@ export function playMain(): PlayedMain {
   const listeners = new Set<(update: CutoutProgress) => void>()
   let made = 0
   const main: PlayedMain = {
-    finds: [], films: [], person: { present: true, bytes: 249_537 }, fetchGate: null, fetchFails: null, prints: [], cancelled: [], drawn: [], held: new Map(), holding: new Set(), printGate: null, without: null, gone: new Set(), uncut: new Set(),
+    finds: [], films: [], person: { present: true, bytes: 249_537 }, fetchGate: null, fetchFails: null, prints: [], cancelled: [], drawn: [], held: new Map(), holding: new Set(), printGate: null, without: null, gone: new Set(), unread: new Map(), ends: new Map(), uncut: new Set(),
     say: (update) => listeners.forEach((hear) => hear(update)),
     hearing: () => listeners.size,
     forge: {}
@@ -101,7 +105,12 @@ export function playMain(): PlayedMain {
           if (main.holding.has(name)) await new Promise<void>((go) => main.held.set(name, go))
           const facts: CutFacts = PICTURES[name.replace(/-.*/, '') as PictureName]
           const whole = `/stills/${name}.${main.films.length}.jpg`
-          answers.push(main.gone.has(name) ? { gone: true } : !main.person?.present ? { cut: 'whole', facts: wholePicture(1200, 1500), still: { whole }, because: main.person ? 'finder' : 'helper' } : { cut: 'subject', facts, still: { whole, cut: whole.replace('.jpg', '.png') } })
+          const [unread, last] = [main.unread.get(name), main.ends.get(name)]
+          const ends = last === undefined ? {} : { ends: last }
+          if (main.gone.has(name)) answers.push({ gone: true })
+          else if (unread) answers.push({ unread: true, ...(unread === 'full' ? { full: true } : {}) })
+          else if (!main.person?.present) answers.push({ cut: 'whole', facts: wholePicture(1200, 1500), still: { whole }, because: main.person ? 'finder' : 'helper', ...ends })
+          else answers.push({ cut: 'subject', facts, still: { whole, cut: whole.replace('.jpg', '.png') }, ...ends })
         }
         return answers
       })
@@ -125,6 +134,7 @@ export function playMain(): PlayedMain {
           if (main.gone.has(nameIn(ask.picture))) return { missing: 'picture' }
           if (main.uncut.delete(nameIn(ask.picture))) return { missing: 'cut' }
           if (ask.film) {
+            if (main.unread.has(nameIn(ask.picture))) throw new Error(FILM_NOT_READ)
             if (ask.cut === 'subject' && !main.person?.present) return { missing: 'cut' }
             const name = `/prints/${String(++made).padStart(16, '0')}-1200`
             return { path: `${name}.mp4`, width: 900, height: 1200, size: 7000, frames: ask.film.runs[0].frames, ...(ask.cut === 'subject' ? { matte: `${name}.matte.mp4` } : {}) }
