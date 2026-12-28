@@ -840,6 +840,31 @@ describe('after an edit of the talk', () => {
     expect(world.prints.length).toBe(prints)
     expect(theirs()).toEqual(whole)
   })
+  it('a picture in the pieces a cut left is one again where a Build gives its poster another length: no piece lies on another', async () => {
+    await built()
+    const pictures = (line: string): Clip[] => laid().filter((c) => c.poster!.line === line && c.poster!.part === 'picture').sort((a, b) => a.start - b.start)
+    const film = laid().find((c) => c.poster!.part === 'picture' && now().assets.find((a) => a.id === c.assetId)?.cutout?.film && c.start > 200)!
+    const { line } = film.poster!
+    // Out of the pause after its last word: a short piece is left behind it.
+    const { to: last } = rows().find((r) => r.pick.id === line)!
+    s().update((p) => takeOut(p, last + 5, last + 8))
+    await rest()
+    expect(pictures(line).length).toBeGreaterThan(1)
+    // Heard once more what comes after it begins sooner, and so its poster is gone sooner with the next Build.
+    const { to: over } = pick(line).said
+    says.set('film', async () => {
+      const t = heard('film')
+      return { ...t, words: t.words.map((w) => (w.startMs < over ? w : { ...w, startMs: w.startMs - 300, endMs: w.endMs - 300 })) }
+    })
+    await press(s().hearAgain(''))
+    expect(s().talkPlan().notes.join(' ')).toContain('Build again to put them on your words.')
+    const end = Math.max(...pictures(line).map(clipEnd))
+    await press(s().buildTalk())
+    const own = pictures(line)
+    expect(clipEnd(own.at(-1)!)).toBeLessThan(end - 5)
+    own.slice(1).forEach((c, i) => expect(c.start).toBe(clipEnd(own[i])))
+    expect([lipsOff(now()), talkBehind(now())]).toEqual([[], 0])
+  })
   it('a label whose place the face took goes, and is there again when the face is as it was', async () => {
     await hearFilm()
     const { pick: { id } } = rows().find((r) => r.gets === 'nothing')!

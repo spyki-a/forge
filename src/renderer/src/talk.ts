@@ -968,7 +968,9 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
           }
           continue
         }
-        const laid = layPosters(view, rows, files, { again, clock: by })
+        // A picture that a cut left in pieces is one again where its poster gets another length: each piece was given all of it, and one lay on the other.
+        const timed = new Set(rows.flatMap((row, i) => (plan.rows[i] === 'time' ? [row.pick.id] : [])))
+        const laid = layPosters(wholePictures(view, timed), rows, files, { again, clock: by })
         if (!laid.done && laid.note !== NOTHING_CHANGED) return get().notify(laid.note, 'info')
         const here = new Set(own.map(({ line }) => line.pick.id))
         const back = laid.done ? fromTalkView(laid.project, r.project, talk) : r.project
