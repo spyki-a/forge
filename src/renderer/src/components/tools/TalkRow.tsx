@@ -26,7 +26,7 @@ const WHAT: readonly { gets: Gets; name: string; title: string; open: string }[]
 ]
 export const TOUCHES = 'It would touch your face there.'
 /** Under a line 3dit chose by itself: once its words are put right, all of them are on it. */
-export const PART = 'Shows only what was heard clearly.'
+export const PART = 'Shows what was heard clearly.'
 
 /** The video as it is while a line is said: as it was looked at on the timeline, or else out of its file. */
 function Live({ row }: { row: Row }): ReactNode {
@@ -237,7 +237,7 @@ function Said({ row }: { row: Row }): ReactNode {
           if (e.key === 'Enter') return e.currentTarget.blur()
           setWords(row.text)
         }}
-        className="block w-full resize-none rounded border border-ink-700 bg-ink-950 px-2 py-1 text-[11.5px] leading-[1.45] text-ink-200 focus:border-accent-500 focus:outline-none"
+        className="block w-full resize-none rounded border border-ink-700 bg-ink-950 px-2 py-1 text-[11.5px] leading-[1.45] text-ink-200 selection:bg-accent-500 selection:text-ink-950 focus:border-accent-500 focus:outline-none"
       />
     </label>
   )
