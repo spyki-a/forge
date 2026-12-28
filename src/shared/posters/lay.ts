@@ -160,7 +160,8 @@ export function layPosters(
       if (part.text) textClipIds.push(id)
       if (part.card) solidClipIds.push(id)
       // What comes with the sheet lies on it already; of the rest the big words shrink onto their place and the others rise to it.
-      const animationId = part.when === 'first' ? undefined : part.when === 'big' ? 'zoom-out' : 'rise'
+      // On a label each stands on a card as large as itself, and the live face is behind: a word that comes to it leaves the card empty first, and a larger one hangs over its edges.
+      const animationId = part.when === 'first' || row.poster.layout.live ? undefined : part.when === 'big' ? 'zoom-out' : 'rise'
       clips.push({
         id, assetId, trackId: trackOf(lanes[lane]), start, duration, inPoint: 0, volume: 1, transform: { ...part.transform }, color: { brightness: 0, contrast: 1, saturation: 1 },
         ...(comes ? { transitionIn: comes } : {}),
