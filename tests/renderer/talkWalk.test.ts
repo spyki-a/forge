@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { captionFrameAt } from '@shared/captions/placement'
-import { captionClips } from '@shared/captions/quiet'
-import { captionTrack } from '@shared/captions/timeline'
-import { byItself, hearLines, unsureIn } from '@shared/posters/talk'
+import { captionClips, wordsRest } from '@shared/captions/quiet'
+import { resolveStyle } from '@shared/captions/style'
+import { captionsTold, captionTrack } from '@shared/captions/timeline'
+import { byItself, hearLines, talkTrack, unsureIn } from '@shared/posters/talk'
 import { readInputs } from '@shared/posters/inputs'
 import { linesBehind } from '@shared/posters/talkFollow'
 import { joinsOthers, plain, wordsOf } from '@shared/posters/words'
-import { clipEnd, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
+import { clipEnd, clipsOnTrack, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
 import type { PlayedPictures } from './talkPictures'
 import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './postersMain'
@@ -21,7 +22,8 @@ import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './post
  * caption says a word of a line that has a poster or a label, a Build lays as
  * many as the page said, nothing 3dit chose by itself shows a word that was not
  * heard clearly or a list's number alone, and what one page does leaves the
- * other's posters alone. In half of the walks some words are not heard clearly,
+ * other's posters alone. The captions say each line that has no poster or label
+ * in the words its row has, typed or heard. In half of the walks some words are not heard clearly,
  * and in some of those nothing but "Third" of a line.
  * The same walks every time: a fault is told with the presses that made it.
  */
@@ -161,6 +163,22 @@ function saidTwice(p: Project): string[] {
   }))
 }
 
+/** The lines that nothing stands on, and that the captions do not say in the words of their rows. */
+function saidOther(p: Project): string[] {
+  const track = captionTrack(p)?.id
+  const { lines, words } = p.talk ? hearLines(p, p.talk.lines, () => 'none') : { lines: [], words: [] }
+  if (!track || talkTrack(p)?.id !== track) return []
+  const on = new Set(ofTalk(p).map((c) => c.poster!.line))
+  const told = Object.values(captionsTold(p, resolveStyle('pop')).project.transcripts).flatMap((t) => t.words.map((w) => w.text)).join(' ')
+  const rests = wordsRest(p, clipsOnTrack(p, track))
+  return lines.flatMap(({ whole, pick, from, to }) => {
+    const [begins, ends] = [words[from].at, words[to].to]
+    // A poster that was moved by hand or by a cut stands over a part of it, and a clip over its end.
+    const free = !on.has(pick.id) && !rests.some((r) => r.from < ends + 4 && r.to > begins - 4) && pick.words !== undefined
+    return free && !` ${told} `.includes(` ${whole} `) ? [`${pick.id}: ${whole}`] : []
+  })
+}
+
 /** The lines whose poster stands on the big words of theirs that are said. */
 function bigSaidOn(p: Project): Set<string> {
   // Of "It is $90 and it fits" without its first two words "it" is said still.
@@ -195,6 +213,7 @@ useEditor.subscribe((state, before) => {
 it('whatever is pressed, their clips are theirs, the lips go with the voice, and one page leaves the other alone', async () => {
   let builds = 0
   let waited = 0
+  let own = 0
   for (let walk = 0; walk < WALKS; walk++) {
     const r = chanceOf(walk * 7919 + 3)
     const text = TALKS[walk % TALKS.length]
@@ -239,6 +258,8 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
       expect(wrongWith(now()), told('it is wrong')).toEqual([])
       expect(notHeard(now()), told('3dit chose what was not heard')).toEqual([])
       if (now().talk?.lines.some((l) => l.held)) waited++
+      expect(saidOther(now()), told('the captions say other words than were typed')).toEqual([])
+      if (now().talk?.lines.some((l) => l.words !== undefined && l.gets === 'nothing')) own++
       if (press.page) {
         expect(theirs(now()), told('their clips were touched')).toEqual(theirs(before))
         expect((press.page === 'talk' ? typed : ofTalk)(now()), told('the other page\'s posters were touched')).toEqual((press.page === 'talk' ? typed : ofTalk)(before))
@@ -270,4 +291,5 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
   }
   expect(builds).toBeGreaterThan(WALKS)
   expect(waited).toBeGreaterThan(WALKS)
+  expect(own).toBeGreaterThan(WALKS)
 }, 240_000)

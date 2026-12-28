@@ -1,14 +1,16 @@
 import { SYSTEM_FONT_FAMILIES } from '../assets/catalog'
 import type { TalkPick } from '../posters/types'
+import { wordsOf } from '../posters/words'
 import { spokenRoom } from '../render/textLayout'
 import { textInkReach, textStyleById } from '../render/textStyle'
-import { framesToSeconds, type Clip, type Frames, type Project, type Track } from '../timeline'
+import { clipsOnTrack, framesToSeconds, type Clip, type Frames, type Project, type Track } from '../timeline'
 import { endsSentence, type Transcript, type Word } from '../transcript'
 import { CAPTION_MARGIN, REFERENCE_HEIGHT, type AssOptions } from './ass'
 import { captionLookStyles, familyWidth } from './looks'
 import { captionFrameAt, captionPlayedWindowMs } from './placement'
 import { LEAST_SECONDS, wordsBetween } from './quiet'
 import type { CaptionStyle } from './style'
+import { saidTyped, type SaidAt } from './typed'
 
 /**
  * The captions of a talk My video has heard: each card is one row (R93). A
@@ -62,13 +64,8 @@ const seconds = (frames: Frames, fps: number): number => framesToSeconds(frames,
 
 /* ------------------------------------------------------------------- the words */
 
-/** A word as a card shows it, where it is heard on the timeline. */
-interface Told {
-  text: string
-  at: Frames
-  to: Frames
-  /** The stretch of the track it is in: over a gap, or a poster that has the words, no card goes on. */
-  run: number
+/** A word as a card shows it, where it is heard on the timeline: over a gap (`run`), or a poster that has the words, no card goes on. */
+interface Told extends SaidAt {
   /** A card ends with it: the line, the sentence or the take does. */
   last: boolean
 }
@@ -84,8 +81,19 @@ function sentencesOf(transcript: Transcript): ReadonlyMap<number, string> {
   return of
 }
 
-/** Every word the captions show, in the order it is heard, and which of them a card ends with. */
-function wordsTold(project: Project, onTrack: readonly Clip[], ends: readonly Frames[]): { words: Told[]; runs: Frames[] } {
+/** A word of a recording, where it is heard on the timeline. */
+interface Heard extends SaidAt {
+  asset: string
+  index: number
+  ms: number
+  middle: number
+  line?: string
+  sentence: string
+}
+const holds = ({ said }: TalkPick, middle: number): boolean => middle >= said.from && middle < said.to
+
+/** The words of these clips, and each stretch of the track without a gap. */
+function heardOn(project: Project, onTrack: readonly Clip[], ends: readonly Frames[]): { heard: Heard[]; runs: { from: Frames; to: Frames }[] } {
   const { fps } = project.settings
   const lines = new Map<string, TalkPick[]>()
   for (const pick of project.talk?.lines ?? []) {
@@ -93,13 +101,13 @@ function wordsTold(project: Project, onTrack: readonly Clip[], ends: readonly Fr
     if (own) own.push(pick)
     else lines.set(pick.said.asset, [pick])
   }
-  /** Where each stretch of the track is over. */
-  const runs: Frames[] = []
-  const heard: { text: string; asset: string; index: number; ms: number; at: Frames; to: Frames; run: number; line?: string; sentence: string }[] = []
+  const runs: { from: Frames; to: Frames }[] = []
+  const heard: Heard[] = []
   onTrack.forEach((clip, i) => {
     if (clip.hold || ends[i] <= clip.start) return
-    if (runs.length === 0 || runs[runs.length - 1] < clip.start) runs.push(ends[i])
-    else runs[runs.length - 1] = Math.max(runs[runs.length - 1], ends[i])
+    const now = runs[runs.length - 1]
+    if (!now || now.to < clip.start) runs.push({ from: clip.start, to: ends[i] })
+    else now.to = Math.max(now.to, ends[i])
     const transcript = project.transcripts[clip.assetId]
     if (!transcript) return
     const { startMs, endMs } = captionPlayedWindowMs(clip, fps, ends[i])
@@ -119,21 +127,65 @@ function wordsTold(project: Project, onTrack: readonly Clip[], ends: readonly Fr
         before.to = to
         continue
       }
-      const holds = ({ said }: TalkPick): boolean => middle >= said.from && middle < said.to
-      if (!line || !holds(line)) line = picks.find(holds)
-      heard.push({ text: w.text, asset: clip.assetId, index: w.index, ms: w.startMs, at, to, run: runs.length - 1, line: line?.id, sentence })
+      if (!line || !holds(line, middle)) line = picks.find((pick) => holds(pick, middle))
+      heard.push({ text: w.text, asset: clip.assetId, index: w.index, ms: w.startMs, middle, at, to, run: runs.length - 1, line: line?.id, sentence })
     }
+  })
+  return { heard, runs }
+}
+
+/**
+ * The words with those of a line that has words of its own in its own (typed.ts).
+ * `whole`: what is heard with no caption resting. Where a poster has the first
+ * half of such a line, its words are put to their times by all that is said.
+ */
+function asTyped(project: Project, { heard, runs }: ReturnType<typeof heardOn>, whole: () => Heard[]): Heard[] {
+  const lines = project.talk?.lines ?? []
+  if (!lines.some((pick) => pick.words !== undefined)) return heard
+  const all = whole()
+  let out = heard
+  // A clip that was pasted again says a line twice, and the second time it is another one (posters/talk.ts `hearLines`).
+  const used = new Set<string>()
+  for (let from = 0, to = 1; from < all.length; from = to++) {
+    const { asset, middle } = all[from]
+    const pick = lines.find((one) => one.said.asset === asset && holds(one, middle) && !used.has(one.id))
+    if (!pick) continue
+    used.add(pick.id)
+    while (to < all.length && all[to].asset === asset && holds(pick, all[to].middle) && all[to].ms >= all[to - 1].ms) to++
+    if (pick.words === undefined) continue
+    const own = all.slice(from, to)
+    const [first, last] = [own[0].at, own[own.length - 1].to]
+    const typed = saidTyped(wordsOf(pick.words), own.flatMap((w) => parted(w)), project.settings.fps).flatMap((word): Heard[] => {
+      const run = runs.findIndex((r) => (word.at + word.to) / 2 >= r.from && (word.at + word.to) / 2 < r.to)
+      return run < 0 ? [] : [{ ...own[0], ...word, at: Math.max(word.at, runs[run].from), to: Math.min(word.to, runs[run].to), run, sentence: pick.id }]
+    })
+    out = [...out.filter((w) => w.at < first || w.at >= last), ...typed]
+  }
+  return out.sort((a, b) => a.at - b.at)
+}
+
+/** Its words one by one, where somebody corrected it into several: each is lit by itself (ass.ts `captionTokens`). */
+function parted<T extends SaidAt>(word: T): T[] {
+  const parts = word.text.trim().split(/\s+/).filter(Boolean)
+  const at = (k: number): Frames => word.at + Math.round(((word.to - word.at) * k) / parts.length)
+  return parts.map((text, k) => ({ ...word, text, at: at(k), to: at(k + 1) }))
+}
+
+/** Every word the captions show, in the order it is heard, and which of them a card ends with. */
+function wordsTold(project: Project, track: Track, onTrack: readonly Clip[], endsOf: (clips: readonly Clip[]) => Frames[]): { words: Told[]; runs: Frames[] } {
+  const { fps } = project.settings
+  const on = heardOn(project, onTrack, endsOf(onTrack))
+  const heard = asTyped(project, on, () => {
+    const whole = clipsOnTrack(project, track.id)
+    return heardOn(project, whole, endsOf(whole)).heard
   })
   const words = heard.flatMap((w, i): Told[] => {
     const next = heard[i + 1]
     const last =
       !next || next.run !== w.run || next.asset !== w.asset || next.ms < w.ms || next.line !== w.line || next.sentence !== w.sentence || endsSentence(w.text.trim()) || next.at - w.to > RESTS * fps
-    // A word that was corrected into several is lit one by one (ass.ts `captionTokens`).
-    const parts = w.text.trim().split(/\s+/).filter(Boolean)
-    const at = (k: number): Frames => w.at + Math.round(((w.to - w.at) * k) / parts.length)
-    return parts.map((text, k) => ({ text, at: at(k), to: at(k + 1), run: w.run, last: last && k === parts.length - 1 }))
+    return parted(w).map(({ text, at, to, run }, k, all) => ({ text, at, to, run, last: last && k === all.length - 1 }))
   })
-  return { words, runs }
+  return { words, runs: on.runs.map((run) => run.to) }
 }
 
 /* -------------------------------------------------------------------- the cards */
@@ -246,7 +298,7 @@ function asSaid(project: Project, track: Track, cards: readonly Card[]): Project
 }
 
 /** The talk's captions, divided into cards; null where the clips the captions are read from are not of a talk. */
-export function talkCards(project: Project, track: Track, onTrack: readonly Clip[], ends: readonly Frames[], style: CaptionStyle, measure: FontMeasure | undefined): Project | null {
+export function talkCards(project: Project, track: Track, onTrack: readonly Clip[], endsOf: (clips: readonly Clip[]) => Frames[], style: CaptionStyle, measure: FontMeasure | undefined): Project | null {
   const said = new Set(project.talk?.lines.map((pick) => pick.said.asset))
   if (!onTrack.some((c) => said.has(c.assetId))) return null
   const { width, height, fps } = project.settings
@@ -254,7 +306,7 @@ export function talkCards(project: Project, track: Track, onTrack: readonly Clip
   const rows = captionLookStyles(project.captions, style).map((look) => rowIn(look, measure, width / height))
   const fits = (words: readonly string[]): boolean => rows.every((row) => row(words) <= 1)
   const least = Math.ceil(LEAST_SECONDS * fps)
-  const { words, runs } = wordsTold(project, onTrack, ends)
+  const { words, runs } = wordsTold(project, track, onTrack, endsOf)
   const cards: Told[][] = []
   let from = 0
   words.forEach((word, i) => {

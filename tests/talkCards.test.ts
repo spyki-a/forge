@@ -8,7 +8,7 @@ import { advanceReader } from '@shared/captions/fontMetrics'
 import { captionFrameAt } from '@shared/captions/placement'
 import { captionClips, LEAST_SECONDS, wordsShown } from '@shared/captions/quiet'
 import { CAPTION_STYLES, resolveStyle, type CaptionStyle, type StyleOverrides } from '@shared/captions/style'
-import { buildCaptionLayers, captionWords } from '@shared/graphics/fromTimeline'
+import { buildCaptionLayers, captionRoute, captionWords } from '@shared/graphics/fromTimeline'
 import type { CaptionLayer } from '@shared/graphics/spec'
 import { sanitizeProject } from '@shared/project/sanitize'
 import { withHeads } from '@shared/posters/talkFill'
@@ -18,7 +18,7 @@ import { textInkReach, textStyleById, TEXT_STYLES } from '@shared/render/textSty
 import { clipEnd, clipsOnTrack, splitClip, type Clip, type Project } from '@shared/timeline'
 import { segmentIntoSentences, type Transcript } from '@shared/transcript'
 import { recordingCanvas } from './fixtures/recordingCanvas'
-import { builtTalk, cutAt, filmed, heard, SAID } from './fixtures/posters/talk'
+import { builtTalk, cutAt, filmed, heard, SAID, takeOut } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 
 /*
@@ -200,6 +200,123 @@ describe('the window, the drawn export and the burned-in one', () => {
     })
     expect(sizes[1] / sizes[0]).toBeCloseTo(1.18, 1)
     expect(sizes[1] * 0.6 * spec.content.length).toBeLessThanOrEqual(0.88 * 1080 + 1)
+  })
+})
+
+describe('a line put right with more words or fewer', () => {
+  const ids = (): (() => string) => { let n = 0; return () => `s${n++}` }
+  /** The made-up talk with nothing on it but captions, and these words typed for the line that begins so. */
+  const typed = (typedFor: Record<string, string>, p: Project = filmed()): Project => {
+    const lines = hearLines(p, p.talk?.lines ?? [], ids()).lines.map(({ pick, whole }) => {
+      const words = Object.entries(typedFor).find(([begins]) => whole.startsWith(begins))?.[1]
+      return { ...pick, gets: 'nothing' as const, ...(words ? { words, sure: true as const } : {}) }
+    })
+    return { ...styled(p, 'pop'), talk: { look: photographer.talk!.look, lines } }
+  }
+  /** Each word that is captioned, and the frames it is lit on. */
+  const lit = (p: Project): { text: string; from: number; to: number }[] =>
+    Object.values(captionsTold(p, styleOf(p), measure).project.transcripts)[0].words.map((w) => ({ text: w.text, from: Math.round((w.startMs * 30) / 1000), to: Math.round((w.endMs * 30) / 1000) }))
+  /** From one word to another, both with it. */
+  const part = (all: ReturnType<typeof lit>, first: string, last: string): ReturnType<typeof lit> => {
+    const from = all.findIndex((w) => w.text === first)
+    return all.slice(from, all.findIndex((w, i) => i >= from && w.text === last) + 1)
+  }
+  const texts = (all: ReturnType<typeof lit>): string => all.map((w) => w.text).join(' ')
+  const was = lit(typed({}))
+  const COPIES = 'Second, I copy every card to a disk the same night.'
+
+  it('is said by the captions as it was typed: what was heard as well keeps its time, and what lies between has the time between by its length', () => {
+    const is = lit(typed({ Second: COPIES }))
+    expect(texts(is)).toBe(texts(was).replace('Second, I copy everything the same night.', COPIES))
+    for (const word of ['Second,', 'copy', 'same', 'night.', 'Third,']) expect(is.find((w) => w.text === word)!.from, word).toBe(was.find((w) => w.text === word)!.from)
+    const [between, everything] = [part(is, 'every', 'disk'), was.find((w) => w.text === 'everything')!]
+    expect([between[0].from, between[4].to]).toEqual([everything.from, everything.to])
+    between.slice(1).forEach((w, i) => expect(w.from).toBe(between[i].to))
+    // "a" is gone before "every" is.
+    expect(between[0].to - between[0].from).toBeGreaterThan(between[3].to - between[3].from)
+  })
+  it('in the window, in the drawn export and in the burned-in one, and Capitals and marks are no other word', () => {
+    const p = typed({ Second: 'second i copy every card to a disk, the same night' })
+    const says = /EVERY[^]*CARD[^]*DISK,[^]*THE[^]*SAME/
+    const ass = buildTimelineCaptions(p, styleOf(p), SHAPES.tall, null, undefined, measure)!
+    expect(ass.toUpperCase()).toMatch(says)
+    // What was heard there is gone: the one that is left opens the second line of the talk.
+    expect(ass.toUpperCase().split('EVERYTHING')).toHaveLength(2)
+    const layers = (buildCaptionLayers(p, { ...SHAPES.tall, fontMeasure: measure })!.layers as CaptionLayer[]).map((l) => l.spec.content).join(' ')
+    expect(layers.toUpperCase()).toMatch(says)
+    expect(lit(p).find((w) => w.text === 'night')!.from).toBe(was.findLast((w) => w.text === 'night.')!.from)
+  })
+  it('with nothing between two of them it takes a part of the one before it, or of the one after it at the front', () => {
+    for (const [words, first, last] of [['It costs me about $40 a month.', 'me', '$40'], ['Well, it costs me $40 a month.', 'Well,', 'costs'], ['It costs me $40 a month now.', 'month.', 'now.']]) {
+      const is = lit(typed({ 'It costs': words }))
+      expect(texts(is)).toContain(words)
+      const [mine, old] = [part(is, first, last), part(was, 'It', 'month.')]
+      for (const w of mine) expect(w.to - w.from, `${words}: ${w.text}`).toBeGreaterThan(0)
+      expect(part(is, words.split(' ')[0], words.split(' ').at(-1)!)[0].from).toBe(old[0].from)
+      expect(part(is, '$40', '$40')[0].from).toBe(old[3].from)
+    }
+  })
+  it('with not a word of what was heard it has all the time of its line, and with fewer words none of the others are there', () => {
+    const [none, few] = [lit(typed({ Second: 'Two copies, always and at once.' })), lit(typed({ Second: 'Second, copy.' }))]
+    const old = part(was, 'Second,', 'night.')
+    const all = part(none, 'Two', 'once.')
+    expect([all[0].from, all.at(-1)!.to]).toEqual([old[0].from, old.at(-1)!.to])
+    expect(texts(few)).toContain('do now. First, I shoot on two cards. Second, copy. Third, I never')
+    expect(few.find((w) => w.text === 'copy.')!.from).toBe(old[2].from)
+  })
+  it('goes with a talk that is cut, sped up and split, and no word of it is there twice', () => {
+    const [second] = [was.find((w) => w.text === 'Second,')!]
+    const begins = second.from
+    const split = lit(typed({ Second: COPIES }, cutAt(filmed(), [begins + 20, begins + 45, begins + 63])))
+    expect(split).toEqual(lit(typed({ Second: COPIES })))
+    // What a cut takes out of the middle is not waited for.
+    const p = typed({ Second: COPIES })
+    const cut = { ...takeOut(p, begins - 40, begins - 20) }
+    expect(part(lit(cut), 'Second,', 'night.').map((w) => w.from + 20)).toEqual(part(lit(p), 'Second,', 'night.').map((w) => w.from))
+    const fast = { ...p, clips: p.clips.map((c) => ({ ...c, speed: 2, duration: Math.floor(c.duration / 2) })) }
+    expect(texts(lit(fast))).toBe(texts(lit(p)))
+    // Pasted again it is another line, which nobody has typed anything for.
+    const [clip] = p.clips
+    const twice = { ...p, clips: [clip, { ...clip, id: 'again', start: clipEnd(clip) }] }
+    expect(texts(lit(twice))).toBe(`${texts(lit(p))} ${texts(was)}`)
+  })
+  it('a rest in the middle of it is one: no word of it waits there', () => {
+    // Two seconds between "everything" and "the".
+    const film = heard('film')
+    const at = film.words.findIndex((w) => w.text === 'everything')
+    const words = film.words.map((w, i) => (i > at ? { ...w, startMs: w.startMs + 2000, endMs: w.endMs + 2000 } : w))
+    const base = filmed()
+    const p = { ...base, transcripts: { film: { ...film, words, segments: segmentIntoSentences(words) } }, clips: base.clips.map((c) => ({ ...c, duration: c.duration + 60 })) }
+    const is = part(lit(typed({ Second: 'Second, we save it all on another disk that night.' }, p)), 'Second,', 'night.')
+    expect(is.map((w) => w.text)).toEqual('Second, we save it all on another disk that night.'.split(' '))
+    const rests = was.find((w) => w.text === 'everything')!.to
+    for (const w of is) {
+      expect(w.to - w.from, w.text).toBeLessThan(45)
+      expect(w.from <= rests || w.from >= rests + 60, `${w.text} begins in the rest`).toBe(true)
+    }
+  })
+  it('rests with its poster, and where a hand made that shorter the rest of the typed words is back', () => {
+    const p = styled(builtTalk(filmed()), 'pop')
+    const { id } = hearLines(p, p.talk!.lines, ids()).lines.find((l) => l.whole.startsWith('Second'))!.pick
+    const q = styled(builtTalk({ ...p, talk: { ...p.talk!, lines: p.talk!.lines.map((l) => (l.id === id ? { ...l, words: COPIES, sure: true as const } : l)) } }), 'pop')
+    expect(texts(lit(q))).not.toMatch(/Second|disk|same/)
+    const until = was.find((w) => w.text === 'the' && w.from > was.find((o) => o.text === 'Second,')!.from)!.from
+    const shorter = { ...q, clips: q.clips.flatMap((c) => (c.poster?.line !== id ? [c] : c.start < until ? [{ ...c, duration: until - c.start }] : [])) }
+    expect(texts(lit(shorter))).toContain('do now. the same night. That is')
+    expect(texts(lit(shorter))).not.toMatch(/Second|every card/)
+  })
+  it('in letters that join it is drawn and not burned in, and has their face and the room over them', () => {
+    const p = typed({ Second: 'Second, చఛజఝ I copy it all the same night.' })
+    expect([captionRoute(p).route, captionRoute(typed({ Second: COPIES })).route]).toEqual(['canvas', captionRoute(typed({})).route])
+    expect(captionRoute(p).indic).toBe(true)
+    expect(captionWords(p)).toContain('చఛజఝ')
+    const [mixed, plainly] = [p, typed({ Second: COPIES })].map((q) => ({ ...q, talk: { ...q.talk!, lines: q.talk!.lines.map((l, i) => (i === 0 ? { ...l, heads: [{ x: 0.2, y: 0.2, width: 0.6, height: 0.52 }] } : l)) } }))
+    expect(underTheChin(mixed, styleOf(mixed)).marginV).toBeLessThan(underTheChin(plainly, styleOf(plainly)).marginV)
+  })
+  it('and a talk in which nobody typed anything has the captions it had', () => {
+    const p = typed({ Second: COPIES })
+    const emptied = { ...p, talk: { ...p.talk!, lines: p.talk!.lines.map(({ words: _, ...l }) => l) } }
+    expect(lit(emptied)).toEqual(was)
   })
 })
 

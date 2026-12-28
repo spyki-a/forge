@@ -332,7 +332,9 @@ export function buildCaptionLayers(
  * clip's window. So a word the clip trims away is not here. The preview's
  * caption font effect asks `indicFontsFor` over this for the Hindi or Telugu
  * face a track needs (`captionFaces`, docs/CLIPS.md §6.20), and `captionRoute`
- * asks `shapedScript` over it for the track's route.
+ * asks `shapedScript` over it for the track's route. Of a talk the words typed
+ * for a line are here beside the heard ones (captions/typed.ts): they may be in
+ * other letters, and one face too many is loaded and never seen.
  */
 export function captionWords(project: Project): string {
   const track = captionTrack(project)
@@ -355,6 +357,8 @@ export function captionWords(project: Project): string {
       if (word.endMs > clipStartMs && word.startMs < clipEndMs) words.push(word.text)
     }
   }
+  const heard = new Set(onTrack.map((c) => c.assetId))
+  for (const { words: typed, said } of project.talk?.lines ?? []) if (typed !== undefined && heard.has(said.asset)) words.push(typed)
   return words.join(' ')
 }
 

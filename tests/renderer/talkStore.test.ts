@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveStyle } from '@shared/captions/style'
 import { captionsTold } from '@shared/captions/timeline'
+import { correctWord } from '@shared/edit/splitVocals'
 import { NOTHING_CHANGED } from '@shared/posters/build'
 import { talkBehind } from '@shared/posters/talkFollow'
 import { wordsHeard } from '@shared/posters/heard'
@@ -753,6 +754,25 @@ describe('words that may be wrong', () => {
     expect([s().talkDoubted(), s().talkPlan().problem]).toEqual([[id], NOTHING_CHANGED])
     s().redo()
     expect(s().talkDoubted()).toEqual([])
+  })
+  it('with more words or fewer than were heard are what the captions say as well: one undo step, the transcript as it was, and emptied it is what was heard', async () => {
+    await hearFilm()
+    const { pick: { id }, text } = lineOf('Everything')
+    const [was, before, { transcripts }] = [captioned(), steps(), now()]
+    const typed = 'Everything about it was just perfect.'
+    s().setTalkWords(id, typed)
+    expect(captioned()).toBe(was.replace(text, typed))
+    expect([steps(), now().transcripts === transcripts, lineOf('Everything').text]).toEqual([before + 1, true, typed])
+    s().undo()
+    expect(captioned()).toBe(was)
+    s().redo()
+    expect(captioned()).toBe(was.replace(text, typed))
+    // Somebody corrects one of its words where all that was heard is written: what they typed for the line stands, and the correction is there when it is emptied.
+    const at = now().transcripts.film.words.findIndex((w) => w.text === 'perfect.')
+    s().update((p) => correctWord(p, 'film', at, 'splendid.'))
+    expect(captioned()).toBe(was.replace(text, typed))
+    s().setTalkWords(id, '')
+    expect(captioned()).toBe(was.replace('perfect.', 'splendid.'))
   })
   it('stay sure when the video is heard again, as they were looked at, and so does a line with another number of words', async () => {
     await hearDoubted('photos.', 'Goa', 'perfect.')

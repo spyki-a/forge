@@ -105,7 +105,7 @@ export function captionsTold(project: Project, style: CaptionStyle, measure?: Fo
   if (known && by.every((one, i) => one === known.by[i])) return known.told ?? { project, oneRow: false }
   const track = captionTrack(project)
   const onTrack = track ? captionClips(project, track.id) : []
-  const cards = track && talkCards(project, track, onTrack, captionEnds(onTrack), style, measure)
+  const cards = track && talkCards(project, track, onTrack, captionEnds, style, measure)
   const own = cards ? { project: cards, oneRow: true } : null
   told.set(project.clips, { by, told: own })
   return own ?? { project, oneRow: false }

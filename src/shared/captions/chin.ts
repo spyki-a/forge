@@ -90,7 +90,7 @@ function lowered(project: Project, style: CaptionStyle): CaptionStyle {
   const chin = track ? lowestChin(project, captionClips(project, track.id)) : 0
   if (chin === 0) return style
   const said = new Set(project.talk!.lines.map((pick) => pick.said.asset))
-  const joined = [...said].some((asset) => project.transcripts[asset]?.words.some((w) => shapedScript(w.text)))
+  const joined = project.talk!.lines.some((pick) => shapedScript(pick.words ?? '')) || [...said].some((asset) => project.transcripts[asset]?.words.some((w) => shapedScript(w.text)))
   const highest = Math.max(...captionLookStyles(project.captions, style).map((look) => rise(look, joined ? MARKS : CAPITALS)))
   const under = LABELS.find((l) => l.id === 'label-foot')!
   const { words } = under[frameShape(project.settings)]
