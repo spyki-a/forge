@@ -121,19 +121,22 @@ export const MODEL_PRESSES_NETWORK =
   'Each one downloads only when you press for it, from huggingface.co, storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a school, their network may be blocking it.'
 
 /** A part's size as its press says it: whole millions of bytes, one place under ten ("59 MB", "1.1 MB"). */
-const partMegabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`
+export const partMegabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`
+
+type PartStatus = Pick<ModelStatus, 'present' | 'bytes'>
 
 /**
- * Under the row on Settings > AI helper: the two parts with no press of their
- * own there. Each comes with a press somewhere else, which said its size. Null
+ * Under the row on Settings > AI helper: the parts with no press of their own
+ * there. Each comes with a press somewhere else, which said its size. Null
  * is main not having answered for it, and then it has no line.
  */
-export function helperParts(splitter: Pick<ModelStatus, 'present' | 'bytes'> | null, faces: Pick<ModelStatus, 'present' | 'bytes'> | null): string[] {
-  const part = (name: string, status: Pick<ModelStatus, 'present' | 'bytes'> | null, comes: string): string[] =>
+export function helperParts(splitter: PartStatus | null, faces: PartStatus | null, people: PartStatus | null): string[] {
+  const part = (name: string, status: PartStatus | null, comes: string): string[] =>
     status ? [`${name} · ${partMegabytes(status.bytes)} · ${status.present ? 'on this computer' : comes}`] : []
   return [
     ...part('Voice splitter', splitter, 'comes with your first split'),
-    ...part('Face finder', faces, 'comes the first time you follow a face')
+    ...part('Face finder', faces, 'comes the first time you follow a face'),
+    ...part('Person finder', people, 'comes with your first video in a poster')
   ]
 }
 

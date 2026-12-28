@@ -7261,6 +7261,17 @@
     "note": "\"Voice splitter · 59 MB · on this computer\", with a helper that can split: the size and whether it is there are main's."
   },
   {
+    "label": "Person finder",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-helper-parts",
+    "part": true,
+    "file": "src/shared/sidecar/row.ts",
+    "line": 139,
+    "newHome": "Settings > AI helper",
+    "note": "\"Voice splitter · 59 MB · on this computer\", with a helper that can split: the size and whether it is there are main's."
+  },
+  {
     "label": "comes the first time you follow a face",
     "match": "text",
     "home": "settings",

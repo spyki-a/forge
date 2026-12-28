@@ -319,12 +319,23 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
   )
 }
 
+/** Whether the person finder is on this computer, asked once the helper can answer and nobody knows; never downloads. */
+export function usePersonFinderAsked(): void {
+  const unknown = useEditor((s) => s.personModel === null)
+  const ask = useEditor((s) => s.askPersonFinder)
+  // It runs beside the subject finder, on the same library.
+  const can = useEditor((s) => helperCan(s.helperStatus, SIDECAR_METHODS.salientModel))
+  useEffect(() => {
+    if (can && unknown) void ask()
+  }, [can, unknown, ask])
+}
+
 /**
- * The voice splitter and the face finder on Settings > AI helper: there or not,
+ * The voice splitter and the two finders on Settings > AI helper: there or not,
  * and which press brings each. Asked once the helper can answer and nobody
  * knows; never downloads. Remove with "also remove the downloaded models"
- * forgets both answers (store.ts `confirmRemove`), so neither is still said to
- * be here.
+ * forgets the answers (store.ts `confirmRemove`), so none is still said to be
+ * here.
  */
 export function HelperPartsSection(): ReactNode {
   const splitter = useEditor((s) => s.splitModel)
@@ -341,7 +352,9 @@ export function HelperPartsSection(): ReactNode {
   useEffect(() => {
     if (canFollow && facesUnknown) void askFaces()
   }, [canFollow, facesUnknown, askFaces])
-  const parts = helperParts(splitter, faces)
+  usePersonFinderAsked()
+  const people = useEditor((s) => s.personModel)
+  const parts = helperParts(splitter, faces, people)
   if (parts.length === 0) return null
   return (
     <section data-helper-parts="" className="space-y-1">

@@ -358,12 +358,14 @@ describe('Update, Not running, Not available', () => {
 
 describe('the parts with no press of their own on the page', () => {
   it('each has its size, and where it is or how it comes; one main has not answered for has no line', () => {
-    expect(helperParts({ present: true, bytes: 59_074_342 }, { present: false, bytes: 1_083_786 })).toEqual([
+    expect(helperParts({ present: true, bytes: 59_074_342 }, { present: false, bytes: 1_083_786 }, { present: false, bytes: 249_537 })).toEqual([
       'Voice splitter · 59 MB · on this computer',
-      'Face finder · 1.1 MB · comes the first time you follow a face'
+      'Face finder · 1.1 MB · comes the first time you follow a face',
+      'Person finder · 0.2 MB · comes with your first video in a poster'
     ])
-    expect(helperParts({ present: false, bytes: 59_074_342 }, null)).toEqual(['Voice splitter · 59 MB · comes with your first split'])
-    expect(helperParts(null, null)).toEqual([])
+    expect(helperParts({ present: false, bytes: 59_074_342 }, null, null)).toEqual(['Voice splitter · 59 MB · comes with your first split'])
+    expect(helperParts(null, null, { present: true, bytes: 249_537 })).toEqual(['Person finder · 0.2 MB · on this computer'])
+    expect(helperParts(null, null, null)).toEqual([])
   })
 })
 

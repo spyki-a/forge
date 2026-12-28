@@ -2566,6 +2566,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       const part = { label: 'census', host: 'census.invalid' }
       useEditor.setState({ splitModel: { ...part, present: true, bytes: 59_074_342 } })
       editor().setReframeModel({ ...part, present: false, bytes: 1_083_786 })
+      useEditor.setState({ personModel: { present: false, bytes: 249_537 } })
     }),
   /* Telegram: every state a phone can be in (phoneStates.ts); an installed app is at 'closed', and there alone the card says "later" */
   'settings-telegram': async () => telegram('off'),

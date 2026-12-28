@@ -361,6 +361,18 @@ describe('what is on each page', () => {
     ])
   })
 
+  it('AI helper, ready: the person finder is asked about once, and is named with what brings it', () => {
+    let asked = 0
+    const at = { present: false, bytes: 249_537, label: 'x', host: 'x' }
+    useEditor.setState({ helperStatus: ready(), personModel: null, askPersonFinder: async () => void (asked++, useEditor.setState({ personModel: at })) })
+    const m = open('helper')
+    m.render()
+    m.render()
+    expect(asked).toBe(1)
+    const parts = one(m, has('data-helper-parts'), 'the parts')
+    expect((parts.props.children as El[]).map((el) => wordsOf(el)).at(-1)).toBe('Person finder · 0.2 MB · comes with your first video in a poster')
+  })
+
   it('Remove with the models ticked: neither part is still said to be on this computer (N8)', async () => {
     const here = { present: true, bytes: 59_074_342, label: 'x', host: 'x' }
     useEditor.setState({ splitModel: here, helperStatus: ready() })
