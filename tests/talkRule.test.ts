@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bigSaid, getsOf, saidAgain, type Gets } from '@shared/posters/gets'
+import { bigSaid, getsOf, saidAgain, weigh, type Gets } from '@shared/posters/gets'
 import { spokenLines, wholeOf } from '@shared/posters/spoken'
 import { hearLines, talkEnds, talkTimes, unsureIn, withGets, type TalkHeard } from '@shared/posters/talk'
 import { wordsOf } from '@shared/posters/words'
@@ -99,6 +99,15 @@ describe('over eight talks', () => {
     expect(got.filter((g) => g.gets === 'poster').length).toBe(30)
     expect(got.filter((g) => g.gets !== 'nothing').length).toBeLessThanOrEqual(40)
   })
+})
+
+it('a line of a talk without marks that ends on a word that goes on says less', () => {
+  const place = { first: false, last: false, inList: false, opens: false, ends: false, seconds: 3, loose: true }
+  for (const [half, whole] of [["forty people on one staircase wish me luck I'll take", 'forty people on one staircase wish me luck'], ['then you put the flour and make', 'then you put the flour'], ['we baked eleven hundred loaves and get', 'we baked eleven hundred loaves']]) {
+    expect(weigh(half, place).weight, half).toBeLessThan(weigh(whole, place).weight)
+  }
+  // With its mark it is a whole one.
+  expect(weigh('That is what it will take.', { ...place, opens: true, ends: true }).why.join()).not.toMatch(/middle/)
 })
 
 describe('how a line begins', () => {

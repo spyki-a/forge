@@ -60,7 +60,7 @@ const DO_NOT = /^(?:please,? )?(?:don['’]?t|do not|stop|avoid)\b/iu
 const MANNERS =
   /\b(?:thank(?:s| you)(?: so much| very much)?(?: all| guys| everybody| everyone)?(?: for watching)?|welcome(?: back)?|hello|hey|hi|good (?:morning|evening)|see you|bye|like and subscribe|subscribe|okay so|so basically|let me (?:ask|tell|talk)|as i said|i'll say|quick correction|sorry|i mean|you know what i mean|that's (?:really )?(?:it|all)|(?:it|that|this) is (?:really )?all)\b|नमस्ते|धन्यवाद|शुक्रिया|నమస్తే|ధన్యవాద/iu
 /** A line that begins or ends in the middle of something: what a cut of a long sentence leaves. */
-const HANGS = new Set('a an the my your his her its our their to of in on at for from with and or but because if when that who how i we you he she they is are was were would could can will so'.split(' '))
+const HANGS = new Set('a an the my your his her its our their to of in on at for from with and or but because if when that who how i we you he she they is are was were would could can will so take get make give put let has had be been not into than'.split(' '))
 /** What the number is of: money, a share, or more than a handful. "One more", "two" and a year say little. */
 const A_LARGE_ONE = /[₹$€£%]|\d[\d,.]*\s?(?:k|x|%)|\d{2,}/i
 const SAID_NUMBER = /\b(?:hundred|thousand|million|lakhs?|crores?|percent|kilos?|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|eleven|twelve|fourteen|fifteen|eighteen))\b/i
