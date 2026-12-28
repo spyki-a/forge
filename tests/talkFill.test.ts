@@ -119,9 +119,14 @@ describe('where a label stands', () => {
     const all = labels(fillTalk(p, heardOf(p), setting, eyes()))
     expect(all.length).toBeGreaterThan(2)
     expect(new Set(all.map((l) => l.pick.design)).size).toBe(1)
-    const full = labels(fillTalk(p, heardOf(p), setting, eyes([{ x: 0, y: -0.7, width: 1, height: 1.7 }])))
-    expect(full.length).toBe(all.length)
-    expect(full.every((l) => l.pick.design === undefined)).toBe(true)
+    // Those 3dit thought of are none then; one the person asked for stays, and its row says why it has no place.
+    const everywhere = eyes([{ x: 0, y: -0.7, width: 1, height: 1.7 }])
+    const heard = heardOf(p)
+    expect(labels(fillTalk(p, heard, setting, everywhere))).toEqual([])
+    const [{ pick: { id } }] = all
+    const asked = { ...heard, lines: heard.lines.map((l) => (l.pick.id === id ? { ...l, pick: { ...l.pick, getsOwn: true as const } } : l)) }
+    const full = labels(fillTalk(p, asked, setting, everywhere))
+    expect(full.map((l) => [l.pick.id, l.pick.design])).toEqual([[id, undefined]])
   })
   it('one the person chose stays, even where the face is now', () => {
     const p = filmed('', TALKS.hands)
@@ -152,4 +157,14 @@ describe('where a label stands', () => {
     const back = { ...first, lines: first.lines.map((l) => (l.pick.id === one.pick.id ? { ...l, pick: { ...now.pick, gets: 'poster' as const } } : l)) }
     expect(fillTalk(p, back, settingFor(p), eyes()).lines.find((l) => l.pick.id === one.pick.id)!.pick.design).not.toMatch(/^label-/)
   })
+})
+
+it('a line no design holds is no poster by itself, and one the person made a poster stays one', () => {
+  const p = filmed('', `I came home. It was ${'unbelievable'.repeat(6)} that day. And then we went home.`)
+  const heard = heardOf(p)
+  const long = heard.lines.reduce((a, b) => (b.text.length > a.text.length ? b : a))
+  const as = (own: boolean): TalkHeard => ({ ...heard, lines: heard.lines.map((l) => ({ ...l, pick: { ...l.pick, gets: 'poster' as const, ...(own && l === long ? { getsOwn: true as const } : {}) } })) })
+  const got = (own: boolean): string | undefined => fillTalk(p, as(own), settingFor(p), eyes()).lines.find((l) => l.pick.id === long.pick.id)!.pick.gets
+  expect(got(false)).toBe('nothing')
+  expect(got(true)).toBe('poster')
 })

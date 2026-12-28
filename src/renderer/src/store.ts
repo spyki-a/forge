@@ -261,11 +261,13 @@ import { useCatalog } from './catalog'
 import { createPictures } from './posterPictures'
 import { createPosters, LINES_TAKEN_BACK, type PostersState } from './posters'
 import { createPersonFinder, type PersonFinderState } from './personFinder'
-import { NO_TALK, type TalkState } from './talk'
+import { createTalk, type TalkState } from './talk'
+import { NO_PICTURES } from './posterPictures'
 import { DIVIDE_WITHIN_MS, divideAsk, PHOTO_WITHIN_MS, readDivision, readTold, tellAsk, UNREAD_AT_FIRST, type Told } from '@shared/posters/ask'
 import { createPrinting, type PrintingState } from './printing'
 import { sweepPosters } from '@shared/posters/lay'
 import { isAgain, songOf as songOfTime, songsWhole, timesOf } from '@shared/posters/songWhole'
+import { linesLost } from '@shared/posters/talk'
 import { picturesFollow, talkFollows } from '@shared/posters/talkFollow'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
@@ -2426,7 +2428,7 @@ interface EditorState extends PrintingState, PostersState, PersonFinderState, Ta
    * (main reads it: the bridge's `listDropped`), loose files go to no folder
    * as before, all in one undo step.
    */
-  importDropped: (paths: string[]) => Promise<void>
+  importDropped: (paths: string[], step?: object) => Promise<void>
   /**
    * An asset not yet on the timeline, placed as `addAssetToTimeline` places it
    * and cut to `[startMs, endMs)` of its source (§3b.6) — in one begin/commit,
@@ -3230,7 +3232,8 @@ interface EditorState extends PrintingState, PostersState, PersonFinderState, Ta
    * 'failed' (said in a notice), or 'refused' (no such file, a picture, or one
    * already running): callers that only start it may ignore the answer.
    */
-  transcribeAsset: (assetId: string) => Promise<TranscribeOutcome>
+  /** `into`: who takes the words, beside the page that asked for them: they are written by it, and no notice says that they came. */
+  transcribeAsset: (assetId: string, into?: (write: (project: Project) => Project) => void) => Promise<TranscribeOutcome>
   /** Correct one word of an asset's transcript; empty text takes it out. */
   editTranscriptWord: (assetId: string, index: number, text: string) => void
   /** The names and words the transcriber is told to listen for. */
@@ -4703,7 +4706,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   undo: () => {
     get().settlePosters(true)
     // While posters are printed, the press that began them is the last thing done, and it is what this takes back.
-    if (get().interruptPosters()) return
+    if (get().interruptPosters() || get().interruptTalk()) return
     const held = closeGroup()
     const { past, project, future } = get()
     if (past.length > 0) {
@@ -4720,7 +4723,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       })
       redrawRestoredCards(project, restored)
       // Lines that nobody sees go, or change, would be missed only when it is too late to bring them back.
-      if (get().shelfTool !== 'narration' && project.posters?.words && project.posters.words !== restored.posters?.words) get().notify(LINES_TAKEN_BACK, 'info')
+      if (get().shelfTool !== 'narration' && ((project.posters?.words && project.posters.words !== restored.posters?.words) || linesLost(project, restored))) get().notify(LINES_TAKEN_BACK, 'info')
     }
     if (held) reopenGroup(held)
   },
@@ -4728,6 +4731,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   redo: () => {
     get().settlePosters(true)
     get().interruptPosters()
+    get().interruptTalk()
     const held = closeGroup()
     const { future, project, past } = get()
     if (future.length > 0) {
@@ -4952,7 +4956,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (get().folderMenu !== null) set({ folderMenu: null })
   },
 
-  importDropped: async (paths) => {
+  importDropped: async (paths, step = {}) => {
     if (paths.length === 0) return
     const { notify } = get()
     // Another project opened while the drop is listed or read: it was for the one closed (Round 10, 10.16).
@@ -4978,7 +4982,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       if (left()) return
       // The new files, their folders and any known loose file a dropped folder holds: one undo step.
-      get().update((p) => addDroppedMedia(p, probed.assets, filled))
+      inOneStep(step, () => get().update((p) => addDroppedMedia(p, probed.assets, filled)))
       // One notice for the whole drop, each name once (Round 6 item 3).
       if (probed.failed.length) notify(importFailedText(probed.failed.map((f) => ({ path: f.path, reason: plainError(f.error) })))!)
     } catch (err) {
@@ -8860,7 +8864,18 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   }),
   // My video (talk.ts).
-  ...NO_TALK,
+  ...createTalk({
+    get, set, inOneStep,
+    stepNow: () => activeRunKey,
+    whenFree: () => new Promise((resolve) => whenNoGroup(() => resolve())),
+    land: (write) => set({ project: write(get().project), dirty: true }),
+    waits: () => {
+      const s = get()
+      const other = buildRunning(s, 'narration') ?? (s.postersBuilding || s.posterWork || s.posterMatching ? 'My words, my photos' : null)
+      return other === null ? null : buildWaitsLine(other)
+    },
+    draw: (solidClipIds, textClipIds) => void drawLaid(solidClipIds, textClipIds)
+  }, NO_PICTURES),
   // My words, my photos (posters.ts).
   ...createPosters({
     pictures: posterPictures,
@@ -8870,7 +8885,9 @@ export const useEditor = create<EditorState>((set, get) => ({
     land: (write) => set({ project: write(get().project), dirty: true }),
     landSound: (write) => set((s) => ({ project: withSoundLevels(write(s.project), s.project), dirty: true })),
     waits: () => {
-      const other = buildRunning(get(), 'narration')
+      const s = get()
+      // The two pages of Narration print by one printer.
+      const other = buildRunning(s, 'narration') ?? (s.postersBuilding ? 'My video' : null)
       return other === null ? null : buildWaitsLine(other)
     },
     draw: (solidClipIds, textClipIds) => void drawLaid(solidClipIds, textClipIds),
@@ -10196,7 +10213,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         : s
     ),
 
-  transcribeAsset: async (assetId) => {
+  transcribeAsset: async (assetId, into) => {
     const { project, notify } = get()
     const asset = project.assets.find((a) => a.id === assetId)
     if (!asset) return 'refused'
@@ -10221,11 +10238,15 @@ export const useEditor = create<EditorState>((set, get) => ({
         outcome = 'cancelled'
         return outcome
       }
-      get().update((p) => ({
+      const write = (p: Project): Project => ({
         ...p,
         transcripts: { ...p.transcripts, [assetId]: transcript }
-      }))
-      notify(`Transcribed ${asset.name} — ${transcript.segments.length} segments`, 'info')
+      })
+      if (into) into(write)
+      else {
+        get().update(write)
+        notify(`Transcribed ${asset.name} — ${transcript.segments.length} segments`, 'info')
+      }
       outcome = 'done'
     } catch (err) {
       const raw = unwrapError(err)
@@ -10286,6 +10307,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().stopSplit()
     get().stopPrinting()
     get().stopPosters()
+    get().stopTalk()
     set((s) => ({
       project,
       projectPath: null,
@@ -10325,6 +10347,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().stopSplit()
     get().stopPrinting()
     get().stopPosters()
+    get().stopTalk()
     set((s) => ({
       project,
       projectPath: path,

@@ -8,11 +8,12 @@ import { layPosters } from '@shared/posters/lay'
 import { fillPicks } from '@shared/posters/pick'
 import { inputsOf } from '@shared/posters/inputs'
 import { linesOf } from '@shared/posters/words'
-import { fromTalkView, fromTypedView, hearLines, talkClips, talkClock, talkEnds, talkTimes, talkView, typedView, withGets } from '@shared/posters/talk'
+import { fromTalkView, fromTypedView, hearLines, talkClips, talkClock, talkEnds, talkFiles, talkTimes, talkView, typedView, withGets } from '@shared/posters/talk'
 import { talkFollows } from '@shared/posters/talkFollow'
 import { bigSaid } from '@shared/posters/gets'
 import { captionClips, wordsShown } from '@shared/captions/quiet'
 import { captionTrack } from '@shared/captions/timeline'
+import type { TalkPick } from '@shared/posters/types'
 import { splitClip, type Project } from '@shared/timeline'
 import { segmentIntoSentences, type Transcript } from '@shared/transcript'
 import { clip, filesFor, laid, newId, project, rowsOf, settingFor } from './fixtures/posters/laid'
@@ -198,4 +199,30 @@ it('a list that somebody else wrote is read as far as it is one', () => {
   expect(read({ ...q.talk, of: [] }).talk!.of).toEqual([])
   for (const of of ['film', 7, { film: true }, null]) expect(read({ ...q.talk, of }).talk).not.toHaveProperty('of')
   for (const talk of [null, 'x', 7, [], { lines: 'x' }]) expect(read(talk)).not.toHaveProperty('talk')
+})
+
+it('what a Build will do is said of how many, for the rows of a talk have no numbers', () => {
+  const q = built(film())
+  const ids = lines(q, true)
+  const at = (line: string): { line: string; pick: TalkPick; poster: null; of: string } => {
+    const pick = q.talk!.lines.find((l) => l.id === line)!
+    return { line: 'x', pick, poster: null, of: q.clips.find((c) => c.poster?.line === line)!.poster!.of }
+  }
+  const say = (p: Project, of: string[], again: string[] = []): string[] =>
+    planPosters(talkView(p, p.talk!, p.talk!.lines.map((pick) => ({ text: 'x', pick }))), of.map(at), { clock: talkClock(of.map(() => ({ start: 0, duration: 60 })), new Set()), again: new Set(again) }).notes
+  expect(say(q, ids.slice(1)).join(' ')).toContain('1 poster is taken off.')
+  expect(say(q, ids.slice(2)).join(' ')).toContain('2 posters are taken off.')
+  expect(say(q, ids, ids.slice(0, 2)).join(' ')).toContain('2 posters are made again.')
+  const without = { ...q, clips: q.clips.filter((c) => c.poster?.line !== ids[0]) }
+  expect(say(without, ids)).toContain('1 poster was deleted on the timeline and stays away.')
+  expect(say(without, ids, [ids[0]])).toContain('1 poster is new.')
+  expect([say(q, ids.slice(1)), say(without, ids)].flat().join(' ')).not.toMatch(/Line/)
+})
+it('with one video on the timeline there is nothing to tick, and it is heard', () => {
+  const p = film()
+  const [talk] = p.clips
+  const two: Project = { ...p, assets: [...p.assets, { ...p.assets.find((a) => a.id === 'film')!, id: 'other' }], clips: [talk, { ...talk, id: 'two', assetId: 'other', start: 900 }], talk: { lines: [], look: LOOK, of: ['other'] } }
+  expect([...talkFiles(two)]).toEqual(['other'])
+  expect([...talkFiles({ ...two, clips: [talk] })]).toEqual(['film'])
+  expect([...talkFiles({ ...two, talk: { ...two.talk!, of: [] } })]).toEqual([])
 })

@@ -142,11 +142,19 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
   const on = onClock(project, rows, asked, clock)
   const plan = on.rows
   const here = new Set(rows.map((row) => row.pick.id))
-  const gone = [...made.keys()].filter((line) => !here.has(line)).length
+  const left = [...made.keys()].filter((line) => !here.has(line))
+  const gone = left.length
 
   const numbers = (test: (plan: RowPlan, there: boolean) => boolean): number[] => rows.flatMap((row, i) => (test(plan[i], made.has(row.pick.id)) ? [i + 1] : []))
+  const talk = clock.by === 'talk'
+  const isLabel = (design: string | undefined): boolean => !!designOf(design ?? '')?.layout.live
+  /** The rows of a talk have times and no numbers, so there it is said of how many. */
+  const some = (labels: readonly boolean[]): string => {
+    const n = labels.filter(Boolean).length
+    return n === 0 ? count(labels.length, 'poster', 'posters') : n === labels.length ? count(n, 'label', 'labels') : `${labels.length} posters and labels`
+  }
   const say = (at: readonly number[], one: string, many: string): string =>
-    at.length === 1 ? `Line ${at[0]} ${one}` : `Lines ${at.slice(0, -1).join(', ')} and ${at[at.length - 1]} ${many}`
+    talk ? `${some(at.map((n) => isLabel(rows[n - 1].pick.design)))} ${at.length === 1 ? one : many}` : at.length === 1 ? `Line ${at[0]} ${one}` : `Lines ${at.slice(0, -1).join(', ')} and ${at[at.length - 1]} ${many}`
   const changed = numbers((p, there) => p === 'make' && there)
   const fresh = numbers((p, there) => p === 'make' && !there)
   const timed = rows.flatMap((_, i) => (asked[i] === 'time' ? [i + 1] : []))
@@ -161,11 +169,14 @@ export function planPosters(project: Project, rows: readonly PosterRow[], { agai
     said = stays
     notes.push(`${say(changed, 'is made again.', 'are made again.')}${stays ? ' The other posters stay as you left them.' : ''}`)
   }
-  if (made.size > 0 && fresh.length > 0) notes.push(say(fresh, 'gets a poster.', 'get posters.'))
+  if (made.size > 0 && fresh.length > 0) notes.push(talk ? say(fresh, 'is new.', 'are new.') : say(fresh, 'gets a poster.', 'get posters.'))
   if (timed.length > 0) notes.push(say(timed, 'gets its new time.', 'get their new times.'))
   if (plan.some((p, i) => p === 'time' && asked[i] === 'keep')) notes.push(AGAIN_ON[on.spans ? clock.by : 'length'])
-  if (gone > 0) notes.push(gone === 1 ? 'A line is gone, so its poster goes too.' : `${gone} lines are gone, so their posters go too.`)
-  if (away.length > 0) notes.push(say(away, 'has no poster: it was deleted on the timeline.', 'have no posters: they were deleted on the timeline.'))
+  if (gone > 0 && talk) {
+    const designs = new Map(project.clips.flatMap((c) => (c.poster ? [[c.poster.line, c.poster.design] as const] : [])))
+    notes.push(`${some(left.map((line) => isLabel(designs.get(line))))} ${gone === 1 ? 'is' : 'are'} taken off.`)
+  } else if (gone > 0) notes.push(gone === 1 ? 'A line is gone, so its poster goes too.' : `${gone} lines are gone, so their posters go too.`)
+  if (away.length > 0) notes.push(talk ? say(away, 'was deleted on the timeline and stays away.', 'were deleted on the timeline and stay away.') : say(away, 'has no poster: it was deleted on the timeline.', 'have no posters: they were deleted on the timeline.'))
   let work = plan.some((p) => p === 'make' || p === 'time') || gone > 0 || moved(project, rows)
   if (work && ((stays && !said) || plan.includes('time'))) notes.push(STAYS)
   const locked = postersLocked(project)

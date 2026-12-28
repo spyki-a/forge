@@ -1,7 +1,7 @@
 import { captionTrack } from '../captions/timeline'
 import { FILM_MOST, type FilmRun, type FilmStretch } from '../cutout'
 import { correctWord } from '../edit/splitVocals'
-import { playsOwnSound } from '../render/audibility'
+import { clipsHeard, playsOwnSound } from '../render/audibility'
 import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
 import type { Clock } from './clock'
@@ -31,16 +31,20 @@ export function talkTrack(project: Project): Track | null {
   const track = captionTrack(project)
   if (track && project.clips.some((c) => c.trackId === track.id && project.transcripts[c.assetId])) return track
   const all = speaking(project)
-  const seen = (heard: boolean): Track | undefined => project.tracks.find((t) => !t.hidden && all.some((c) => c.trackId === t.id && (!heard || playsOwnSound(c))))
-  return seen(true) ?? seen(false) ?? null
+  const first = (test: (t: Track, c: Clip) => boolean): Track | undefined => project.tracks.find((t) => all.some((c) => c.trackId === t.id && test(t, c)))
+  // Hidden for a moment it is the talk still: its posters would go with the next Build.
+  return first((t, c) => !t.hidden && playsOwnSound(c)) ?? first((t) => !t.hidden) ?? first(() => true) ?? null
 }
 
-/** The files somebody talks in: what the person ticked, or else every video on the talk's track. */
+/** The files somebody talks in: what the person ticked, or else every video on the talk's track. With one there is nothing to tick, and one that was unticked beside another would be heard no more once that one is gone. */
 export function talkFiles(project: Project): ReadonlySet<string> {
-  if (project.talk?.of) return new Set(project.talk.of)
+  const all = speaking(project)
+  if (project.talk?.of && new Set(all.map((c) => c.assetId)).size > 1) return new Set(project.talk.of)
   const track = talkTrack(project)
-  return new Set(speaking(project).flatMap((c) => (c.trackId === track?.id ? [c.assetId] : [])))
+  return new Set(all.flatMap((c) => (c.trackId === track?.id ? [c.assetId] : [])))
 }
+/** The videos on the timeline somebody may talk in, in their order. */
+export const filesThere = (project: Project): string[] => [...new Set([...speaking(project)].sort((a, b) => a.start - b.start).map((c) => c.assetId))]
 
 /**
  * The clips the words are read from, first to last: one long recording, or
@@ -144,6 +148,23 @@ export function putRight(project: Project, line: TalkLine, text: string): { proj
   let at = 0
   heard.forEach(({ asset, index }, i) => (next = correctWord(next, asset, index, typed.slice(at, (at += counts[i])).join(' '))))
   return { project: next }
+}
+
+/** For a file that is about to be heard once more: each line with a word somebody put right (`correctWord` leaves such a word no confidence) keeps its words, or the second hearing brings the misheard ones back. */
+export function keepMended(project: Project, asset: string): Project {
+  const all = project.transcripts[asset]?.words ?? []
+  // A transcriber that tells no confidence leaves nothing to know it by.
+  if (!project.talk || all.every((w) => w.confidence === null)) return project
+  const mended = new Set(all.flatMap((w) => (w.confidence === null ? [w.index] : [])))
+  if (mended.size === 0) return project
+  const { words, lines: said } = hearLines(project, project.talk.lines, () => '')
+  const here = new Map(said.map((l) => [l.pick.id, words.slice(l.from, l.to + 1)]))
+  const lines = project.talk.lines.map((pick) => {
+    if (pick.said.asset !== asset || pick.words !== undefined) return pick
+    const own = here.get(pick.id) ?? all.flatMap((w) => ((w.startMs + w.endMs) / 2 >= pick.said.from && (w.startMs + w.endMs) / 2 < pick.said.to ? [w] : []))
+    return own.some((w) => mended.has(w.index)) ? { ...pick, words: own.map((w) => w.text.trim()).join(' ') } : pick
+  })
+  return lines.every((pick, i) => pick === project.talk!.lines[i]) ? project : { ...project, talk: { ...project.talk, lines } }
 }
 
 /* ------------------------------------------------------------- the film under them */
@@ -400,6 +421,42 @@ export function fromTalkView(view: Project, was: Project, talk: TalkList): Proje
 
 /** The clock of a talk's Build. `shown`: the lines whose poster has the talk's own person in it. */
 export const talkClock = (spans: readonly PosterSpan[], shown: ReadonlySet<string>): Clock => ({ by: 'talk', spans, shown })
+
+/** Whether anything of the talk is heard: by its picture's own sound, or by that sound lifted onto a track. */
+export function talkHeard(project: Project): boolean {
+  const files = talkFiles(project)
+  return clipsHeard(project).some((c) => files.has(c.assetId))
+}
+/**
+ * The talk with its sound on again. First what silences all of it, a track that
+ * is muted, hidden or steps aside for another: a cough somebody muted by hand stays
+ * muted. Only where that is not it, the clips themselves.
+ */
+export function withTalkSound(project: Project): Project {
+  const files = talkFiles(project)
+  const own = project.clips.filter((c) => files.has(c.assetId))
+  const on = new Set(own.map((c) => c.trackId))
+  let next: Project = { ...project, tracks: project.tracks.map((t) => (on.has(t.id) && t.muted ? { ...t, muted: false } : t)) }
+  if (talkHeard(next)) return next
+  next = { ...next, tracks: next.tracks.map((t) => (t.solo || (t.hidden && on.has(t.id)) ? { ...t, solo: false, hidden: on.has(t.id) ? false : t.hidden } : t)) }
+  if (talkHeard(next)) return next
+  const lifted = new Set(project.tracks.flatMap((t) => (t.kind === 'audio' ? own.filter((c) => c.trackId === t.id).map((c) => c.assetId) : [])))
+  return {
+    ...next,
+    clips: next.clips.map((c) => {
+      if (!files.has(c.assetId)) return c
+      const { muted: _, audioDetached, ...rest } = c
+      // Lifted off and still there, it is that one that is heard, or it would sound twice.
+      return { ...rest, ...(audioDetached && lifted.has(c.assetId) ? { audioDetached } : {}), ...(c.volume === 0 && !c.keyframes?.volume?.length ? { volume: 1 } : {}) }
+    })
+  }
+}
+
+/** Whether somebody loses something when the lines of `was` are those of `is`: what they chose or put right, or the words that were heard. What 3dit found by itself it finds again. */
+export const linesLost = (was: Project, is: Project): boolean =>
+  chosenByHand(was.talk) !== chosenByHand(is.talk) || (was.talk?.lines ?? []).some(({ said: { asset } }) => was.transcripts[asset] && !is.transcripts[asset])
+const chosenByHand = (talk: TalkList | undefined): string =>
+  JSON.stringify((talk?.lines ?? []).flatMap(({ id, getsOwn, gets, words, own, big, pictures, design }) => (getsOwn || words !== undefined || own?.length ? [[id, getsOwn && gets, words, own, own?.includes('big') && big, own?.includes('pictures') && pictures, own?.includes('design') && design]] : [])))
 
 /** Where the talk is over. */
 export const talkEnds = (project: Project): Frames => Math.max(0, ...talkClips(project).map(clipEnd))

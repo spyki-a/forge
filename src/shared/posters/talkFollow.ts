@@ -65,6 +65,12 @@ function asFound(found: Project, after: Project): Project {
   }
 }
 
+/** A line without its poster, and not because somebody deleted it: with that mark a Build would leave it away for ever. */
+export function notBuilt(pick: TalkPick): TalkPick {
+  const { built: _, at: _at, ...rest } = pick
+  return rest
+}
+
 function follows(had: Project, given: Project): Project {
   if (sameTalk(talkClips(had), talkClips(given))) return given
   // A picture that went with the voice in pieces is one again here, for the engine knows one, and is cut anew behind it (`picturesFollow`).
@@ -88,7 +94,7 @@ function follows(had: Project, given: Project): Project {
     const start = Math.max(0, (stood.get(c.id) ?? c).start + by(line))
     return [start === c.start ? c : { ...c, start }]
   })
-  const lines = after.talk.lines.map((pick) => (pick.at && now.has(pick.id) ? { ...pick, at: { ...pick.at, from: pick.at.from + by(pick.id) / fps, to: pick.at.to + by(pick.id) / fps } } : pick))
+  const lines = after.talk.lines.map((pick) => (!now.has(pick.id) && blocks.has(pick.id) ? notBuilt(pick) : pick.at && now.has(pick.id) ? { ...pick, at: { ...pick.at, from: pick.at.from + by(pick.id) / fps, to: pick.at.to + by(pick.id) / fps } } : pick))
   const asMoved: Project = { ...after, clips: moved, talk: { ...after.talk, lines } }
 
   const of = laidFrom({ clips: moved.filter((c) => c.poster?.talk) })
@@ -130,7 +136,8 @@ function behind(project: Project): Clip[] {
   return all.filter((c) => {
     const { of, film } = prints.get(c.assetId)!
     const under = talk.under(of, c.start, clipEnd(c))
-    return !under || !goesWith(c, film!, under, talk.said(c.poster!.line), project.settings.fps)
+    // Behind the end of the video nothing is said, and a Build would print nothing for it.
+    return under !== null && !goesWith(c, film!, under, talk.said(c.poster!.line), project.settings.fps)
   })
 }
 /** The lines whose picture goes with the voice: one a hand has put elsewhere stays as it was put. */
@@ -150,6 +157,10 @@ export function talkBehind(project: Project): number {
   counted.set(project.clips, { of, now })
   return now
 }
+
+/** What is said of them at the foot of an Export, and a shorter one at the page's own. */
+export const behindNote = (n: number, onPage = false): string | null =>
+  n === 0 ? null : `${n === 1 ? '1 poster is' : `${n} posters are`} from before your last cut. Press Build again${onPage ? '' : ' in My video'}.`
 
 /** All of a clip that the pieces of one picture have in common. */
 function common({ id: _, start: _s, duration: _d, inPoint: _i, speed: _v, transitionIn: _t, ...rest }: Clip): string {

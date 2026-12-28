@@ -8,7 +8,7 @@ import { fillTalk, personIn, spansOf, type TalkEyes } from '@shared/posters/talk
 import type { TalkList } from '@shared/posters/types'
 import { sourceMsAt } from '@shared/reframe/frameMap'
 import type { UnitRect } from '@shared/reframe/types'
-import { clipEnd, splitClip, type Clip, type Project } from '@shared/timeline'
+import { clipEnd, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
 import { segmentIntoSentences, type Transcript } from '@shared/transcript'
 import { known, LOOK, settingOf, type PictureName } from './index'
 import { clip, filesFor, newId, photo, project } from './laid'
@@ -45,7 +45,7 @@ export function cutAt(p: Project, frames: readonly number[]): Project {
   let { clips } = p
   for (const frame of frames) {
     clips = clips.flatMap((c) => {
-      const halves = c.poster || c.start >= frame || clipEnd(c) <= frame ? null : splitClip(c, frame)
+      const halves = c.poster || isPropSound(c) || c.start >= frame || clipEnd(c) <= frame ? null : splitClip(c, frame)
       return halves ? halves.map((half, i) => (i === 0 ? half : { ...half, id: `cut-${frame}` })) : [c]
     })
   }
@@ -54,7 +54,7 @@ export function cutAt(p: Project, frames: readonly number[]): Project {
 
 /** S, S and Ripple delete: these frames are out of the talk, and what is left closes up. The posters stay where they were: following is what is tested. */
 export function takeOut(p: Project, from: number, to: number): Project {
-  return { ...p, clips: cutAt(p, [from, to]).clips.flatMap((c) => (c.poster ? [c] : c.start >= from && clipEnd(c) <= to ? [] : [c.start >= to ? { ...c, start: c.start - (to - from) } : c])) }
+  return { ...p, clips: cutAt(p, [from, to]).clips.flatMap((c) => (c.poster || isPropSound(c) ? [c] : c.start >= from && clipEnd(c) <= to ? [] : [c.start >= to ? { ...c, start: c.start - (to - from) } : c])) }
 }
 
 /** A head in the middle of the picture, from the hair to the chin. */
