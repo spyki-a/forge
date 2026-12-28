@@ -72,6 +72,18 @@ describe('where they stand after it', () => {
       expect(Math.abs(pick.at!.to * 30 - Math.max(...own.map(clipEnd))), pick.id).toBeLessThanOrEqual(2)
     }
   })
+  it('one whose end lies under the next one, which a hand has pushed over it, goes with its words all the same', () => {
+    const [, second, third] = [...new Set(base.clips.filter((c) => c.poster?.talk && c.poster.part === 'ground').sort((a, b) => a.start - b.start).map((c) => c.poster!.line))]
+    const pushed = frozen({ ...base, clips: base.clips.map((c) => (c.poster?.line === third ? { ...c, start: c.start - 18 } : c)) })
+    const own = (p: Project, line: string): Clip[] => p.clips.filter((c) => c.poster?.line === line && c.poster.part !== 'ground')
+    expect(Math.max(...own(pushed, second).map(clipEnd))).toBeGreaterThan(Math.min(...own(pushed, third).map((c) => c.start)) + 10)
+    const got = edited(pushed, { ...pushed, clips: pushed.clips.map((c) => (c.id === 'talk' ? { ...c, speed: 1.5, duration: Math.floor(c.duration / 1.5) } : c)) })
+    const now = hearLines(got, got.talk!.lines, () => 'x')
+    const span = spansOf(got, now)[now.lines.findIndex((l) => l.pick.id === second)]
+    expect(Math.abs(Math.max(...own(got, second).map(clipEnd)) - (span.start + span.duration))).toBeLessThanOrEqual(2)
+    // The one that was pushed keeps its length.
+    expect(own(got, third).map((c) => c.duration)).toEqual(own(pushed, third).map((c) => c.duration))
+  })
   it('one that a hand has moved keeps its time in a saved project when it comes to the first frame', () => {
     // A third of a second has no end to its decimals, whatever frame it begins at.
     for (const later of [0, 1, 2]) {

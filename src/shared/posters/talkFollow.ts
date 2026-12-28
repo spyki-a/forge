@@ -147,10 +147,13 @@ function follows(had: Project, given: Project): Project {
   }
   const gone = new Set([...blocks.keys()].filter(saysNoMore))
   const near = (a: number, b: number): boolean => Math.abs(a - b) <= 2 * early(fps)
+  const ends = new Map<string, Frames>()
+  for (const c of before.clips) if (c.poster?.talk && c.poster.part !== 'ground') ends.set(c.poster.line, Math.max(ends.get(c.poster.line) ?? 0, clipEnd(c)))
   /** What a hand has moved keeps its length and goes as far as its first word does; the rest gets its new time, as Build again gives it. */
   const moved = new Set(picks.flatMap(({ id, at }) => {
     const block = blocks.get(id)
-    return block && !gone.has(id) && !(at && near(at.from * fps, block.from) && near(at.to * fps, block.to)) ? [id] : []
+    // A block ends where the next poster begins: one that a hand has put over the end of this one has moved itself, and not this one.
+    return block && !gone.has(id) && !(at && near(at.from * fps, block.from) && [block.to, ends.get(id)!].some((to) => near(at.to * fps, to))) ? [id] : []
   }))
   // Nor has the engine to do with one that stands as it stood. An edge that is pulled at the end of a talk changes one of sixty, and to lay them all took most of the time of a step. Those that meet go together: one slides in over the other, and a ground runs on under the next.
   const still = (line: string): boolean => {
