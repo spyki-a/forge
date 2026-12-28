@@ -15,6 +15,7 @@ import { followPointer } from '../../drag'
 import { propName } from '../../posters'
 import { useEditor } from '../../store'
 import { lit } from '../ui/lit'
+import { BeginsAt } from './BeginsAt'
 import { PictureFace, PosterFace } from './PosterFace'
 import { once } from './shared'
 
@@ -242,6 +243,11 @@ function OpenRow({ line, pick, at, last }: Omit<PosterRowProps, 'open'>): ReactN
   return (
     <div data-poster-picker="" className="mb-2 select-none space-y-3 rounded-md bg-ink-900 p-2">
       <Pictures line={line} pick={pick} fits={got.ok} set={(pictures) => setPosterPictures(pick.id, pictures)} offersFor={(pictures) => posterOffers(line, { ...pick, pictures })} />
+      {chosen.map((picture, i) =>
+        isFilm(picture) ? (
+          <Begins key={picture.asset} picture={picture} number={chosen.length > 1 ? i + 1 : null} seconds={seconds} onChange={(from) => setPosterPictures(pick.id, chosen.map((p) => (p === picture ? { ...picture, from } : p)))} />
+        ) : null
+      )}
       <Trouble pictures={chosen} gone={!got.ok && got.why === GONE} stands={stands} />
       <Designs offers={offers} design={got.ok ? got.poster.design : pick.design} look={look} onDesign={(design) => setPosterDesign(pick.id, design)} face={(design) => <PosterFace line={line} pick={pick} design={design} />} />
 
@@ -272,6 +278,20 @@ function OpenRow({ line, pick, at, last }: Omit<PosterRowProps, 'open'>): ReactN
           {away ? 'Make this poster' : 'Make this poster again'}
         </button>
       )}
+    </div>
+  )
+}
+
+/** Where a video of a poster begins; `number`: which of its pictures it is, where there are more. */
+function Begins({ picture, number, seconds, onChange }: { picture: { asset: string; from: number }; number: number | null; seconds: number; onChange: (from: number) => void }): ReactNode {
+  const asset = useEditor((s) => s.project.assets.find((a) => a.id === picture.asset && a.kind === 'video' && !a.offline))
+  if (!asset) return null
+  const row = <BeginsAt asset={asset} from={picture.from} seconds={seconds} onChange={onChange} />
+  if (number === null) return row
+  return (
+    <div className="flex gap-1.5">
+      <span className="mt-1 flex size-3.5 shrink-0 items-center justify-center rounded-full bg-accent-500 text-[9px] font-medium text-ink-950">{number}</span>
+      <div className="min-w-0 flex-1">{row}</div>
     </div>
   )
 }

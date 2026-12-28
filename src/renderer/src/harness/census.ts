@@ -49,7 +49,8 @@ import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/repor
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
 import { harnessCutouts } from './cutoutsStub'
-import { FINDER, setTalk, type TalkFace } from './talkStates'
+import { FINDER, setTalk, talkFilm, type TalkFace } from './talkStates'
+import type { PersonFinderState } from '../personFinder'
 import type { Gets } from '@shared/posters/types'
 import { FIRST_LOOK } from '@shared/edit/print'
 import { PHONE_STATES, type PhoneStateName } from './phoneStates'
@@ -1918,6 +1919,32 @@ async function narrationTimed({ by, none, muted, beats = 'find', without, said, 
   }
 }
 
+/** Three photos and two videos added in the tile, the first of these on the first poster, the other on none. */
+async function narrationFilms(env: Env, { seconds = 12, person = { personModel: FINDER.here }, then }: { seconds?: number; person?: Partial<PersonFinderState>; then?: () => Promise<void> } = {}): Promise<Built> {
+  const { photos } = await media(env)
+  const { settings } = editor().project
+  const films = await Promise.all([talkFilm('census-film-1', 'IMG_4127.MOV', seconds, settings), talkFilm('census-film-2', 'IMG_4131.MOV', 8, settings)])
+  editor().update((p) => ({ ...p, assets: [...p.assets, ...films] }))
+  const { personModel, personFetch } = editor()
+  useEditor.setState(person)
+  const built = await narration({
+    photos,
+    then: async () => {
+      editor().update((p) => ({ ...p, posters: { ...p.posters!, photos: [...photos.map((a) => a.id), ...films.map((a) => a.id)] } }))
+      editor().setPosterPictures(editor().posterList().lines[0].id, [{ asset: films[0].id, from: 1.5 }])
+      await postersReady()
+      await then?.()
+    }
+  })
+  return {
+    ...built,
+    close: async () => {
+      await built.close?.()
+      useEditor.setState({ personModel, personFetch })
+    }
+  }
+}
+
 const THREE_FILES = [{ name: 'IMG_4127.MOV', seconds: 96 }, { name: 'IMG_4131.MOV', seconds: 12, on: false }, { name: 'IMG_4140.MOV', seconds: 9, on: false }]
 
 /** "My video" in one of its states: its page opened by its card, the pictures of its rows there. `model`: whether the speech model is on this computer. */
@@ -3007,6 +3034,11 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       }
     }),
   /* Videos among the photos, which "Begins at" chooses the part of; and the person finder not here, on its way. */
+  'narration-films': async (env) => narrationFilms(env),
+  'narration-film-open': async (env) => narrationFilms(env, { then: narrationOpened }),
+  'narration-film-short': async (env) => narrationFilms(env, { seconds: 2, then: narrationOpened }),
+  'narration-film-finder': async (env) => narrationFilms(env, { person: { personModel: FINDER.not } }),
+  'narration-film-getting': async (env) => narrationFilms(env, { person: { personModel: FINDER.not, personFetch: { progress: 0.4 } } }),
 
   /* ---- Narration's "My video", from the empty page to a talk with its posters built (talkStates.ts). */
   'talk-no-video': async () => talk({ at: 'no-video' }),

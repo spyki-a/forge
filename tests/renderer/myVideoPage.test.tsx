@@ -38,6 +38,7 @@ const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { MyVideo, NOTHING_CHOSEN } = await import('../../src/renderer/src/components/tools/MyVideo')
 const { TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
+const { ENDS_TOO_SOON } = await import('../../src/renderer/src/components/tools/BeginsAt')
 const { YOU } = await import('../../src/renderer/src/components/tools/PosterRow')
 const { SHELF_TOOLS } = await import('../../src/renderer/src/components/shelf/tools')
 
@@ -613,7 +614,7 @@ it('the second click of a double-click on a press that moves the page is dropped
 it('says nothing a wedding photographer would have to look up, and has no dash in a sentence', () => {
   // And what else of the tile is on screen, by the list of all that is.
   const listed = (census as { home: string; label: string }[]).flatMap((row) => (row.home === 'narration' ? [row.label] : []))
-  expect(listed).toContain('Which one are you talking in?')
+  expect(listed).toContain(ENDS_TOO_SOON)
   const others = [...listed, ...helperParts(HERE, NOT_HERE, NOT_HERE), SHELF_TOOLS.find((tool) => tool.id === 'narration')!.hint]
   expect(shown.size).toBeGreaterThan(150)
   const wrong = [...shown, ...others].filter((text) => /\b(?:segment|mask|matte|bake|render|layout|transcript|transcribe)|\u2014/i.test(text))

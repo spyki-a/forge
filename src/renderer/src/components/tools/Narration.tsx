@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, ChevronUp, ImagePlus, Loader2, Sparkles, Square, WandSparkles, X } from 'lucide-react'
 import { modelReady } from '@shared/bestclips/session'
+import { isPhoto } from '@shared/edit/photos'
 import { LOCKED, NOTHING_CHANGED } from '@shared/posters/build'
 import { MOST_LOOKED } from '@shared/posters/ask'
 import { posterCount } from '@shared/posters/lay'
 import { frameShape } from '@shared/posters/layouts'
 import { LOOKS } from '@shared/posters/looks'
 import { MOST_POSTERS } from '@shared/posters/pick'
+import { photosToDeal } from '@shared/posters/pictures'
 import type { PosterLook } from '@shared/posters/types'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
 import { DOT_SIZES } from '@shared/render/dots'
@@ -22,7 +24,7 @@ import { usePersonFinderAsked } from '../SettingsPanel'
 import { lit } from '../ui/lit'
 import { BigButton } from '../ui/Tile'
 import { DropHere, useDrop } from './DropFiles'
-import { MyVideo, TalkSample } from './MyVideo'
+import { MyVideo, PersonFinder, TalkSample } from './MyVideo'
 import { PosterFace } from './PosterFace'
 import { PosterRow, useStillRow } from './PosterRow'
 import { PosterTiming, SaidWords } from './PosterTiming'
@@ -160,7 +162,7 @@ function MyWords({ writing, onBack }: { writing: boolean; onBack: () => void }):
   const open = useEditor((s) => s.posterOpen)
   const openPosterRow = useEditor((s) => s.openPosterRow)
   const scroller = useStillRow(open)
-  const { over, handlers } = useDrop((paths) => void useEditor.getState().addPosterPhotos(paths), 'Add photos')
+  const { over, handlers } = useDrop((paths) => void useEditor.getState().addPosterPhotos(paths), 'Add photos or videos')
   return (
     <div
       data-narration="words"
@@ -190,7 +192,7 @@ function MyWords({ writing, onBack }: { writing: boolean; onBack: () => void }):
       </div>
       <PosterTiming />
       <Foot />
-      {over && <DropHere>Drop to add photos</DropHere>}
+      {over && <DropHere>Drop to add photos or videos</DropHere>}
     </div>
   )
 }
@@ -233,7 +235,8 @@ function Words({ writing }: { writing: boolean }): ReactNode {
 }
 
 function Photos(): ReactNode {
-  const { here, used, away } = useEditor((s) => s.posterPhotos())
+  const { photos: here, films, used, away, filmsAway } = usePictures()
+  useFinderWith(films)
   const typed = useEditor((s) => linesOf(s.posterList().words).length > 0)
   const cutting = useEditor((s) => s.posterCutting)
   const dropped = useEditor((s) => s.posterDropNote)
@@ -244,8 +247,10 @@ function Photos(): ReactNode {
   const setShelfTool = useEditor((s) => s.setShelfTool)
   const matching = useEditor((s) => s.posterMatching)
   const matched = useEditor((s) => s.posterMatchSaid())
-  const none = here + away === 0
-  const one = here === 1
+  const all = here + films
+  const none = all + away === 0
+  const one = all === 1
+  // The AI looks at photos only.
   const several = typed && here > 1
   const aiThere = useAiThere(several)
   const press = matching !== null || (several && aiThere)
@@ -258,10 +263,10 @@ function Photos(): ReactNode {
         className={`flex w-full items-center justify-center gap-1.5 rounded border border-dashed border-ink-600 px-2 text-[11px] text-ink-300 hover:border-accent-500 hover:text-ink-100 ${none ? 'py-4' : 'py-1.5'}`}
       >
         <ImagePlus size={13} />
-        {none ? 'Add photos, or drop them here' : 'Add photos'}
+        {none ? 'Add or drop photos and videos' : 'Add photos or videos'}
       </button>
       {/* One line, always there: what it says changes while photos are cut out, and nothing under it moves. */}
-      {here > 0 && (
+      {all > 0 && (
         // As high as Match photos, which comes when an AI has answered: that may be a while after. Beside it there is room for fewer words.
         <div className={`flex items-center gap-2 ${several ? 'min-h-6' : ''}`}>
           <p role="status" className={`flex min-h-[1.375em] min-w-0 flex-1 items-center gap-1.5 ${quiet}`}>
@@ -271,11 +276,11 @@ function Photos(): ReactNode {
                 {matching ?? (cutting!.of > 1 ? `Cutting out photo ${cutting!.at} of ${cutting!.of}` : 'Cutting out your photo')}
               </>
             ) : !typed ? (
-              one ? '1 photo. Type a line to see it.' : `${here} photos. Type a line to see them.`
+              `${counted(here, films)}. Type a line to see ${one ? 'it' : 'them'}.`
             ) : one ? (
-              used ? '1 photo, on a poster.' : '1 photo, on no poster yet.'
+              `${counted(here, films)}, on ${used ? 'a poster' : 'no poster yet'}.`
             ) : (
-              press ? `${used === here ? `All ${here}` : `${used || 'None'} of ${here}`} on posters.` : `${here} photos, ${used === here ? 'all' : used || 'none'} on posters.`
+              press ? `${used === all ? `All ${all}` : `${used || 'None'} of ${all}`} on posters.` : `${counted(here, films)}, ${used === all ? 'all' : used || 'none'} on posters.`
             )}
           </p>
           {press && <Match here={here} />}
@@ -288,13 +293,14 @@ function Photos(): ReactNode {
       )}
       {away > 0 && (
         <p data-poster-missing="" className="text-[10.5px] leading-snug text-red-800">
-          {away === 1 ? 'One photo is not where it was. Drop it here, or find it in ' : `${away} photos are not where they were. Drop them here, or find them in `}
+          {away === 1 ? `${filmsAway ? 'One video is not where it was.' : 'One photo is not where it was.'} Drop it here, or find it in ` : `${away} ${filmsAway === 0 ? 'photos' : filmsAway === away ? 'videos' : 'photos and videos'} are not where they were. Drop them here, or find them in `}
           <button type="button" onClick={once(() => setShelfTool('upload'))} className="underline decoration-dotted underline-offset-2 hover:text-red-700">
             Upload
           </button>
           .
         </p>
       )}
+      {films > 0 && <PersonFinder missing="The person finder cuts people out of a video. Without it all of the picture is printed." here={null} />}
       {dropped && <p className={quiet}>{dropped}</p>}
       {notShown && <p className={quiet}>{notShown}</p>}
       {lacks && !cutting && (
@@ -304,6 +310,39 @@ function Photos(): ReactNode {
       )}
     </div>
   )
+}
+
+const counted = (photos: number, films: number): string =>
+  [photos > 0 ? (photos === 1 ? '1 photo' : `${photos} photos`) : '', films > 0 ? (films === 1 ? '1 video' : `${films} videos`) : ''].filter((words) => words !== '').join(' and ')
+
+/**
+ * What the posters can show: the photos that are dealt, the videos that were
+ * added here (dealt to no line by themselves), how many of both are on a
+ * poster, and those whose files are not where they were.
+ */
+function usePictures(): { photos: number; films: number; used: number; away: number; filmsAway: number } {
+  const list = useEditor((s) => s.posterList())
+  const assets = useEditor((s) => s.project.assets)
+  const shown = new Set(list.lines.flatMap(({ pictures = [] }) => pictures.flatMap((p) => ('asset' in p ? [p.asset] : []))))
+  const asked = new Set([...(list.photos ?? []), ...shown])
+  const here = assets.filter((a) => !a.offline)
+  const added = here.filter((a) => isPhoto(a) && list.photos?.includes(a.id)).map((a) => a.id)
+  const photos = photosToDeal(added, here.filter(isPhoto).map((a) => a.id))
+  const films = here.flatMap((a) => (a.kind === 'video' && asked.has(a.id) ? [a.id] : []))
+  const away = assets.filter((a) => a.offline && asked.has(a.id))
+  return { photos: photos.length, films: films.length, used: [...photos, ...films].filter((id) => shown.has(id)).length, away: away.length, filmsAway: away.filter((a) => a.kind === 'video').length }
+}
+
+/** The first video that is added brings the person finder; a project that has some already is shown its press. */
+function useFinderWith(films: number): void {
+  const model = useEditor((s) => s.personModel)
+  const { getPersonFinder } = useEditor.getState()
+  const had = useRef(films)
+  useEffect(() => {
+    if (films > 0 && !model) return
+    if (films > 0 && had.current === 0 && model && !model.present) void getPersonFinder()
+    had.current = films
+  }, [films, model, getPersonFinder])
 }
 
 /** The AI model picks a photo for each line, and the X that stops it. */

@@ -7956,12 +7956,12 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
-    "label": "Add photos, or drop them here",
+    "label": "Add or drop photos and videos",
     "match": "text",
     "home": "narration",
     "needs": "narration-empty",
     "file": "src/renderer/src/components/tools/Narration.tsx",
-    "line": 241,
+    "line": 266,
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
@@ -7992,12 +7992,12 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
-    "label": "Add photos",
+    "label": "Add photos or videos",
     "match": "text",
     "home": "narration",
     "needs": "narration-lines",
     "file": "src/renderer/src/components/tools/Narration.tsx",
-    "line": 241,
+    "line": 165,
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
@@ -8532,13 +8532,13 @@
     "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
-    "label": "Drop to add photos",
+    "label": "Drop to add photos or videos",
     "match": "text",
     "home": "narration",
     "needs": "narration-lines",
     "harnessOnly": false,
     "file": "src/renderer/src/components/tools/Narration.tsx",
-    "line": 154,
+    "line": 195,
     "newHome": "Shelf tile Narration > My words, my photos",
     "note": "Only while files are held over the page, which no script can do."
   },
@@ -8946,6 +8946,108 @@
     "file": "src/renderer/src/components/tools/Narration.tsx",
     "line": 145,
     "newHome": "Shelf tile Narration"
+  },
+  {
+    "label": "on posters.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-films",
+    "part": true,
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 283,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Begins at",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-film-open",
+    "file": "src/renderer/src/components/tools/BeginsAt.tsx",
+    "line": 116,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Half a second earlier",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-film-open",
+    "file": "src/renderer/src/components/tools/BeginsAt.tsx",
+    "line": 117,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Half a second later",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-film-open",
+    "file": "src/renderer/src/components/tools/BeginsAt.tsx",
+    "line": 123,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Press or drag to where it begins",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-film-open",
+    "file": "src/renderer/src/components/tools/BeginsAt.tsx",
+    "line": 130,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Where the poster begins in the video",
+    "match": "aria-label",
+    "home": "narration",
+    "needs": "narration-film-open",
+    "file": "src/renderer/src/components/tools/BeginsAt.tsx",
+    "line": 145,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "This video ends before the poster does. Its last picture stays.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-film-short",
+    "file": "src/renderer/src/components/tools/BeginsAt.tsx",
+    "line": 21,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "The person finder cuts people out of a video. Without it all of the picture is printed.",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-film-finder",
+    "file": "src/renderer/src/components/tools/Narration.tsx",
+    "line": 303,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Get the person finder",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-film-finder",
+    "part": true,
+    "file": "src/shared/peopleModel.ts",
+    "line": 29,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Getting the person finder",
+    "match": "text",
+    "home": "narration",
+    "needs": "narration-film-getting",
+    "part": true,
+    "file": "src/shared/peopleModel.ts",
+    "line": 30,
+    "newHome": "Shelf tile Narration > My words, my photos"
+  },
+  {
+    "label": "Stop getting the person finder",
+    "match": "title",
+    "home": "narration",
+    "needs": "narration-film-getting",
+    "file": "src/shared/peopleModel.ts",
+    "line": 31,
+    "newHome": "Shelf tile Narration > My words, my photos"
   },
   {
     "label": "Back to the choice. Your lines stay.",

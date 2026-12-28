@@ -280,15 +280,15 @@ describe('the photos', () => {
     const word = event(['text/plain'])
     fire(m, root(), 'onDragEnter', word)
     expect(word.prevented).toBe(false)
-    expect(said('Drop to add photos')).toBe(false)
+    expect(said('Drop to add photos or videos')).toBe(false)
     fire(m, root(), 'onDragEnter', event(['Files']))
     fire(m, root(), 'onDragEnter', event(['Files']))
     fire(m, root(), 'onDragLeave', event(['Files']))
-    expect(said('Drop to add photos')).toBe(true)
+    expect(said('Drop to add photos or videos')).toBe(true)
     const drop = event(['Files'])
     fire(m, root(), 'onDrop', drop)
     expect(drop.prevented).toBe(true)
-    expect(said('Drop to add photos')).toBe(false)
+    expect(said('Drop to add photos or videos')).toBe(false)
     await rest()
     m.render()
     expect(list().photos).toEqual(['asset-bust'])
@@ -608,6 +608,107 @@ describe('a design’s card', () => {
     m.render()
     here.wanted.forEach((path) => here.files.add(path))
     expect(draw()).toBeGreaterThan(0)
+  })
+})
+
+describe('a video as a picture', () => {
+  const FINDER = { present: true, bytes: 249_537 }
+  const film = (id: string, seconds = 60) => ({ id, name: `${id}.mov`, path: placeOf(`${id}.mov`), kind: 'video' as const, durationFrames: seconds * 30, width: 1920, height: 1080, fps: 25, hasVideo: true, hasAudio: true, size: 10 })
+  /** Beside the photos, as Add photos or videos puts them there. */
+  const withFilms = async (ids: string[], seconds = 60): Promise<void> => {
+    const { project } = s()
+    useEditor.setState({ project: { ...project, assets: [...project.assets, ...ids.map((id) => film(id, seconds))], posters: { ...list(), photos: [...(list().photos ?? []), ...ids] } } })
+    m.render()
+    await rest()
+    m.render()
+  }
+  const status = (): string => wordsOf(m.all().find((el) => el.props.role === 'status')!)
+  const picture = (id: string): El => one('data-poster-picture', id)
+  const begins = (): string[] => all('data-begins-at').map((el) => String(el.props['data-begins-at']))
+
+  it('is counted beside the photos, and how many of all are on posters', async () => {
+    await open('', ['bust.jpg', 'couple.jpg', 'hung.jpg'])
+    await withFilms(['cake'])
+    expect(status()).toBe('3 photos and 1 video. Type a line to see them.')
+    await open(THREE, ['bust.jpg', 'couple.jpg', 'hung.jpg'])
+    await withFilms(['cake', 'cut'])
+    expect(status()).toBe('3 photos and 2 videos, 3 on posters.')
+    s().setPosterPictures(pick(0).id, [{ asset: 'cake', from: 0 }])
+    m.render()
+    expect(status()).toBe('3 photos and 2 videos, 3 on posters.')
+    await open()
+    click(one('data-narration-open'))
+    await withFilms(['cake'])
+    expect(status()).toBe('1 video. Type a line to see it.')
+  })
+
+  it('that is not where it was is called what it is', async () => {
+    await open(THREE, ['bust.jpg'])
+    await withFilms(['cake', 'cut'])
+    const missing = (ids: string[]): string => {
+      useEditor.setState({ project: { ...s().project, assets: s().project.assets.map((a) => ({ ...a, offline: ids.includes(a.id) })) } })
+      m.render()
+      return wordsOf(one('data-poster-missing'))
+    }
+    expect(missing(['cake'])).toBe('One video is not where it was. Drop it here, or find it in Upload.')
+    expect(missing(['cake', 'cut'])).toBe('2 videos are not where they were. Drop them here, or find them in Upload.')
+    expect(missing(['cake', 'asset-bust'])).toBe('2 photos and videos are not where they were. Drop them here, or find them in Upload.')
+  })
+
+  it('pressed in a row begins at its beginning, and has where it begins under the pictures; a photo has none', async () => {
+    await open(THREE, ['bust.jpg'])
+    await withFilms(['cake'])
+    openRow(1)
+    click(picture('asset-bust'))
+    expect(begins()).toEqual([])
+    click(picture('cake'))
+    expect(pick(1).pictures).toEqual([{ asset: 'cake', from: 0 }])
+    expect(begins()).toEqual(['cake'])
+    expect(wordsOf(one('data-begins'))).toBe('0:00')
+    const [undo, design] = [steps(), pick(1).design]
+    click(one('title', 'Half a second later'))
+    expect([pick(1).pictures, pick(1).design, steps(), wordsOf(one('data-begins'))]).toEqual([[{ asset: 'cake', from: 0.5 }], design, undo + 1, '0:00.5'])
+    // Pressed once more it stays where the person put it.
+    click(picture('cake'))
+    expect([pick(1).pictures, steps()]).toEqual([[{ asset: 'cake', from: 0.5 }], undo + 1])
+  })
+
+  it('beside others has the number of its picture at where it begins', async () => {
+    await open(THREE, ['bust.jpg'])
+    await withFilms(['cake', 'cut'])
+    s().setPosterPictures(pick(1).id, [{ asset: 'asset-bust' }, { asset: 'cake', from: 0 }, { asset: 'cut', from: 3 }])
+    openRow(1)
+    expect(begins()).toEqual(['cake', 'cut'])
+    expect(all('data-begins').map(wordsOf)).toEqual(['0:00', '0:03'])
+    expect(m.all().filter((el) => el.type === 'span' && String(el.props.className).startsWith('mt-1 flex size-3.5')).map(wordsOf)).toEqual(['2', '3'])
+    click(all('title', 'Half a second later')[1])
+    expect(pick(1).pictures).toEqual([{ asset: 'asset-bust' }, { asset: 'cake', from: 0 }, { asset: 'cut', from: 3.5 }])
+  })
+
+  it('the first one brings the person finder; a project that has some already is shown its press, and nothing is fetched', async () => {
+    const got: string[] = []
+    const finder = (personModel: object | null): void => useEditor.setState({ personModel, personFetch: null, personFailed: false, getPersonFinder: async () => void got.push('asked') } as never)
+    await open(THREE, ['bust.jpg'])
+    finder({ ...FINDER, present: false })
+    await withFilms(['cake'])
+    expect(got).toEqual(['asked'])
+    await withFilms(['cut'])
+    expect(got).toHaveLength(1)
+    expect(said('The person finder cuts people out of a video. Without it all of the picture is printed.')).toBe(true)
+    click(one('data-person-get'))
+    expect(got).toHaveLength(2)
+    m.unmount()
+    m = mountTree(createElement(Narration), (el) => (has(el, 'data-card-scroll') ? laidAnew() : null))
+    await rest()
+    m.render()
+    expect(got).toHaveLength(2)
+    // Here already, or not known yet: nothing is asked for and nothing is said.
+    for (const known of [FINDER, null]) {
+      await open(THREE)
+      finder(known)
+      await withFilms(['cake'])
+      expect([got.length, all('data-person-get').length]).toEqual([2, 0])
+    }
   })
 })
 
