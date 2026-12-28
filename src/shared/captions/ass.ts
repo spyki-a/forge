@@ -1,4 +1,4 @@
-import type { Segment, Word } from '../transcript'
+import type { Segment, Transcript, Word } from '../transcript'
 import type { CaptionStyle } from './style'
 import { assTimeMs, placedStyle, type Third } from './placement'
 import { LOOK_ASS_NAMES, lookIndexOf } from './looks'
@@ -196,6 +196,16 @@ export function groupWords(segments: Segment[], words: Word[], perLine: number):
       if (group.length > 0) groups.push(group)
     }
   }
+  return groups
+}
+
+const grouped = new WeakMap<Pick<Transcript, 'segments' | 'words'>, Map<number, Word[][]>>()
+/** `groupWords`, once for a transcript: the window asks at every frame and after every change, for each piece its recording lies in. For a talk of 34 minutes in 200 pieces that was 1.8 s each time. */
+export function groupsOf(transcript: Pick<Transcript, 'segments' | 'words'>, perLine: number): Word[][] {
+  const known = grouped.get(transcript) ?? new Map<number, Word[][]>()
+  grouped.set(transcript, known)
+  const groups = known.get(perLine) ?? groupWords(transcript.segments, transcript.words, perLine)
+  known.set(perLine, groups)
   return groups
 }
 

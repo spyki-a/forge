@@ -8,7 +8,7 @@ import { advanceReader } from '@shared/captions/fontMetrics'
 import { captionFrameAt } from '@shared/captions/placement'
 import { captionClips, LEAST_SECONDS, wordsShown } from '@shared/captions/quiet'
 import { CAPTION_STYLES, resolveStyle, type CaptionStyle, type StyleOverrides } from '@shared/captions/style'
-import { buildCaptionLayers } from '@shared/graphics/fromTimeline'
+import { buildCaptionLayers, captionWords } from '@shared/graphics/fromTimeline'
 import type { CaptionLayer } from '@shared/graphics/spec'
 import { sanitizeProject } from '@shared/project/sanitize'
 import { withHeads } from '@shared/posters/talkFill'
@@ -339,4 +339,20 @@ it('a poster and a card never have the same words, and every other look has a fa
   for (const { p } of talks) for (const { from, to } of wordsShown(p)) for (const card of cardsOf(styled(p, 'pop'))) expect(card.from >= to || card.to <= from + 1, `${card.words.join(' ')} at ${card.from}`).toBe(true)
   expect(CAPTION_STYLES.length).toBeGreaterThan(3)
   expect(clipsOnTrack(photographer, captionTrack(photographer)!.id)).toHaveLength(1)
+})
+
+it('the words of a recording are put into lines once, in however many pieces it lies on the timeline', () => {
+  const p = filmed('', TALKS.photographer)
+  const pieces = cutAt(p, Array.from({ length: 200 }, (_, i) => 5 * (i + 1)))
+  let read = 0
+  // Each sentence is looked for among all the words: the pieces times the sentences times the words were seconds after every press.
+  const words = new Proxy(pieces.transcripts.film.words, { get: (all, key) => (key === 'filter' && read++, Reflect.get(all, key, all)) })
+  const film = { ...pieces.transcripts.film, words }
+  const asked = { ...pieces, transcripts: { film } }
+  expect(asked.clips.length).toBe(201)
+  expect(captionWords(asked).split(' ').length).toBeGreaterThan(words.length)
+  expect(read).toBe(film.segments.length)
+  // The next edit has other clips and the same recording.
+  captionWords({ ...asked, clips: asked.clips.slice(1) })
+  expect(read).toBe(film.segments.length)
 })

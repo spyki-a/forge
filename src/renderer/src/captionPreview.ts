@@ -1,13 +1,13 @@
 import type { Clip, Project, TextSpec } from '@shared/timeline'
 import { framesToSeconds, secondsToFrames, sourceFrameFor } from '@shared/timeline'
-import { groupWords } from '@shared/captions/ass'
+import { groupsOf } from '@shared/captions/ass'
 import { activeWordAt, captionSpec } from '@shared/captions/line'
 import { captionFrameAt, captionPlayedWindowMs, captionRetimed, type Third } from '@shared/captions/placement'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '@shared/captions/style'
 import { captionLookStyles, lookOfLine } from '@shared/captions/looks'
 import { drawTextOnto, indicFontsFor } from '@shared/render/textPaint'
 import { captionWords } from '@shared/graphics/fromTimeline'
-import type { Transcript, Word } from '@shared/transcript'
+import type { Word } from '@shared/transcript'
 
 /**
  * Draw captions onto the preview canvas.
@@ -67,16 +67,6 @@ export interface PreviewCaption {
   sinceStart: number
   /** The line's number among every line groupWords makes of its file's whole transcript: which look it takes (captions/looks.ts). */
   lineNumber: number
-}
-
-const grouped = new WeakMap<Transcript, { most: number; groups: Word[][] }>()
-/** `groupWords`, once for a transcript and not at every frame: the cards of a talk of 25 minutes are two thousand, each looked for among all its words. */
-function groupsOf(transcript: Transcript, most: number): Word[][] {
-  const known = grouped.get(transcript)
-  if (known?.most === most) return known.groups
-  const groups = groupWords(transcript.segments, transcript.words, most)
-  grouped.set(transcript, { most, groups })
-  return groups
 }
 
 /**

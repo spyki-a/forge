@@ -1,7 +1,7 @@
 import type { Project } from '../timeline'
 import { caughtError } from '../errorText'
 import { projectDuration, secondsToFrames } from '../timeline'
-import { groupWords } from '../captions/ass'
+import { groupsOf, groupWords } from '../captions/ass'
 import { captionSpec } from '../captions/line'
 import { captionLookStyles, isCaptionLooks, lookOfLine } from '../captions/looks'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '../captions/style'
@@ -351,7 +351,7 @@ export function captionWords(project: Project): string {
     if (!transcript) continue
     const { startMs: clipStartMs, endMs: clipEndMs } = captionPlayedWindowMs(whole, fps, ends[i])
     // One word a group: the grouping's membership, not its line length.
-    for (const [word] of groupWords(transcript.segments, transcript.words, 1)) {
+    for (const [word] of groupsOf(transcript, 1)) {
       if (word.endMs > clipStartMs && word.startMs < clipEndMs) words.push(word.text)
     }
   }
