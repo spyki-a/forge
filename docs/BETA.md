@@ -2737,10 +2737,10 @@
 > one frame late, so a face on a poster ran ahead of its outline and of the voice, more with every
 > cut. Mended in `e2aaece`, and both film tests that failed pass there now. That run was red once
 > more, by the fix's own new test alone: it takes the first mix away to be like the Windows build,
-> and on Windows that is done already. `4c28f57` asks first; its run is noted in the next block.
-> After the 14,619 tests came four small commits (the outline, a count of the census, these two), each
-> with the tests it touches; the whole suite is CI's there. The Mac's job has had no machine at
-> GitHub since `22e8670` ("not acquired by Runner"), so on macOS all this is this Mac's word alone.
+> and on Windows that is done already. `4c28f57` asks first. **CI on `ba77e21`
+> (run 52361620953): Windows and `macos-15` both green**, the Mac's first run since `22e8670` (it had
+> had no machine at GitHub for a day), so that is where the whole suite ran on the last four small
+> commits (the outline, a count of the census, these two): the 14,619 were counted before them.
 >
 > `docs/EFFECTS.md` §87, `docs/SECURITY.md` §34, `docs/WINDOW.md` §8.9, `docs/WHERE-THINGS-ARE.md`
 > (Narration), `docs/CHECKLIST.md` rows 15zy to 15zzf.
