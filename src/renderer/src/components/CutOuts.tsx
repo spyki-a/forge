@@ -86,7 +86,7 @@ export function CutOutsBar(): ReactNode {
   const stopFilmsAgain = useEditor((s) => s.stopFilmsAgain)
   const whole = standIns(project)
   if (whole.length === 0) return null
-  const running = filmsAgain || whole.some((c) => printing[c.id])
+  const running = filmsAgain !== null || whole.some((c) => printing[c.id])
   const one = whole.find((c) => printedWhole[c.id] !== undefined)
   const film = project.assets.some((a) => a.id === one?.assetId && a.cutout?.film)
   return (

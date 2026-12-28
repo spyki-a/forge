@@ -29,7 +29,7 @@ import { ExportStopped, newExportId, type PrepControl } from '@shared/render/exp
 import { liveBakers } from '../exportBakers'
 import { takeGraphicBakeNotes } from '../graphicCanvas'
 import { baseNameOf, offlineAssets } from '@shared/project/relink'
-import { MAKE_THEM_AGAIN } from '@shared/cutoutCalls'
+import { MAKE_THEM_AGAIN, stillPrinting } from '@shared/cutoutCalls'
 import { isNotMade } from '@shared/edit/print'
 import { BigButton } from './ui/Tile'
 import { REFRAME_PRESET, reframeJobLabel } from '@shared/reframe/job'
@@ -77,6 +77,26 @@ const ownQueue = (job: Pick<Job, 'presetId'>): boolean => job.presetId === REFRA
  */
 export const cancellable = (job: Pick<Job, 'presetId' | 'status'>): boolean =>
   job.status === 'running' || (job.status === 'queued' && (ownQueue(job) || job.presetId === 'render'))
+
+/**
+ * What of the film is not here: files that are gone, by their names, or, when
+ * nothing else is, printed pictures that are being made again. Those were
+ * called missing under the line that said they are being printed.
+ */
+function notHere({ project, filmsAgain, printing }: ReturnType<typeof useEditor.getState>): { why: 'gone' | 'printing'; says: string } | null {
+  const missing = offlineAssets(project)
+  if (missing.length === 0) return null
+  const coming = missing.filter((a) => filmsAgain?.queue.includes(a.id) || project.clips.some((c) => c.assetId === a.id && printing[c.id]))
+  const gone = missing.filter((a) => !coming.includes(a))
+  if (gone.length === 0) return { why: 'printing', says: stillPrinting(filmsAgain ? { at: filmsAgain.at, of: filmsAgain.queue.length } : { left: coming.length }) }
+  return {
+    why: 'gone',
+    says:
+      `Cannot export — ${gone.length} file${gone.length === 1 ? ' is' : 's are'} missing: ` +
+      `${gone.slice(0, 3).map((a) => a.name).join(', ')}` +
+      `${gone.length > 3 ? '…' : ''}. ${gone.every((a) => isNotMade(project, a)) ? `Press ${MAKE_THEM_AGAIN}` : 'Use Relink'} in Upload.`
+  }
+}
 
 export function ExportStrip(): ReactNode {
   const project = useEditor((s) => s.project)
@@ -144,15 +164,15 @@ export function ExportStrip(): ReactNode {
      * with "No such file or directory" against a path, which reads as the
      * export being broken rather than as a file having moved. Only assets a
      * clip actually uses count: a stale pool entry nothing references does not
-     * affect the render.
+     * affect the render. What it says is read anew while it stands, and it goes
+     * with its cause and with the project.
      */
-    const missing = offlineAssets(current)
-    if (missing.length > 0) {
-      notify(
-        `Cannot export — ${missing.length} file${missing.length === 1 ? ' is' : 's are'} missing: ` +
-          `${missing.slice(0, 3).map((a) => a.name).join(', ')}` +
-          `${missing.length > 3 ? '…' : ''}. ${missing.every((a) => isNotMade(current, a)) ? `Press ${MAKE_THEM_AGAIN}` : 'Use Relink'} in Upload.`
-      )
+    const away = notHere(state)
+    if (away) {
+      notify(away.says, away.why === 'gone' ? 'error' : 'info', (s) => {
+        const still = s.projectGeneration === state.projectGeneration ? notHere(s) : null
+        return still?.why === away.why ? still.says : null
+      })
       return
     }
     // Only the marks, when that was asked for. Marks that enclose nothing are

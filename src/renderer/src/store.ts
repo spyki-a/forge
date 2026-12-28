@@ -1770,6 +1770,8 @@ export interface Notice {
   id: number
   text: string
   tone: 'error' | 'info'
+  /** What it says by now, of something that changes or passes while it stands. Null: it is over, and the message goes. */
+  now?: (s: EditorState) => string | null
 }
 
 /**
@@ -2349,7 +2351,7 @@ interface EditorState extends PrintingState, PostersState, PersonFinderState, Ta
   past: Project[]
   future: Project[]
 
-  notify: (text: string, tone?: Notice['tone']) => void
+  notify: (text: string, tone?: Notice['tone'], now?: Notice['now']) => void
   dismissNotice: (id: number) => void
 
   /**
@@ -4629,9 +4631,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   past: [],
   future: [],
 
-  notify: (text, tone = 'error') =>
+  notify: (text, tone = 'error', now) =>
     set((s) => ({
-      notices: [...s.notices, { id: ++noticeId, text, tone }],
+      notices: [...s.notices, { id: ++noticeId, text, tone, ...(now ? { now } : {}) }],
       // The setup card covers the toasts: its own line carries the newest failure while it is open.
       ...(s.setupOpen && tone === 'error' ? { setupNotice: text } : {})
     })),

@@ -210,6 +210,10 @@ export function cutoutProgressLine({ stage, at, of, film, waiting }: Omit<Cutout
 /** At the window's foot while a project's own are made (NO_PRESS). */
 export const ofTheProjectLine = ({ at, of }: Pick<CutoutProgress, 'at' | 'of'>): string => `Printing the pictures of this project, ${at} of ${of}`
 
+/** To an Export while they are: `left` of those a press has printed all at once. */
+export const stillPrinting = (how: Pick<CutoutProgress, 'at' | 'of'> | { left: number }): string =>
+  `The pictures of this project are still being printed, ${'left' in how ? `${how.left} left` : `${how.at} of ${how.of}`}. Export when they are there.`
+
 /* ------------------------------------------------------- what is let in */
 
 const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 100

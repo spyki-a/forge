@@ -44,8 +44,8 @@ export interface PrintingState {
   setPrintedDots: (clipId: string, patch: PrintPatch | null) => Promise<void>
   /** Make them again: every print on the timeline that is not here or stands whole (print.ts `standIns`), the still ones as one undo step. */
   makeCutOutsAgain: () => Promise<void>
-  /** Moving prints are being made again. */
-  filmsAgain: boolean
+  /** The moving prints that are being made again, by asset, and which of them is made now; null while none is. */
+  filmsAgain: { queue: readonly string[]; at: number } | null
   /**
    * The project's moving prints that are not on this computer, one after the
    * other, each landing by itself and with no undo step: it is the picture the
@@ -221,13 +221,14 @@ export function createPrinting(store: {
     const wanted = (asked ? now.assets.filter((a) => a.cutout?.film && shown.has(a.id)) : filmsUnasked(now, ofProject.unasked)).map((a) => a.id)
     if (films) {
       if (asked) films.queue.push(...wanted.filter((id) => !films!.queue.includes(id)).slice(0, MOST_PICTURES - films.queue.length))
+      set({ filmsAgain: { queue: [...films.queue], at: get().filmsAgain?.at ?? 1 } })
       return films.done
     }
     if (wanted.length === 0) return Promise.resolve()
     // The foot of the window shows this id's progress and its Stop (Notices.tsx).
     const run: Films = { id: `${NO_PRESS}${freshId('films')}`, queue: wanted.slice(0, MOST_PICTURES), asked, done: Promise.resolve() }
     films = run
-    set({ filmsAgain: true })
+    set({ filmsAgain: { queue: [...run.queue], at: 1 } })
     run.done = filmsInTurn(run)
     return run.done
   }
@@ -242,6 +243,7 @@ export function createPrinting(store: {
       const { cut, box, look, film: frames } = asset.cutout
       const { width, height } = { width: asset.width ?? 0, height: asset.height ?? 0 }
       if (!run.asked) ofProject.unasked -= filmSeconds(frames)
+      set({ filmsAgain: { queue: [...run.queue], at: at + 1 } })
       try {
         const [made] = await window.forge.printCutouts({
           id: run.id,
@@ -264,7 +266,7 @@ export function createPrinting(store: {
       }
     }
     films = null
-    set({ filmsAgain: false })
+    set({ filmsAgain: null })
     // Its line at the foot goes (main/cutouts.ts `cancel`).
     void window.forge.cancelCutouts({ id: run.id }).catch(() => undefined)
     const { project } = get()
@@ -285,7 +287,7 @@ export function createPrinting(store: {
     const { id } = films
     films = null
     ofProject.unasked = 0
-    set({ filmsAgain: false })
+    set({ filmsAgain: null })
     void window.forge.cancelCutouts({ id }).catch(() => undefined)
   }
 
@@ -347,7 +349,7 @@ export function createPrinting(store: {
     printBefore: {},
     stopPrinting,
     makeCutOutsAgain,
-    filmsAgain: false,
+    filmsAgain: null,
     makeFilmsAgain,
     stopFilmsAgain,
     setPrintedDots

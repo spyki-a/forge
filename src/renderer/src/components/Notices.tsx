@@ -55,14 +55,15 @@ function PrintsOfTheProject(): ReactNode {
 }
 
 /**
- * One of tone 'info' leaves by itself; an error stays until its X, because it
- * may be the only word a person gets that something failed, or of where a file
- * is (tests/renderer/noticeTones.test.ts). Not while the pointer or the
- * keyboard is on it, being read. Seen in the real app on 2026-12-25: two
+ * One of tone 'info' leaves by itself; an error stays until its X, or until
+ * what it says is over (`Notice.now`), because it may be the only word a person
+ * gets that something failed, or of where a file is
+ * (tests/renderer/noticeTones.test.ts). Not while the pointer or the keyboard is on it, being read. Seen in the real app on 2026-12-25: two
  * messages lay over the timeline and took the click meant for a clip.
  */
 function NoticeRow({ notice, drawn }: { notice: Notice; drawn: boolean }): ReactNode {
   const dismiss = useEditor((s) => s.dismissNotice)
+  const says = useEditor((s) => (notice.now ? notice.now(s) : notice.text))
   const [pointer, setPointer] = useState(false)
   const [focus, setFocus] = useState(false)
   const held = pointer || focus
@@ -78,7 +79,11 @@ function NoticeRow({ notice, drawn }: { notice: Notice; drawn: boolean }): React
     return () => clearTimeout(timer)
   }, [notice, held, dismiss])
 
-  if (!drawn) return null
+  useEffect(() => {
+    if (says === null) dismiss(notice.id)
+  }, [says, notice.id, dismiss])
+
+  if (!drawn || says === null) return null
   return (
     <div
       onPointerEnter={() => setPointer(true)}
@@ -96,7 +101,7 @@ function NoticeRow({ notice, drawn }: { notice: Notice; drawn: boolean }): React
       ) : (
         <Info size={13} className="mt-px shrink-0" />
       )}
-      <span className="flex-1 leading-snug">{notice.text}</span>
+      <span className="flex-1 leading-snug">{says}</span>
       <button onClick={() => dismiss(notice.id)} className="shrink-0 opacity-60 hover:opacity-100">
         <X size={12} />
       </button>

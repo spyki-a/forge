@@ -21,6 +21,8 @@ vi.mock('../../src/renderer/src/exportBakers', () => ({ liveBakers: {} }))
 vi.mock('../../src/renderer/src/captionBake', () => ({ bakeCaptions: async () => null }))
 const { useEditor } = await import('../../src/renderer/src/store')
 const { CutOutsBar } = await import('../../src/renderer/src/components/CutOuts')
+const { ExportStrip } = await import('../../src/renderer/src/components/ExportStrip')
+const { Notices } = await import('../../src/renderer/src/components/Notices')
 const { makeProjectRoutes } = await import('../../src/renderer/src/projectRoutes')
 vi.setConfig({ testTimeout: 5_000 })
 
@@ -90,7 +92,7 @@ describe('a project that opens where its moving prints are not', () => {
     expect(the('a')).toMatchObject({ path: expect.stringMatching(/^\/Users\/x\/prints\//), matte: expect.stringMatching(/\.matte\.mp4$/) })
     expect([the('a').offline, the('b').offline, the('unused').offline]).toEqual([undefined, undefined, true])
     expect(offlineAssets(state().project)).toEqual([])
-    expect([state().past.length, state().dirty, state().filmsAgain, notices()]).toEqual([0, false, false, []])
+    expect([state().past.length, state().dirty, state().filmsAgain, notices()]).toEqual([0, false, null, []])
   })
 
   it('makes two minutes of film unasked, from the first on, and the rest at a press', async () => {
@@ -136,10 +138,10 @@ describe('a project that opens where its moving prints are not', () => {
     let stop = (): void => undefined
     main.answer = (request) => (request.row!.at === 1 ? Promise.resolve(made(request)) : new Promise((_, reject) => (stop = () => reject(new Error('Cancelled')))))
     await load(projectOf([film('a'), film('b'), film('c')]))
-    expect(state().filmsAgain).toBe(true)
+    expect(state().filmsAgain).toEqual({ queue: ['a', 'b', 'c'], at: 2 })
     stop()
     await flush()
-    expect([main.prints.length, state().filmsAgain, notices()]).toEqual([2, false, [PRINTS_LEFT]])
+    expect([main.prints.length, state().filmsAgain, notices()]).toEqual([2, null, [PRINTS_LEFT]])
     await state().makeFilmsAgain(false)
     expect(main.prints).toHaveLength(2)
     main.answer = async (request) => made(request)
@@ -201,6 +203,72 @@ describe('a project that opens where its moving prints are not', () => {
   })
 })
 
+describe('Export while they are printed again', () => {
+  const press = async (): Promise<void> => {
+    const strip = mountTree(createElement(ExportStrip))
+    fire(strip, strip.all().find((el) => el.type === 'button' && wordsOf(el).trim() === 'Export')!, 'onClick')
+    await flush()
+    strip.unmount()
+  }
+  /** The messages at the window's foot as they are read now. */
+  const foot = (m: Mounted): string[] => {
+    m.render()
+    m.render()
+    return m.all().filter((el) => el.type === 'span').map((el) => wordsOf(el))
+  }
+  const printing = (at: number, of: number): string => `The pictures of this project are still being printed, ${at} of ${of}. Export when they are there.`
+
+  it('says that they are being printed and how far, and no more once they are there', async () => {
+    const go: (() => void)[] = []
+    main.answer = (request) => new Promise((done) => void go.push(() => done(made(request))))
+    await load(projectOf([film('a'), film('b')]))
+    await press()
+    const m = mountTree(createElement(Notices))
+    expect(foot(m)).toEqual([printing(1, 2)])
+    go[0]()
+    await flush()
+    expect(foot(m)).toEqual([printing(2, 2)])
+    go[1]()
+    await flush()
+    expect([foot(m), notices()]).toEqual([[], []])
+    m.unmount()
+  })
+
+  it('names what is really missing and nothing that is on its way, and says so only for as long as it is, never in another project', async () => {
+    main.answer = () => new Promise(() => undefined)
+    const gone: MediaAsset = { ...talk, id: 'gone', name: 'garden.mp4', offline: true }
+    await load(projectOf([film('a'), film('b')], [clip('a'), clip('b'), clip('c', 'gone')]))
+    useEditor.setState({ project: { ...state().project, assets: [...state().project.assets, gone] } })
+    await press()
+    const m = mountTree(createElement(Notices))
+    expect(foot(m)).toEqual(['Cannot export — 1 file is missing: garden.mp4. Use Relink in Upload.'])
+    useEditor.setState({ project: { ...state().project, assets: state().project.assets.map((a) => (a.id === 'gone' ? { ...a, offline: undefined } : a)) } })
+    expect([foot(m), notices()]).toEqual([[], []])
+
+    useEditor.setState({ project: { ...state().project, assets: state().project.assets.map((a) => (a.id === 'gone' ? { ...a, offline: true } : a)) } })
+    await press()
+    expect(foot(m)).toHaveLength(1)
+    await load(projectOf([gone], [clip('c', 'gone')]))
+    expect([foot(m), notices()]).toEqual([[], []])
+    m.unmount()
+  })
+
+  it('stopped, they are missing, and the press that makes them again takes the refusal back', async () => {
+    main.answer = () => new Promise(() => undefined)
+    await load(projectOf([film('a'), film('b')]))
+    state().stopFilmsAgain()
+    await press()
+    const m = mountTree(createElement(Notices))
+    expect(foot(m)).toEqual([`Cannot export — 2 files are missing: talk.mp4 (printed dots), talk.mp4 (printed dots). Press ${MAKE_THEM_AGAIN} in Upload.`])
+    void state().makeCutOutsAgain()
+    await flush()
+    expect(foot(m)).toEqual([])
+    await press()
+    expect(foot(m)).toEqual([printing(1, 2)])
+    m.unmount()
+  })
+})
+
 describe('with no person finder', () => {
   const bar = (): { m: Mounted; words: string } => {
     const m = mountTree(createElement(CutOutsBar))
@@ -235,7 +303,7 @@ describe('with no person finder', () => {
     await load(projectOf([film('a'), film('b')]))
     expect(bar().words).toContain('Making them again… 2 left')
     button(bar().m, 'Stop')
-    expect([state().filmsAgain, main.cancelled]).toEqual([false, [main.prints[0].id]])
+    expect([state().filmsAgain, main.cancelled]).toEqual([null, [main.prints[0].id]])
     expect(bar().m.all().some((el) => el.type === 'button' && wordsOf(el.props.children) === MAKE_THEM_AGAIN)).toBe(true)
   })
 })
