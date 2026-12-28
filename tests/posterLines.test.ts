@@ -22,6 +22,11 @@ it('a hand sets no poster shorter than a second or longer than ten, and no more 
   expect([at(0.2), at(2.54), at(60)]).toEqual([1, 2.5, 10])
   expect(withPictures({ id: 'a' }, ['fire', 'heart', 'crown', 'rocket'].map((prop) => ({ prop }))).pictures).toHaveLength(3)
 })
+it('the same video from another moment is a change, and the design it is in stays; pressed once more as it is, nothing is', () => {
+  const chosen = withPictures({ id: 'a', design: 'circle.0' }, [{ asset: 'film', from: 1.5 }])
+  expect(withPictures(chosen, [{ asset: 'film', from: 1.5 }])).toBe(chosen)
+  expect(withPictures(chosen, [{ asset: 'film', from: 4 }])).toEqual({ ...chosen, pictures: [{ asset: 'film', from: 4 }] })
+})
 
 describe('the lines of the box', () => {
   it('a line break makes a line, an empty one makes none, and the spaces at its ends are no part of it', () => {

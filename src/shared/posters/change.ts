@@ -25,10 +25,13 @@ const notOwn = (pick: PosterPick, what: PosterChoice): PosterPick => {
 export const withBig = (pick: PosterPick, big: BigWords): PosterPick =>
   pick.big?.from === big.from && pick.big.count === big.count && pick.own?.includes('big') ? pick : own({ ...pick, big }, 'big')
 
+/** Where a video of its own begins: the same one from another moment is another picture. */
+const begins = (picture: PosterPicture): number | undefined => ('asset' in picture ? picture.from : undefined)
+
 /** Empty: words only. A design that shows another number of pictures goes. */
 export function withPictures(pick: PosterPick, pictures: readonly PosterPicture[]): PosterPick {
   const had = pick.pictures
-  if (had && pick.own?.includes('pictures') && had.length === pictures.length && had.every((p, i) => samePicture(p, pictures[i]))) return pick
+  if (had && pick.own?.includes('pictures') && had.length === pictures.length && had.every((p, i) => samePicture(p, pictures[i]) && begins(p) === begins(pictures[i]))) return pick
   const next = own({ ...pick, pictures: pictures.slice(0, 3) }, 'pictures')
   const shows = next.design ? (designOf(next.design)?.layout.pictures ?? 0) : 0
   const fits = pictures.length === 0 ? shows === 0 : pictures.length === 1 ? shows === 1 : shows === 3
