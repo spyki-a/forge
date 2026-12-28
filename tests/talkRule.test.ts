@@ -5,7 +5,7 @@ import { hearLines, talkEnds, talkTimes, unsureIn, withGets, type TalkHeard } fr
 import { wordsOf } from '@shared/posters/words'
 import { filmed, heard } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
-import { listsIn } from '@shared/posters/kinds'
+import { listsIn, SAID_PLACES } from '@shared/posters/kinds'
 
 /*
  * The rule that picks which lines of a talk are posters and which get a label.
@@ -25,6 +25,27 @@ const ids = (): (() => string) => {
 const NAMES = Object.keys(TALKS)
 const posters = (r: Read): number[] => r.got.flatMap((l, i) => (l.gets === 'poster' ? [i] : []))
 const line = (r: Read, words: string): Gets | undefined => r.got.find((l) => l.text.includes(words))?.gets
+
+/** Somebody who counts seven things, in the middle of a talk that has room for them. */
+const SEVEN =
+  'I plan every shoot the same way. It took me four years to learn it. Here are the seven things I do. First, I call the venue. Second, I look at the light. Third, I pack two cameras. Fourth, I charge every battery the night before. Fifth, I write the names of the family down. Sixth, I eat before I leave the house. Seventh, I get there an hour early. None of it is hard. It only has to be done each time. My first year I did none of it. The bride waited for me in the rain. I still think about that day. Now I sleep well before a wedding. You can do the same with one sheet of paper. Print it and put it in your bag. Then nothing is left to chance. Try it at your next shoot and tell me how it went.'
+const counted = (r: Read): Gets[] => r.got.filter((l) => /^(?:And )?(?:First|Second|Third|Fourth|Fifth|Sixth|Seventh|One|Two|Three|Four|Five|Six|Seven),/.test(l.text)).map((l) => l.gets)
+
+describe('a list that is said', () => {
+  it('is on posters to its last one, or on none and on no labels', () => {
+    expect(counted(read(SEVEN))).toEqual(Array.from({ length: 7 }, () => 'poster'))
+    // In half as much talk there is no room for seven.
+    const short = read(SEVEN.slice(0, SEVEN.indexOf(' My first year')))
+    expect(counted(short)).toEqual(Array.from({ length: 7 }, () => 'nothing'))
+  })
+  it('counts beside its big words, and is big only where nothing else is', () => {
+    const big = (text: string): string => {
+      const b = bigSaid(text, {})!
+      return wordsOf(text).slice(b.from, b.from + b.count).join(' ')
+    }
+    expect(['Two, cards.', 'And ten, I sleep.', 'Third, it is you.', 'Second.'].map(big)).toEqual(['cards.', 'sleep.', 'Third,', 'Second.'])
+  })
+})
 
 describe('over eight talks', () => {
   it('no more than one line in three is a poster, there is one at least, and never more labels than posters', () => {
@@ -49,7 +70,7 @@ describe('over eight talks', () => {
   it('no two stand one after the other, but in a list and before a goodbye; nor two labels', () => {
     for (const name of NAMES) {
       const r = read(TALKS[name])
-      const lists = listsIn(r.got.map((l) => l.text))
+      const lists = listsIn(r.got.map((l) => l.text), SAID_PLACES)
       r.got.forEach((l, i) => {
         if (i === 0 || l.gets !== r.got[i - 1].gets) return
         if (l.gets === 'label') expect.fail(`${name}: two labels running at ${l.text}`)

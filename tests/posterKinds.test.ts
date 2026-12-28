@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { kindsOf, listsIn, numberIn, placeIn, signOf, turnIn, withoutIn } from '@shared/posters/kinds'
+import { kindsOf, listsIn, numberIn, placeIn, SAID_PLACES, signOf, turnIn, withoutIn } from '@shared/posters/kinds'
 import { partsOf, wordsOf } from '@shared/posters/words'
 
 /* What a line says, by plain rules (src/shared/posters/kinds.ts). The lines that read wrong were read out of a real talk. */
@@ -125,6 +125,16 @@ describe('a list said aloud', () => {
     expect(listsIn(['First, charge your battery', 'Go'])).toEqual([-1, -1])
     expect(listsIn(['One light is all you need', 'Two would be too many'])).toEqual([-1, -1])
     expect(listsIn(['First look', 'a', 'b', 'c', 'd', 'Second look'])).toEqual([-1, -1, -1, -1, -1, -1])
+  })
+
+  it('somebody who talks counts to twelve, and a typed list is known as far as it always was', () => {
+    const said = ['First, a', 'Second, b', 'Third, c', 'Fourth, d', 'Fifth, e', 'Sixth, f', 'Seventh, g', 'Eighth, h', 'Ninth, i', 'Tenth, j', 'Eleventh, k', 'And twelfth, l']
+    const counted = ['One, a', 'Two, b', 'Three, c', 'Four, d', 'Five, e', 'Six, f', 'Seven, g', 'Eight, h', 'Nine, i', 'Ten, j', 'Eleven, k', 'And twelve, l']
+    for (const lines of [said, counted]) {
+      expect(listsIn(lines, SAID_PLACES)).toEqual(lines.map(() => 0))
+      expect(listsIn(lines)).toEqual(lines.map((_, i) => (i < 5 ? 0 : -1)))
+    }
+    for (const line of ['Ten things I check', 'Six of us went', 'And one more thing', 'And then we left']) expect(placeIn(line, SAID_PLACES), line).toBe(0)
   })
 
   it('a second list is a family of its own', () => {

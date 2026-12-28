@@ -139,23 +139,34 @@ const PLACES: readonly ReadonlySet<string>[] = [
   new Set(['second', 'secondly', 'two', 'दूसरा', 'दूसरी', 'दूसरे', 'రెండవది', 'రెండోది']),
   new Set(['third', 'thirdly', 'three', 'तीसरा', 'तीसरी', 'तीसरे', 'మూడవది', 'మూడోది']),
   new Set(['fourth', 'four', 'चौथा', 'నాలుగవది']),
-  new Set(['fifth', 'five', 'पाँचवा', 'ఐదవది'])
+  new Set(['fifth', 'five', 'पाँचवा', 'ఐదవది']),
+  new Set(['sixth', 'six', 'छठा', 'छठी', 'ఆరవది']),
+  new Set(['seventh', 'seven', 'सातवाँ', 'सातवां', 'ఏడవది']),
+  new Set(['eighth', 'eight', 'आठवाँ', 'आठवां', 'ఎనిమిదవది']),
+  new Set(['ninth', 'nine', 'नौवाँ', 'नौवां', 'తొమ్మిదవది']),
+  new Set(['tenth', 'ten', 'दसवाँ', 'दसवां', 'పదవది']),
+  new Set(['eleventh', 'eleven']),
+  new Set(['twelfth', 'twelve'])
 ]
+/** So far a typed list is known by its words, as it always was. Somebody who talks counts on: with "Six" their list broke off in the middle. */
+const TYPED_PLACES = 5
+export const SAID_PLACES = PLACES.length
 /** "Step 1", "Tip two", "Number three". */
 const BEFORE_A_PLACE = /^(?:step|tip|number|no|rule|reason|mistake|part|point|day)$/i
 /** Lines that may stand between two of a list: what is said about the first before the second. */
 const BETWEEN = 2
 
-/** Which one of a list the line opens as, from 1; 0 for a line that opens as none. */
-export function placeIn(line: string): number {
+/** Which one of a list the line opens as, from 1; 0 for a line that opens as none. `most`: how far it is known by words. */
+export function placeIn(line: string, most = TYPED_PLACES): number {
   // only its first two words are read, whatever its length
-  const [first = '', second = ''] = wordsOf(line.slice(0, MOST_CHARS))
+  // "And ten, I sleep": the last one of a list, as it is said.
+  const [first = '', second = ''] = wordsOf(line.slice(0, MOST_CHARS)).filter((word, i) => i > 0 || most === TYPED_PLACES || !/^(?:and|और|మరియు)$/i.test(word))
   const named = BEFORE_A_PLACE.test(plain(first))
   const word = plain(named ? second : first)
   if (/^\d{1,2}$/.test(word) && (named || COUNTS_THE_LINE.test(first))) return Number(word)
-  const at = PLACES.findIndex((names) => names.has(word))
+  const at = PLACES.slice(0, most).findIndex((names) => names.has(word))
   // "One light is all you need" is no list: a bare count needs "Step" before it, or a mark after it
-  const counts = /^(?:one|two|three|four|five)$/.test(word)
+  const counts = /^(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/.test(word)
   return at >= 0 && (!counts || named || /[,.:)–—-]$/.test(first)) ? at + 1 : 0
 }
 
@@ -165,9 +176,9 @@ export function placeIn(line: string): number {
  * posters of one list are one family: the same layout, each on a ground of its
  * own. One "First" with nothing after it is no list.
  */
-export function listsIn(lines: readonly string[]): number[] {
+export function listsIn(lines: readonly string[], most?: number): number[] {
   const out = lines.map(() => -1)
-  const places = lines.map(placeIn)
+  const places = lines.map((line) => placeIn(line, most))
   for (let i = 0; i < lines.length; i++) {
     if (places[i] !== 1 || out[i] >= 0) continue
     const own = [i]

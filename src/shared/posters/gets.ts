@@ -1,4 +1,4 @@
-import { kindsOf, listsIn, numberIn } from './kinds'
+import { kindsOf, listsIn, numberIn, placeIn, SAID_PLACES } from './kinds'
 import { bigOf } from './inputs'
 import { designOf, LAYOUTS } from './layouts'
 import { offersFor, type PosterSetting } from './pick'
@@ -129,7 +129,7 @@ function worthALabel(text: string, unsure?: ReadonlySet<number>): string | null 
 export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   const n = lines.length
   if (n === 0) return []
-  const lists = listsIn(lines.map((l) => l.text))
+  const lists = listsIn(lines.map((l) => l.text), SAID_PLACES)
   const seconds = lines.map((l) => l.to - l.from)
   // The first line that is no greeting opens the talk, a whole one before a piece of one; the last that is long enough to be seen closes it.
   const opening = lines.flatMap((l, i) => (MANNERS.test(l.text) || seconds[i] < LEAST_POSTER ? [] : [i])).slice(0, 3)
@@ -211,7 +211,8 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   })
   const fit: { i: number; worth: string }[] = []
   lines.forEach((l, i) => {
-    if (l.gets || again[i] || out[i].gets === 'poster' || out[i - 1]?.gets === 'label' || fit.at(-1)?.i === i - 1 || seconds[i] < LEAST_LABEL) return
+    // Nor is a list half labels, "Seven" and "Nine" of ten.
+    if (l.gets || again[i] || lists[i] >= 0 || out[i].gets === 'poster' || out[i - 1]?.gets === 'label' || fit.at(-1)?.i === i - 1 || seconds[i] < LEAST_LABEL) return
     const own = out[i].weight - (out[i].why.includes(`a piece ${PIECE}`) ? PIECE : 0)
     const worth = own > 0 ? worthALabel(l.text, l.unsure) : null
     if (worth) fit.push({ i, worth })
@@ -290,11 +291,14 @@ function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
     i = to
   }
   /** Read with "a" in the place of these words. */
-  const but = (out: (i: number) => boolean): BigWords | null => bigOf(wordsOf(text).map((w, i) => (out(i) ? 'a' : w)).join(' '), pick)
-  const by = several ?? one ?? but((i) => long.has(i))
-  // "Second, I carry one": it counts nothing there, and a poster of "ONE." says nothing.
-  if (!by || by.count > 1 || by.from !== words.length - 1 || !/^ones?$/i.test(words[by.from])) return by
-  return but((i) => i === by.from || long.has(i)) ?? by
+  const without = (out: (i: number) => boolean): string => wordsOf(text).map((w, i) => (out(i) ? 'a' : w)).join(' ')
+  const by = several ?? one ?? bigOf(without((i) => long.has(i)), pick)
+  if (!by || by.count > 1) return by
+  const but = without((i) => i === by.from || long.has(i))
+  // "Second, I carry one": it counts nothing there, and a poster of "ONE." says nothing. Nor does "THIRD" of a list, where the others have what is to be done.
+  const idle = (by.from === words.length - 1 && /^ones?$/i.test(words[by.from])) || (placeIn(text, SAID_PLACES) > 0 && placeIn(but, SAID_PLACES) === 0)
+  const other = idle ? bigOf(but, pick) : null
+  return other && !joinsOthers(plain(wordsOf(but)[other.from])) ? other : by
 }
 
 /* ------------------------------------------------------------- who is on which poster */
@@ -303,12 +307,17 @@ function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
  * The person themselves on the posters of their talk. The first and the last
  * are always them; a line with a design made for its words (a number, a
  * question) keeps that; after a poster with them a line that names a thing 3dit
- * has a picture of shows the thing; and every other line is them again. `me`:
- * the video while that line is said, or null where nothing of it can be shown.
- * What is chosen already stays.
+ * has a picture of shows the thing; and every other line is them again. Of a
+ * list, whose posters stand one after the other, one shows them, for else they
+ * are the same picture in the same place three times; the others are one family
+ * (`fillPicks`). `me`: the video while that line is said, or null where nothing
+ * of it can be shown. What is chosen already stays.
  */
 export function withPerson(lines: readonly string[], picks: readonly PosterPick[], me: (at: number) => PosterPicture | null, setting: PosterSetting): readonly PosterPick[] {
   let before = false
+  const lists = listsIn(lines, SAID_PLACES)
+  /** The one of its list with the person: the first, or the last where that closes the talk. */
+  const theirs = (at: number): number => (lists[lines.length - 1] === lists[at] ? lines.length - 1 : lists[at])
   const next = picks.map((pick, at): PosterPick => {
     if (pick.pictures) {
       before = pick.pictures.some((p) => 'asset' in p)
@@ -326,9 +335,13 @@ export function withPerson(lines: readonly string[], picks: readonly PosterPick[
       before = false
       return pick
     }
+    if (lists[at] >= 0 && at !== theirs(at)) {
+      before = false
+      return pick
+    }
     const strong = fits([], shows(0, kindsOf(line)))
     const thing = big && propsFor(line, big).find((p) => p.sure && p.thing)
-    if (own && fits([own], shows(1)) && (at === 0 || at === lines.length - 1 || (!strong && !(before && thing)))) {
+    if (own && fits([own], shows(1)) && (at === 0 || at === lines.length - 1 || lists[at] >= 0 || (!strong && !(before && thing)))) {
       before = true
       return { ...pick, pictures: [own] }
     }

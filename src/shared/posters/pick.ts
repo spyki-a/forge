@@ -1,7 +1,7 @@
 import type { Matched, MatchLine } from './ask'
 import { bigOf, readInputs, shapeOf, standsAsBuilt } from './inputs'
 import { TO_CUT_THEM } from '../cutoutCalls'
-import { kindsOf, listsIn, type LineKind } from './kinds'
+import { kindsOf, listsIn, SAID_PLACES, type LineKind } from './kinds'
 import type { Measure } from './letters'
 import { designOf, LAYOUTS, type Layout } from './layouts'
 import { KNOWN_BY_ITS_ENDS, photoFor, propAt, samePicture, type DealRow } from './pictures'
@@ -388,15 +388,17 @@ export function fillPicks(all: readonly string[], picks: readonly PosterPick[], 
       strong: strong.flatMap((l) => l.colours.map((c, k): Offer => ({ design: `${l.id}.${k}`, layout: l.id, name: l.name, ground: c.ground, ok: placeRow(line, bare, setting, `${l.id}.0`).ok }))).filter((o) => o.ok)
     }
   })
-  const lists = listsIn(lines)
+  const lists = listsIn(lines, setting.spoken ? SAID_PLACES : undefined)
   const put = (at: number, pick: PosterPick): void => {
     // A line that no design holds is looked at each time and gets the same nothing: that is no change.
     if (pick !== rows[at].pick && JSON.stringify(pick) !== JSON.stringify(rows[at].pick)) rows[at] = { ...rows[at], pick }
   }
   for (let at = 0; at < rows.length; at++) {
     const members = lists[at] < 0 ? [] : lists.flatMap((f, i) => (f === lists[at] ? [i] : []))
-    if (members[0] === at && members.every((i) => empty(rows[i].pick) && rows[i].big)) {
-      const family = fillFamily(rows, members, setting)
+    // Of somebody who talks one of them has its picture already, and the others are a family without it.
+    const open = setting.spoken ? members.filter((i) => empty(rows[i].pick)) : members
+    if (open[0] === at && open.every((i) => empty(rows[i].pick) && rows[i].big)) {
+      const family = fillFamily(rows, open, setting)
       if (family) for (const [i, pick] of family) put(i, pick)
     }
     const like = members.map((i) => (i === at ? undefined : layoutOf(rows[i].pick.design)?.id)).find(Boolean)

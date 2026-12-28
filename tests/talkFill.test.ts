@@ -7,7 +7,7 @@ import { fillTalk, labelIn, labelRoom, personIn, spansOf, type TalkEyes } from '
 import { dressPosters, dressPrints } from '@shared/posters/dress'
 import { wordsOf } from '@shared/posters/words'
 import { hearLines, talkEnds, talkView, withGets, type TalkHeard, type TalkLine } from '@shared/posters/talk'
-import { placeRow, type PosterSetting } from '@shared/posters/pick'
+import { fillPicks, placeRow, type PosterSetting } from '@shared/posters/pick'
 import type { PosterPicture, TalkPick } from '@shared/posters/types'
 import type { Project } from '@shared/timeline'
 import { known, settingOf, SQUARE, TALL, WIDE, type PictureName } from './fixtures/posters'
@@ -25,7 +25,7 @@ const heardOf = (p: Project): TalkHeard => {
 /** The video, as the person finder sees it: `selfie` is a head and shoulders held at arm's length. */
 const settingFor = (p: Project, looks: PictureName = 'selfie', canvas = TALL): PosterSetting => {
   const base = settingOf([], canvas)
-  return { ...base, look: p.posters!.look, known: (picture) => ('asset' in picture && picture.asset === 'film' ? { ...known(looks), picture } : base.known(picture)) }
+  return { ...base, spoken: true, look: p.posters!.look, known: (picture) => ('asset' in picture && picture.asset === 'film' ? { ...known(looks), picture } : base.known(picture)) }
 }
 const HEAD: UnitRect = { x: 0.24, y: 0.12, width: 0.52, height: 0.4 }
 const eyes = (heads: readonly UnitRect[] | null = [HEAD]): TalkEyes => ({ me: (l) => ({ asset: 'film', from: l.pick.said.from / 1000 }), heads: () => heads })
@@ -49,6 +49,25 @@ describe('who is on which poster', () => {
       // The video from where the line is said, and not from its first frame.
       for (const l of all) for (const picture of l.pick.pictures ?? []) if ('asset' in picture) expect(picture).toEqual({ asset: 'film', from: l.pick.said.from / 1000 })
     }
+  })
+  it('a list has the person on one of its posters, and the others are one family without them', () => {
+    const items = ['First, I call the venue.', 'Second, I pack two cameras.', 'Third, I write the names down.', 'Fourth, I charge every battery.', 'Fifth, I look at the light.', 'Sixth, I eat something.', 'Seventh, I leave early.']
+    const lines = ['We began in March.', ...items, 'And we went home.']
+    const of = (texts: readonly string[]): ReturnType<typeof shows>[] => {
+      const setting = settingFor(filmed())
+      const picks = texts.map((_, i): TalkPick => ({ id: `a${i}`, said: { asset: 'film', from: i * 1000, to: i * 1000 + 900 }, gets: 'poster' }))
+      const got = fillPicks(texts, withPerson(texts, picks, (at) => ({ asset: 'film', from: at }), setting), setting) as TalkPick[]
+      const members = got.filter((_, i) => items.includes(texts[i]))
+      const without = members.filter((pick) => shows(pick) !== 'person')
+      expect(without).toHaveLength(6)
+      expect(new Set(without.map((pick) => pick.design!.split('.')[0])).size).toBe(1)
+      return got.map(shows)
+    }
+    const all = of(lines)
+    expect([all[0], all[1], all[8]]).toEqual(['person', 'person', 'person'])
+    // Where the list closes the talk it is its last one.
+    const last = of(lines.slice(0, 8))
+    expect([last[0], last[7]]).toEqual(['person', 'person'])
   })
   it('a line with a design made for its words keeps it, and a thing it names comes after a poster with the person', () => {
     const lines = ['We began in March.', 'Only 40 of us stayed.', 'Everybody was kind.', 'My camera was old that day.', 'And we went home.']
@@ -194,7 +213,7 @@ it('a comma of the transcriber stands at the end of nothing that is shown, and s
   }
   expect([{ ...typed, spoken: true }, typed].map(shown)).toEqual(['guests', 'guests,'])
   // The same in another look: what is laid and what is compared with it are one.
-  const p = builtTalk(filmed('', TALKS.counts))
+  const p = builtTalk(filmed())
   const setting = talkSetting(p)
   const to = { ...setting.look, letters: 'typed' as const }
   const view = talkView(p, p.talk!, p.talk!.lines.map((pick) => ({ text: '', pick })))
