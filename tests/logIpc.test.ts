@@ -195,7 +195,8 @@ describe("main's wiring of the log", () => {
     // 20 on 2026-12-25: render/evenSound.ts's sound that could not be written out in one shape (one fixed sentence, for the same reason).
     // 22 on 2026-12-26: cutouts.ts's picture that could not be cut out, and one that could not be printed (fixed sentences: the helper's words, and sharp's, name the file).
     // 23 on 2026-12-27: render/renderJob.ts's count of the props' sounds this copy of the app does not have (a number; no file is named).
-    expect(sites, JSON.stringify(sites)).toHaveLength(23)
+    // 25 on 2026-12-27: cutouts.ts's video that could not be read, and one that nobody could be cut out of (fixed sentences, for the reason of 2026-12-26).
+    expect(sites, JSON.stringify(sites)).toHaveLength(25)
     for (const site of sites) {
       // The first argument is the app's own literal words (a quote, or a template that does not open with a value).
       expect(site.first, site.file).toMatch(/^(?:'[^']|`(?!\$\{))/)

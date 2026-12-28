@@ -521,10 +521,10 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
             const ask = { picture, shown, side, film, as, ...how }
             const finder = (): Promise<Finder> => (people ??= askFinder(signal, SIDECAR_METHODS.peopleModel))
             // One that nobody pressed for says something only when it takes a while.
-            const slow = setTimeout(() => {
+            const slow = quiet ? setTimeout(() => {
               quiet = false
               tell(false)
-            }, QUIET_MS)
+            }, QUIET_MS) : undefined
             made.push(await printFilmOf(ask, madeWithNoPress(id), finder, () => tell(true), signal).catch(inWords).finally(() => clearTimeout(slow)))
             continue
           }

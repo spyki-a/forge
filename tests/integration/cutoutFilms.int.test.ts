@@ -205,8 +205,11 @@ describe('printing it', () => {
 describe('one at a time', () => {
   it('one that nobody pressed for says so only when it takes a while, and its line goes when it is stopped or done with', async () => {
     const id = `${NO_PRESS}1`
+    const from = Date.now()
     await cut.print({ id, for: 'again', prints: [ask()], row: { at: 1, of: 2 } })
-    expect(told).toEqual([])
+    // On a computer that is busy with something else it may take a while.
+    if (Date.now() - from < 950) expect(told).toEqual([])
+    told.length = 0
     const open = gate()
     const slow = cut.print({ id, for: 'again', prints: [ask({ film: part(1) })], row: { at: 2, of: 2 } })
     while (told.length === 0) await new Promise((done) => setTimeout(done, 20))
@@ -237,6 +240,8 @@ describe('one at a time', () => {
     await first
     const waits = expect(print('b', ask({ film: part(1) }))).rejects.toThrow('Cancelled')
     while (!told.some((u) => u.waiting)) await new Promise((done) => setTimeout(done, 5))
+    await new Promise((done) => setTimeout(done, 1100))
+    expect(told.at(-1)).toMatchObject({ id: 'b', waiting: true })
     // The one that only waits does not wait for the other's end.
     cut.cancel({ id: 'b' })
     await waits
