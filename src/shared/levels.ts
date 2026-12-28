@@ -1,0 +1,168 @@
+import { NOT_A_LOCAL_FILE, isLocalAbsolutePath } from './localPath'
+import type { Word } from './transcript'
+
+/**
+ * How loud the sound of a file is, from hundredth to hundredth of a second,
+ * and where in it nobody speaks. The levels are read in main (main/levels.ts),
+ * and everything that is concluded from them is here.
+ *
+ * The words' own times do not show the pauses: the transcriber lets one last
+ * until the next begins. In a talk of 96 s they gave 10 of .7 s and more, 11 s
+ * in all, and the sound itself 23, 28 s in all. So the sound is listened to,
+ * and a word's time is only what holds a cut back.
+ */
+export const LEVELS_CHANNELS = {
+  /** LevelsRequest → Uint8Array, a level each hundredth (`levelMeter`); empty for a file without sound. Rejects with `Cancelled` after its stop. */
+  read: 'levels:read',
+  /** { id } → nothing. */
+  cancel: 'levels:cancel'
+} as const
+
+export interface LevelsRequest {
+  id: string
+  path: string
+}
+
+const isId = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 100
+
+/** Checked where it crosses into main. No refusal repeats what was sent: it would put a person's file name in the log. */
+export function levelsRequest(payload: unknown): LevelsRequest {
+  const { id, path } = (payload ?? {}) as { id?: unknown; path?: unknown }
+  if (!isId(id)) throw new Error('Reading the levels of a sound expects an id')
+  if (typeof path !== 'string') throw new Error('Reading the levels of a sound expects a file')
+  if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
+  return { id, path }
+}
+
+export function levelsCancelRequest(payload: unknown): string {
+  const { id } = (payload ?? {}) as { id?: unknown }
+  if (!isId(id)) throw new Error('Stopping the levels of a sound expects its id')
+  return id
+}
+
+export const LEVELS_A_SECOND = 100
+
+/**
+ * The levels of a sound that comes in pieces: each over 20 ms, in half
+ * decibels under the loudest there can be. 0 is that, 255 is nothing at all.
+ */
+export function levelMeter(rate: number): { hear: (samples: Int16Array) => void; levels: () => Uint8Array } {
+  const step = rate / LEVELS_A_SECOND
+  const steps: number[] = []
+  let [sum, n] = [0, 0]
+  const next = (): void => {
+    steps.push(sum / Math.max(1, n))
+    ;[sum, n] = [0, 0]
+  }
+  return {
+    hear(samples) {
+      for (const sample of samples) {
+        sum += sample * sample
+        if (++n >= step) next()
+      }
+    },
+    levels() {
+      if (n > 0) next()
+      return Uint8Array.from(steps, (power, i) => {
+        const mean = (power + (steps[i + 1] ?? power)) / 2 / 32768 ** 2
+        return mean <= 0 ? 255 : Math.max(0, Math.min(255, Math.round(-20 * Math.log10(mean))))
+      })
+    }
+  }
+}
+
+/** A stretch of a file in which nobody speaks, in seconds. */
+export interface Quiet {
+  from: number
+  to: number
+}
+
+/** A pause that is heard as one, in seconds. A shorter one is how people speak. */
+export const LONG_PAUSE = 0.7
+/** What is left of it after the last word and before the next one, in seconds: the end of the one and the breath before the other are whole. */
+export const AFTER_WORD = 0.15
+export const BEFORE_WORD = 0.2
+/** Quiet is this much under the voice, in decibels, and in a room that is not quiet itself nearer to the voice than to the room by this share. */
+const UNDER_VOICE = 21
+const OVER_ROOM = 0.4
+/** With less than this between the voice and the room nobody can tell the one from the other. */
+const APART = 9
+/** So long, in seconds, is a click. */
+const CLICK = 0.06
+/** What no word is said in and stays this much under the voice, for no longer than this, is somebody who moves or breathes. */
+const NO_VOICE = 10
+const NO_WORD_SECONDS = 1
+/** So near after a word such a sound is its own, the t it ends with, and so near before one it is the p it begins with. */
+const AFTER_IT = 0.25
+const BEFORE_IT = 0.1
+/** Under this the transcriber doubted a word (posters/heard.ts). */
+const DOUBTED = 0.5
+
+/**
+ * Where nobody speaks for so long that it is a pause, by the voice and the
+ * room of this file. Null where the two cannot be told apart, for there
+ * nothing is guessed.
+ */
+export function quietIn(levels: Uint8Array, words: readonly Pick<Word, 'startMs' | 'endMs' | 'confidence'>[]): Quiet[] | null {
+  const at = (seconds: number): number => Math.max(0, Math.min(levels.length, Math.round(seconds * LEVELS_A_SECOND)))
+  /** 1 where a word is said. */
+  const said = new Uint8Array(levels.length)
+  for (const w of words) said.fill(1, at(w.startMs / 1000), at(w.endMs / 1000))
+  /** In decibels under full, as the levels are. */
+  const voice = shareOf(levels, 0.9, (i) => said[i] === 1)
+  const room = shareOf(levels, 0.05)
+  if (voice === null || room === null) return []
+  if (voice - room < APART) return null
+  const under = Math.max(voice - UNDER_VOICE, room + OVER_ROOM * (voice - room))
+
+  /** What is heard between two quiet stretches and ends none of them. */
+  const noVoice = (from: number, to: number): boolean => {
+    if (to - from <= CLICK * LEVELS_A_SECOND) return true
+    if (to - from > NO_WORD_SECONDS * LEVELS_A_SECOND) return false
+    for (let i = from; i < to; i++) if (said[i] === 1 || dB(levels[i]) > voice - NO_VOICE) return false
+    return true
+  }
+  const out: Quiet[] = []
+  /** The quiet runs that are one stretch so far. */
+  let runs: { from: number; to: number }[] = []
+  const settle = (): void => {
+    const short = (run: { from: number; to: number }, seconds: number): boolean => runs.length > 1 && run.to - run.from < seconds * LEVELS_A_SECOND
+    while (runs.length > 0 && runs[0].from > 0 && short(runs[0], AFTER_IT)) runs.shift()
+    while (runs.length > 0 && runs[runs.length - 1].to < levels.length && short(runs[runs.length - 1], BEFORE_IT)) runs.pop()
+    if (runs.reduce((sum, run) => sum + run.to - run.from, 0) >= LONG_PAUSE * LEVELS_A_SECOND) out.push({ from: runs[0].from / LEVELS_A_SECOND, to: runs[runs.length - 1].to / LEVELS_A_SECOND })
+    runs = []
+  }
+  for (let i = 0; i < levels.length; ) {
+    let to = i
+    const is = dB(levels[i]) < under
+    while (to < levels.length && dB(levels[to]) < under === is) to++
+    if (is) runs.push({ from: i, to })
+    else if (!noVoice(i, to)) settle()
+    i = to
+  }
+  settle()
+  // A word that was heard clearly and lies whole in the quiet was said quietly. In what is left beside the voice it is the time that is a little out: the words round a pause are.
+  return out.filter(({ from, to }) => !words.some(({ startMs, endMs, confidence }) => {
+    const [begins, ends] = [startMs / 1000, endMs / 1000]
+    return (confidence === null || confidence >= DOUBTED) && begins >= from && ends <= to && begins < to - BEFORE_WORD && ends > from + AFTER_WORD
+  }))
+}
+
+const dB = (level: number): number => -level / 2
+/** The level, in decibels, that this share of the hundredths stay under. */
+function shareOf(levels: Uint8Array, share: number, of: (i: number) => boolean = () => true): number | null {
+  const count = new Uint32Array(256)
+  let all = 0
+  levels.forEach((level, i) => {
+    if (!of(i)) return
+    count[level]++
+    all++
+  })
+  if (all === 0) return null
+  let left = all * share
+  for (let level = 255; level > 0; level--) {
+    left -= count[level]
+    if (left <= 0) return dB(level)
+  }
+  return 0
+}

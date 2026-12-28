@@ -200,6 +200,15 @@ describe('the window’s file requests that reach outside on their own (B5)', ()
     expect(reachedHost()).toEqual([])
   })
 
+  it('nor is a talk listened to on one', async () => {
+    const levels = await handler('levels:read')
+    for (const path of [`\\\\${HOST}\\s\\a.mp4`, `https://${HOST}/a.mp4`, `tcp://${HOST}:9`]) {
+      await expect(levels({ id: 'a', path }), path).rejects.toThrow(NOT_A_LOCAL_FILE)
+    }
+    await expect(levels({ path: join(dir, 'a.mp4') })).rejects.toThrow('expects an id')
+    expect(reachedHost()).toEqual([])
+  })
+
   it('a file’s key is not looked up on a share; a local one still is', async () => {
     const keys = await handler('media:fileKeys')
     const local = join(dir, 'k.mp4')

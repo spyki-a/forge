@@ -90,6 +90,9 @@ export function installFallbackBridge(): void {
     splitVocals: unavailable,
     cancelSplit: async () => undefined,
     onSplitProgress: () => () => undefined,
+    // A talk's pauses: without its sound there are none to show.
+    levels: unavailable,
+    cancelLevels: async () => undefined,
     // Printed dots: asked from a photo's panel, by which time the warning is on screen.
     findCutouts: unavailable,
     findFilms: unavailable,

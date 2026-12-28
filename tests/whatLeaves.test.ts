@@ -163,6 +163,7 @@ describe('every program main starts belongs to a row, or is given files of this 
     'src/main/graphics/compositor.ts': 'ffmpeg, on files',
     'src/main/imports.ts': 'sips, on a photo',
     'src/main/ipc.ts': 'ffmpeg, on a file',
+    'src/main/levels.ts': 'ffmpeg, on a file',
     'src/main/render/encoders.ts': 'ffmpeg, on nothing',
     'src/main/render/keyScale.ts': 'ffmpeg, on a file',
     'src/main/render/momentFrames.ts': 'ffmpeg, on a file',

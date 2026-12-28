@@ -31,6 +31,7 @@ import {
   type SplitRunRequest,
   type SplitRunResult
 } from '@shared/splitModel'
+import { LEVELS_CHANNELS, type LevelsRequest } from '@shared/levels'
 import type {
   FaceModelProgress,
   FaceModelRequest,
@@ -416,6 +417,10 @@ const api = {
 
   peaks: (path: string, buckets?: number): Promise<{ values: number[]; buckets: number; durationMs: number }> =>
     ipcRenderer.invoke('media:peaks', { path, buckets }),
+
+  /** How loud a file is, a level each hundredth of a second (shared/levels.ts). Rejects "Cancelled" once `cancelLevels` named its id. */
+  levels: (request: LevelsRequest): Promise<Uint8Array> => ipcRenderer.invoke(LEVELS_CHANNELS.read, request),
+  cancelLevels: (id: string): Promise<void> => ipcRenderer.invoke(LEVELS_CHANNELS.cancel, { id }),
 
   /** Cut a photo into depth planes. Slow once, then cached on disk. */
   bakeParallax: (request: {

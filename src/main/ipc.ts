@@ -51,6 +51,7 @@ import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { PEOPLE_MODEL_CHANNELS } from '@shared/peopleModel'
 import { SUBJECT_MODEL_CHANNELS, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 import { SPLIT_CHANNELS } from '@shared/splitModel'
+import { LEVELS_CHANNELS } from '@shared/levels'
 import { CUTOUT_CHANNELS } from '@shared/cutoutCalls'
 import {
   SPEECH_MODEL_BUSY,
@@ -90,6 +91,7 @@ import {
   writeCaptionList,
   clearCaptionFrames
 } from './captions'
+import { createLevels } from './levels'
 import { peaksFor } from './waveform'
 import { FFMPEG_PATH, FFPROBE_PATH } from './ffmpeg/paths'
 import { ensureLooks } from './looks'
@@ -241,10 +243,14 @@ let split: Split | null = null
 /** Cutting out and printing pictures, once registerIpc has made it. */
 let cutouts: Cutouts | null = null
 
-/** For a page that closed or was loaded again: its split, and its cut-outs, have nobody to land in, and a split would refuse the next page's press. */
+/** Reading how loud a sound is. */
+const levels = createLevels()
+
+/** For a page that closed or was loaded again: its split, its cut-outs and the sound it listens to have nobody to land in, and a split would refuse the next page's press. */
 export function cancelSplit(): void {
   split?.stop()
   cutouts?.stop()
+  levels.stop()
 }
 
 /** An export or a download is queued or running, or a clip is being split (the quit's busy question, src/main/leaving.ts). */
@@ -1227,6 +1233,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
     return peaksFor(path, typeof buckets === 'number' ? Math.max(64, Math.min(4000, buckets)) : 600)
   })
+
+  /* How loud a sound is all through it (shared/levels.ts is the contract, levels.ts the work). */
+  ipcMain.handle(LEVELS_CHANNELS.read, (_e, payload: unknown) => levels.read(payload))
+  ipcMain.handle(LEVELS_CHANNELS.cancel, (_e, payload: unknown) => levels.cancel(payload))
 
   /* ---------------------------------------------------------------- stems */
 
