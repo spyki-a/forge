@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { orientationMismatch, whatIsThere } from '@shared/edit/orientation'
+import { orientationMismatch, whatStandsUp } from '@shared/edit/orientation'
 
 /*
  * The orientation chip on the canvas bar, and the move that put it there
@@ -62,7 +62,8 @@ describe('orientationMismatch', () => {
     expect(orientationMismatch([wide, wide, standing()], PORTRAIT)).toBeNull()
     // A print of the talk and one of the app's own are not theirs.
     expect(orientationMismatch([{ ...tall, library: true }, { ...tall, size: 0 }], LANDSCAPE)).toBeNull()
-    expect([[standing()], [tall], [tall, wide], [tall, standing()], [standing(), { ...tall, library: true as const }]].map(whatIsThere)).toEqual(['photos', 'video', 'videos', 'both', 'photos'])
+    // Of those that stand up, which is what 9:16 is offered for.
+    expect([[standing()], [tall], [tall, tall, wide], [tall, standing()], [standing(), { ...tall, library: true as const }], [standing(), standing(), wide], [tall, tall, lying()]].map(whatStandsUp)).toEqual(['photos', 'video', 'videos', 'both', 'photos', 'photos', 'videos'])
   })
 
   it('does not count what the app drew: words, colour cards, printed pictures and stickers', () => {

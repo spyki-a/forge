@@ -54,9 +54,10 @@ const isTheirVideo = (asset: Counted): boolean => asset.kind === 'video' && asse
 
 export const standsUp = (asset: Pick<MediaAsset, 'width' | 'height'>): boolean => (asset.height ?? 0) > (asset.width ?? 1)
 
-/** Whose shape it is that 9:16 is offered for, for the chip's words. */
-export function whatIsThere(assets: readonly Counted[]): 'photos' | 'video' | 'videos' | 'both' {
-  const videos = assets.filter(isTheirVideo).length
+/** Whose shape it is that 9:16 is offered for, for the chip's words: one video that lies beside three upright photos is not upright, and they lose nothing at the top. */
+export function whatStandsUp(assets: readonly Counted[]): 'photos' | 'video' | 'videos' | 'both' {
+  const up = assets.filter(standsUp)
+  const videos = up.filter(isTheirVideo).length
   if (videos === 0) return 'photos'
-  return assets.some(isPhoto) ? 'both' : videos === 1 ? 'video' : 'videos'
+  return up.some(isPhoto) ? 'both' : videos === 1 ? 'video' : 'videos'
 }

@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { caughtError } from '@shared/errorText'
 import { AlertTriangle, ScanFace } from 'lucide-react'
-import { orientationMismatch, whatIsThere } from '@shared/edit/orientation'
+import { orientationMismatch, whatStandsUp } from '@shared/edit/orientation'
 import { reframeOffer } from '@shared/edit/reframeOffer'
 import { followCandidates } from '@shared/reframe/follow'
 import { ASPECTS, useEditor, type AspectKey } from '../store'
@@ -125,7 +125,7 @@ export function CanvasBar(): ReactNode {
    */
   const offer = reframeOffer({ clips, assets, tracks, settings })
   const mismatch = offer === null ? orientationMismatch(assets, settings) : null
-  const chipSays = CHIP[mismatch === '16:9' ? mismatch : whatIsThere(assets)]
+  const chipSays = CHIP[mismatch === '16:9' ? mismatch : whatStandsUp(assets)]
   /** Either chip is up: the shape words give way sooner (WORDS_GO). */
   const chip = offer !== null || mismatch !== null
   const offerWords = OFFER[aspect] ?? OFFER_PLAIN

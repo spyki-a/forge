@@ -232,7 +232,8 @@ describe('the canvas bar’s reframe offer', () => {
       [said(upright('a', 'video')), 'Your video is upright'],
       [said(upright('a', 'video'), upright('b', 'video')), 'Most videos are upright'],
       [said(upright('a', 'video'), upright('b', 'image')), 'Most photos and videos are upright'],
-      [said(upright('b', 'image')), 'Most photos are portrait']
+      [said(upright('b', 'image')), 'Most photos are portrait'],
+      [said(upright('a', 'image'), upright('b', 'image'), { ...TALK, id: 'lies' }), 'Most photos are portrait']
     ]) {
       expect(shown).toContain(says)
       expect(shown).toContain('Switch to 9:16')
