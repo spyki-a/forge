@@ -37,7 +37,7 @@ vi.mock('../../src/renderer/src/components/ui/CardCanvas', () => ({ CardCanvas: 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { MyVideo, NOTHING_CHOSEN } = await import('../../src/renderer/src/components/tools/MyVideo')
-const { TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
+const { PART, TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
 const { ENDS_TOO_SOON } = await import('../../src/renderer/src/components/tools/BeginsAt')
 const { YOU } = await import('../../src/renderer/src/components/tools/PosterRow')
 const { SHELF_TOOLS } = await import('../../src/renderer/src/components/shelf/tools')
@@ -57,7 +57,7 @@ const LINES: [Gets, string, (BigWords | null)?, number[]?][] = [
   ['nothing', 'That is all']
 ]
 const rowOf = ([gets, text, big, unsure = []]: (typeof LINES)[number], i: number): TalkRow => ({
-  pick: { id: `line-${i}`, said: { asset: 'talk', from: i * 3000, to: i * 3000 + 2500 }, gets, ...(big ? { big } : {}) }, text, gets,
+  pick: { id: `line-${i}`, said: { asset: 'talk', from: i * 3000, to: i * 3000 + 2500 }, gets, ...(big ? { big } : {}) }, text, shows: text, gets,
   from: i * 90, to: i * 90 + 75, asset: 'talk', at: i * 3 + 1, unsure
 })
 const video = (id: string, name = `${id}.mov`): MediaAsset => ({ id, name, path: `/films/${name}`, kind: 'video', durationFrames: 900, width: 1080, height: 1920, fps: 30, hasVideo: true, hasAudio: true, size: 10 })
@@ -430,6 +430,13 @@ describe('words that may be wrong', () => {
     }
     click(all('data-talk-fold')[0])
     expect(all('data-unsure').map(wordsOf)).toEqual(['why', 'Mondays', 'ria'])
+  })
+
+  it('that are not on the poster 3dit made of a line: its row has them all, says so, and draws the poster that is', () => {
+    open('ready', { rows: rows().map((row, i) => (i === 4 ? { ...row, shows: 'So Mondays loaf' } : row)) })
+    expect(all('data-talk-part').map(wordsOf)).toEqual([PART])
+    // Its words, and its small poster.
+    expect(inRow('line-4').flatMap(({ props: { line, onBig, talk } }) => (onBig ? [line] : talk ? [line] : []))).toEqual(['So Mondays loaf', LINES[4][1]])
   })
 
   it('whose last one is put right leaves the place of its line, or the list would come up under the pointer', () => {

@@ -550,6 +550,44 @@ describe('a press on a row', () => {
   })
 })
 
+describe('words that may be wrong', () => {
+  const wordsOn = (id: string): string => laid().filter((c) => c.poster!.line === id && c.text).map((c) => c.text!.content).join(' ')
+  const drawn = (id: string): string => {
+    const got = s().talkPoster(id)
+    return got.ok ? got.poster.parts.flatMap((p) => (p.text ? [p.text.content] : [])).join(' ') : ''
+  }
+  const hearDoubted = async (...doubted: string[]): Promise<void> => {
+    says.set('film', async () => heard('film', SAID, doubted))
+    await hearFilm()
+  }
+  const lineOf = (words: string): TalkRow => rows().find((r) => r.text.startsWith(words))!
+
+  it('are on no poster of a list by themselves: its row has them all, and once they are put right the rest comes on', async () => {
+    await hearDoubted('photos.')
+    const { pick: { id }, ...row } = lineOf('Third')
+    expect(row).toMatchObject({ gets: 'poster', text: 'Third, I never delete the photos.', shows: 'Third, I never delete', unsure: [5] })
+    expect(drawn(id)).toMatch(/delete/i)
+    expect(drawn(id)).not.toMatch(/photos/i)
+    await press(s().buildTalk())
+    expect(wordsOn(id)).not.toMatch(/photos/i)
+    s().setTalkWords(id, 'Third, I never delete the pictures.')
+    await rest()
+    expect(lineOf('Third')).toMatchObject({ shows: 'Third, I never delete the pictures.', unsure: [] })
+    expect(s().talkPlan().problem).toBeNull()
+    await press(s().buildTalk())
+    expect(wordsOn(id)).toMatch(/pictures/i)
+  })
+  it('are on the poster of a line somebody pressed Poster on: the marks were seen', async () => {
+    await hearDoubted('today.')
+    const { pick: { id }, gets } = lineOf('Buy')
+    expect(gets).toBe('nothing')
+    s().setGets(id, 'poster')
+    await rest()
+    expect(lineOf('Buy')).toMatchObject({ shows: 'Buy a second card today.', unsure: [4] })
+    expect(drawn(id)).toMatch(/today/i)
+  })
+})
+
 describe('heard again', () => {
   it('with names: what was mended and chosen stays, in one undo step', async () => {
     await hearFilm()

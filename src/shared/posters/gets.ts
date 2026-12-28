@@ -71,7 +71,7 @@ const SAID_NUMBER = /\b(?:hundred|thousand|million|lakhs?|crores?|percent|kilos?
 const PIECE = -3
 
 /** What one line weighs by itself. */
-export function weigh(text: string, place: { first: boolean; last: boolean; inList: boolean; /** It begins a sentence, and it ends one. */ opens: boolean; ends: boolean; seconds: number; /** Words that came without marks: nobody knows where a sentence ends. */ loose: boolean; unsure?: ReadonlySet<number> }): { weight: number; why: string[] } {
+export function weigh(text: string, place: { first: boolean; last: boolean; inList: boolean; /** It begins a sentence, and it ends one. */ opens: boolean; ends: boolean; seconds: number; /** Words that came without marks: nobody knows where a sentence ends. */ loose: boolean }): { weight: number; why: string[] } {
   const why: string[] = []
   let weight = 0
   const give = (by: number, what: string): void => {
@@ -96,9 +96,8 @@ export function weigh(text: string, place: { first: boolean; last: boolean; inLi
   if (place.inList) give(4, 'list')
   if (place.first) give(3, 'opens')
   if (place.last) give(3, 'last')
-  const big = bigSaid(text, {}, place.unsure)
+  const big = bigSaid(text, {})
   if (big && propsFor(text, big).some((p) => p.sure && p.thing)) give(1, 'a thing')
-  if (big && isUnsure(big, place.unsure)) give(-4, 'misheard')
   if (MANNERS.test(text)) give(place.last ? -1 : -5, 'manners')
   const tail = plain(words[words.length - 1] ?? '')
   if (place.opens && place.ends) give(2, 'whole')
@@ -111,15 +110,59 @@ export function weigh(text: string, place: { first: boolean; last: boolean; inLi
 }
 
 /** Whether a line has a word a label is worth: a number, a thing the app has a picture of, or what a person says to be remembered. */
-function worthALabel(text: string, unsure?: ReadonlySet<number>): string | null {
+function worthALabel(text: string): string | null {
   if (MANNERS.test(text)) return null
-  const big = bigSaid(text, {}, unsure)
-  if (!big || isUnsure(big, unsure)) return null
-  const doubted = wordsOf(text).some((w, i) => unsure?.has(i) && (/\d/.test(w) || NUMBER_WORD.test(plain(w))))
-  if (!doubted && (kindsOf(text).includes('number') || SAID_NUMBER.test(text))) return 'number'
+  const big = bigSaid(text, {})
+  if (!big) return null
+  if (kindsOf(text).includes('number') || SAID_NUMBER.test(text)) return 'number'
   const own = propsFor(text, big)[0]
   if (own?.sure && own.thing) return own.prop
   return WEIGHTY.test(text) && wordsOf(text).length <= 7 ? 'to remember' : null
+}
+
+/* ------------------------------------------------------------- words that were doubted */
+
+/** The words of a line that say something and were doubted. "Of" for "off" is seen by nobody. */
+const doubtedIn = (text: string, unsure: ReadonlySet<number>): number[] => (unsure.size === 0 ? [] : wordsOf(text).flatMap((word, i) => (unsure.has(i) && !joinsOthers(plain(word)) ? [i] : [])))
+/** After one of these the thing itself still comes: "the big", "two", "I never", "go and tell". */
+const WANTS_MORE = new Set('never always not no only another other every each more most less new old big small long short good bad best great better first last next same own whole full tell say see show send bring buy keep want need use'.split(' '))
+/** "The heavy (battery)": before a word that was not heard, what follows one of these may only describe it. */
+const BEGINS_A_THING = new Set('a an the my your his her its our their this that these those every each some any no'.split(' '))
+const BEGINS_A_CLAUSE = new Set('until till when while because if unless before after since that who which where'.split(' '))
+/** How many words at its front count the line: "Third,", "And ten,", "Step one,". */
+const countsIn = (words: readonly string[]): number => (placeIn(words.join(' '), SAID_PLACES) > 0 ? [1, 2, 3].find((k) => placeIn(words.slice(0, k).join(' '), SAID_PLACES) > 0)! : 0)
+/** Where a part of a sentence ends, and one that only leads up to another: "If you make it,". */
+const CLAUSE = /[.,;:!?…।\u2013\u2014][”’"')]*$/u
+const LEADS_UP = /^(?:if|when|while|because|since|although|unless|before|after|as|so|and|but|or|then)$/i
+const MARKS = /[,;:\u2013\u2014-]{1,3}$/
+
+/**
+ * What 3dit puts of a line on a poster by itself: never a word the transcriber
+ * doubted. Of a list the words before the first of them, as far as they say
+ * something, and always the one that counts it: "first light" of "first light
+ * of a Peter". Of another line what is whole before it: "Eleven hundred
+ * photos" of "Eleven hundred photos, gone." A line that has nothing of the kind
+ * is all of it, and is chosen only where a talk has no better one (`getsOf`).
+ */
+export function surelySaid(text: string, unsure: ReadonlySet<number>): string {
+  if (unsure.size === 0) return text
+  const words = wordsOf(text)
+  const low = words.map(plain)
+  const counts = countsIn(words)
+  // The word that counts is no guess: it was known by the ones before and after it.
+  const at = doubtedIn(text, unsure).find((i) => i >= counts)
+  if (at === undefined) return text
+  if (counts === 0) {
+    const n = words.slice(0, at).findLastIndex((word) => CLAUSE.test(word)) + 1
+    const says = low.slice(0, n).filter((word) => !joinsOthers(word)).length
+    return says >= 2 && !LEADS_UP.test(low[0]) ? words.slice(0, n).join(' ').replace(MARKS, '') : text
+  }
+  // Nor what was only begun: "until the album is (printed)".
+  const begun = low.slice(0, at).findLastIndex((word, i) => i >= counts && BEGINS_A_CLAUSE.has(word))
+  let n = begun >= 0 ? begun : BEGINS_A_THING.has(low[at - 2]) && !joinsOthers(low[at - 1]) ? at - 2 : at
+  while (n > counts && (joinsOthers(low[n - 1]) || HANGS.has(low[n - 1]) || WANTS_MORE.has(low[n - 1]) || /\d/.test(low[n - 1]) || NUMBER_WORD.test(low[n - 1]))) n--
+  // The mark after a counting word stays: "one" alone counts nothing (kinds.ts), and a big word is drawn without it.
+  return n > counts ? words.slice(0, n).join(' ').replace(MARKS, '') : words.slice(0, counts).join(' ')
 }
 
 /**
@@ -127,22 +170,51 @@ function worthALabel(text: string, unsure?: ReadonlySet<number>): string | null 
  * but in a list, and none so far from the next that a stretch of the talk has
  * none. Labels: of what is left, where the line has a word worth it, and not
  * on two lines running.
+ *
+ * A line with a doubted word gets none, but in a list, whose posters show what
+ * was surely heard. Where that leaves less than half a film, for the microphone
+ * was bad, the surely heard beginnings of other lines come in. And where there
+ * is no film even so, a few of the lines with the fewest doubted words, whole:
+ * the page counts them, and to put three lines right is less than to look for
+ * them among thirty.
  */
 export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
+  const budget = Math.min(MOST, Math.max(1, Math.ceil(lines.length / ONE_IN)))
+  const doubts = lines.map((l) => (l.unsure ? doubtedIn(l.text, l.unsure).length : 0))
+  if (doubts.every((n) => n === 0)) return getsBy(lines, lines.map((l) => l.text), doubts, budget)
+  const lists = listsIn(lines.map((l) => l.text), SAID_PLACES)
+  const said = lines.map((l, i) => (doubts[i] === 0 ? l.text : surelySaid(l.text, l.unsure!)))
+  const sure = said.map((words, i) => (doubts[i] === 0 || lists[i] >= 0 ? words : null))
+  const at = (got: readonly Weighed[]): number[] => got.flatMap((w, i) => (w.gets === 'poster' ? [i] : []))
+  let got = getsBy(lines, sure, doubts, budget)
+  const begun = said.map((words, i) => sure[i] ?? (words !== lines[i].text && countsIn(wordsOf(words)) === 0 ? words : null))
+  if (2 * at(got).length < budget) got = getsBy(lines, begun, doubts, budget)
+  const least = Math.min(budget, Math.max(LEAST_FILM, Math.ceil(budget / LEAST_FILM)))
+  if (at(got).length >= least || 2 * doubts.filter((n) => n > 0).length <= lines.length) return got
+  const [most = 0] = doubts.filter((_, i) => begun[i] === null).sort((a, b) => a - b).slice(0, 2 * least).slice(-1)
+  // One of a list that stood there for want of anything else gives way too.
+  const has = at(got).filter((i) => lists[i] < 0 || got.every((w, k) => lists[k] !== lists[i] || w.gets === 'poster'))
+  return getsBy(lines, said.map((words, i) => begun[i] ?? (words === lines[i].text && doubts[i] <= most ? words : null)), doubts, least, has)
+}
+/** Fewer posters than this are no film, nor is fewer than so great a part of what there could be. */
+const LEAST_FILM = 3
+
+/** `shows`: the words a line's poster would show, or null for one that is not to have one by itself. `has`: lines that have theirs. */
+function getsBy(lines: readonly TalkSpan[], shows: readonly (string | null)[], doubts: readonly number[], budget: number, has: readonly number[] = []): Weighed[] {
   const n = lines.length
   if (n === 0) return []
   const lists = listsIn(lines.map((l) => l.text), SAID_PLACES)
   const seconds = lines.map((l) => l.to - l.from)
-  // The first line that is no greeting opens the talk, a whole one before a piece of one; the last that is long enough to be seen closes it.
-  const opening = lines.flatMap((l, i) => (MANNERS.test(l.text) || seconds[i] < LEAST_POSTER ? [] : [i])).slice(0, 3)
+  const may = (i: number): boolean => shows[i] !== null || lines[i].gets !== undefined
+  // The first line that is no greeting opens the talk, a whole one before a piece of one; the last of all closes it, or one just before it.
+  const opening = lines.flatMap((l, i) => (MANNERS.test(l.text) || seconds[i] < LEAST_POSTER ? [] : [i])).slice(0, 3).filter(may)
   const first = opening.find((i) => lines[i].opens && lines[i].ends) ?? opening[0] ?? -1
-  const last = Math.max(0, lines.findLastIndex((_, i) => seconds[i] >= LEAST_POSTER || i === n - 1))
-  const again = saidAgain(lines.map((l) => l.text))
+  const last = lines.findLastIndex((l, i) => i > n - 4 && may(i) && (i === n - 1 || (seconds[i] >= LEAST_POSTER && !MANNERS.test(l.text))))
+  const again = saidAgain(lines.map((l) => l.text), may)
   const loose = lines.filter((l) => l.opens && l.ends).length < n / 8
-  const out = lines.map((l, i): Weighed => ({ gets: 'nothing', ...weigh(l.text, { first: i === first, last: i === last, inList: lists[i] >= 0, opens: l.opens, ends: l.ends, seconds: seconds[i], loose, unsure: l.unsure }) }))
+  const out = lines.map((l, i): Weighed => ({ gets: 'nothing', ...weigh(shows[i] ?? l.text, { first: i === first, last: i === last, inList: lists[i] >= 0, opens: l.opens, ends: l.ends, seconds: seconds[i], loose }) }))
 
-  const budget = Math.min(MOST, Math.max(1, Math.ceil(n / ONE_IN)))
-  const asked = lines.map((l) => l.gets === 'poster')
+  const asked = lines.map((l, i) => l.gets === 'poster' || has.includes(i))
   const most = Math.max(budget, asked.filter(Boolean).length)
   const total = Math.max(1, lines[n - 1].to - lines[0].from)
   /** How far one poster is from the next where they are spread evenly. */
@@ -152,13 +224,13 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
 
   /** The best chain of posters through all that `forced` names, and none that `never` does. */
   const chain = (forced: readonly boolean[], never: readonly boolean[]): { value: number; at: number[] } => {
-    const may = lines.map((l, i) => forced[i] || (l.gets === undefined && !never[i] && out[i].weight >= WORTH && (seconds[i] >= LEAST_POSTER || i === n - 1)))
+    const can = lines.map((l, i) => forced[i] || (l.gets === undefined && shows[i] !== null && !never[i] && out[i].weight >= WORTH && (seconds[i] >= LEAST_POSTER || i === n - 1)))
     // What a talk is for is often the line before "thank you", and the two of them close it together.
-    const leaves = MANNERS.test(lines[last].text)
+    const leaves = last === n - 1 && MANNERS.test(lines[last].text)
     const besides = (a: number, b: number): boolean => b - a > 1 || (forced[a] && forced[b]) || asked[a] || asked[b] || (b === last && leaves)
     const must = [0]
     for (let i = 0; i < n; i++) must.push(must[i] + (forced[i] ? 1 : 0))
-    let row = lines.map((l, i) => (may[i] && must[i] === 0 ? out[i].weight - WORTH - bare(lines[0].from, l.from) : -Infinity))
+    let row = lines.map((l, i) => (can[i] && must[i] === 0 ? out[i].weight - WORTH - bare(lines[0].from, l.from) : -Infinity))
     const came: Int32Array[] = []
     let best = { value: -Infinity, k: -1, at: -1 }
     for (let k = 0; k < most; k++) {
@@ -171,7 +243,7 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
       const from = new Int32Array(n).fill(-1)
       const next = new Array<number>(n).fill(-Infinity)
       for (let i = 0; i < n; i++) {
-        if (!may[i]) continue
+        if (!can[i]) continue
         for (let j = i - 1; j >= 0; j--) {
           // None that has to be there is passed over.
           if (must[i] !== must[j + 1]) break
@@ -195,7 +267,9 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
     const own = lists.map((at) => at === head)
     /** What it could be lent, where the lines beside it are as they would be with the whole list on posters. */
     const lent = (i: number): number => (own[i + 1] || i === n - 1 ? 0 : LENDS) + (i === 0 ? 0 : own[i - 1] ? Math.max(0, Math.min(LENDS, seconds[i - 1] - LEAST_POSTER)) : LENDS)
-    const free = own.every((is, i) => !is || (lines[i].gets === undefined && seconds[i] + lent(i) >= LEAST_POSTER))
+    // "First", "Second", "Third" and nothing else that was heard is no list to anybody: half of it at the least says what it is.
+    const bare = own.filter((is, i) => is && shows[i] !== null && doubts[i] > 0 && wordsOf(shows[i]!).length === countsIn(wordsOf(shows[i]!))).length
+    const free = 2 * bare <= own.filter(Boolean).length && own.every((is, i) => !is || (lines[i].gets === undefined && seconds[i] + lent(i) >= LEAST_POSTER))
     const without = never.map((no, i) => no || own[i])
     // Where there is no room for a list and both ends, the list has it: the ends stand on their own weight.
     const all = [forced, asked].map((is) => is.map((it, i) => it || own[i])).find((is) => is.filter(Boolean).length <= most)
@@ -207,7 +281,9 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   else {
     // Nothing weighs enough: the heaviest line it is, and of two the longer one, for one there has to be. None that would flash with all it could be lent.
     const lent = (i: number): number => (i > 0 ? LENDS : 0) + (i < n - 1 ? LENDS : 0)
-    const open = lines.flatMap((l, i) => (l.gets === undefined && seconds[i] + lent(i) >= LEAST_POSTER ? [i] : []))
+    const free = lines.flatMap((l, i) => (l.gets === undefined && shows[i] !== null && seconds[i] + lent(i) >= LEAST_POSTER ? [i] : []))
+    // One of a list only where there is nothing else.
+    const open = free.some((i) => lists[i] < 0) ? free.filter((i) => lists[i] < 0) : free
     if (open.length > 0) out[open.reduce((a, b) => (out[b].weight > out[a].weight || (out[b].weight === out[a].weight && seconds[b] > seconds[a]) ? b : a))].gets = 'poster'
   }
 
@@ -217,11 +293,11 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
   const fit: { i: number; worth: string }[] = []
   lines.forEach((l, i) => {
     // Nor is a list half labels, "Seven" and "Nine" of ten.
-    if (l.gets || again[i] || lists[i] >= 0 || out[i].gets === 'poster' || out[i - 1]?.gets === 'label' || fit.at(-1)?.i === i - 1 || seconds[i] < LEAST_LABEL) return
+    if (l.gets || doubts[i] > 0 || again[i] || lists[i] >= 0 || out[i].gets === 'poster' || out[i - 1]?.gets === 'label' || fit.at(-1)?.i === i - 1 || seconds[i] < LEAST_LABEL) return
     // A poster beside it that is too short is lent its time.
     if ([i - 1, i + 1].some((k) => out[k]?.gets === 'poster' && seconds[k] < LEAST_POSTER)) return
     const own = out[i].weight - (out[i].why.includes(`a piece ${PIECE}`) ? PIECE : 0)
-    const worth = own > 0 ? worthALabel(l.text, l.unsure) : null
+    const worth = own > 0 ? worthALabel(l.text) : null
     if (worth) fit.push({ i, worth })
   })
   // More than there is room for, or than there are posters: some of them all along the talk, and not its first ones.
@@ -237,8 +313,8 @@ export function getsOf(lines: readonly TalkSpan[]): Weighed[] {
 /** So much alike, and it is the same line said again. */
 const ALIKE = 0.6
 const NOT = /^(?:not|no|never|nobody|nothing|without|\p{L}+n['’]?t)$/iu
-/** Lines that say what an earlier one said, and those that were broken off and begun again in the next: shown once is enough. */
-export function saidAgain(lines: readonly string[]): boolean[] {
+/** Lines that say what an earlier one said, and those that were broken off and begun again in the next: shown once is enough. `counts`: the earlier ones that can be shown; one that was misheard and said again is not said twice. */
+export function saidAgain(lines: readonly string[], counts: (i: number) => boolean = () => true): boolean[] {
   const words = lines.map((l) => wordsOf(l).map(plain).filter(Boolean))
   const sets = words.map((w) => new Set(w))
   const denies = words.map((w) => w.some((word) => NOT.test(word)))
@@ -255,7 +331,7 @@ export function saidAgain(lines: readonly string[]): boolean[] {
     // "More is better" and "More is not better" are the two sides of the talk. An amount said of the same thing again is the same line, however it was heard the second time.
     // Two amounts are two lines, whatever else is alike.
     const other = (k: number): boolean => amounts[k].size > 0 && amounts[i].size > 0 && !shares(amounts[i], amounts[k])
-    return sets.slice(near, i).some((had, k) => denies[near + k] === denies[i] && !other(near + k) && ((had.size > 2 && [...sets[i]].filter((w) => had.has(w)).length >= ALIKE * Math.max(had.size, sets[i].size)) || (shares(amounts[i], amounts[near + k]) && shares(stems[i], stems[near + k]))))
+    return sets.slice(near, i).some((had, k) => counts(near + k) && denies[near + k] === denies[i] && !other(near + k) && ((had.size > 2 && [...sets[i]].filter((w) => had.has(w)).length >= ALIKE * Math.max(had.size, sets[i].size)) || (shares(amounts[i], amounts[near + k]) && shares(stems[i], stems[near + k]))))
   })
 }
 
@@ -300,6 +376,9 @@ function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
   /** Read with "a" in the place of these words. */
   const without = (out: (i: number) => boolean): string => wordsOf(text).map((w, i) => (out(i) ? 'a' : w)).join(' ')
   const by = several ?? one ?? bigOf(without((i) => long.has(i)), pick)
+  // "First light" is the first thing, and what it is: the word that counts stands small before the other.
+  const counts = by && by.count > 1 ? countsIn(wordsOf(text)) : 0
+  if (by && by.from < counts && by.from + by.count > counts) return { from: counts, count: (by.from + by.count - counts) as BigWords['count'] }
   if (!by || by.count > 1) return by
   const but = without((i) => i === by.from || long.has(i))
   // "Second, I carry one": it counts nothing there, and a poster of "ONE." says nothing. Nor does "THIRD" of a list, where the others have what is to be done.

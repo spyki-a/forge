@@ -25,6 +25,8 @@ const WHAT: readonly { gets: Gets; name: string; title: string; open: string }[]
   { gets: 'nothing', name: 'Nothing', title: 'Only you', open: 'Change the words' }
 ]
 export const TOUCHES = 'It would touch your face there.'
+/** Under a line 3dit chose by itself: once its words are put right, all of them are on it. */
+export const PART = 'Shows only what was heard clearly.'
 
 /** The video as it is while a line is said: as it was looked at on the timeline, or else out of its file. */
 function Live({ row }: { row: Row }): ReactNode {
@@ -37,7 +39,7 @@ function Live({ row }: { row: Row }): ReactNode {
 /** Whatever list a line came back in, it is drawn again only when something of it is another one. */
 const same = (a: Row, b: Row): boolean =>
   a === b ||
-  (a.pick === b.pick && a.text === b.text && a.gets === b.gets && a.from === b.from && a.to === b.to && a.asset === b.asset && a.at === b.at && a.unsure.length === b.unsure.length && a.unsure.every((n, i) => n === b.unsure[i]))
+  (a.pick === b.pick && a.text === b.text && a.shows === b.shows && a.gets === b.gets && a.from === b.from && a.to === b.to && a.asset === b.asset && a.at === b.at && a.unsure.length === b.unsure.length && a.unsure.every((n, i) => n === b.unsure[i]))
 
 export interface TalkLineProps {
   row: Row
@@ -48,7 +50,7 @@ export interface TalkLineProps {
 
 export const TalkLine = memo(
   function TalkLine({ row, open, tall }: TalkLineProps): ReactNode {
-    const { pick, text, gets } = row
+    const { pick, text, shows, gets } = row
     const id = pick.id
     const shape = useEditor((s) => frameShape(s.project.settings))
     const now = useEditor((s) => s.talkHere() === id)
@@ -74,7 +76,7 @@ export const TalkLine = memo(
             >
               {gets !== 'poster' && <Live row={row} />}
               {gets === 'label' && <LabelFace line={id} />}
-              {gets === 'poster' && (why === GONE ? <ImageOff size={14} className="absolute inset-0 m-auto text-red-800" /> : <PosterFace line={text} pick={pick} talk />)}
+              {gets === 'poster' && (why === GONE ? <ImageOff size={14} className="absolute inset-0 m-auto text-red-800" /> : <PosterFace line={shows} pick={pick} talk />)}
             </button>
           </span>
           <div className="min-w-0 flex-1">
@@ -82,7 +84,12 @@ export const TalkLine = memo(
             {gets === 'nothing' ? (
               <Bare text={text} unsure={row.unsure} />
             ) : (
-              <RowWords line={text} big={got?.ok ? got.poster.big : bigOf(text, pick)} unsure={row.unsure} onBig={(big) => setTalkBig(id, big)} />
+              <RowWords line={text} big={got?.ok ? got.poster.big : bigOf(shows, pick)} unsure={row.unsure} onBig={(big) => setTalkBig(id, big)} />
+            )}
+            {shows !== text && (
+              <p data-talk-part="" className="mt-0.5 text-[10.5px] leading-snug text-ink-500">
+                {PART}
+              </p>
             )}
             {why !== null && (
               <p data-poster-problem="" className="mt-0.5 text-[10.5px] leading-snug text-red-800">
@@ -176,7 +183,7 @@ function Said({ row }: { row: Row }): ReactNode {
 }
 
 function OfPoster({ row }: { row: Row }): ReactNode {
-  const { pick, text } = row
+  const { pick, shows: text } = row
   const got = useEditor((s) => s.talkPoster(pick.id))
   const offers = useEditor((s) => s.talkOffers(pick.id))
   const look = useEditor((s) => s.talkLook())
@@ -197,7 +204,7 @@ function OfPoster({ row }: { row: Row }): ReactNode {
 const FIRST_PROPS = 10
 
 function OfLabel({ row }: { row: Row }): ReactNode {
-  const { pick, text } = row
+  const { pick, shows: text } = row
   const places = useEditor((s) => s.talkPlaces(pick.id))
   const placed = useEditor((s) => s.talkLabel(pick.id))
   const { setTalkDesign, setTalkPictures } = useEditor.getState()

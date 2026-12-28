@@ -90,10 +90,10 @@ function saidNow(pick: TalkPick, was: TalkHeard, before: TalkLine, now: TalkHear
   const wordsIn = ({ words }: TalkHeard, { from, to }: TalkLine): HeardWord[] => words.slice(from, to + 1)
   const [had, here] = [wordsIn(was, before), wordsIn(now, after)]
   if (had.length === here.length && had.every((w, i) => w.index === here[i].index)) return pick
-  const words = pick.words === undefined ? undefined : typedNow(before.text, had, here)
+  const words = pick.words === undefined ? undefined : typedNow(before.whole, had, here)
   const big = pick.own?.includes('big') ? pick.big : undefined
   const { big: _, own, ...rest } = pick
-  const at = big && bigNow(before.text, words ?? after.text, big)
+  const at = big && bigNow(before.whole, words ?? after.whole, big)
   const left = own?.filter((what) => what !== 'big')
   return { ...(!big ? pick : at ? { ...pick, big: at } : { ...rest, ...(left?.length ? { own: left } : {}) }), ...(words === undefined ? {} : { words }) }
 }
@@ -142,7 +142,7 @@ function follows(had: Project, given: Project): Project {
   /** Of a poster whose big words are cut out nothing is left that is true, and Build makes it anew. */
   const saysNoMore = (line: string): boolean => {
     const [shown, a, b] = [readInputs(of.get(line)), was.at.get(line), now.at.get(line)]
-    const says = ({ line: { text } }: { line: TalkLine }): boolean => bigNow(shown!.line, text, shown!.pick.big!) !== null
+    const says = ({ line: { whole } }: { line: TalkLine }): boolean => bigNow(shown!.line, whole, shown!.pick.big!) !== null
     return !b || (!!shown?.pick.big && !!a && a.line.text !== b.line.text && says(a) && !says(b))
   }
   const gone = new Set([...blocks.keys()].filter(saysNoMore))

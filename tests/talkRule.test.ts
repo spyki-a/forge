@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { bigSaid, getsOf, saidAgain, weigh, type Gets } from '@shared/posters/gets'
+import { bigSaid, getsOf, saidAgain, surelySaid, weigh, type Gets } from '@shared/posters/gets'
 import { spokenLines, wholeOf } from '@shared/posters/spoken'
 import { hearLines, talkEnds, talkTimes, unsureIn, withGets, type TalkHeard } from '@shared/posters/talk'
-import { wordsOf } from '@shared/posters/words'
+import { joinsOthers, plain, wordsOf } from '@shared/posters/words'
 import { filmed, heard, SAID } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 import { listsIn, SAID_PLACES } from '@shared/posters/kinds'
@@ -49,7 +49,7 @@ describe('a list that is said', () => {
       const b = bigSaid(text, {})!
       return wordsOf(text).slice(b.from, b.from + b.count).join(' ')
     }
-    expect(['Two, cards.', 'And ten, I sleep.', 'Third, it is you.', 'Second.'].map(big)).toEqual(['cards.', 'sleep.', 'Third,', 'Second.'])
+    expect(['Two, cards.', 'And ten, I sleep.', 'Third, it is you.', 'Second.', 'first light'].map(big)).toEqual(['cards.', 'sleep.', 'Third,', 'Second.', 'light'])
   })
 })
 
@@ -236,6 +236,16 @@ describe('said again', () => {
   })
 })
 
+it('a line that was misheard and said again is not said twice: the second one may have the poster', () => {
+  const lines = ['A full wedding costs four thousand dollars.', 'I am asked that every week.', 'A full wedding costs four thousand dollars.']
+  expect(saidAgain(lines)).toEqual([false, false, true])
+  expect(saidAgain(lines, (i) => i !== 0)).toEqual([false, false, false])
+  const talk = `It is my tenth year with a camera. ${lines.join(' ')} Nobody ever asks me about the light. Write down what you want before you call.`
+  const [was, is] = [read(talk), read(talk.replace('four thousand', 'phore thousand'), ['phore'])]
+  expect(was.got.filter((l) => l.text.startsWith('A full')).map((l) => l.gets)).toEqual(['poster', 'nothing'])
+  expect(is.got.filter((l) => l.text.startsWith('A full')).map((l) => l.gets)).toEqual(['nothing', 'poster'])
+})
+
 describe('the big word of a line that was said', () => {
   const big = (text: string, unsure: readonly string[] = []): string => {
     const words = wordsOf(text)
@@ -277,5 +287,101 @@ describe('the big word of a line that was said', () => {
       expect(other, text).not.toBe(first)
       expect(other, text).toMatch(/\p{L}{3}/u)
     }
+  })
+})
+
+describe('words that were doubted', () => {
+  const surely = (text: string, doubted: string): string => surelySaid(text, new Set(wordsOf(text).flatMap((w, i) => (doubted.split(' ').includes(w) ? [i] : []))))
+  it('of a list the poster says what comes before them, as far as somebody would say it, and always the word that counts', () => {
+    expect(surely('first light of a Peter', 'of a Peter')).toBe('first light')
+    expect(surely('Second, clean every single lens.', 'lens.')).toBe('Second, clean')
+    expect(surely('Third, I never delete the photos.', 'the photos.')).toBe('Third, I never delete')
+    expect(surely('Third, I never delete anything until the album is printed.', 'printed.')).toBe('Third, I never delete anything')
+    expect(surely('First, I shoot on two cards.', 'cards.')).toBe('First, I shoot')
+    expect(surely('Third, pack the big battery.', 'battery.')).toBe('Third, pack')
+    for (const doubted of ['water your roses.', 'Third, water your roses.', 'water roses.']) expect(surely('Third, water your roses.', doubted)).toBe('Third,')
+    expect(surely('third water your roses', 'third water your roses')).toBe('third')
+    expect(surely('And ten, I sleep.', 'sleep.')).toBe('And ten,')
+  })
+  it('of another line what is whole before them, or all of it where nothing is', () => {
+    expect(surely('Eleven hundred photos, gone.', 'gone.')).toBe('Eleven hundred photos')
+    expect(surely('Thanks for watching, see you in the next one.', 'next')).toBe('Thanks for watching')
+    for (const [text, doubted] of [['I called the couple that night.', 'night.'], ['If you make it, send me a photo.', 'photo.'], ['And then, gone.', 'gone.'], ['Gone, all of them.', 'all']]) expect(surely(text, doubted), text).toBe(text)
+  })
+  it('and nobody sees the doubt on one that only joins the others', () => {
+    for (const text of ['Second, I copy it to a disk.', 'Soup tastes better than bread.']) expect(surely(text, 'I it to a than'), text).toBe(text)
+  })
+
+  /** Every so manyth word, by a fixed roll: what a phone at arm's length gives. */
+  const doubtedIn = (text: string, share: number): string[] => {
+    let s = 11
+    return text.split(' ').filter(() => (s = (s * 16807) % 2147483647) / 2147483647 < share)
+  }
+  const says = (word: string): boolean => !joinsOthers(plain(word))
+  const all = Object.entries({ ...TALKS, SEVEN, SAID }).flatMap(([name, text]) => [0.04, 0.1, 0.25, 0.5, 0.8].map((share) => ({ name: `${name}, ${share}`, r: read(text, doubtedIn(text, share)) })))
+  /** Of each line that gets something: whether a doubted word that says something is among those it shows, but for the one that counts. */
+  const shown = ({ heard: { lines, words } }: Read): { i: number; gets: Gets; doubted: number; text: string; whole: string }[] => {
+    const lists = listsIn(lines.map((l) => l.whole), SAID_PLACES)
+    return lines.flatMap((l, i) => {
+      if (l.pick.gets === 'nothing') return []
+      const unsure = unsureIn(words, l)
+      const first = lists[i] < 0 ? 0 : /^and /i.test(l.whole) ? 2 : 1
+      return [{ i, gets: l.pick.gets!, doubted: wordsOf(l.text).filter((w, k) => k >= first && unsure.has(k) && says(w)).length, text: l.text, whole: l.whole }]
+    })
+  }
+  it('are on no poster and no label, and a poster has the first words of its line and no others', () => {
+    for (const { name, r } of all) {
+      const heavy = r.heard.lines.filter((l) => wordsOf(l.whole).some((w, k) => unsureIn(r.heard.words, l).has(k) && says(w))).length
+      for (const one of shown(r)) {
+        expect(one.whole.startsWith(one.text), `${name}: ${one.text}`).toBe(true)
+        // Of a talk most of which was misheard there is a film all the same: the next test.
+        if (2 * heavy <= r.heard.lines.length) expect(one.doubted, `${name}: ${one.text}`).toBe(0)
+      }
+    }
+  })
+  it('take the line that has them out, and the next heaviest has its place', () => {
+    const [was, is] = [read(SAID), read(SAID, ['today.'])]
+    expect(['Buy a second card', 'Eleven hundred photos'].map((words) => line(was, words))).toEqual(['poster', 'label'])
+    expect(['Buy a second card', 'Eleven hundred photos'].map((words) => line(is, words))).toEqual(['nothing', 'poster'])
+    expect(posters(is).length).toBe(posters(was).length)
+    // A number that was doubted is on no label either.
+    expect([read(TALKS.photographer), read(TALKS.photographer, ['forty', 'Forty'])].map((r) => line(r, 'orty dollars'))).toEqual(['label', 'nothing'])
+  })
+  it('leave a list a family: on posters to its last one, or on none', () => {
+    for (const { name, r } of all) {
+      const lists = listsIn(r.heard.lines.map((l) => l.whole), SAID_PLACES)
+      for (const head of new Set(lists.filter((at) => at >= 0))) expect(new Set(r.got.filter((_, i) => lists[i] === head).map((l) => l.gets)).size, `${name}, line ${head + 1}`).toBe(1)
+    }
+    const three = read('I pack my bag the same way each time. first light of a Peter. second rinse your pan. third turn you oven. And that is all of it. It took me years. Now nothing is ever left at home. Thank you.', ['of', 'a', 'Peter.', 'pan.', 'turn', 'oven.'])
+    expect(three.got.filter((l) => /^(?:first|second|third)/.test(l.text)).map((l) => [l.text, l.gets])).toEqual([['first light', 'poster'], ['second rinse', 'poster'], ['third', 'poster']])
+  })
+  it('the words that count and nothing else that was heard are no list to anybody', () => {
+    const three = (...doubted: string[]): string[] => read(TALKS.photographer, doubted).got.filter((l) => /^(?:First|Second|Third),/.test(l.text)).map((l) => (l.gets === 'poster' ? l.text : l.gets))
+    expect(three('shoot')).toEqual(['First,', 'Second, I copy everything the same night,', 'Third, I never delete anything until the album is printed.'])
+    expect(three('shoot', 'never')).toEqual(['nothing', 'nothing', 'nothing'])
+  })
+  it('and where most of a talk is doubted there is still a film, of a few lines with the fewest of them', () => {
+    for (const { name, r } of all) {
+      const budget = Math.ceil(r.heard.lines.length / 3)
+      expect(posters(r).length, name).toBeGreaterThanOrEqual(Math.min(2, budget))
+      expect(posters(r).length, name).toBeLessThanOrEqual(budget)
+      const many = shown(r).filter((one) => one.doubted > 0)
+      expect(many.length, name).toBeLessThanOrEqual(Math.max(3, Math.ceil(budget / 3)))
+      const left = r.heard.lines.flatMap((l) => (l.pick.gets === 'nothing' ? [wordsOf(l.whole).filter((w, k) => unsureIn(r.heard.words, l).has(k) && says(w)).length] : []))
+      for (const one of many) expect(left.filter((n) => n > 0 && n < one.doubted).length, `${name}: ${one.text}`).toBeLessThan(2 * Math.max(3, Math.ceil(budget / 3)))
+    }
+  })
+  it('a line somebody pressed Poster on, or put right, has all its words', () => {
+    const p = { ...filmed('', SAID), transcripts: { film: heard('film', SAID, ['photos.']) } }
+    const first = withGets(hearLines(p, [], ids()), talkEnds(p), 30)
+    const at = first.lines.findIndex((l) => l.whole.startsWith('Third'))
+    expect([first.lines[at].text, first.lines[at].whole]).toEqual(['Third, I never delete', 'Third, I never delete the photos.'])
+    const as = (more: object): string => hearLines(p, first.lines.map((l, i) => (i === at ? { ...l.pick, ...more } : l.pick)), ids()).lines[at].text
+    expect(as({})).toBe('Third, I never delete')
+    expect(as({ getsOwn: true })).toBe('Third, I never delete the photos.')
+    expect(as({ words: 'Third, I never delete my photos.' })).toBe('Third, I never delete my photos.')
+    // Its big word, chosen by hand: where that is further on, it has to be there.
+    expect(as({ big: { from: 3, count: 1 }, own: ['big'] })).toBe('Third, I never delete')
+    expect(as({ big: { from: 5, count: 1 }, own: ['big'] })).toBe('Third, I never delete the photos.')
   })
 })

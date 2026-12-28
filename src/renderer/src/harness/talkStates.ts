@@ -1,6 +1,7 @@
 import { BIG_FACES, SMALL_FACE, measureWith } from '@shared/posters/letters'
 import type { Box } from '@shared/posters/setWords'
 import { bigOf } from '@shared/posters/inputs'
+import { surelySaid } from '@shared/posters/gets'
 import { faceOf, labelPlaces } from '@shared/posters/label'
 import { LABELS } from '@shared/posters/layouts'
 import { FIRST_LOOK } from '@shared/posters/looks'
@@ -30,7 +31,7 @@ const TALK: readonly { gets: Gets; text: string; big?: string; prop?: string; me
   { gets: 'label', text: 'They show me a picture on a phone', big: 'phone', prop: 'phone' },
   { gets: 'nothing', text: 'and then they ask what it costs' },
   { gets: 'nothing', text: 'So here is what I ask them instead' },
-  { gets: 'poster', text: 'First, how many people are coming?', big: 'how many', me: true },
+  { gets: 'poster', text: 'First, how many people are comming?', big: 'how many', me: true, unsure: [5] },
   { gets: 'label', text: 'A cake for sixty is not a cake for two hundred', big: 'sixty' },
   { gets: 'poster', text: 'Second, where will it stand?', big: 'where' },
   { gets: 'label', text: 'Outside in July the ganash melts', big: 'July', prop: 'sun', unsure: [4] },
@@ -277,7 +278,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
       const placed = placeOf(text, big)
       return {
         pick: { id: `talk-${i}`, said: { asset: FILM, from: from * 1000, to: (from + 3) * 1000 }, gets: has, ...(placed ? { big: placed } : {}), ...(pictures ? { pictures } : {}) },
-        text, gets: has, from: Math.round(from * fps), to: Math.round((from + 3) * fps), asset: FILM, at: from + 1, unsure
+        text, shows: surelySaid(text, new Set(unsure)), gets: has, from: Math.round(from * fps), to: Math.round((from + 3) * fps), asset: FILM, at: from + 1, unsure
       }
     })
     await find(rows.map(({ pick }, line) => ({ pick, line })))
@@ -286,7 +287,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
   /** The designs of the lines that have none. */
   function fill(): void {
     const posters = rows.flatMap((row, i) => (row.gets === 'poster' ? [i] : []))
-    const got = fillPicks(posters.map((i) => rows[i].text), posters.map((i) => rows[i].pick), setting(0)) as TalkPick[]
+    const got = fillPicks(posters.map((i) => rows[i].shows), posters.map((i) => rows[i].pick), setting(0)) as TalkPick[]
     const next = new Map(posters.map((i, k) => [i, got[k]]))
     rows = rows.map((row, i) => (next.has(i) && next.get(i) !== row.pick ? { ...row, pick: next.get(i)! } : row))
   }
@@ -307,9 +308,9 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
   const seen = faceOf(unit)
   const face: Box = { x: seen.x * canvas.width, y: seen.y * canvas.height, w: seen.width * canvas.width, h: seen.height * canvas.height }
   const labelAt = (row: TalkRow, line: number, design: string): PlacedPoster | null => {
-    const big = bigOf(row.text, row.pick)
+    const big = bigOf(row.shows, row.pick)
     const pictures = (row.pick.pictures ?? []).flatMap((p) => ('prop' in p ? [setting(line).known(p)] : [])).filter((p): p is KnownPicture => p !== null && p !== 'gone')
-    const got = big ? placePoster({ line: row.text, big, design, pictures, look, canvas, measure }) : null
+    const got = big ? placePoster({ line: row.shows, big, design, pictures, look, canvas, measure }) : null
     return got?.ok ? got.poster : null
   }
   const freeOf = (id: string): string[] => keep('free', id, (row, line) => labelPlaces((design) => labelAt(row, line, design)?.parts ?? null, [face], canvas.height).map((p) => p.design))
@@ -319,8 +320,8 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
       const placed = design ? labelAt(row, line, design) : null
       return placed ? { ok: true, design, parts: placed.parts.filter((p) => !p.prop || !touches(p.box, face)) } : { ok: false, why: 'There is no room beside your face for this label.' }
     })
-  const talkPoster = (id: string): RowPoster => keep('poster', id, (row, line) => placeRow(row.text, row.pick, setting(line)))
-  const talkIn = (id: string, design: string): RowPoster => keep(`in:${design}`, id, (row, line) => placeRow(row.text, row.pick, setting(line), design))
+  const talkPoster = (id: string): RowPoster => keep('poster', id, (row, line) => placeRow(row.shows, row.pick, setting(line)))
+  const talkIn = (id: string, design: string): RowPoster => keep(`in:${design}`, id, (row, line) => placeRow(row.shows, row.pick, setting(line), design))
 
   /** The small prints of what is on the page, and of the designs of the row that is open. */
   const wants = (): { want: PrintWant; line: number }[] => {
@@ -393,7 +394,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
     talkHere: () => rows.find((r) => getState().playhead >= r.from && getState().playhead < r.to)?.pick.id ?? null,
     talkPoster, talkLabel, talkIn,
     talkPlaces: (id) => keep('places', id, (row, line) => LABELS.flatMap(({ id: label, name }): TalkPlace[] => (labelAt(row, line, `${label}.0`) ? [{ design: `${label}.0`, name, free: freeOf(id).includes(`${label}.0`) }] : []))),
-    talkOffers: (id) => keep('offers', id, (row, line) => offersFor(row.text, row.pick, setting(line))),
+    talkOffers: (id) => keep('offers', id, (row, line) => offersFor(row.shows, row.pick, setting(line))),
     talkStill: (id) => stills.get(`${frame.width}x${frame.height}x${rows.findIndex((r) => r.pick.id === id) % 6}`) ?? null,
     talkStanding: () => null,
     refreshTalk: () => undefined,
@@ -408,8 +409,8 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
       news()
     },
     stopHearing: () => to(rows.length > 0 ? 'ready' : 'unheard'),
-    setGets: (id, gets) => change(id, (row) => ({ ...row, gets, pick: { ...row.pick, gets, getsOwn: true, design: undefined } })),
-    setTalkWords: (id, words) => change(id, (row) => ({ ...row, text: words, unsure: [], pick: { ...row.pick, words, big: undefined } })),
+    setGets: (id, gets) => change(id, (row) => ({ ...row, gets, shows: row.text, pick: { ...row.pick, gets, getsOwn: true, design: undefined } })),
+    setTalkWords: (id, words) => change(id, (row) => ({ ...row, text: words, shows: words, unsure: [], pick: { ...row.pick, words, big: undefined } })),
     setTalkBig: (id, big) => picked(id, { big }),
     setTalkPictures: (id, pictures) => picked(id, { pictures }, rows.find((r) => r.pick.id === id)?.gets === 'poster' ? ['design'] : []),
     setTalkDesign: (id, design) => (design === null ? picked(id, {}, ['design']) : picked(id, { design })),

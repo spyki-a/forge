@@ -6,7 +6,7 @@ import { clipsHeard, playsOwnSound } from '../render/audibility'
 import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
 import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
 import type { Clock } from './clock'
-import { bigSaid, getsOf, LEAST_LABEL, LEAST_POSTER, LENDS } from './gets'
+import { bigSaid, getsOf, LEAST_LABEL, LEAST_POSTER, LENDS, surelySaid } from './gets'
 import { linesHeard, wordsHeard, type HeardWord } from './heard'
 import { LANDS_SECONDS } from './songTimes'
 import { opensAt, spokenLines, wholeOf } from './spoken'
@@ -93,8 +93,10 @@ function talkWords(project: Project): HeardWord[] {
 /** One line as it is said now. */
 export interface TalkLine {
   pick: TalkPick
-  /** The words its poster shows. */
+  /** The words its poster shows: all of them, and of a line 3dit chose by itself only those that were surely heard (gets.ts `surelySaid`). */
   text: string
+  /** All that is said in it: `text` is these words or the first of them. */
+  whole: string
   /** Its place among the heard words. */
   from: number
   to: number
@@ -121,24 +123,33 @@ export function hearLines(project: Project, picks: readonly TalkPick[], newId: (
   // A clip that was pasted again says the same words twice: the second time they are the next line that holds them.
   const pickOf = (word: HeardWord): TalkPick | null => ofAsset.get(word.asset)?.find((p) => holdsWord(p.said, word) && !used.has(p.id)) ?? null
   const lines: TalkLine[] = []
-  const textOf = (from: number, to: number): string => words.slice(from, to + 1).map((w) => w.text.trim()).join(' ')
+  const add = (pick: TalkPick, whole: string, from: number, to: number): void => void lines.push(shownOf(words, { pick, text: whole, whole, from, to }))
   for (let from = 0; from < words.length; ) {
     const pick = pickOf(words[from])
     let to = from
     while (to + 1 < words.length && (pick ? holdsWord(pick.said, words[to + 1]) && words[to + 1].fromMs >= words[to].fromMs : pickOf(words[to + 1]) === null)) to++
     if (pick) {
       used.add(pick.id)
-      lines.push({ pick, text: pick.words ?? textOf(from, to), from, to })
+      add(pick, pick.words ?? words.slice(from, to + 1).map((w) => w.text.trim()).join(' '), from, to)
     } else {
       for (const line of spokenLines(words.slice(from, to + 1))) {
         const [a, b] = [from + line.from, from + line.to]
         const said: Said = { asset: words[a].asset, from: words[a].fromMs, to: words[b].toMs }
-        lines.push({ pick: { id: newId(), said }, text: line.text, from: a, to: b })
+        add({ id: newId(), said }, line.text, a, b)
       }
     }
     from = to + 1
   }
   return { words, lines }
+}
+
+/** A line with the words its poster shows. Who pressed Poster on it, or chose its big word further on, saw which words are marked, and has them all. */
+function shownOf(words: readonly HeardWord[], line: TalkLine): TalkLine {
+  const { pick, whole } = line
+  if ((pick.gets ?? 'nothing') === 'nothing' || pick.getsOwn) return line
+  const text = surelySaid(whole, unsureIn(words, line))
+  const big = pick.own?.includes('big') ? pick.big : undefined
+  return text === whole || (big && big.from + big.count > wordsOf(text).length) ? line : { ...line, text }
 }
 
 /** The list as it is kept: the lines that are said, in their order, and behind them those that are not at the moment. An end pulled in and out again gives a person's lines back with what they chose. */
@@ -413,17 +424,17 @@ function bigHeard(line: TalkLine, words: readonly HeardWord[], fps: number): num
 }
 
 /** The words of a line the transcriber doubted, by their places in it; none in one whose words were put right by hand. */
-export const unsureIn = (words: readonly HeardWord[], line: TalkLine): ReadonlySet<number> =>
+export const unsureIn = (words: readonly HeardWord[], line: Pick<TalkLine, 'pick' | 'from' | 'to'>): ReadonlySet<number> =>
   new Set(line.pick.words !== undefined ? [] : words.slice(line.from, line.to + 1).flatMap((w) => wordsOf(w.text).map(() => w.unsure === true)).flatMap((is, i) => (is ? [i] : [])))
 
 /** What every line gets, where that is not chosen yet (gets.ts): what was chosen, by 3dit or by the person, stays. */
 export function withGets(heard: TalkHeard, ends: Frames, fps: number): TalkHeard {
   if (heard.lines.every((l) => l.pick.gets)) return heard
   const spans = talkTimes({ ...heard, lines: heard.lines.map((l) => ({ ...l, pick: { ...l.pick, gets: 'nothing' as const } })) }, ends, fps)
-  const got = getsOf(heard.lines.map((l, i) => ({ text: l.text, from: spans[i].start / fps, to: (spans[i].start + spans[i].duration) / fps, ...wholeOf(heard.words, l.from, l.to), unsure: unsureIn(heard.words, l), ...(l.pick.gets ? { gets: l.pick.gets } : {}) })))
+  const got = getsOf(heard.lines.map((l, i) => ({ text: l.whole, from: spans[i].start / fps, to: (spans[i].start + spans[i].duration) / fps, ...wholeOf(heard.words, l.from, l.to), unsure: unsureIn(heard.words, l), ...(l.pick.gets ? { gets: l.pick.gets } : {}) })))
   // A poster at the end holds on after the video; a label stops with it.
   const flashes = (i: number): boolean => got[i].gets === 'label' && ends - spans[i].start < LEAST_LABEL * fps
-  return { ...heard, lines: heard.lines.map((l, i) => (l.pick.gets ? l : { ...l, pick: { ...l.pick, gets: flashes(i) ? 'nothing' as const : got[i].gets } })) }
+  return { ...heard, lines: heard.lines.map((l, i) => (l.pick.gets ? l : shownOf(heard.words, { ...l, pick: { ...l.pick, gets: flashes(i) ? 'nothing' as const : got[i].gets } }))) }
 }
 
 /* ----------------------------------------------- the engine, on this list of the two */

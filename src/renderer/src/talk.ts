@@ -59,7 +59,10 @@ export interface TalkFile {
 
 export interface TalkRow {
   pick: TalkPick
+  /** All that is said in it. */
   text: string
+  /** Of these the words its poster or label shows: as many as were surely heard, where 3dit chose it by itself. */
+  shows: string
   gets: Gets
   /** Where it is said on the timeline. */
   from: Frames
@@ -369,7 +372,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   const settingIn = (project: Project, look: PosterLook, measure: Measure, seen: Seen, filling: boolean): PosterSetting => ({
     look, measure, spoken: true, canvas: { width: project.settings.width, height: project.settings.height }, photos: NONE, known: (picture) => seen.known(picture, filling), unread: seen.unread
   })
-  const textOf = (heard: TalkHeard): string => heard.lines.map((l) => l.text).join('\n')
+  const textOf = (heard: TalkHeard): string => heard.lines.map((l) => l.whole).join('\n')
 
   /**
    * The project with every line that is said now, and with what each lacks: what
@@ -417,7 +420,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     const had = read?.rows
     const rows = heard.lines.map((line, i): TalkRow => {
       const row: TalkRow = {
-        pick: line.pick, text: line.text, gets: line.pick.gets ?? 'nothing', from: heard.words[line.from].at, to: heard.words[line.to].to,
+        pick: line.pick, text: line.whole, shows: line.text, gets: line.pick.gets ?? 'nothing', from: heard.words[line.from].at, to: heard.words[line.to].to,
         asset: line.pick.said.asset, at: heard.words[line.from].fromMs / 1000, unsure: [...unsureIn(heard.words, line)]
       }
       return had?.[i] && had[i].pick === row.pick && same({ ...had[i], pick: 0 }, { ...row, pick: 0 }) ? had[i] : row
@@ -655,7 +658,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       if (project === p && own === had) return p
       // The big words were chosen by their places: with more words or fewer those are others.
       const count = own === undefined ? at.to - at.from + 1 : wordsOf(own).length
-      const pick: TalkPick = { ...(count === wordsOf(at.text).length ? bare : withoutBig(bare)), ...(own === undefined ? {} : { words: own }) }
+      const pick: TalkPick = { ...(count === wordsOf(at.whole).length ? bare : withoutBig(bare)), ...(own === undefined ? {} : { words: own }) }
       return filled({ ...project, talk: { ...project.talk!, lines: project.talk!.lines.map((one) => (one.id === line ? askedFor(pick, p) : one)) } })
     }))
     foundOut()
