@@ -79,11 +79,10 @@ function saidAt({ said }: TalkPick, project: Project, plays: readonly { clip: Cl
 
 /**
  * From when to when captions rest for them. A poster may leave before its line
- * is said to its end, and a label comes a moment before its big word: the rest
- * of a line that had just been read whole came after it as captions, and the
- * beginning of one before it (R95). So the whole line rests, on each side
- * where its poster stands as it was put. Where a hand gave it another end the
- * captions are back there.
+ * is said to its end, and the rest of a line that had just been read whole came
+ * after it as captions (R95). So the whole line rests, on each side where its
+ * poster stands as it was put. Where a hand gave it another end the captions
+ * are back there.
  */
 export function wordsRest(project: Project, onTrack: readonly Clip[]): Shown[] {
   const shown = wordsShown(project)

@@ -158,10 +158,19 @@ describe('the captions beside the posters', () => {
     const ends = [...new Set(p.clips.flatMap((c) => (c.poster ? [c.poster.line] : [])))].map((id) => Math.max(...p.clips.filter((c) => c.poster?.line === id && c.poster.part !== 'ground').map(clipEnd)))
     expect(wordsShown(p).map((s) => s.to)).toEqual(ends.sort((a, b) => a - b))
   })
+  /** Each poster and label that meets the next one ends so many frames sooner, as somebody who pulled at their ends left them. */
+  const endedSooner = (p: Project, frames: (nth: number) => number): Project => {
+    const shown = wordsShown(p)
+    const ends = new Map(shown.map((s, i) => [s.line, shown[i + 1] && shown[i + 1].from - s.to < 5 ? s.to - frames(i) : Infinity]))
+    return { ...p, clips: p.clips.flatMap((c) => {
+      const end = c.poster ? ends.get(c.poster.line)! : Infinity
+      return clipEnd(c) <= end ? [c] : c.start >= end ? [] : [{ ...c, duration: end - c.start }]
+    }) }
+  }
   it('none flashes between a poster and the next one: neither the first frame of a word that is the label\'s, nor a word or two nobody can read', () => {
     let gaps = 0
     for (const [name, text] of Object.entries(TALKS)) for (const fps of [24, 30, 60]) {
-      const p = builtTalk(filmed('', text, {}, fps))
+      const p = endedSooner(builtTalk(filmed('', text, {}, fps)), (nth) => Math.round((0.2 + 0.15 * (nth % 5)) * fps))
       const shown = wordsShown(p)
       const pieces = captionClips(p, captionTrack(p)!.id)
       // What an export writes begins with no word that stands on one of them.
@@ -185,7 +194,7 @@ describe('the captions beside the posters', () => {
   it('nor with a cut of the talk in between, and what is long enough to be read stays, cut or not', () => {
     const cutAt = (p: Project, at: number): Project => ({ ...p, clips: p.clips.flatMap((c) => (c.id === 'talk' ? splitClip(c, at)!.map((half, i) => ({ ...half, id: `talk-${i}` })) : [c])) })
     const read = (p: Project): [number, number][] => captionClips(p, captionTrack(p)!.id).map((c) => [c.start, clipEnd(c)])
-    const p = builtTalk(filmed('', TALKS.photographer))
+    const p = endedSooner(builtTalk(filmed('', TALKS.photographer)), (nth) => (nth % 4 ? 38 : 9))
     const shown = wordsShown(p)
     const [short, long] = [(n: number) => n < 14, (n: number) => n > 30].map((is) => shown.findIndex((s, i) => i > 0 && is(s.from - shown[i - 1].to) && s.from - shown[i - 1].to > 5))
     expect(read(cutAt(p, shown[short].from - 4))).toEqual(read(p))

@@ -348,14 +348,10 @@ const SEEN_SECONDS = 1
 /** A poster stands so long at the most, and no longer than this after its big word: then the face is back, and the captions of what is still said. */
 const LONGEST = 4.5
 const READ_AFTER = 1.5
-/** A label is there no longer than this before its big word. */
-const LABEL_WAITS = 0.8
-/** And comes no later than so long before its end. */
-const LABEL_STAYS = 1.5
 /** The sheet has come to rest by then: a big word that began while it still slid lay over the live face beside it. */
 const SOONEST = 6 / 30
 
-/** Where each line stands: from a moment before its first word until the next line's, and never before the talk's own first frame. */
+/** Where each line stands: from a moment before its first word until the next line's, and never before the talk's own first frame. A label too: the captions rest for all of its line (captions/quiet.ts), and what is said before its big word stood nowhere for up to two seconds. */
 export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number, person: ReadonlySet<string> = new Set()): PosterSpan[] {
   const frames = (seconds: number): Frames => Math.round(seconds * fps)
   const begins = lines.map((l) => Math.max(0, opensAt(words[l.from], fps) - frames(BEFORE_SECONDS)))
@@ -363,7 +359,7 @@ export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number
   const spans = lines.map((line, i): PosterSpan => {
     const spoken = words[line.to].to
     const next = begins[i + 1]
-    let start = begins[i]
+    const start = begins[i]
     let to = spoken + frames(AFTER_SECONDS)
     if (next === undefined) {
       // The last one is what stays. A poster may be there after the video; a label over nothing may not.
@@ -372,14 +368,10 @@ export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number
     } else if (to > next || (shows(i + 1) && next - to < frames(FACE_SECONDS))) to = next
     const said = bigHeard(line, words, fps)
     if (said === null) return { start, duration: Math.max(1, to - start) }
-    let lands = opensAt(words[said], fps) - start - frames(LANDS_SECONDS)
+    const lands = opensAt(words[said], fps) - start - frames(LANDS_SECONDS)
     if (line.pick.gets === 'label') {
       // A label that opens with its big word opens with that: where it stands is read from its first clip.
       if (said === line.from) return { start, duration: Math.max(1, to - start), bigAt: 0 }
-      // Half a sentence beside a face says nothing: it comes a moment before the word it is there for.
-      const later = Math.max(0, Math.min(lands - frames(LABEL_WAITS), to - start - frames(LABEL_STAYS)))
-      start += later
-      lands -= later
     } else if (next !== undefined && !person.has(line.pick.id)) {
       const most = start + Math.max(frames(LONGEST), lands + frames(READ_AFTER))
       // Unless the face were back only for a flash.

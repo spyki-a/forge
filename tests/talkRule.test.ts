@@ -114,6 +114,24 @@ it('a short line that somebody asked a poster for holds on over a line that show
   }
 })
 
+it('a label says its line from the first word on, for the captions rest with it, and its big word when that is said', () => {
+  let labels = 0
+  for (const [name, text] of Object.entries({ ...TALKS, SEVEN, SAID })) for (const fps of [24, 30, 60]) {
+    const p = filmed('', text, {}, fps)
+    const all = withGets(hearLines(p, [], ids()), talkEnds(p), fps)
+    talkTimes(all, talkEnds(p), fps).forEach(({ start, duration, bigAt }, i) => {
+      const { text, from, to, pick } = all.lines[i]
+      if (pick.gets !== 'label') return
+      labels++
+      expect(start, `${name}: ${text}`).toBeLessThanOrEqual(all.words[from].at)
+      const big = all.words[Math.min(to, from + bigSaid(text, {})!.from)]
+      expect(start + bigAt!, `${name}: ${text}`).toBeLessThanOrEqual(big.to)
+      expect(start + bigAt!, `${name}: ${text}`).toBeGreaterThanOrEqual(big === all.words[from] ? start : Math.min(big.at - Math.ceil(0.4 * fps), start + duration - 1.6 * fps))
+    })
+  }
+  expect(labels).toBeGreaterThan(20)
+})
+
 it('where the last line is to have none and every other is short, the one poster is a line that can be lent enough, or there is none', () => {
   const of = (...seconds: readonly number[]): Gets[] => {
     let at = 0
