@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { captionClips, wordsShown } from '@shared/captions/quiet'
+import { captionClips, wordsRest, wordsShown } from '@shared/captions/quiet'
 import { captionFrameAt } from '@shared/captions/placement'
 import { CAPTION_STYLES } from '@shared/captions/style'
 import { buildTimelineCaptions, captionTrack } from '@shared/captions/timeline'
 import { hearLines, keptPicks, talkClips, talkFiles, talkHeard, withTalkSound } from '@shared/posters/talk'
 import { landSplit, splitOffer } from '@shared/edit/splitVocals'
 import { clipsHeard } from '@shared/render/audibility'
-import { addTrack, clipEnd, splitClip, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { addTrack, clipEnd, clipsOnTrack, splitClip, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { frozen } from './fixtures/posters/laid'
 import { builtTalk, filmed, heard, SAID, takeOut } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
@@ -128,11 +128,11 @@ describe('a line that is not said at the moment', () => {
 })
 
 describe('the captions beside the posters', () => {
-  /** Every word of the talk: on a poster, in a caption, or in neither. */
+  /** Every word of the talk: in a line that a poster or a label shows, or in a caption. */
   const read = (p: Project): { text: string; middle: number; poster: boolean; captions: number }[] => {
     const { fps } = p.settings
-    const shown = wordsShown(p)
-    const pieces = captionClips(p, captionTrack(p)!.id)
+    const track = captionTrack(p)!.id
+    const [shown, pieces] = [wordsRest(p, clipsOnTrack(p, track)), captionClips(p, track)]
     return p.transcripts.film.words.map(({ text, startMs, endMs }) => {
       const frame = (ms: number): number => captionFrameAt(talkOf(p), ms, fps)!
       const middle = frame((startMs + endMs) / 2)

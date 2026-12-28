@@ -1,16 +1,23 @@
 import { clipEnd, clipsOnTrack, splitClip, type Clip, type Frames, type Project } from '../timeline'
+import type { TalkPick } from '../posters/types'
 import type { Transcript, Word } from '../transcript'
 import { captionFrameAt, captionPlayedWindowMs } from './placement'
 
 /**
  * Captions rest while a poster or a label has the words: the same words are
- * never on the screen twice (R78). Asked of the clips as they stand and of
- * nothing that was written down at Build, so a poster that was moved, made
- * shorter or deleted by hand has its captions back by itself.
+ * never on the screen twice (R78). Asked of the clips as they stand, so a
+ * poster that was moved, made shorter or deleted by hand has its captions back
+ * by itself.
  */
 
+/** From when to when a poster or a label shows words, and of which line. */
+export interface Shown {
+  line: string
+  from: Frames
+  to: Frames
+}
 /** From when to when each poster or label shows words. A hidden track shows none. */
-export function wordsShown(project: Pick<Project, 'clips' | 'tracks'>): { from: Frames; to: Frames }[] {
+export function wordsShown(project: Pick<Project, 'clips' | 'tracks'>): Shown[] {
   const seen = new Set(project.tracks.filter((t) => t.kind === 'video' && !t.hidden).map((t) => t.id))
   const lines = new Map<string, { from: Frames; to: Frames; text: boolean }>()
   for (const c of project.clips) {
@@ -20,7 +27,7 @@ export function wordsShown(project: Pick<Project, 'clips' | 'tracks'>): { from: 
     const to = c.poster.part === 'ground' ? c.start : clipEnd(c)
     lines.set(c.poster.line, { from: Math.min(had?.from ?? c.start, c.start), to: Math.max(had?.to ?? to, to), text: (had?.text ?? false) || c.text !== undefined })
   }
-  return [...lines.values()].filter((l) => l.text && l.to > l.from).map(({ from, to }) => ({ from, to })).sort((a, b) => a.from - b.from)
+  return [...lines].filter(([, l]) => l.text && l.to > l.from).map(([line, { from, to }]) => ({ line, from, to })).sort((a, b) => a.from - b.from)
 }
 
 const inOrder = new WeakMap<Transcript, boolean>()
@@ -47,19 +54,69 @@ function partOf(clip: Clip, from: Frames, to: Frames): Clip | null {
   return right ? (to < clipEnd(right) ? (splitClip(right, to)?.[0] ?? null) : right) : null
 }
 
+/** As far from where it was put a poster still stands there: what slides in begins a frame before its cut, and another frame rate rounds each end by itself. */
+const STANDS_SECONDS = 2 / 30
+
+/** From when to when a line of the talk is said, each time it is: a clip that was pasted again says it twice. */
+function saidAt({ said }: TalkPick, project: Project, plays: readonly { clip: Clip; startMs: number; endMs: number }[]): { from: Frames; to: Frames }[] {
+  const { transcripts, settings: { fps } } = project
+  const own = transcripts[said.asset]
+  if (!own) return []
+  const words = wordsBetween(own, said.from, said.to).filter(({ startMs, endMs }) => (startMs + endMs) / 2 >= said.from && (startMs + endMs) / 2 < said.to)
+  const out: { from: Frames; to: Frames; piece: number; ms: number }[] = []
+  plays.forEach(({ clip, startMs, endMs }, piece) => {
+    if (clip.assetId !== said.asset || endMs <= said.from || startMs >= said.to) return
+    for (const w of words) {
+      const middle = captionFrameAt(clip, (w.startMs + w.endMs) / 2, fps)
+      if (middle === null || middle <= clip.start || middle >= clipEnd(clip)) continue
+      const [from, to, now] = [captionFrameAt(clip, w.startMs, fps)!, captionFrameAt(clip, w.endMs, fps)!, out[out.length - 1]]
+      if (now && piece - now.piece <= 1 && w.startMs >= now.ms) Object.assign(now, { to, piece, ms: w.startMs })
+      else out.push({ from, to, piece, ms: w.startMs })
+    }
+  })
+  return out
+}
+
+/**
+ * From when to when captions rest for them. A poster may leave before its line
+ * is said to its end, and a label comes a moment before its big word: the rest
+ * of a line that had just been read whole came after it as captions, and the
+ * beginning of one before it (R95). So the whole line rests, on each side
+ * where its poster stands as it was put. Where a hand gave it another end the
+ * captions are back there.
+ */
+export function wordsRest(project: Project, onTrack: readonly Clip[]): Shown[] {
+  const shown = wordsShown(project)
+  const { talk, settings: { fps } } = project
+  if (!talk || shown.length === 0) return shown
+  const picks = new Map(talk.lines.map((pick) => [pick.id, pick]))
+  const plays = onTrack.filter((clip) => !clip.hold).map((clip) => ({ clip, ...captionPlayedWindowMs(clip, fps) }))
+  const near = (frame: Frames, seconds: number): boolean => Math.abs(frame / fps - seconds) <= STANDS_SECONDS + 1e-6
+  return shown.map((one) => {
+    const pick = picks.get(one.line)
+    if (!pick?.at) return one
+    const said = saidAt(pick, project, plays).filter((s) => s.from < one.to && s.to > one.from)
+    return {
+      line: one.line,
+      from: near(one.from, pick.at.from) ? Math.min(one.from, ...said.map((s) => s.from)) : one.from,
+      to: near(one.to, pick.at.to) ? Math.max(one.to, ...said.map((s) => s.to)) : one.to
+    }
+  }).sort((a, b) => a.from - b.from)
+}
+
 /** Between two posters captions are there for so long at the least: less is a word that flashes, and nobody has read it. */
-const LEAST_SECONDS = 0.4
+export const LEAST_SECONDS = 0.4
 
 /**
  * The clips of the caption track as every caption route reads them: each with
- * the stretches cut out in which a poster has its words. Cut as S cuts, so a
+ * the stretches cut out in which a poster has its words (`wordsRest`). Cut as S cuts, so a
  * speed and a ramp stay what they are, and in whole words: the half of one
  * that looks out beside a poster would flash there for three frames. The very
  * clips themselves while there is no poster, and the same answer for the same
  * clips: the preview asks at every frame it plays.
  */
 export function captionClips(project: Project, trackId: string): readonly Clip[] {
-  const by = [project.tracks, project.transcripts, project.settings.fps, trackId]
+  const by = [project.tracks, project.transcripts, project.talk, project.settings.fps, trackId]
   const known = rested.get(project.clips)
   if (known && by.every((one, i) => one === known.by[i])) return known.clips
   const clips = restedClips(project, trackId)
@@ -70,7 +127,7 @@ const rested = new WeakMap<readonly Clip[], { by: readonly unknown[]; clips: rea
 
 function restedClips(project: Project, trackId: string): Clip[] {
   const onTrack = clipsOnTrack(project, trackId)
-  const shown = wordsShown(project)
+  const shown = wordsRest(project, onTrack)
   if (shown.length === 0) return onTrack
   const { fps } = project.settings
   /** Where captions stop for a poster, and where they are back. */
