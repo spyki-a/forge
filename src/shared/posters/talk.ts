@@ -366,8 +366,14 @@ export function talkView(project: Project, talk: TalkList, lines: readonly { tex
     clips: hidden(project.clips, (c) => c.poster!.talk === true && !but.has(c.poster!.line))
   }
 }
-/** And for "My words, my photos": the project without the marks on the talk's clips. */
-export const typedView = (project: Project): Project => (project.clips.some((c) => c.poster?.talk) ? { ...project, clips: hidden(project.clips, (c) => !c.poster!.talk) } : project)
+const seen = new WeakMap<Project, Project>()
+/** And for "My words, my photos": the project without the marks on the talk's clips. The same one for the same project: that page asks at every look. */
+export function typedView(project: Project): Project {
+  if (!project.clips.some((c) => c.poster?.talk)) return project
+  const view = seen.get(project) ?? { ...project, clips: hidden(project.clips, (c) => !c.poster!.talk) }
+  seen.set(project, view)
+  return view
+}
 /** Back from either: the marks again on the clips that were only looked past. */
 const marked = (clips: readonly Clip[], was: readonly Clip[]): Clip[] => {
   const marks = new Map(was.map((c) => [c.id, c]))

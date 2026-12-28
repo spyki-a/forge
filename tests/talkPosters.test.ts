@@ -171,3 +171,31 @@ it('is the same after it was saved and opened', () => {
   expect(inputsOf('a', q.talk!.lines[0], q.settings).length).toBeGreaterThan(5)
   expect(talkClips(q).length).toBe(1)
 })
+
+it('a list that somebody else wrote is read as far as it is one', () => {
+  const q = built(film())
+  const [line] = q.talk!.lines
+  const bad = [
+    null, 'x', {}, { id: 'a' }, { ...line, said: null }, { ...line, said: { asset: '', from: 0, to: 1 } }, { ...line, said: { asset: 'film', from: 5, to: 5 } }, { ...line, said: { asset: 'film', from: -1, to: 5 } },
+    { ...line, id: 'with space/..', gets: 'everything', getsOwn: true, words: 'two\nlines', design: 'nothing.9', big: { from: -1, count: 9 } }, line, { ...line, words: 'x'.repeat(9000) }
+  ]
+  const read = (talk: unknown): Project => sanitizeProject(JSON.parse(JSON.stringify({ ...q, talk }))) as unknown as Project
+  const { lines: got } = read({ ...q.talk, lines: bad }).talk!
+  expect(got.length).toBe(3)
+  expect(new Set(got.map((l) => l.id)).size).toBe(3)
+  expect(got[0]).toMatchObject({ said: line.said })
+  for (const key of ['gets', 'getsOwn', 'words', 'design', 'big']) expect(got[0]).not.toHaveProperty(key)
+  expect(got[1]).toEqual(JSON.parse(JSON.stringify(line)))
+  expect(got[2].words!.length).toBeLessThanOrEqual(400)
+  // A hundred thousand lines are read in a moment, and no more are kept than a talk has.
+  const t = performance.now()
+  const many = read({ ...q.talk, lines: Array.from({ length: 100_000 }, (_, i) => ({ ...line, id: `z${i % 7}` })) })
+  expect(performance.now() - t).toBeLessThan(5000)
+  expect(many.talk!.lines.length).toBeLessThanOrEqual(5000)
+  expect(new Set(many.talk!.lines.map((l) => l.id)).size).toBe(many.talk!.lines.length)
+  // The files it is told of: names, each once; none ticked is an answer, and no list is none.
+  expect(read({ ...q.talk, of: ['film', 'film', '', 7, null, 'x'.repeat(300), 'gone'] }).talk!.of).toEqual(['film', 'gone'])
+  expect(read({ ...q.talk, of: [] }).talk!.of).toEqual([])
+  for (const of of ['film', 7, { film: true }, null]) expect(read({ ...q.talk, of }).talk).not.toHaveProperty('of')
+  for (const talk of [null, 'x', 7, [], { lines: 'x' }]) expect(read(talk)).not.toHaveProperty('talk')
+})

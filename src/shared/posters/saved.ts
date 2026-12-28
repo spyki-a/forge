@@ -132,7 +132,10 @@ export function savedTalk(value: unknown, isKey: (id: unknown) => id is string):
     const pick = choicesOf(rest, words ?? 'x '.repeat(200))
     return [{ ...pick, id, said: { asset, from, to }, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}) }]
   })
-  return { ...value, lines, look: lookOf(value.look) }
+  // Nothing ticked is an answer too: then no line is read.
+  const { of: ofIs, ...rest } = value
+  const of = Array.isArray(ofIs) ? [...new Set(ofIs.filter(isName))].slice(0, MOST_ADDED) : undefined
+  return { ...rest, lines, ...(of ? { of } : {}), look: lookOf(value.look) }
 }
 
 /** A clip's mark, or null: then it is a clip like any other, that no Build takes. */

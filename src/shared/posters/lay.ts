@@ -280,8 +280,8 @@ export function sweepPosters(before: Project, edited: Project): Project {
   const gone = before.clips.filter((c) => c.poster && !now.has(c.id))
   if (gone.length === 0) return after
   const swept = sweep(after, before, gone)
-  // With the last of them the song has nothing left to end with, and no Clear is there to give it back.
-  return after.clips.some((c) => c.poster) ? swept : songsWhole(swept, true)
+  // With the last of them the song has nothing left to end with, and no Clear is there to give it back. Those of a talk never ended one.
+  return after.clips.some((c) => c.poster && !c.poster.talk) ? swept : songsWhole(swept, true)
 }
 
 /** The tracks made for posters, when nothing is on them any more. One video track always stays. */
@@ -301,7 +301,8 @@ export function clearPosters(project: Project): Project {
     return built === undefined && at === undefined ? pick : rest
   })
   const next: Project = { ...project, clips: project.clips.filter((c) => !c.poster), ...(posters && lines ? { posters: { ...posters, lines } } : {}) }
-  return songsWhole(withoutEmpty(withoutPrints(sweep(next, project, removed))), true)
+  const left = withoutEmpty(withoutPrints(sweep(next, project, removed)))
+  return removed.length > 0 && removed.every((c) => c.poster!.talk) ? left : songsWhole(left, true)
 }
 
 /** Without the prints and the app's own props that no clip shows: a copy of a poster's picture is the person's own clip, and leaves them there when it goes. */

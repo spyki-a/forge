@@ -22,6 +22,7 @@ import { dealNewPhotos, fillPicks, matchLines, MOST_POSTERS, notShown, notShownN
 import { photosToDeal, samePicture, stretchOf, withBegins } from '@shared/posters/pictures'
 import type { KnownPicture, PrintWant } from '@shared/posters/place'
 import { MOST_ADDED } from '@shared/posters/saved'
+import { fromTypedView, typedView } from '@shared/posters/talk'
 import { secondsOf } from '@shared/posters/times'
 import { isFilm, type BigWords, type PosterList, type PosterLook, type PosterPick, type PosterPicture } from '@shared/posters/types'
 import { linesOf, MOST_TYPED } from '@shared/posters/words'
@@ -752,9 +753,12 @@ export function createPosters(store: PostersStore): PostersState {
     }
   }
 
+  /** The project as this page sees it: the posters of a talk are clips like any other to it, and none of them is its to change or to take away. */
+  const here = (): Project => typedView(get().project)
+
   /** The pictures a Build has to know: a poster that stays as it stands needs none. */
   function neededBy(again?: ReadonlySet<string>): PosterPicture[] {
-    const { project } = get()
+    const project = here()
     const now = list()
     const lines = linesOf(now.words).slice(0, MOST_POSTERS)
     const made = laidFrom(project)
@@ -826,10 +830,10 @@ export function createPosters(store: PostersStore): PostersState {
           continue
         }
         const lines = linesOf(now.words)
-        const { rows, problem } = readyRows(lines, now.lines, setting, undefined, { project: get().project, again })
-        const plan = problem ? null : planPosters(get().project, rows, { again, clock: times.clock() })
+        const { rows, problem } = readyRows(lines, now.lines, setting, undefined, { project: here(), again })
+        const plan = problem ? null : planPosters(here(), rows, { again, clock: times.clock() })
         // Every poster stays: only the moving pictures a hand has made longer are printed.
-        const pulled = plan?.problem === NOTHING_CHANGED && filmsPulled(get().project).length > 0
+        const pulled = plan?.problem === NOTHING_CHANGED && filmsPulled(here()).length > 0
         if (!plan || (plan.problem && !pulled)) {
           get().notify(problem ?? plan!.problem!, 'info')
           return
@@ -843,7 +847,7 @@ export function createPosters(store: PostersStore): PostersState {
           continue
         }
         const standing = new Set(get().project.clips.map((c) => c.id))
-        const trial = lay(get().project, times.clock())
+        const trial = lay(here(), times.clock())
         const films = trial.done ? filmsNeeded(trial.project, typedUnder(trial.project)).filter(({ clip }) => !left.has(clip)) : []
         try {
           if (!(await filmsFor(films, files, mine))) {
@@ -865,12 +869,12 @@ export function createPosters(store: PostersStore): PostersState {
         // The video's shape or the look became another one meanwhile: they are placed again.
         const { project } = get()
         if (!same(project.settings, { ...project.settings, ...setting.canvas }) || !same(list().look, now.look)) continue
-        const laid = lay(project, times.clock())
+        const laid = lay(typedView(project), times.clock())
         if (!laid.done) continue
         const needs = filmsNeeded(laid.project, typedUnder(laid.project)).filter(({ clip }) => !left.has(clip))
         // It stands somewhere else by now than when its films were printed.
         if (needs.some(({ want }) => !files.prints.has(want.key))) continue
-        const placed = withFilms(laid.project, needs, files.prints)
+        const placed = fromTypedView(withFilms(laid.project, needs, files.prints), project)
         const had = new Set(project.clips.map((c) => c.id))
         store.inOneStep({}, () => {
           get().update(() => withRemadeSounds(project, placed))
@@ -921,7 +925,7 @@ export function createPosters(store: PostersStore): PostersState {
     const to = withLook(dressing?.to ?? now.look, patch)
     if (same(to, dressing?.to ?? now.look)) return
     const key = store.stepNow() ?? {}
-    if (posterCount(get().project) === 0) {
+    if (posterCount(here()) === 0) {
       change((l) => ({ ...l, look: to }), key, true)
       return
     }
@@ -935,7 +939,7 @@ export function createPosters(store: PostersStore): PostersState {
 
   /** Says it, when a poster stands on a locked track: no press here changes it, or takes it away. */
   const saysLocked = (): boolean => {
-    const locked = postersLocked(get().project)
+    const locked = postersLocked(here())
     if (locked) get().notify(LOCKED, 'info')
     return locked
   }
@@ -951,7 +955,7 @@ export function createPosters(store: PostersStore): PostersState {
         await new Promise((go) => setTimeout(go, LOOK_REST_MS))
         if (!still()) return
         if (changed()) continue
-        if (!(await untilKnown(() => laidIn(get().project), mine.stop.signal)) || !still()) return
+        if (!(await untilKnown(() => laidIn(here()), mine.stop.signal)) || !still()) return
         const setting = (): DressSetting | null => settingOf(get().project, { ...list(), look: to })
         const asked = setting()
         if (!asked) {
@@ -960,17 +964,19 @@ export function createPosters(store: PostersStore): PostersState {
         }
         if (++rounds > MOST_ROUNDS) return get().notify(LOOK_STOPPED, 'info')
         const files: Files = { prints: new Map(), props: new Map() }
-        const printed = await printAll(dressPrints(get().project, to, asked), files, mine)
+        const printed = await printAll(dressPrints(here(), to, asked), files, mine)
         await store.whenFree()
         // Another look was written meanwhile, with no poster there for a moment: what was on its way is not wanted either.
         if (!still() || get().project.posters?.look !== before) return
         if (changed() || !printed) continue
         if (saysLocked()) return
         settlePosters(true)
-        const got = dressPosters(get().project, to, setting()!, files.prints)
+        const { project } = get()
+        const got = dressPosters(typedView(project), to, setting()!, files.prints)
         // The posters were changed meanwhile, and one of them needs another print.
         if (!got) continue
-        store.inOneStep(key, () => get().update(() => ({ ...got.project, posters: filled(got.project, { ...got.project.posters!, look: to }, true) })))
+        const made = fromTypedView(got.project, project)
+        store.inOneStep(key, () => get().update(() => ({ ...made, posters: filled(made, { ...made.posters!, look: to }, true) })))
         store.draw(got.solidClipIds, got.textClipIds)
         return
       }
@@ -1129,7 +1135,7 @@ export function createPosters(store: PostersStore): PostersState {
   /** What the posters on the timeline were laid from, read once of each project. */
   function laidNow(): NonNullable<typeof laidOn> {
     const { project } = get()
-    if (laidOn?.project.clips !== project.clips || laidOn.project.assets !== project.assets || laidOn.project.tracks !== project.tracks) laidOn = { project, made: laidFrom(project), standing: new Map() }
+    if (laidOn?.project.clips !== project.clips || laidOn.project.assets !== project.assets || laidOn.project.tracks !== project.tracks) laidOn = { project, made: laidFrom(typedView(project)), standing: new Map() }
     return laidOn!
   }
   const plans = new WeakMap<PosterPick, { line: string; made: Map<string, string>; width: number; height: number; plan: RowPlan }>()
@@ -1269,7 +1275,11 @@ export function createPosters(store: PostersStore): PostersState {
     clearPosters: () => {
       if (run || Date.now() - endedAt < CLEAR_WAITS_MS || saysLocked()) return
       settlePosters(true)
-      get().update(withoutPosters)
+      get().update((p) => {
+        const view = typedView(p)
+        const cleared = withoutPosters(view)
+        return cleared === view ? p : fromTypedView(cleared, p)
+      })
       set({ posterNote: null })
     },
     stopPosters: () => {
@@ -1310,9 +1320,10 @@ export function createPosters(store: PostersStore): PostersState {
       const clock = times.waits() ? null : times.clock()
       if (planned?.setting === setting && planned.lines === now.lines && planned.news === news && planned.clock === clock) return planned.plan
       const lines = linesOf(now.words)
-      const { rows, problem, waits } = readyRows(lines, now.lines, setting, posterRow, { project })
-      const plan = problem || !clock ? null : planPosters(project, rows, { clock })
-      const pulled = plan?.problem === NOTHING_CHANGED ? filmsPulled(project) : []
+      const view = typedView(project)
+      const { rows, problem, waits } = readyRows(lines, now.lines, setting, posterRow, { project: view })
+      const plan = problem || !clock ? null : planPosters(view, rows, { clock })
+      const pulled = plan?.problem === NOTHING_CHANGED ? filmsPulled(view) : []
       planned = {
         setting, lines: now.lines, news, clock,
         plan: { count: lines.length, problem: waits ? null : problem, plan: plan && pulled.length > 0 ? { ...plan, problem: null, notes: [...plan.notes, printedAgain(pulled)] } : plan }
@@ -1322,7 +1333,7 @@ export function createPosters(store: PostersStore): PostersState {
     posterPhotos,
     posterStanding,
     posterAway: (line, pick) => planOf(line, pick) === 'away',
-    posterLocked: () => postersLocked(get().project),
+    posterLocked: () => postersLocked(here()),
     posterMatchSaid: () => (get().past === matchSaid?.past && list().words === matchSaid.words ? get().posterMatchNote : null),
     posterSaid: () => (get().past === saidAt ? get().posterNote : null),
     posterNotShown: () => {
