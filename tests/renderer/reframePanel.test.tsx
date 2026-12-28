@@ -221,6 +221,26 @@ describe('the canvas bar’s reframe offer', () => {
     expect(shown).toContain('Switch to 16:9')
   })
 
+  it('its other chip says which of theirs stand up on a wide canvas: one video, more, or photos and videos', () => {
+    const upright = (id: string, kind: 'video' | 'image'): MediaAsset => ({ ...TALK, id, kind, width: 1080, height: 1920 })
+    const said = (...assets: MediaAsset[]): string => {
+      useEditor.setState({ ...useEditor.getInitialState(), project: { ...emptyProject(), assets } })
+      watch()
+      return barWords()
+    }
+    for (const [shown, says] of [
+      [said(upright('a', 'video')), 'Your video is upright'],
+      [said(upright('a', 'video'), upright('b', 'video')), 'Most videos are upright'],
+      [said(upright('a', 'video'), upright('b', 'image')), 'Most photos and videos are upright'],
+      [said(upright('b', 'image')), 'Most photos are portrait']
+    ]) {
+      expect(shown).toContain(says)
+      expect(shown).toContain('Switch to 9:16')
+    }
+    press(named(bar(), 'Switch to 9:16'), 'Switch to 9:16')
+    expect(spies.setAspect).toHaveBeenCalledWith('9:16')
+  })
+
   it('does not offer for a talk in the pool but on no clip, nor on a 16:9 canvas', () => {
     scene({ placed: false })
     watch()

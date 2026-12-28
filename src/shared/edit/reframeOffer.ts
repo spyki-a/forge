@@ -9,15 +9,15 @@ import { followCandidates } from '../reframe/follow'
  * such clip (the store's `reframeAll`). It is NOT a branch of
  * `orientationMismatch` (orientation.ts), and must not become one:
  *
- * - That chip means "the canvas is the wrong way round for your photos —
- *   switch the canvas", and on a portrait canvas with a landscape majority it
+ * - That chip means "the canvas is the wrong way round for what you brought —
+ *   switch the canvas", and on a portrait canvas with most photos lying it
  *   offers 16:9. A landscape talk cut for a 9:16 reel is exactly the case where
  *   switching the canvas is the wrong advice: the canvas already has the shape
  *   the person wants, and it is the clip that has to follow its subject.
  * - Folded into one rule, landscape photos and a landscape talk on one 9:16
  *   canvas would give opposite advice in one chip slot.
  *
- * So the photo rule stays photos-only and unchanged (tests/orientation.test.ts
+ * So that rule asks for 16:9 over photos only (tests/orientation.test.ts
  * pins it), and this is its own rule with its own chip. When both would show,
  * this one does and the photo chip does not (components/CanvasBar.tsx): the
  * video is what the reel is made of, and one chip slot gives one piece of

@@ -3055,6 +3055,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'talk-starting': async () => talk({ at: 'starting' }),
   'talk-no-model': async () => talk({ at: 'no-model', more: { personModel: FINDER.not } }, { model: false }),
   'talk-unheard': async () => talk({ at: 'unheard', more: { personModel: FINDER.not } }),
+  'talk-upright': async () => talk({ at: 'unheard', upright: true }),
   'talk-unheard-off': async () => talk({ at: 'unheard', quiet: true }),
   'talk-hearing': async () => talk({ at: 'hearing', more: { talkShare: 0.42 } }),
   'talk-wordless': async () => talk({ at: 'wordless' }),

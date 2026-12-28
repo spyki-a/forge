@@ -187,7 +187,7 @@ describe('every state of the page', () => {
   const link = 'needs the AI helper'
   /** What it says, and what is there to press for it, by the words on it; null where it only takes its time. */
   const STATES: Record<TalkAt, { says: string; press: string | null; asks?: unknown[]; open?: Parameters<typeof open>[1] }> = {
-    'no-video': { says: 'You, talking to the camera. Your video stays as it is: posters and labels go on top of it.', press: 'Add your video, or drop it here', asks: ['addTalkVideo'], open: { files: [] } },
+    'no-video': { says: 'You, talking to the camera. Posters and labels go on top. What you say stays.', press: 'Add your video, or drop it here', asks: ['addTalkVideo'], open: { files: [] } },
     pick: { says: 'Which one are you talking in?', press: 'Add another video', asks: ['addTalkVideo'], open: { files: [video('one'), video('two')] } },
     missing: { says: 'This video is not where it was. Find it in Upload.', press: 'Upload', asks: ['setShelfTool', 'upload'] },
     'no-sound': { says: 'This video has no sound, so there is nothing to hear.', press: 'Add another video', asks: ['addTalkVideo'] },
@@ -219,7 +219,7 @@ describe('every state of the page', () => {
     open('pick', { files: [video('one'), video('two')] })
     click(one('data-talk-file', 'two'))
     expect(asked.at(-1)).toEqual(['useTalkFile', 'two'])
-    expect(said('It goes on the timeline, and stays as it is.')).toBe(true)
+    expect(said('It goes on the timeline. What you say stays.')).toBe(true)
   })
 
   it('with several videos on the timeline has each of them to tick', () => {
@@ -230,6 +230,40 @@ describe('every state of the page', () => {
     expect(asked.at(-1)).toEqual(['setTalkFile', 'two', true])
     click(one('data-talk-file', 'one'))
     expect(asked.at(-1)).toEqual(['setTalkFile', 'one', false])
+  })
+
+  it('an upright video in a wide or a square project is said under it, with the press that turns the project; and nothing where the shapes agree', () => {
+    const shape = (width: number, height: number): object => ({ ...openProject(), settings: { ...openProject().settings, width, height } })
+    const at = (files: MediaAsset[], width: number, height: number): void => {
+      open('unheard', { files, talkFiles: () => talking, project: { ...shape(width, height), assets: files } })
+    }
+    const wide = { ...video('b'), width: 1920, height: 1080 }
+    let talking = [video('a')].map((a) => ({ asset: a.id, name: a.name, path: a.path, seconds: 30, on: true }))
+    at([video('a')], 1920, 1080)
+    expect(said('Your video is upright and this project is wide.')).toBe(true)
+    const steps = s().past.length
+    click(one('data-talk-shape'))
+    expect([s().aspect, s().project.settings.height > s().project.settings.width, s().past.length]).toEqual(['9:16', true, steps + 1])
+    drawn()
+    expect(all('data-talk-upright')).toEqual([])
+    at([video('a')], 1080, 1080)
+    expect(said('Your video is upright and this project is square.')).toBe(true)
+    at([wide], 1920, 1080)
+    expect(all('data-talk-upright')).toEqual([])
+
+    const [first] = talking
+    talking = [first, { ...first, asset: 'b' }]
+    at([video('a'), video('b')], 1920, 1080)
+    expect(said('Your videos are upright and this project is wide.')).toBe(true)
+    // One of them is at home here; and one that is not ticked is not talked in.
+    at([video('a'), wide], 1920, 1080)
+    expect(all('data-talk-upright')).toEqual([])
+    talking = [first, { ...first, asset: 'b', on: false }]
+    at([video('a'), wide], 1920, 1080)
+    expect(said('Your video is upright and this project is wide.')).toBe(true)
+    talking = talking.map((file) => ({ ...file, on: false }))
+    at([video('a'), wide], 1920, 1080)
+    expect(all('data-talk-upright')).toEqual([])
   })
 
   it('says which part of the video is looked at', () => {

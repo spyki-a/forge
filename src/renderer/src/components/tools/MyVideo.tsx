@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Ear, Loader2, Sparkles, Square, Video, X } from 'lucide-react'
+import { standsUp } from '@shared/edit/orientation'
 import { PEOPLE_MODEL_GET, PEOPLE_MODEL_GETTING, STOP_PEOPLE_MODEL } from '@shared/peopleModel'
 import { clock } from '@shared/phoneWords'
 import { NOTHING_CHANGED } from '@shared/posters/build'
@@ -115,7 +116,7 @@ function Source(): ReactNode {
           <Video size={13} />
           Add your video, or drop it here
         </button>
-        <p className={quiet}>You, talking to the camera. Your video stays as it is: posters and labels go on top of it.</p>
+        <p className={quiet}>You, talking to the camera. Posters and labels go on top. What you say stays.</p>
       </div>
     )
   const several = at === 'pick' || files.length > 1
@@ -148,25 +149,48 @@ function Source(): ReactNode {
         {at === 'pick' && (
           <>
             <AddAnother />
-            <p className={quiet}>It goes on the timeline, and stays as it is.</p>
+            <p className={quiet}>It goes on the timeline. What you say stays.</p>
           </>
         )}
         <Finding />
+        <Shape />
       </div>
     )
   const [file] = files
   if (!file) return null
   return (
-    <div className="flex items-center gap-2">
-      <span className="relative size-9 shrink-0 overflow-hidden rounded border border-ink-700 bg-ink-850">
-        <FileFrame file={file} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <span title={file.name} className="block truncate text-[11px] text-ink-200">
-          {file.name}
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <span className="relative size-9 shrink-0 overflow-hidden rounded border border-ink-700 bg-ink-850">
+          <FileFrame file={file} />
         </span>
-        <Finding>{clock(file.seconds)} on the timeline</Finding>
+        <div className="min-w-0 flex-1">
+          <span title={file.name} className="block truncate text-[11px] text-ink-200">
+            {file.name}
+          </span>
+          <Finding>{clock(file.seconds)} on the timeline</Finding>
+        </div>
       </div>
+      <Shape />
+    </div>
+  )
+}
+
+/** An upright video that came to clips that were there already is cut to their shape: the project is not turned under them, but the press is here. */
+function Shape(): ReactNode {
+  const upright = useEditor((s) => {
+    const on = s.talkFiles().filter((file) => file.on)
+    return on.every((file) => s.project.assets.some((a) => a.id === file.asset && standsUp(a))) ? on.length : 0
+  })
+  const { width, height } = useEditor((s) => s.project.settings)
+  const { setAspect } = useEditor.getState()
+  if (upright === 0 || height > width) return null
+  return (
+    <div data-talk-upright="" className="flex items-center gap-2">
+      <p className={`min-w-0 flex-1 ${quiet}`}>{`${upright === 1 ? 'Your video is' : 'Your videos are'} upright and this project is ${width > height ? 'wide' : 'square'}.`}</p>
+      <button type="button" data-talk-shape="" title="Here the top and bottom of your video are cut off" onClick={once(() => setAspect('9:16'))} className={`shrink-0 ${small}`}>
+        Switch to 9:16
+      </button>
     </div>
   )
 }

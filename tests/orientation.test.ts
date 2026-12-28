@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { orientationMismatch } from '@shared/edit/orientation'
+import { orientationMismatch, whatIsThere } from '@shared/edit/orientation'
 
 /*
  * The orientation chip on the canvas bar, and the move that put it there
  * (docs/WINDOW.md §6 Step 4).
  *
  * The rule is the one the reel's banner in Automation.tsx used (the banner
- * went in step 4, the panel in step 10), lifted into a pure function
- * unchanged — so these pin what it DID, edges included, rather
+ * went in step 4, the panel in step 10), lifted into a pure function — so but
+ * for the videos these pin what it DID, edges included, rather
  * than what a fresh reading of "most photos" might suggest. If one of them
  * reads oddly (a square photo is "landscape"), that is the old behaviour, and
  * changing it is a decision, not a refactor.
@@ -42,14 +42,27 @@ describe('orientationMismatch', () => {
     expect(orientationMismatch([lying(), lying()], LANDSCAPE)).toBeNull()
   })
 
-  it('says nothing with no photos — video and sound are not photos', () => {
-    expect(orientationMismatch([], LANDSCAPE)).toBeNull()
-    expect(orientationMismatch([], PORTRAIT)).toBeNull()
-    const tallVideo: Asset = { kind: 'video', width: 1080, height: 1920, size: 1000 }
+  it('says nothing with neither photos nor videos: sound has no shape', () => {
     const sound: Asset = { kind: 'audio', width: null, height: null, size: 1000 }
-    expect(orientationMismatch([tallVideo, tallVideo, tallVideo, sound], LANDSCAPE)).toBeNull()
-    // And they do not dilute the photos' vote either.
-    expect(orientationMismatch([tallVideo, tallVideo, tallVideo, standing()], LANDSCAPE)).toBe('9:16')
+    for (const canvas of [LANDSCAPE, PORTRAIT]) for (const all of [[], [sound]]) expect(orientationMismatch(all, canvas)).toBeNull()
+  })
+
+  it('counts an upright video as it counts a photo: one that came to clips in a wide project was cut to a slit with no word of it', () => {
+    const tall: Asset = { kind: 'video', width: 1080, height: 1920, size: 1000 }
+    const wide: Asset = { ...tall, width: 1920, height: 1080 }
+    for (const canvas of [LANDSCAPE, SQUARE]) expect(orientationMismatch([tall], canvas)).toBe('9:16')
+    expect(orientationMismatch([tall], PORTRAIT)).toBeNull()
+    expect(orientationMismatch([tall, tall, lying()], LANDSCAPE)).toBe('9:16')
+    expect(orientationMismatch([tall, lying()], LANDSCAPE)).toBeNull()
+    expect(orientationMismatch([standing(), wide, wide], LANDSCAPE)).toBeNull()
+    // On an upright canvas they are for it as it is.
+    expect(orientationMismatch([tall, tall, lying()], PORTRAIT)).toBeNull()
+    // One that lies there is to follow its subject, whatever it does by now: the canvas is not to be switched for it.
+    expect(orientationMismatch([wide, wide, wide], PORTRAIT)).toBeNull()
+    expect(orientationMismatch([wide, wide, standing()], PORTRAIT)).toBeNull()
+    // A print of the talk and one of the app's own are not theirs.
+    expect(orientationMismatch([{ ...tall, library: true }, { ...tall, size: 0 }], LANDSCAPE)).toBeNull()
+    expect([[standing()], [tall], [tall, wide], [tall, standing()], [standing(), { ...tall, library: true as const }]].map(whatIsThere)).toEqual(['photos', 'video', 'videos', 'both', 'photos'])
   })
 
   it('does not count what the app drew: words, colour cards, printed pictures and stickers', () => {
@@ -117,7 +130,8 @@ describe('the shape and view switches live on the canvas bar', () => {
     expect(panels).toEqual(expect.arrayContaining(['BeatSync.tsx', 'OnePhoto.tsx', 'GridSplit.tsx', 'FilmStrip.tsx']))
     for (const name of panels) {
       const text = source(`${TOOLS}/${name}`)
-      expect(count(text, 'setAspect('), name).toBe(0)
+      // My video has the chip's switch once more, beside the video it is about.
+      expect(count(text, 'setAspect('), name).toBe(name === 'MyVideo.tsx' ? count(text, "setAspect('9:16')") : 0)
       expect(count(text, 'canvasPortrait'), name).toBe(0)
       expect(count(text, 'orientationMismatch'), name).toBe(0)
     }
@@ -139,12 +153,12 @@ describe('the chip keeps its meaning when the bar is narrow', () => {
   const bar = source('src/renderer/src/components/CanvasBar.tsx')
 
   it('says its own words again in its tooltip, before the reason', () => {
-    const titles = [...bar.matchAll(/title=\{([^\n]*)\}\n/g)].map((m) => m[1]).filter((t) => t.includes('CHIP['))
+    const titles = [...bar.matchAll(/title=\{([^\n]*)\}\n/g)].map((m) => m[1]).filter((t) => t.includes('chipSays.'))
     expect(titles).toHaveLength(1)
     const [title] = titles
-    expect(title).toContain('CHIP[mismatch].text')
-    expect(title).toContain('CHIP[mismatch].why')
-    expect(title.indexOf('CHIP[mismatch].text')).toBeLessThan(title.indexOf('CHIP[mismatch].why'))
+    expect(title).toContain('chipSays.text')
+    expect(title).toContain('chipSays.why')
+    expect(title.indexOf('chipSays.text')).toBeLessThan(title.indexOf('chipSays.why'))
   })
 
   it('lets the shape words go by the bar’s own width, and sooner when the chip is up', () => {

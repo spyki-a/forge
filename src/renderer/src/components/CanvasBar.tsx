@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { caughtError } from '@shared/errorText'
 import { AlertTriangle, ScanFace } from 'lucide-react'
-import { orientationMismatch } from '@shared/edit/orientation'
+import { orientationMismatch, whatIsThere } from '@shared/edit/orientation'
 import { reframeOffer } from '@shared/edit/reframeOffer'
 import { followCandidates } from '@shared/reframe/follow'
 import { ASPECTS, useEditor, type AspectKey } from '../store'
@@ -38,8 +38,9 @@ const GLYPH: Record<AspectKey, { width: number; height: number }> = {
   '1:1': { width: 9, height: 9 }
 }
 
+const UPRIGHT_WHY = 'On this canvas what is upright loses its top and bottom.'
 /**
- * The chip's words, by the shape it offers, and the reason, which is its tooltip.
+ * The chip's words, by the shape it offers, 9:16 by what it is offered for, and the reason, which is its tooltip.
  *
  * Short, because the bar is shared: at the default window "Most of your photos
  * are portrait" was cut to "Most of your photos …" and at the minimum one to
@@ -48,10 +49,13 @@ const GLYPH: Record<AspectKey, { width: number; height: number }> = {
  * never hides what it is warning about.
  */
 const CHIP = {
-  '9:16': {
+  photos: {
     text: 'Most photos are portrait',
     why: 'On this canvas they sit in a narrow strip with black either side.'
   },
+  video: { text: 'Your video is upright', why: UPRIGHT_WHY },
+  videos: { text: 'Most videos are upright', why: UPRIGHT_WHY },
+  both: { text: 'Most photos and videos are upright', why: UPRIGHT_WHY },
   '16:9': {
     text: 'Most photos are landscape',
     why: 'On a vertical canvas they sit in a band with black above and below.'
@@ -117,10 +121,11 @@ export function CanvasBar(): ReactNode {
    * Two chips, one slot, and the reframe offer first: with landscape video on
    * a portrait canvas the canvas has the shape the reel wants, so the photo
    * chip's "Switch to 16:9" would be the wrong advice beside it (CLIPS.md §4.8).
-   * The photo rule itself is unchanged and still photos-only.
+   * That rule asks for 16:9 over photos only.
    */
   const offer = reframeOffer({ clips, assets, tracks, settings })
   const mismatch = offer === null ? orientationMismatch(assets, settings) : null
+  const chipSays = CHIP[mismatch === '16:9' ? mismatch : whatIsThere(assets)]
   /** Either chip is up: the shape words give way sooner (WORDS_GO). */
   const chip = offer !== null || mismatch !== null
   const offerWords = OFFER[aspect] ?? OFFER_PLAIN
@@ -179,11 +184,11 @@ export function CanvasBar(): ReactNode {
       */}
       {mismatch && (
         <div
-          title={`${CHIP[mismatch].text}. ${CHIP[mismatch].why}`}
+          title={`${chipSays.text}. ${chipSays.why}`}
           className="flex min-w-0 items-center gap-1.5 rounded border border-amber-700/40 bg-amber-500/10 py-0.5 pl-1.5 pr-0.5"
         >
           <AlertTriangle size={12} className="shrink-0 text-amber-800" />
-          <span className="truncate text-[11px] text-amber-800">{CHIP[mismatch].text}</span>
+          <span className="truncate text-[11px] text-amber-800">{chipSays.text}</span>
           <button
             onClick={() => setAspect(mismatch)}
             className="shrink-0 rounded bg-amber-500 px-2 py-0.5 text-[11px] font-medium text-ink-200 hover:bg-amber-400"

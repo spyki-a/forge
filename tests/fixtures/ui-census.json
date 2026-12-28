@@ -88,6 +88,27 @@
     "note": "Shortened in step 4 from \"Most of your photos are portrait\", which the bar cut to \"Most of your photos …\" at the default window. The words are also the start of the chip tooltip."
   },
   {
+    "label": "Your video is upright",
+    "match": "text",
+    "home": "canvasbar",
+    "needs": "talk-upright",
+    "file": "src/renderer/src/components/CanvasBar.tsx",
+    "line": 56,
+    "newHome": "canvas (orientation chip beside the shape switch)",
+    "note": "The chip for a video of theirs. Its other words, \"Most videos are upright\" and \"Most photos and videos are upright\", are held by tests/renderer/reframePanel.test.tsx."
+  },
+  {
+    "label": "On this canvas what is upright loses its top and bottom.",
+    "match": "title",
+    "home": "canvasbar",
+    "needs": "talk-upright",
+    "part": true,
+    "file": "src/renderer/src/components/CanvasBar.tsx",
+    "line": 41,
+    "newHome": "canvas (orientation chip beside the shape switch)",
+    "note": "Part: the chip tooltip is the chip words, then this reason."
+  },
+  {
     "label": "On a vertical canvas they sit in a band with black above and below.",
     "match": "title",
     "home": "canvasbar",
@@ -9068,7 +9089,7 @@
     "newHome": "Shelf tile Narration > My video"
   },
   {
-    "label": "You, talking to the camera. Your video stays as it is: posters and labels go on top of it.",
+    "label": "You, talking to the camera. Posters and labels go on top. What you say stays.",
     "match": "text",
     "home": "narration",
     "needs": "talk-no-video",
@@ -9097,7 +9118,7 @@
     "newHome": "Shelf tile Narration > My video"
   },
   {
-    "label": "It goes on the timeline, and stays as it is.",
+    "label": "It goes on the timeline. What you say stays.",
     "match": "text",
     "home": "narration",
     "needs": "talk-pick",
@@ -9112,6 +9133,25 @@
     "needs": "talk-pick",
     "file": "src/renderer/src/components/tools/MyVideo.tsx",
     "line": 36,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "upright and this project is",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-upright",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 192,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Switch to 9:16",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-upright",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 194,
     "newHome": "Shelf tile Narration > My video"
   },
   {

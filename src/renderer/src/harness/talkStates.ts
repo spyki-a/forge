@@ -208,6 +208,8 @@ export interface TalkFace {
   /** How often the talk is said, for a long one. Unset with 'ready': once. */
   times?: number
   files?: { name: string; seconds: number; on?: boolean }[]
+  /** Filmed upright, in the wide project of the page. */
+  upright?: true
   stands?: true
   /** What the page has besides, by the names of the store. */
   more?: Partial<Pick<TalkState, 'talkShare' | 'talkFinding' | 'talkWork'> & Pick<PersonFinderState, 'personModel' | 'personFetch' | 'personFailed'>>
@@ -226,7 +228,7 @@ const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(don
  * Puts the page into a state, once the app's own catalogue is there. What comes
  * back brings the store's own ways back, and waits for the rows' pictures.
  */
-export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', seconds: 0 }], stands, more = {}, quiet, nobody, problem, said }: TalkFace): Promise<{ ready: () => Promise<void>; undo: () => void }> {
+export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', seconds: 0 }], upright, stands, more = {}, quiet, nobody, problem, said }: TalkFace): Promise<{ ready: () => Promise<void>; undo: () => void }> {
   const { getState, setState } = useEditor
   const before = getState()
   const { settings } = before.project
@@ -234,7 +236,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
   const canvas = { width: settings.width, height: settings.height }
   const frame = sizeOf(settings)
   const seconds = TALK.length * times * LINE_SECONDS + 2
-  const own = await Promise.all(files.map((file, i) => talkFilm(i === 0 ? FILM : `${FILM}-${i}`, file.name, file.seconds || seconds, settings)))
+  const own = await Promise.all(files.map((file, i) => talkFilm(i === 0 ? FILM : `${FILM}-${i}`, file.name, file.seconds || seconds, upright ? { width: settings.height, height: settings.width } : settings)))
   if (at !== 'no-video') {
     getState().update((p) => ({ ...p, assets: [...p.assets, ...own] }))
     if (at !== 'pick') getState().addAssetToTimeline(FILM)
