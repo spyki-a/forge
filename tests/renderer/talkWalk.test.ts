@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { captionFrameAt } from '@shared/captions/placement'
+import { captionClips } from '@shared/captions/quiet'
+import { captionTrack } from '@shared/captions/timeline'
 import { hearLines } from '@shared/posters/talk'
 import { readInputs } from '@shared/posters/inputs'
 import { linesBehind } from '@shared/posters/talkFollow'
+import { plain, wordsOf } from '@shared/posters/words'
 import { clipEnd, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
 import type { PlayedPictures } from './talkPictures'
@@ -13,9 +17,11 @@ import { catalog, FACES, openProject, photoAt, playMain, stubPage } from './post
  * Build, Clear and another look between them, posters of typed lines beside
  * them, Undo and Redo. After every press the rules a person would name are
  * read: their own clips are as they would be with no poster there, no person on
- * a poster says other words than those that are heard unless it is told, and
- * what one page does leaves the other's posters alone. The same walks every
- * time: a fault is told with the presses that made it.
+ * a poster says other words than those that are heard unless it is told, no
+ * caption says a word of a line that has a poster or a label, a Build lays as
+ * many as the page said, and what one page does leaves the other's posters
+ * alone. In half of the walks some words are not heard clearly. The same walks
+ * every time: a fault is told with the presses that made it.
  */
 vi.mock('@shared/posters/letters', async (original) => {
   const { measure } = await import('../fixtures/posters')
@@ -77,6 +83,7 @@ function edits(r: () => number): Press[] {
     ...(piece.duration > by + 10 ? [{ name: `end in ${piece.id} ${by}`, edit: (q: Project) => ({ ...q, clips: q.clips.map((c) => (c.id === piece.id ? { ...c, duration: c.duration - by } : c)) }) }] : []),
     { name: `moved ${by}`, edit: behind(0, by) },
     ...(piece.speed === undefined && piece.duration > 60 ? [{ name: `faster ${piece.id}`, edit: (q: Project) => behind(piece.start + 1, Math.floor(piece.duration / 1.25) - piece.duration)({ ...q, clips: q.clips.map((c) => (c.id === piece.id ? { ...c, speed: 1.25, duration: Math.floor(c.duration / 1.25) } : c)) }) }] : []),
+    ...[1, 1.4, 3].map((scale) => ({ name: `zoom ${scale}`, edit: (q: Project): Project => ({ ...q, clips: q.clips.map((c) => (!c.poster && !isPropSound(c) && c.assetId === 'film' ? { ...c, transform: { ...c.transform, scale, y: (scale - 1) * 0.3 } } : c)) }) })),
     { name: `muted ${piece.id}`, edit: (q) => ({ ...q, clips: q.clips.map((c) => (c.id === piece.id ? { ...c, muted: !c.muted } : c)) }) },
     ...(own.length > 2 ? [{ name: `gone ${piece.id}`, edit: (q: Project) => ({ ...q, clips: q.clips.filter((c) => c.id !== piece.id) }) }] : [])
   ]
@@ -87,6 +94,7 @@ function presses(r: () => number): Press[] {
   const talk: Press[] = row ? [
     { name: `gets ${row.pick.id}`, go: () => s().setGets(row.pick.id, oneOf(['poster', 'label', 'nothing', 'poster'] as const, r())), page: 'talk' },
     { name: 'a word right', go: () => s().setTalkWords(row.pick.id, row.text.split(' ').map((w, i) => (i === 1 ? word : w)).join(' ')), page: 'talk' },
+    { name: 'looked at', go: () => s().setTalkWords(row.pick.id, row.text), page: 'talk' },
     { name: 'more words', go: () => s().setTalkWords(row.pick.id, `${row.text} ${word}`), page: 'talk' },
     { name: 'big', go: () => s().setTalkBig(row.pick.id, { from: 0, count: 1 }), page: 'talk' },
     { name: 'words only', go: () => s().setTalkPictures(row.pick.id, []), page: 'talk' },
@@ -96,6 +104,7 @@ function presses(r: () => number): Press[] {
   const build: Press = { name: 'Build', go: () => s().buildTalk(), page: 'talk' }
   return [
     ...edits(r), ...talk, build, build, build,
+    { name: 'turned', go: () => s().setAspect(now().settings.width > now().settings.height ? '9:16' : '16:9') },
     { name: 'Clear', go: () => s().clearTalk(), page: 'talk' },
     { name: 'look', go: () => s().setTalkLook({ accent: oneOf(['#2442e6', '#e5281e', '#0f6a4a'], r()) }), page: 'talk' },
     { name: 'typed', go: () => s().typePosterWords(oneOf(['The light was perfect\nShe said yes', 'We opened our cafe in March', ''], r())), page: 'typed' },
@@ -125,12 +134,26 @@ function wrongWith(p: Project): string[] {
   return out
 }
 
+/** The words a caption shows of lines that have a poster or a label. */
+function saidTwice(p: Project): string[] {
+  const track = captionTrack(p)?.id
+  if (!track) return []
+  const lines = new Set(ofTalk(p).filter((c) => c.text).map((c) => c.poster!.line))
+  return captionClips(p, track).flatMap((c) => (p.transcripts[c.assetId]?.words ?? []).flatMap((w) => {
+    const [middle, at] = [(w.startMs + w.endMs) / 2, captionFrameAt(c, (w.startMs + w.endMs) / 2, p.settings.fps)]
+    const line = p.talk!.lines.find(({ id, said }) => lines.has(id) && middle >= said.from && middle < said.to)
+    return line && at !== null && at > c.start && at < clipEnd(c) ? [`${w.text} of ${line.id}`] : []
+  }))
+}
+
 /** The lines whose poster stands on the big words of theirs that are said. */
 function bigSaidOn(p: Project): Set<string> {
-  const said = new Map((p.talk ? hearLines(p, p.talk.lines, () => 'none').lines : []).map((l) => [l.pick.id, ` ${l.text} `]))
+  // Of "It is $90 and it fits" without its first two words "it" is said still.
+  const spaced = (words: readonly string[]): string => ` ${words.map(plain).join(' ')} `
+  const said = new Map((p.talk ? hearLines(p, p.talk.lines, () => 'none').lines : []).map((l) => [l.pick.id, spaced(wordsOf(l.whole))]))
   return new Set(ofTalk(p).flatMap(({ poster }) => {
     const { line, pick } = readInputs(poster!.of)!
-    return said.get(poster!.line)?.includes(` ${line.split(' ').slice(pick.big!.from, pick.big!.from + pick.big!.count).join(' ')} `) ? [poster!.line] : []
+    return said.get(poster!.line)?.includes(spaced(wordsOf(line).slice(pick.big!.from, pick.big!.from + pick.big!.count))) ? [poster!.line] : []
   }))
 }
 
@@ -158,7 +181,8 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
   let builds = 0
   for (let walk = 0; walk < WALKS; walk++) {
     const r = chanceOf(walk * 7919 + 3)
-    const words = heard('film', TALKS[walk % TALKS.length])
+    const text = TALKS[walk % TALKS.length]
+    const words = heard('film', text, walk % (2 * TALKS.length) < TALKS.length ? [] : text.split(' ').filter((_, i) => i % 7 === walk % 5))
     const long = Math.ceil((words.durationMs / 1000 + 1) * 30)
     const p = openProject(['bust'], {})
     const film = { ...photoAt('film'), id: 'film', path: '/videos/film.mp4', name: 'film.mp4', kind: 'video' as const, durationFrames: long, width: 1080, height: 1920, fps: 30, hasAudio: true }
@@ -204,7 +228,10 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
       if (press.name === 'Build' && ofTalk(now()).length > 0 && s().talkSaid()) {
         builds++
         expect([lipsOff(now()), linesBehind(now()).size, s().talkToTell()], told('a Build left lips off')).toEqual([[], 0, null])
-        expect(s().talkPlan().notes, told('a Build left something to be told')).toEqual([])
+        const { notes, posters, labels } = s().talkPlan()
+        expect(notes, told('a Build left something to be told')).toEqual([])
+        expect(new Set(ofTalk(now()).map((c) => c.poster!.line)).size, told('the page counted others than were laid')).toBe(posters + labels)
+        expect(saidTwice(now()), told('it is said twice')).toEqual([])
       }
       if (press.name === 'Clear' && !s().talkPlan().stands) expect(now().clips.some((c) => c.poster?.talk), told('Clear left some')).toBe(false)
       expect(s().postersBuilding, told('it builds for ever')).toBe(false)

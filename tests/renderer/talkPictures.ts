@@ -47,12 +47,14 @@ export function playPictures(): PlayedPictures {
     async find(_, wanted, __, said, signal) {
       const own = [...wanted]
       world.finds.push(own)
-      // The app's own pictures are read at once, beside the look at a video.
-      for (const [i, shown] of [...wanted].sort((a, b) => Number('asset' in a.picture) - Number('asset' in b.picture)).entries()) {
+      const isFilm = ({ picture, film }: Shown): boolean => 'asset' in picture && film !== undefined
+      // The app's own pictures are read at once, beside the look at a video, and each kind is counted by itself.
+      for (const shown of [...wanted].sort((a, b) => Number('asset' in a.picture) - Number('asset' in b.picture))) {
         // What is known is not looked for again, and is no news.
         if (known.has(keyOf(shown))) continue
-        const video = 'asset' in shown.picture && shown.film !== undefined
-        said(i + 1, wanted.length, video)
+        const video = isFilm(shown)
+        const like = wanted.filter((one) => isFilm(one) === video)
+        said(like.indexOf(shown) + 1, like.length, video)
         if ('asset' in shown.picture) {
           const cut = (): void => void (world.finds.at(-1) === own && world.cutShort++)
           signal.addEventListener('abort', cut)

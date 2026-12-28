@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resolveStyle } from '@shared/captions/style'
+import { captionsTold } from '@shared/captions/timeline'
 import { NOTHING_CHANGED } from '@shared/posters/build'
 import { talkBehind } from '@shared/posters/talkFollow'
 import { wordsHeard } from '@shared/posters/heard'
@@ -51,6 +53,8 @@ const theirs = (p: Project = now()): Clip[] => p.clips.filter((c) => !c.poster &
 const laid = (p: Project = now()): Clip[] => p.clips.filter((c) => c.poster?.talk)
 const linesOn = (p: Project = now()): Set<string> => new Set(laid(p).map((c) => c.poster!.line))
 const pick = (id: string): TalkPick => now().talk!.lines.find((l) => l.id === id)!
+/** Every word the captions of the film show, in their order. */
+const captioned = (): string => Object.values(captionsTold(now(), resolveStyle(now().captions.styleId)).project.transcripts).flatMap((t) => t.words.map((w) => w.text)).join(' ')
 const video = (name: string, text = SAID, more: Partial<MediaAsset> = {}): MediaAsset => ({
   ...photoAt(name), id: name, path: `/videos/${name}.mp4`, name: `${name}.mp4`, kind: 'video', durationFrames: Math.ceil((heard(name, text).durationMs / 1000 + 1) * 30), width: 1080, height: 1920, fps: 30, hasAudio: true, ...more
 })
@@ -622,8 +626,12 @@ describe('words that may be wrong', () => {
     expect(row).toMatchObject({ gets: 'poster', text: 'Third, I never delete the photos.', shows: 'Third, I never delete', unsure: [5] })
     expect(drawn(id)).toMatch(/delete/i)
     expect(drawn(id)).not.toMatch(/photos/i)
+    expect(captioned()).toContain('Third, I never delete the photos.')
     await press(s().buildTalk())
     expect(wordsOn(id)).not.toMatch(/photos/i)
+    // Nor do the captions say what was left off: the line is the poster's, with all of its words.
+    expect(captioned()).not.toMatch(/Third|delete|photos\. It/)
+    expect(captioned()).toContain('That is nothing')
     s().setTalkWords(id, 'Third, I never delete the pictures.')
     await rest()
     expect(lineOf('Third')).toMatchObject({ shows: 'Third, I never delete the pictures.', unsure: [] })
@@ -888,12 +896,15 @@ describe('chosen, and has room', () => {
     expect(s().talkPlan()).toMatchObject({ posters: plan.posters, labels: 0, problem: null })
     await press(s().buildTalk())
     expect(linesOn().size).toBe(plan.posters)
+    // Nothing stands there, so the captions have its words.
+    for (const { text } of labels()) expect(captioned()).toContain(text)
     zoom(1, 0)
     await rest()
     expect(states()).toEqual(was)
     expect(s().talkPlan()).toMatchObject({ posters: plan.posters, labels: 3, problem: null })
     await press(s().buildTalk())
     expect(linesOn().size).toBe(plan.posters + 3)
+    for (const { text } of labels()) expect(captioned()).not.toContain(text)
     // The two zooms and the two Builds, and nothing else.
     expect(steps()).toBe(before + 4)
   })
@@ -1077,8 +1088,11 @@ describe('what the page asks', () => {
     const before = steps()
     await rest()
     const lines = now().talk!.lines
-    expect(lines.filter((l) => l.gets !== 'nothing').length).toBeGreaterThan(2)
-    for (const l of lines) expect(l.heads, l.gets).toEqual(l.gets === 'nothing' ? undefined : [{ x: 0.18, y: 0.12, width: 0.6, height: 0.4 }])
+    // A poster that shows nobody waits for no look, and one that is not needed is not taken.
+    const looked = (l: TalkPick): boolean => l.gets === 'label' || (l.gets === 'poster' && l.pictures!.some((p) => 'asset' in p))
+    expect(lines.filter(looked).length).toBeGreaterThan(4)
+    expect(looked(lines[0]) && looked(lines[lines.length - 1])).toBe(true)
+    for (const l of lines) expect(l.heads, l.gets).toEqual(looked(l) ? [{ x: 0.18, y: 0.12, width: 0.6, height: 0.4 }] : undefined)
     expect(steps()).toBe(before)
     s().refreshTalk(true)
     await rest()

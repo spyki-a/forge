@@ -167,7 +167,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
     // Videos beside the photos, and the part of one that is shown.
     'films', 'film-open', 'film-short', 'film-finder', 'film-getting'].map((face) => ({ state: `narration-${face}`, needs: `narration-${face}`, homes: ['narration'] })),
   // And its "My video", from the empty page to a talk with its posters built.
-  ...['no-video', 'pick', 'several', 'missing', 'no-sound', 'no-helper', 'starting', 'no-model', 'unheard', 'unheard-off', 'hearing', 'wordless', 'lines', 'lines-off', 'lines-finder', 'lines-getting', 'lines-nobody', 'finding', 'look', 'poster', 'label', 'nothing', 'names', 'long', 'building', 'built', 'problem', 'waits'].map((face) => ({ state: `talk-${face}`, needs: `talk-${face}`, homes: ['narration'] })),
+  ...['no-video', 'pick', 'several', 'missing', 'no-sound', 'no-helper', 'starting', 'no-model', 'unheard', 'unheard-off', 'upright', 'hearing', 'wordless', 'lines', 'lines-off', 'lines-finder', 'lines-getting', 'lines-nobody', 'finding', 'looking', 'look', 'poster', 'label', 'nothing', 'names', 'long', 'building', 'built', 'problem', 'waits'].map((face) => ({ state: `talk-${face}`, needs: `talk-${face}`, homes: ['narration'] })),
   { state: 'dock-narration', needs: 'narration-dock', dock: true, homes: ['narration'] },
   { state: 'dock-director', needs: 'video-clip', dock: true, homes: ['director'] },
   // The card tiles (UI round 1) over the dock, which is how they stand once a card has been added: the button, then what is left for the cards' own scroller.
