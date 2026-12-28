@@ -64,8 +64,13 @@ let main: PlayedMain
 let app = 0
 let page: EventTarget
 let m: Mounted
-/** The page's own scroller, with its rows as high as a test says. */
-const scroller = { scrollTop: 0, tops: {} as Record<string, number>, querySelectorAll: () => Object.entries(scroller.tops).map(([posterRow, offsetTop]) => ({ dataset: { posterRow }, offsetTop })) }
+/** The page's own scroller, with its rows as high as a test says: `then` once the page has been drawn anew. */
+const scroller = { scrollTop: 0, tops: {} as Record<string, number>, then: null as Record<string, number> | null, querySelectorAll: () => Object.entries(scroller.tops).map(([posterRow, offsetTop]) => ({ dataset: { posterRow }, offsetTop })) }
+const laidAnew = (): typeof scroller => {
+  // A page that has become shorter than where it was scrolled to comes back by itself.
+  if (scroller.then) Object.assign(scroller, { tops: scroller.then, then: null, scrollTop: Math.min(scroller.scrollTop, Math.max(...Object.values(scroller.then))) })
+  return scroller
+}
 /** What was done to the box by the page itself. */
 let box: string[] = []
 /** The tile opened on a project with these lines, everything it waits for there. */
@@ -83,7 +88,7 @@ async function open(words = '', photos: string[] = []): Promise<void> {
   }
   useEditor.setState({ past: [], future: [] })
   box = []
-  m = mountTree(createElement(Narration), (el) => has(el, 'data-card-scroll') ? scroller : (el.type === 'textarea' ? { value: el.props.value, focus: () => box.push('focus'), setSelectionRange: (from: number, to: number) => box.push(`caret ${from} ${to}`) } : null))
+  m = mountTree(createElement(Narration), (el) => has(el, 'data-card-scroll') ? laidAnew() : (el.type === 'textarea' ? { value: el.props.value, focus: () => box.push('focus'), setSelectionRange: (from: number, to: number) => box.push(`caret ${from} ${to}`) } : null))
   await rest()
   m.render()
 }
@@ -575,9 +580,19 @@ describe('the row that is open', () => {
     scroller.tops = { [ids[0]]: 0, [ids[1]]: 460, [ids[2]]: 520 }
     m.render()
     scroller.scrollTop = 300
-    scroller.tops = { [ids[0]]: 0, [ids[1]]: 60, [ids[2]]: 120 }
+    scroller.then = { [ids[0]]: 0, [ids[1]]: 60, [ids[2]]: 120 }
     openRow(2)
     expect(scroller.scrollTop).toBe(-100)
+    scroller.tops = {}
+  })
+  it('and when the one over it has grown since the page was drawn, by a press inside it', () => {
+    const ids = list().lines.map((p) => p.id)
+    m.render()
+    scroller.tops = { [ids[0]]: 0, [ids[1]]: 960, [ids[2]]: 1020 }
+    scroller.scrollTop = 900
+    scroller.then = { [ids[0]]: 0, [ids[1]]: 60, [ids[2]]: 120 }
+    openRow(2)
+    expect(scroller.scrollTop).toBe(0)
     scroller.tops = {}
   })
 

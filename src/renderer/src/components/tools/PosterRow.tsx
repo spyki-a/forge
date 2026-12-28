@@ -472,18 +472,19 @@ function Pictures({ line, pick }: { line: string; pick: PosterPick }): ReactNode
  */
 export function useStillRow(open: string | null): (node: HTMLDivElement | null) => void {
   const scroller = useRef<HTMLDivElement | null>(null)
-  const tops = useRef(new Map<string, number>())
-  const rows = (): HTMLElement[] => [...(scroller.current?.querySelectorAll<HTMLElement>('[data-poster-row]') ?? [])]
   const before = useRef(open)
+  const pressed = open ?? before.current
+  /** How far under the top edge of what is seen the row is. */
+  const look = (): { top: number; under: number } | null => {
+    const row = [...(scroller.current?.querySelectorAll<HTMLElement>('[data-poster-row]') ?? [])].find((r) => r.dataset.posterRow === pressed)
+    return row ? { top: row.offsetTop, under: row.offsetTop - scroller.current!.scrollTop } : null
+  }
+  // Read here, while the page still stands as it was pressed. What an open row holds may have grown since the page was drawn last (All 138 pictures), and once that row is shut the shorter page has moved by itself: read then, the row went 400 pixels off.
+  const was = open === before.current ? null : look()
   useLayoutEffect(() => {
-    const pressed = open ?? before.current
-    if (open !== before.current && pressed && scroller.current) {
-      const row = rows().find((r) => r.dataset.posterRow === pressed)
-      const was = tops.current.get(pressed)
-      if (row && was !== undefined) scroller.current.scrollTop += row.offsetTop - was
-    }
     before.current = open
-    tops.current = new Map(rows().map((r) => [r.dataset.posterRow!, r.offsetTop]))
-  })
+    const now = was && look()
+    if (was && now) scroller.current!.scrollTop = now.top - was.under
+  }, [open])
   return (node) => (scroller.current = node)
 }
