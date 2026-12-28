@@ -182,5 +182,14 @@ export function joinRuns(pictures: readonly string[], then: string, fps: number,
   return [...parts, ...(pictures.length > 1 ? [`${pictures.map((_, i) => `[r${i}]`).join('')}concat=n=${pictures.length}:v=1:a=0,setpts=N/(${n(fps)}*TB)${out}`] : [])].join(';')
 }
 
-/** Each frame's light with its neighbours', one part, two and one: grain and the film's own compression make dots come and go. */
-export const CALM = `tpad=start=1:start_mode=clone:stop=1:stop_mode=clone,tmix=frames=3:weights='1 2 1',setpts=PTS-STARTPTS`
+/**
+ * Each frame's light with its neighbours', one part, two and one: grain and the
+ * film's own compression make dots come and go.
+ *
+ * tmix begins with its third frame, and in the Windows build of 2018 with its
+ * fourth: there the face ran a picture ahead of its outline, and one more after
+ * every cut. So one more is held in front, and what it makes is told by its
+ * clock and not counted: that is the first of its three frames' in both.
+ */
+export const calm = (fps: number): string =>
+  `tpad=start=2:start_mode=clone:stop=1:stop_mode=clone,tmix=frames=3:weights='1 2 1',trim=start=${(0.75 / fps).toFixed(6)},setpts=PTS-STARTPTS`

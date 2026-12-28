@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Cutout } from '@shared/cutout'
-import { CALM, SMALL, dotsGraph, joinRuns, openRun, screenOf, toneOfFilm } from '@shared/render/dotsFilm'
+import { SMALL, calm, dotsGraph, joinRuns, openRun, screenOf, toneOfFilm } from '@shared/render/dotsFilm'
 import { CancelledError, runFfmpeg } from '../ffmpeg/run'
 import { renameWithRetry } from '../net/fetchFile'
 
@@ -92,7 +92,7 @@ export async function printFilm(stretch: FilmStretch, print: FilmPrint, to: { co
   const pixels = { w: Math.max(2, Math.round(box.width * stretch.width)), h: Math.max(2, Math.round(box.height * stretch.height)), x: Math.round(box.x * stretch.width), y: Math.round(box.y * stretch.height) }
   const small = (v: number): string => (v * SMALL).toFixed(3)
   const graph = [
-    joinRuns(opened.map((o) => o.picture), `crop=${pixels.w}:${pixels.h}:${pixels.x}:${pixels.y}:exact=1,scale=${width}:${height}:flags=bicubic,setsar=1,format=gray,${CALM}`, film.fps, '[film]'),
+    joinRuns(opened.map((o) => o.picture), `crop=${pixels.w}:${pixels.h}:${pixels.x}:${pixels.y}:exact=1,scale=${width}:${height}:flags=bicubic,setsar=1,format=gray,${calm(film.fps)}`, film.fps, '[film]'),
     `[${opened.length}:v]loop=loop=-1:size=1:start=0,setpts=N/(${film.fps}*TB)[screen]`,
     ...(masks ? [`[${opened.length + 1}:v]crop=w=${small(box.width)}:h=${small(box.height)}:x=${small(box.x)}:y=${small(box.y)}[person]`] : []),
     dotsGraph({ film: '[film]', person: masks ? '[person]' : null, screen: '[screen]', width, height, cell, look, tone })

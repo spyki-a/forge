@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import ffprobeInstaller from '@ffprobe-installer/ffprobe'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { SMALL } from '@shared/render/dotsFilm'
+import { SMALL, calm } from '@shared/render/dotsFilm'
 import { planesOf, printFilm, smallFrames, type FilmPrint, type FilmStretch } from '../../src/main/render/dotsFilm'
 import { printDots } from '../../src/main/render/dotsPrint'
 import { rampSourceAt } from '@shared/render/speed'
@@ -159,6 +159,31 @@ describe('the frames of a print are the timeline’s own', () => {
     const seen = await numbers(path, { fps: FPS, runs: places.map((place) => ({ at: place / FPS, frames: 40 })) }, 'ts')
     expect(seen).toEqual(places.flatMap((place) => range(place, 40)))
     await rm(folder, { recursive: true, force: true })
+  })
+
+  it('are each mixed with their neighbours, and none is lost or late, also where ffmpeg keeps its first mix to itself as the build of 2018 does', async () => {
+    const frames = 9
+    const raw = Buffer.alloc(CW * CH * frames)
+    // Each a step of light, and the steps are not alike: a mix says which three it is of.
+    const light = (f: number): number => 20 + 3 * f * f
+    for (let f = 0; f < frames; f++) raw.fill(light(f), f * CW * CH, (f + 1) * CW * CH)
+    const path = join(dir, 'steps.gray')
+    await writeFile(path, raw)
+    const mixed = async (count: number, rate: number, graph: string): Promise<number[]> => {
+      const { stdout } = await run(FFMPEG, ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${CW}x${CH}`, '-r', String(rate), '-i', path, '-vf', `trim=end_frame=${count},${graph}`, '-vsync', '0', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { encoding: 'buffer' })
+      const out = stdout as unknown as Buffer
+      return Array.from({ length: out.length / (CW * CH) }, (_, f) => out[f * CW * CH])
+    }
+    const keeps = (graph: string): string => graph.replace(/(tmix=[^,]*)/, '$1,trim=start_frame=1')
+    for (const count of [1, 2, frames]) {
+      for (const rate of [24, 30, 30000 / 1001, 60]) {
+        const at = (f: number): number => light(Math.max(0, Math.min(count - 1, f)))
+        const wanted = range(0, count).map((f) => Math.floor((at(f - 1) + 2 * at(f) + at(f + 1)) / 4))
+        expect(keeps(calm(rate))).not.toBe(calm(rate))
+        expect(await mixed(count, rate, calm(rate)), `${count} at ${rate}`).toEqual(wanted)
+        expect(await mixed(count, rate, keeps(calm(rate))), `${count} at ${rate}, the first mix kept`).toEqual(wanted)
+      }
+    }
   })
 
   it('of a recorded window that was made larger in the middle', async () => {
