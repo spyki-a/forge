@@ -500,17 +500,40 @@ describe('a press on a row', () => {
     const after = new Map(now().clips.map((c) => [c.id, c]))
     for (const c of others) expect(after.get(c.id)).toMatchObject({ start: c.start, assetId: c.assetId, trackId: c.trackId })
   })
-  it('one that was deleted on the timeline stays away, until it is asked for', async () => {
+  it('one that was deleted on the timeline stays away whatever is cut out of its line, until something is pressed on its row', async () => {
     await press(s().buildTalk())
     const id = last()
-    s().update((p) => ({ ...p, clips: p.clips.filter((c) => c.poster?.line !== id) }))
-    await rest()
-    expect(s().talkPlan().notes.join(' ')).toMatch(/1 poster was deleted on the timeline and stays away/)
-    s().setGets(id, 'nothing')
-    s().setGets(id, 'poster')
-    await rest()
-    await press(s().buildTalk())
-    expect(linesOn().has(id)).toBe(true)
+    const gone = async (): Promise<void> => {
+      s().update((p) => ({ ...p, clips: p.clips.filter((c) => c.poster?.line !== id) }))
+      await rest()
+      expect(s().talkPlan().notes.join(' ')).toMatch(/1 poster was deleted on the timeline and stays away/)
+    }
+    const presses: Record<string, () => void> = {
+      'Poster, which it is': () => s().setGets(id, 'poster'),
+      'Nothing and Poster': () => (s().setGets(id, 'nothing'), s().setGets(id, 'poster')),
+      'its picture': () => s().setTalkPictures(id, []),
+      'its words': () => s().setTalkWords(id, 'Buy your own second card today.')
+    }
+    for (const [name, go] of Object.entries(presses)) {
+      await gone()
+      const row = rows().find((r) => r.pick.id === id)!
+      const [before, text] = [steps(), row.text]
+      const [, second] = wordsHeard(talkClips(now()), now().transcripts, 30).filter((w) => w.at >= row.from && w.at < row.to)
+      s().update((p) => takeOut(p, second.at, second.to))
+      await rest()
+      expect(rows().find((r) => r.pick.id === id)!.text).not.toBe(text)
+      s().setTalkLook({ accent: '#0f6a4a' })
+      await rest()
+      await press(s().buildTalk())
+      expect(linesOn().has(id), name).toBe(false)
+      while (steps() > before) s().undo()
+      await rest()
+      expect(linesOn().has(id), name).toBe(false)
+      go()
+      await rest()
+      await press(s().buildTalk())
+      expect(linesOn().has(id), name).toBe(true)
+    }
   })
   it('a poster that is given up goes with the next Build, and nothing calls it deleted when it is wanted again', async () => {
     await press(s().buildTalk())

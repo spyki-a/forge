@@ -126,7 +126,8 @@ export function rowPlan(made: ReadonlyMap<string, string>, pick: PosterPick, of:
   const was = made.get(pick.id)
   if (again?.has(pick.id)) return 'make'
   if (was !== undefined) return was === of ? 'keep' : alikeBut(was, of, 'seconds') ? 'time' : 'make'
-  return made.size > 0 && pick.built !== undefined && sameWish(pick, of) ? 'away' : 'make'
+  // A line of a talk is another one after a cut in it, and its poster was not asked for again by that: what is pressed on its row takes `built` off (talk.ts).
+  return made.size > 0 && pick.built !== undefined && ('said' in pick || sameWish(pick, of)) ? 'away' : 'make'
 }
 
 /**

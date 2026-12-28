@@ -592,9 +592,11 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
 
   /* ------------------------------------------------------------------ choosing */
 
+  /** A poster that was deleted on the timeline stays away until something is pressed on its row. */
+  const askedFor = (pick: TalkPick, p: Project): TalkPick => (pick.built === undefined || p.clips.some((c) => c.poster?.talk && c.poster.line === pick.id) ? pick : notBuilt(pick))
   function change(line: string, to: (pick: TalkPick, project: Project) => TalkPick): void {
     store.inOneStep(store.stepNow() ?? {}, () => get().update((p) => {
-      const lines = p.talk?.lines.map((pick) => (pick.id === line ? to(pick, p) : pick)) ?? []
+      const lines = p.talk?.lines.map((pick) => (pick.id === line ? askedFor(to(pick, p), p) : pick)) ?? []
       return !p.talk || lines.every((pick, i) => pick === p.talk!.lines[i]) ? p : filled({ ...p, talk: { ...p.talk, lines } })
     }))
     sought = ''
@@ -615,7 +617,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       // The big words were chosen by their places: with more words or fewer those are others.
       const count = own === undefined ? at.to - at.from + 1 : wordsOf(own).length
       const pick: TalkPick = { ...(count === wordsOf(at.text).length ? bare : withoutBig(bare)), ...(own === undefined ? {} : { words: own }) }
-      return filled({ ...project, talk: { ...project.talk!, lines: project.talk!.lines.map((one) => (one.id === line ? pick : one)) } })
+      return filled({ ...project, talk: { ...project.talk!, lines: project.talk!.lines.map((one) => (one.id === line ? askedFor(pick, p) : one)) } })
     }))
     foundOut()
   }
