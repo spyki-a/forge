@@ -1,5 +1,6 @@
 import { captionTrack } from '../captions/timeline'
 import { FILM_MOST, type FilmRun, type FilmStretch } from '../cutout'
+import { inStepWith } from '../edit/song'
 import { correctWord } from '../edit/splitVocals'
 import { clipsHeard, playsOwnSound } from '../render/audibility'
 import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
@@ -26,7 +27,7 @@ const speaking = (project: Project): Clip[] => {
   return project.clips.filter((c) => !c.poster && speaks.has(c.assetId) && video.has(c.trackId))
 }
 
-/** The track the talk is on: the one whose words are burned in as captions, or before anything was heard the lowest one that is seen, and heard where one is. */
+/** The track the talk is on: the one its lines are said on, hidden or not; before there are any the one whose words are burned in as captions, or before anything was heard the lowest one that is seen, and heard where one is. */
 export function talkTrack(project: Project): Track | null {
   const track = captionTrack(project)
   if (track && project.clips.some((c) => c.trackId === track.id && project.transcripts[c.assetId])) return track
@@ -422,10 +423,15 @@ export function fromTalkView(view: Project, was: Project, talk: TalkList): Proje
 /** The clock of a talk's Build. `shown`: the lines whose poster has the talk's own person in it. */
 export const talkClock = (spans: readonly PosterSpan[], shown: ReadonlySet<string>): Clock => ({ by: 'talk', spans, shown })
 
-/** Whether anything of the talk is heard: by its picture's own sound, or by that sound lifted onto a track. */
-export function talkHeard(project: Project): boolean {
+/** The files the talk is heard from: its own, and the voice that was split from one of them (edit/splitVocals.ts). */
+function voicesOf(project: Project): ReadonlySet<string> {
   const files = talkFiles(project)
-  return clipsHeard(project).some((c) => files.has(c.assetId))
+  return new Set([...files, ...project.assets.flatMap((a) => (a.half?.part === 'vocals' && files.has(a.half.of) ? [a.id] : []))])
+}
+/** Whether anything of the talk is heard: by its picture's own sound, by that sound lifted onto a track, or by the voice split from it. */
+export function talkHeard(project: Project): boolean {
+  const voices = voicesOf(project)
+  return clipsHeard(project).some((c) => voices.has(c.assetId))
 }
 /**
  * The talk with its sound on again. First what silences all of it, a track that
@@ -433,8 +439,8 @@ export function talkHeard(project: Project): boolean {
  * muted. Only where that is not it, the clips themselves.
  */
 export function withTalkSound(project: Project): Project {
-  const files = talkFiles(project)
-  const own = project.clips.filter((c) => files.has(c.assetId))
+  const voices = voicesOf(project)
+  const own = project.clips.filter((c) => voices.has(c.assetId))
   const on = new Set(own.map((c) => c.trackId))
   let next: Project = { ...project, tracks: project.tracks.map((t) => (on.has(t.id) && t.muted ? { ...t, muted: false } : t)) }
   if (talkHeard(next)) return next
@@ -444,9 +450,10 @@ export function withTalkSound(project: Project): Project {
   return {
     ...next,
     clips: next.clips.map((c) => {
-      if (!files.has(c.assetId)) return c
+      // Split, it is the voice beside it that is heard, or it would sound twice.
+      if (!voices.has(c.assetId) || inStepWith(project, c).some((o) => o.half?.part === 'vocals')) return c
       const { muted: _, audioDetached, ...rest } = c
-      // Lifted off and still there, it is that one that is heard, or it would sound twice.
+      // And lifted off and still there, that one.
       return { ...rest, ...(audioDetached && lifted.has(c.assetId) ? { audioDetached } : {}), ...(c.volume === 0 && !c.keyframes?.volume?.length ? { volume: 1 } : {}) }
     })
   }

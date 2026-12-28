@@ -3,6 +3,8 @@ import { captionClips, wordsShown } from '@shared/captions/quiet'
 import { captionFrameAt } from '@shared/captions/placement'
 import { captionTrack } from '@shared/captions/timeline'
 import { hearLines, keptPicks, talkClips, talkFiles, talkHeard, withTalkSound } from '@shared/posters/talk'
+import { landSplit, splitOffer } from '@shared/edit/splitVocals'
+import { clipsHeard } from '@shared/render/audibility'
 import { addTrack, clipEnd, splitClip, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { frozen } from './fixtures/posters/laid'
 import { builtTalk, filmed, heard, SAID, takeOut } from './fixtures/posters/talk'
@@ -17,6 +19,16 @@ const texts = (p: Project): string[] => hearLines(p, p.talk?.lines ?? [], () => 
 const audio = (p: Project): string => p.tracks.find((t) => t.kind === 'audio')!.id
 const talkOf = (p: Project): Clip => p.clips.find((c) => c.id === 'talk')!
 const withTalk = (p: Project, more: Partial<Clip>): Project => ({ ...p, clips: p.clips.map((c) => (c.id === 'talk' ? { ...c, ...more } : c)) })
+/** Split vocals and music, pressed on a clip. */
+const split = (p: Project, id = 'talk'): Project => {
+  const offer = splitOffer(p, id)
+  const made = offer?.ok ? landSplit(p, id, offer.ask, { vocals: { path: '/s/v.wav', size: 1 }, music: { path: '/s/m.wav', size: 1 } }) : null
+  if (!made?.ok) throw new Error('not split')
+  return made.project
+}
+const half = (p: Project, c: Clip): string | undefined => p.assets.find((a) => a.id === c.assetId)?.half?.part
+/** How often the voice is heard at once. */
+const voices = (p: Project): number => clipsHeard(p).filter((c) => c.assetId === 'film' || half(p, c) === 'vocals').length
 const lifted = (p: Project): Clip => ({ ...talkOf(p), id: 'lifted', trackId: audio(p) })
 
 describe('the sound of a talk', () => {
@@ -29,8 +41,13 @@ describe('the sound of a talk', () => {
     'its track muted': { ...base, tracks: base.tracks.map((t) => (t.id === talkOf(base).trackId ? { ...t, muted: true } : t)) },
     'its track hidden': { ...base, tracks: base.tracks.map((t) => (t.id === talkOf(base).trackId ? { ...t, hidden: true } : t)) },
     'another track alone': { ...base, tracks: base.tracks.map((t) => (t.id === audio(base) ? { ...t, solo: true } : t)) },
-    'a better recording under it': { ...withTalk(base, { muted: true }), assets: [...base.assets, recording], clips: [...withTalk(base, { muted: true }).clips, { ...lifted(base), assetId: 'better' }], transcripts: { ...base.transcripts, better: heard('better') } }
+    'a better recording under it': { ...withTalk(base, { muted: true }), assets: [...base.assets, recording], clips: [...withTalk(base, { muted: true }).clips, { ...lifted(base), assetId: 'better' }], transcripts: { ...base.transcripts, better: heard('better') } },
+    'split into voice and music': split(base),
+    'lifted off and split there': split({ ...withTalk(base, { audioDetached: true }), clips: [...withTalk(base, { audioDetached: true }).clips, lifted(base)] }, 'lifted'),
+    'split, and its voice deleted': ((p) => ({ ...p, clips: p.clips.filter((c) => half(p, c) !== 'vocals') }))(split(base)),
+    'split, and its voice muted': ((p) => ({ ...p, clips: p.clips.map((c) => (half(p, c) === 'vocals' ? { ...c, muted: true } : c)) }))(split(base))
   }
+  const HEARD = ['lifted off', 'split into voice and music', 'lifted off and split there']
   it.each(Object.entries(ways))('%s: the same lines and the same posters, none anew', (_, p) => {
     expect(texts(p)).toEqual(texts(base))
     const again = builtTalk(p)
@@ -38,9 +55,9 @@ describe('the sound of a talk', () => {
   })
   it('is told to be off where nothing of it is heard, and is on again after the press', () => {
     for (const [name, p] of Object.entries(ways)) {
-      expect(talkHeard(p), name).toBe(name === 'lifted off')
+      expect(talkHeard(p), name).toBe(HEARD.includes(name))
       const on = withTalkSound(p)
-      expect(talkHeard(on), name).toBe(true)
+      expect([talkHeard(on), voices(on)], name).toEqual([true, 1])
       expect(on.clips.map((c) => [c.id, c.start, c.duration, c.inPoint]), name).toEqual(p.clips.map((c) => [c.id, c.start, c.duration, c.inPoint]))
     }
   })
