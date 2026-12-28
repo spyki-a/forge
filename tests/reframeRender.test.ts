@@ -132,7 +132,7 @@ describe('buildRenderPlan: the followed crop in the chain', () => {
     expect(args[args.indexOf('-vf') + 1]).toMatch(head)
     const plain = chainOf(graphOf(project({ clip: { ramp, duration: 291, follow: undefined } })))
     expect(count(plain, '*(T-STARTT)/')).toBe(1)
-    expect(plain).not.toContain('start_time=')
+    expect(plain).not.toMatch(/start_time=0[^;]*crop=/)
   })
 
   it('a two-up clip: the clock, the split and its two crops, the stack, its tpad, then the fit', () => {
@@ -159,7 +159,7 @@ describe('buildRenderPlan: the followed crop in the chain', () => {
     const same = graphOf(project({ canvas: { width: 1920, height: 1080 } }))
     for (const [name, graph] of [['no follow', plain], ['refused', refused], ['same shape', same]] as const) {
       expect(count(chainOf(graph), 'fps=30'), name).toBe(1)
-      expect(graph, name).not.toContain('start_time=')
+      expect(graph, name).not.toMatch(/start_time=0[^;]*crop=/)
       expect(graph, name).not.toContain('gte(t,')
       expect(graph, name).not.toContain('split=2[r0a]')
     }

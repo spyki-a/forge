@@ -1911,7 +1911,14 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        */
       move,
       fitFilter(box.width, box.height, fitFor(box, streamSize)),
-      `fps=${fps}`,
+      /*
+       * On the clip's own clock, as a followed crop is (`followClock`). A phone
+       * leaves pictures out in the dark, and a clip that was cut where one is
+       * missing began with the next one: all of it was seen up to a tenth of a
+       * second before it was heard. With `start_time=0` that picture is there
+       * from the cut on, and each one after it at its own time.
+       */
+      `fps=${fps}${asset.kind === 'video' && !asset.frames && !clip.hold && !followMoves(follow) ? ':start_time=0' : ''}`,
       'setsar=1',
       // yuva420p, not rgba.
       //

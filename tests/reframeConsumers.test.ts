@@ -69,7 +69,7 @@ describe('an export whose canvas is not the project’s', () => {
 
   it('at the project’s own canvas, the project’s shape: a 16:9 edit of a 16:9 file has nothing to follow', () => {
     expect(chainOf(wide)).toContain("crop=w='min(1920,in_w)':h='min(1080,in_h)'")
-    expect(chainOf(wide)).not.toContain('start_time=0')
+    expect(chainOf(wide)).not.toMatch(/start_time=0[^;]*crop=/)
   })
 
   it('the same shape at another resolution compiles the same crop', () => {
