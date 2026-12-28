@@ -101,6 +101,14 @@ describe('which frames belong on a picture of a talk', () => {
     const { p, c } = of(takeOut(filmed(), 200, 300), {})
     expect(talkUnder(p)(c)).toBeNull()
   })
+  it('those under it, where it stands still while the person talks on, though none of its own words are said', () => {
+    // Slowed to a tenth between two lines: for a third of a second nobody sees it, for a second everybody does.
+    for (const [duration, still] of [[8, false], [30, true]] as const) {
+      const p = { ...filmed(), transcripts: { film: { ...heard('film'), words: [] } } }
+      const c = of(p, { duration, speed: 0.1 })
+      expect(talkUnder(c.p)(c.c) !== null, `${duration}`).toBe(still)
+    }
+  })
   it('those under it, where it stands on others', () => {
     const { p, c } = of(filmed(), { start: 90 })
     expect(talkUnder(p)(c)).toEqual({ fps: 30, runs: [{ at: r(90 / 30), frames: 60 }] })

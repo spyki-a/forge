@@ -117,7 +117,7 @@ describe('the person on a poster says what is heard', () => {
       expect(lipsOff(now), `${v}`).toEqual([])
     }
     // Too fast for the frames there are, and slow again: each is one picture for all that, and as it was.
-    const fast = edited(base, speed(4))
+    const fast = edited(base, speed(8))
     expect(talkBehind(fast)).toBeGreaterThan(0)
     const back = edited(fast, { ...fast, clips: fast.clips.map((c) => (c.id === talk.id ? talk : c)) })
     expect([lipsOff(back), talkBehind(back)]).toEqual([[], 0])
@@ -180,6 +180,18 @@ describe('the person on a poster says what is heard', () => {
     const after = edited(moved, takeOut(moved, at + 30, at + 36))
     const own = (p: Project): unknown => pictures(p).filter((c) => c.poster!.line === line).map((c) => [c.start, c.duration, c.inPoint, c.speed])
     expect(own(after)).toEqual(own(moved))
+  })
+  it('and after a picture stood still at its end it follows the next cut too: nobody has put it elsewhere', () => {
+    const base = builtTalk(filmed('', TALKS.cook))
+    const heard = (p: Project): ReturnType<typeof hearLines> => hearLines(p, p.talk!.lines, () => 'x')
+    const { words } = heard(base)
+    const now = words.findIndex((w, i) => w.text === 'Now' && edited(base, takeOut(base, w.at, words[Math.min(words.length - 1, i + 7)].to)).clips.some((c) => c.poster?.part === 'picture' && c.duration > 1.1 * (base.clips.find((o) => o.id === c.id)?.duration ?? Infinity)))
+    expect(now).toBeGreaterThan(0)
+    const held = edited(base, takeOut(base, words[now].at, words[now + 7].to))
+    const line = heard(held).lines.find((l) => l.text === "Don't skip this.")!
+    const first = heard(held).words[line.from]
+    expect(lipsOff(held)).toEqual([])
+    expect(lipsOff(edited(held, takeOut(held, first.at, first.to)))).toEqual([])
   })
   it('beside the live face there is never a second one: a poster with the person slides in over another, and else is just there', () => {
     /** The posters with the person that slide in where no ground of another runs on under them. */

@@ -8,7 +8,7 @@ import { typedNow, type HeardWord } from './heard'
 import { alikeBut, inputsOf, readInputs } from './inputs'
 import { layPosters } from './lay'
 import { designOf } from './layouts'
-import { fromTalkView, goesWith, hearLines, nearEnough, secondsOfFilm, talkClips, talkClock, talkFiles, talkFilm, talkView, type TalkHeard, type TalkLine } from './talk'
+import { fromTalkView, goesWith, hearLines, nearEnough, ONE_PICTURE, secondsOfFilm, talkClips, talkClock, talkFiles, talkFilm, talkView, type TalkHeard, type TalkLine } from './talk'
 import { personIn, spansOf } from './talkFill'
 import type { PosterSpan } from './times'
 import type { TalkPick } from './types'
@@ -162,8 +162,8 @@ function pictures(project: Project): Clip[] {
   const own = new Set(project.assets.flatMap((a) => (a.cutout?.film && files.has(a.cutout.of) ? [a.id] : [])))
   return project.clips.filter((c) => c.poster?.talk && c.poster.part === 'picture' && own.has(c.assetId))
 }
-/** Those that do not show what is under them. */
-function behind(project: Project): Clip[] {
+/** Those that do not show what is under them; without `still` only those whose lips are wrong. */
+function behind(project: Project, still = true): Clip[] {
   const all = pictures(project)
   if (all.length === 0) return []
   const talk = talkFilm(project)
@@ -172,12 +172,12 @@ function behind(project: Project): Clip[] {
     const { of, film } = prints.get(c.assetId)!
     const under = talk.under(of, c.start, clipEnd(c))
     // Behind the end of the video nothing is said, and a Build would print nothing for it.
-    return under !== null && !goesWith(c, film!, under, talk.said(c.poster!.line), project.settings.fps)
+    return under !== null && !goesWith(c, film!, under, talk.said(c.poster!.line), project.settings.fps, still)
   })
 }
 /** The lines whose picture goes with the voice: one a hand has put elsewhere stays as it was put. One that was cut here goes with it even where its print lacks some frames, or each of its pieces is taken for a picture by itself, and at the next edit they lie on one another. */
 function withTheVoice(project: Project): ReadonlySet<string> {
-  const [all, off] = [pictures(project), new Set(behind(project).map((c) => c.poster!.line))]
+  const [all, off] = [pictures(project), new Set(behind(project, false).map((c) => c.poster!.line))]
   const cut = (c: Clip): boolean => all.some((next) => next.id === `${c.id}-1` && next.start === clipEnd(c))
   return new Set(all.flatMap((c) => (off.has(c.poster!.line) && !cut(c) ? [] : [c.poster!.line])))
 }
@@ -270,13 +270,14 @@ function inPieces(clip: Clip, print: readonly number[], under: readonly number[]
   // What slides in needs the frames it slides for.
   const least = clip.transitionIn?.durationFrames ?? 0
   const [first] = pieces
-  if (first.inPoint < first.from * first.speed - 1) {
-    // The print begins later than this: it is a little slower until it has caught up.
-    const until = Math.min(Math.max(first.from, least + 1), clip.duration - 1)
-    const there = first.inPoint + (until - first.from) * first.speed
-    const speed = Math.max(MIN_SPEED, Math.round((there / until) * 1e4) / 1e4)
+  /** So many frames before the first one of the print. A frame is not seen. */
+  const lacks = first.from - (first.inPoint - (print[first.inPoint] - at(first.from)) * fps) / first.speed
+  const until = Math.max(Math.ceil(lacks / (1 - MIN_SPEED)), least + 1)
+  if (lacks > ONE_PICTURE && until < (pieces[1]?.from ?? clip.duration)) {
+    // It is slower until it has caught up, and as short a while as can be.
+    const there = (until - lacks) * first.speed
     pieces[0] = { ...first, from: until, inPoint: Math.round(there) }
-    pieces.unshift({ from: 0, inPoint: Math.max(0, Math.round(there - until * speed)), speed })
+    pieces.unshift({ from: 0, inPoint: 0, speed: Math.max(MIN_SPEED, Math.round((there / until) * 1e4) / 1e4) })
   } else pieces[0] = { ...first, from: 0, inPoint: Math.max(0, Math.round(first.inPoint - first.from * first.speed)) }
   while (pieces.length > 1 && pieces[1].from <= least) {
     const [, second] = pieces

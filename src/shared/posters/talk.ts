@@ -233,7 +233,7 @@ export function secondsShown(clip: Pick<Clip, 'inPoint' | 'duration' | 'speed' |
   return Array.from({ length: clip.duration }, (_, i) => all[Math.min(all.length - 1, Math.floor(clip.inPoint + i * speed + 1e-6))])
 }
 /** Lips that are a frame off are seen by nobody, and a slowed film shows each picture for several. */
-const ONE_PICTURE = 1.01
+export const ONE_PICTURE = 1.01
 /** How far a picture may be from the one of the film on this frame, in seconds of the file: a frame, at the speed the talk has there. */
 export function nearEnough(film: readonly number[], i: number, fps: number): number {
   const step = (n: number): number => (n < 0 || n + 1 >= film.length ? 0 : Math.abs(film[n + 1] - film[n]) * fps)
@@ -263,18 +263,32 @@ export function talkFilm(project: Project): TalkFilm {
   }
 }
 
+/** A picture that goes less than this share of what is under it stands still, and nobody sees that for so long. */
+const STILL = 0.35
+const STILL_SECONDS = 0.35
 /**
  * Whether a picture shows what is under it, as far as anybody can see it: while
  * a word of its line is said. In the rest beside it the mouth is shut or
  * another line begins, and after a silence was cut out there every poster would
  * have to be printed anew for a tenth of a second. And nobody reads the lips of
- * a picture that still slides in.
+ * a picture that still slides in. But a face that stands still while the person
+ * talks on is seen at once (`still`): that is another moment than its print has.
  */
-export function goesWith(clip: Clip, print: FilmStretch, film: FilmStretch, said: ReadonlySet<Frames>, fps: number): boolean {
+export function goesWith(clip: Clip, print: FilmStretch, film: FilmStretch, said: ReadonlySet<Frames>, fps: number, still = true): boolean {
   if (print.fps !== fps) return false
   const [shows, is] = [secondsShown(clip, print), secondsOfFilm(film)]
   const slides = clip.transitionIn?.durationFrames ?? -1
-  return shows.every((at, i) => {
+  const steps = [shows, is].map((all) => shows.map((_, i) => (i > 0 && i < all.length ? Math.abs(all[i] - all[i - 1]) : 0)))
+  // A cut in the talk is no pace: there it goes as fast as just before.
+  const goes = steps[1].map((step, i) => Math.min(step, steps[1][i - 1] || step))
+  const long = Math.round(STILL_SECONDS * fps)
+  let ahead = 0
+  const stands = goes.some((step, i) => {
+    ahead += STILL * step - steps[0][i]
+    if (i >= long) ahead -= STILL * goes[i - long] - steps[0][i - long]
+    return i >= long && ahead > 1e-6
+  })
+  return !(still && stands) && shows.every((at, i) => {
     const n = Math.min(i, is.length - 1)
     return i <= slides || !said.has(clip.start + i) || Math.abs(at - is[n]) <= nearEnough(is, n, fps)
   })
