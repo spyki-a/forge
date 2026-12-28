@@ -139,6 +139,8 @@ export function dotsGraph(o: { film: string; person: string | null; screen: stri
 }
 
 const EARLY = 0.2
+/** The same of a film with no index of its key frames, which begins at the next one after the place it is opened at: a fifth of a second before, the person stood still for up to 11 pictures, and where no other key frame came ffmpeg crashed. x264 puts one every 250 pictures by itself, 10.4 seconds at 24. */
+const EARLY_WITH_NO_INDEX = 12
 const LEAD = 4
 
 /**
@@ -156,10 +158,10 @@ const LEAD = 4
  * export.
  */
 export function openRun({ at, frames, speed = 1, to = speed }: FilmRun, path: string, fps: number): { input: string[]; picture: string } {
-  // The two kinds the export opens otherwise (plan.ts `openFilm`): opened early, a film with no index shows seconds of other lips.
+  // The two kinds the export opens otherwise (plan.ts `openFilm`).
   const kind = extOf(path)
   const resizes = MAY_CHANGE_SIZE.has(kind)
-  const early = NO_KEY_FRAME_INDEX.has(kind) ? 0 : Math.min(at, EARLY)
+  const early = Math.min(at, NO_KEY_FRAME_INDEX.has(kind) ? EARLY_WITH_NO_INDEX : EARLY)
   const long = (frames / fps) * rampRate(speed, to)
   const more = to - speed
   const time = `(T-${at.toFixed(6)})`

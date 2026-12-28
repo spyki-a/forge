@@ -7,7 +7,6 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { SMALL } from '@shared/render/dotsFilm'
 import { planesOf, printFilm, smallFrames, type FilmPrint, type FilmStretch } from '../../src/main/render/dotsFilm'
 import { printDots } from '../../src/main/render/dotsPrint'
-import { openFilm } from '@shared/render/plan'
 import { rampSourceAt } from '@shared/render/speed'
 import { ciNotice } from './helperDiag'
 import { FFMPEG, outputDir, run } from './output'
@@ -123,12 +122,12 @@ describe('a moving print', () => {
  */
 describe('the frames of a print are the timeline’s own', () => {
   const [CW, CH, BITS] = [192, 64, 12]
-  const counting = async (name: string, rate: string, frames: number, size = `${CW}:${CH}`, folder = dir): Promise<string> => {
+  const counting = async (name: string, rate: string, frames: number, size = `${CW}:${CH}`, folder = dir, apart = 48): Promise<string> => {
     const raw = Buffer.alloc(CW * CH * frames)
     for (let f = 0; f < frames; f++) for (let i = 0; i < CW * CH; i++) raw[f * CW * CH + i] = (f >> Math.floor((i % CW) / (CW / BITS))) & 1 ? 235 : 20
     const [plain, path] = [join(dir, 'counting.gray'), join(folder, name)]
     await writeFile(plain, raw)
-    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${CW}x${CH}`, '-r', rate, '-i', plain, '-vf', `scale=${size}`, ...(name.endsWith('.avi') ? ['-c:v', 'mpeg4', '-q:v', '2'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-g', '48']), '-pix_fmt', 'yuv420p', path])
+    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${CW}x${CH}`, '-r', rate, '-i', plain, '-vf', `scale=${size}`, ...(name.endsWith('.avi') ? ['-c:v', 'mpeg4', '-q:v', '2'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-g', String(apart)]), '-pix_fmt', 'yuv420p', path])
     return path
   }
   const numberOf = (plane: Uint8Array): number => Array.from({ length: BITS }, (_, b) => (plane[SMALL * (SMALL / 2) + Math.floor(((b + 0.5) * SMALL) / BITS)] > 128 ? 1 << b : 0)).reduce((a, b) => a + b)
@@ -151,20 +150,14 @@ describe('the frames of a print are the timeline’s own', () => {
     expect(seen).toEqual(runs.flatMap((one) => [0, 1, 2, 3].map((k) => shows(per, one, k))))
   }, 60_000)
 
-  it('of a file with no index of its key frames, wherever it is cut: what the export shows of it there, for neither can look further back', async () => {
+  // The second kind is x264's own habit: opened a moment early, it had no key frame to come, and ffmpeg crashed.
+  it.each([['half a second', 15], ['eight seconds', 250]] as const)('of a file with no index of its key frames, one every %s, wherever it is cut', async (_name, apart) => {
     // Not beside the others: the type checker reads every .ts under tests.
     const folder = await mkdtemp(join(tmpdir(), 'forge-dots-'))
-    const path = await counting('counting.ts', '30', 270, undefined, folder)
-    const places = [0, 0.05, 0.4, 1.7, 2.03, 4.4, 5.77, 7.1].map((at) => Math.round(at * FPS))
-    const live = await Promise.all(places.map(async (inPoint) => {
-      const { input, picture } = openFilm({ inPoint, duration: 40 }, { path }, FPS)
-      const { stdout } = await run(FFMPEG, ['-v', 'error', ...input, '-vf', [...picture, `fps=${FPS}:start_time=0`, `scale=${SMALL}:${SMALL}:flags=area`, 'format=gray'].join(','), '-frames:v', '40', '-f', 'rawvideo', '-'], { encoding: 'buffer', maxBuffer: 1 << 26 })
-      return Array.from({ length: 40 }, (_, k) => numberOf(new Uint8Array(stdout as unknown as Buffer).subarray(k * SMALL * SMALL)))
-    }))
-    const seen = await numbers(path, { fps: FPS, runs: places.map((inPoint) => ({ at: inPoint / FPS, frames: 40 })) }, 'ts')
-    expect(seen).toEqual(live.flat())
-    // Not one frame held for all of it: the film moves on.
-    expect(new Set(seen).size).toBeGreaterThan(100)
+    const path = await counting('counting.ts', '30', 540, undefined, folder, apart)
+    const places = [0, 0.05, 0.4, 1.7, 2.03, 4.4, 7.77, 15.9].map((at) => Math.round(at * FPS))
+    const seen = await numbers(path, { fps: FPS, runs: places.map((place) => ({ at: place / FPS, frames: 40 })) }, 'ts')
+    expect(seen).toEqual(places.flatMap((place) => range(place, 40)))
     await rm(folder, { recursive: true, force: true })
   }, 60_000)
 
