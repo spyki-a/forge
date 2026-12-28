@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellIn, cutoutCancelRequest, cutoutProgressLine, findRequest, isUncut, printName, printOf, printRequest } from '@shared/cutoutCalls'
+import { cellIn, cutoutCancelRequest, cutoutProgressLine, findRequest, isUncut, printName, printOf, printRequest, filmOf, filmsRequest } from '@shared/cutoutCalls'
 import { NOT_A_LOCAL_FILE } from '@shared/localPath'
 
 /** What the window may ask of main about cutting out and printing (shared/cutoutCalls.ts), and what it is told. */
@@ -61,16 +61,61 @@ describe('a request to cut out or to print', () => {
   })
 })
 
+describe('which frames of a video', () => {
+  const FILM = { fps: 30, runs: [{ at: 4.5, frames: 90 }, { at: 9, frames: 12, speed: 1.5, to: 2 }] }
+
+  it('come through whole, with their own fields and nothing else', () => {
+    expect(filmOf({ ...FILM, more: 1, runs: [{ ...FILM.runs[0], path: 'x' }, FILM.runs[1]] })).toEqual(FILM)
+    expect(filmsRequest({ id: 'a', for: 'posters', films: [{ path: PHOTO, film: FILM, out: '/x' }] })).toEqual({ id: 'a', for: 'posters', films: [{ path: PHOTO, film: FILM }] })
+    // Thirty seconds are the most, at any rate of pictures.
+    for (const fps of [24, 25, 30000 / 1001, 30, 50, 60]) {
+      expect(filmOf({ fps, runs: [{ at: 0, frames: Math.round(30 * fps) }] })).not.toBeNull()
+      expect(filmOf({ fps, runs: [{ at: 0, frames: Math.round(30 * fps) + 1 }] })).toBeNull()
+    }
+    expect(filmOf({ fps: 30, runs: Array(120).fill({ at: 1, frames: 2 }) })).not.toBeNull()
+  })
+
+  it('or not at all: a number that is none, no whole frames, more than thirty seconds, a speed the app has not', () => {
+    const run = (more: object): object => ({ fps: 30, runs: [{ at: 1, frames: 30, ...more }] })
+    const wrong = [
+      null, 'x', [], { fps: 30 }, { fps: 30, runs: [] }, { fps: 0, runs: [{ at: 1, frames: 30 }] }, { fps: NaN, runs: [{ at: 1, frames: 30 }] }, { fps: 241, runs: [{ at: 1, frames: 30 }] },
+      { fps: 30, runs: Array(121).fill({ at: 1, frames: 2 }) }, { fps: 30, runs: [{ at: 1, frames: 500 }, { at: 1, frames: 500 }] }, { fps: 30, runs: [null] },
+      run({ at: -1 }), run({ at: Infinity }), run({ at: '1' }), run({ at: 90_000 }), run({ frames: 0 }), run({ frames: 1.5 }), run({ frames: -3 }), run({ frames: '30' }), run({ speed: 0 }), run({ speed: 9 }), run({ to: 0.05 }), run({ speed: NaN })
+    ]
+    for (const film of wrong) {
+      expect(filmOf(film), JSON.stringify(film)).toBeNull()
+      expect(refusal(() => filmsRequest({ id: 'a', for: 'p', films: [{ path: PHOTO, film }] }))).not.toMatch(/Bride/)
+    }
+    expect(refusal(() => filmsRequest({ id: 'a', for: 'p', films: [{ path: '\\\\server\\share\\Bride.mp4', film: FILM }] }))).toBe(NOT_A_LOCAL_FILE)
+    refusal(() => filmsRequest({ id: 'a', for: 'p', films: Array(201).fill({ path: PHOTO, film: FILM }) }))
+  })
+
+  it('go with a print, and so does the size it had: even, no larger than 3dit makes one, and never a cut by clear parts', () => {
+    const ask = { ...PRINT, cut: 'subject', picture: PHOTO, shown: 1080, side: 1080, film: FILM }
+    const as = { width: 1080, height: 1300, cell: 12.74 }
+    const asked = (more: object): object => printRequest({ id: 'a', for: 'c1', prints: [{ ...ask, ...more }] })
+    expect(asked({ as, row: 1 })).toEqual({ id: 'a', for: 'c1', prints: [{ ...ask, as }] })
+    expect(asked({ as: { ...as, cell: null } })).toMatchObject({ prints: [{ as: { cell: null } }] })
+    for (const bad of [{ film: { fps: 30 } }, { film: null }, { cut: 'clear' }, { as: { ...as, width: 1081 } }, { as: { ...as, height: 4000 } }, { as: { width: 1080, height: 1300 } }, { as: { ...as, cell: 0 } }, { as, film: undefined }]) refusal(() => asked(bad))
+    expect(printRequest({ id: 'a', for: 'c1', prints: [ask], row: { at: 3, of: 9, x: 1 } }).row).toEqual({ at: 3, of: 9 })
+    expect(printRequest({ id: 'a', for: 'c1', prints: [ask], row: { at: 0, of: 9 } }).row).toBeUndefined()
+  })
+})
+
 describe('a print’s name', () => {
   it('carries its cell, on both systems, and says whether it stands in for a cut-out', () => {
-    const name = printName('0123456789abcdef', 12.744, false)
+    const name = printName('0123456789abcdef', 12.744, 'cut')
     expect(name).toBe('0123456789abcdef-1274.png')
     expect(cellIn(`C:\\Users\\A\\AppData\\Roaming\\3dit\\prints\\${name}`)).toBe(12.74)
     expect(cellIn(`/Users/a/prints/${name}`)).toBe(12.74)
     expect(isUncut(`/prints/${name}`)).toBe(false)
-    const standIn = printName('0123456789abcdef', 4, true)
+    const standIn = printName('0123456789abcdef', 4, 'uncut')
     expect([cellIn(standIn), isUncut(standIn)]).toEqual([4, true])
     for (const other of ['Bride-1274.png', '0123456789abcdef.png', '0123456789abcdef-1274.jpg', '']) expect([cellIn(other), isUncut(other)]).toEqual([null, false])
+    // A film's three. Its outline is found by the name of its colours.
+    const films = (['film', 'uncut-film', 'matte'] as const).map((kind) => printName('0123456789abcdef', 12.744, kind))
+    expect(films).toEqual(['0123456789abcdef-1274.mp4', '0123456789abcdef-1274.uncut.mp4', '0123456789abcdef-1274.matte.mp4'])
+    expect(films.map((film) => [cellIn(film), isUncut(film)])).toEqual([[12.74, false], [12.74, true], [12.74, false]])
   })
 })
 
@@ -80,5 +125,12 @@ describe('what is said while it runs', () => {
     expect(cutoutProgressLine({ stage: 'print', at: 3, of: 12 })).toBe('Printing 3 of 12')
     expect(cutoutProgressLine({ stage: 'find', at: 1, of: 1 })).toBe('Finding the person or thing…')
     expect(cutoutProgressLine({ stage: 'find', at: 2, of: 4, waiting: true })).toBe('Waiting for the last picture to finish…')
+  })
+
+  it('and the videos, whose finder and whose print are others', () => {
+    const film = true as const
+    expect(cutoutProgressLine({ stage: 'find', at: 1, of: 2, film })).toBe('Finding the person in video 1 of 2')
+    expect(cutoutProgressLine({ stage: 'print', at: 3, of: 9, film })).toBe('Printing moving picture 3 of 9')
+    expect(cutoutProgressLine({ stage: 'print', at: 1, of: 9, film, waiting: true })).toBe('Waiting for the last picture to finish…')
   })
 })

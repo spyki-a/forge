@@ -88,7 +88,8 @@ export function yuvOf(colour: string): [number, number, number] {
  * dots.ts's rule as a filter graph: `film` is the light at the print's size,
  * `person` the shape at any size, `screen` the plane above. Every blur is made
  * on a copy so much smaller that it is a pixel or two there: a fifteenth of the
- * time, and no eye tells.
+ * time, and no eye tells. What was cut away is clear, and then there is a
+ * `[matte]` beside the `[colour]`, or it is the look's `ground`, and then there is none.
  */
 export function dotsGraph(o: { film: string; person: string | null; screen: string; width: number; height: number; cell: number; look: PrintLook; tone: FilmTone }): string {
   const { width: W, height: H, cell, look, tone } = o
@@ -121,12 +122,19 @@ export function dotsGraph(o: { film: string; person: string | null; screen: stri
   g.push(`[${cut ? 'w1' : 'w0'}]${o.screen}lut2=c0='255*clip((x-y)/255*${n(0.53 * cell)}+0.5,0,1)+0.5',split[dy][dc]`)
   const from = yuvOf(look.paper), to = yuvOf(look.ink)
   const plane = (c: number): string => `lut=c0='${n(from[c])}+(${n(to[c] - from[c])})*val/255+0.5'`
-  g.push(`[dy]${plane(0)}[y]`, `[dc]scale=${W / 2}:${H / 2}:flags=area,split[du][dv]`, `[du]${plane(1)}[u]`, `[dv]${plane(2)}[v]`)
-  g.push(`[y][u][v]mergeplanes=0x001020:yuv420p[colour]`)
+  const ground = cut && look.ground !== undefined ? yuvOf(look.ground) : null
+  const as = ground ? 'p' : ''
+  g.push(`[dy]${plane(0)}[y${as}]`, `[dc]scale=${W / 2}:${H / 2}:flags=area,split[du][dv]`, `[du]${plane(1)}[u${as}]`, `[dv]${plane(2)}[v${as}]`)
   if (cut) {
     g.push(`[s3]${small(2)},${soft((RIM_CELLS * cell) / 2)},${full}[ri]`)
-    g.push(`[s4][ri]lut2=c0='max(x,255*clip((y/255-0.17)*${n(RIM_CELLS * cell * 2.2)}+0.5,0,1))',format=yuv420p[matte]`)
+    g.push(`[s4][ri]lut2=c0='max(x,255*clip((y/255-0.17)*${n(RIM_CELLS * cell * 2.2)}+0.5,0,1))'${ground ? '[m]' : ',format=yuv420p[matte]'}`)
   }
+  if (ground) {
+    const over = (c: number): string => `lut2=c0='${n(ground[c])}+(x-(${n(ground[c])}))*y/255+0.5'`
+    g.push('[m]split[m0][mc]', `[mc]scale=${W / 2}:${H / 2}:flags=area,split[m1][m2]`)
+    g.push(`[yp][m0]${over(0)}[y]`, `[up][m1]${over(1)}[u]`, `[vp][m2]${over(2)}[v]`)
+  }
+  g.push(`[y][u][v]mergeplanes=0x001020:yuv420p[colour]`)
   return g.join(';')
 }
 
@@ -138,6 +146,14 @@ const LEAD = 4
  * ones that stand on it. The film is opened a little early and its frames are
  * counted from the run's own first moment: `fps` counts from the first frame it
  * is handed, which is up to one late at a cut, and the lips would be with it.
+ * The last picture is held before the early ones are taken off: a run that
+ * begins on it had none left, and a hold of nothing crashes ffmpeg.
+ *
+ * The clock is the file's own again before anything is reckoned, and then one
+ * of millionths: ffmpeg takes off what it opened at in whole ticks of the
+ * file, and an AVI's tick is a picture long. The one and a half is for a
+ * moment half way between two frames, which goes to the later one, as in the
+ * export.
  */
 export function openRun({ at, frames, speed = 1, to = speed }: FilmRun, path: string, fps: number): { input: string[]; picture: string } {
   // The two kinds the export opens otherwise (plan.ts `openFilm`): opened early, a film with no index shows seconds of other lips.
@@ -146,11 +162,12 @@ export function openRun({ at, frames, speed = 1, to = speed }: FilmRun, path: st
   const early = NO_KEY_FRAME_INDEX.has(kind) ? 0 : Math.min(at, EARLY)
   const long = (frames / fps) * rampRate(speed, to)
   const more = to - speed
-  const time = `(T-${n(early)})`
+  const time = `(T-${at.toFixed(6)})`
   const out = Math.abs(more) < 1e-6 ? `${time}/${n(speed)}` : `${n(long / more)}*log((${n(speed)}+(${n(more)})*${time}/${n(long)})/${n(speed)})`
+  const opened = (at - early).toFixed(6)
   return {
-    input: [...(resizes ? ['-reinit_filter:v', '0'] : []), ...(at > early ? ['-ss', (at - early).toFixed(6)] : []), '-t', (early + long + EARLY).toFixed(6), '-i', path],
-    picture: `${resizes ? 'scale,' : ''}setpts='(${out}+${n(LEAD / fps)})/TB+0.5',fps=${n(fps)}:start_time=0,trim=start_frame=${LEAD},setpts=N/(${n(fps)}*TB),tpad=stop_mode=clone:stop=${frames},trim=end_frame=${frames}`
+    input: [...(resizes ? ['-reinit_filter:v', '0'] : []), ...(at > early ? ['-ss', opened] : []), '-t', (early + long + EARLY).toFixed(6), '-i', path],
+    picture: `${resizes ? 'scale,' : ''}setpts=PTS+floor(${opened}/TB+0.500001),settb=AVTB,setpts='(${out}+${(LEAD / fps).toFixed(6)})/TB+1.5',fps=${n(fps)}:start_time=0,tpad=stop_mode=clone:stop=${LEAD + frames},trim=start_frame=${LEAD}:end_frame=${LEAD + frames},setpts=N/(${n(fps)}*TB)`
   }
 }
 

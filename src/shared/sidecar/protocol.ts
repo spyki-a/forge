@@ -214,6 +214,15 @@ export const SIDECAR_METHODS = {
   /** The voice splitter's model, UVR-MDX-NET-Inst_HQ_4, 59,074,342 B from downloads.3dit.meme: ModelParams -> ModelStatus. */
   splitModel: 'audio.splitModel',
   /**
+   * The person in each frame of a stretch of video: PeopleParams ->
+   * PeopleResult (sidecar/forge_sidecar/capabilities/people.py). Frames in and
+   * masks out are files, so nothing there opens a film. Never downloads, as
+   * `faces`.
+   */
+  people: 'vision.people',
+  /** The person finder's model, Google's selfie segmenter, 249,537 B from storage.googleapis.com: ModelParams -> ModelStatus. */
+  peopleModel: 'vision.peopleModel',
+  /**
    * The self-test (docs/CLIPS.md §3a.3 stage 4): each native library loaded
    * in a FRESH child of the helper's interpreter, one group after another
    * (sidecar/forge_sidecar/selftest.py): SelftestParams -> SelftestResult.
@@ -246,7 +255,9 @@ export const OPTIONAL_METHODS: readonly string[] = [
   SIDECAR_METHODS.salient,
   SIDECAR_METHODS.salientModel,
   SIDECAR_METHODS.split,
-  SIDECAR_METHODS.splitModel
+  SIDECAR_METHODS.splitModel,
+  SIDECAR_METHODS.people,
+  SIDECAR_METHODS.peopleModel
 ]
 
 export interface HelloResult {
@@ -499,4 +510,20 @@ export interface SplitResult {
   backend: 'coreml' | 'cpu' | null
   /** Both files were already there, from an earlier split of the same stretch. */
   cached: boolean
+}
+
+/* ----------------------------------------------------------------- people */
+
+/** `vision.people`. Every frame is 256 by 256 whatever the picture's shape. */
+export interface PeopleParams {
+  /** Absolute path of the frames, one after the other, three bytes a pixel: red, green, blue. */
+  frames: string
+  /** Absolute path for the masks, one byte a pixel, in the same order. Put there whole or not at all. */
+  out: string
+  /** How many frames each run has: a mask is evened with its neighbours', and never over a cut. */
+  runs: number[]
+}
+
+export interface PeopleResult {
+  frames: number
 }

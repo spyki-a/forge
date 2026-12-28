@@ -184,6 +184,7 @@ describe('what is at work in it, and what the Library holds', () => {
       ['asr.py', /Systran\/faster-whisper-/, 'Whisper, by OpenAI'],
       ['separate.py', /UVR-MDX-NET-Inst_HQ_4\.onnx/, 'UVR-MDX-NET Inst HQ 4'],
       ['faces.py', /mediapipe-models\/face_detector\//, 'BlazeFace, from Google MediaPipe'],
+      ['people.py', /mediapipe-models\/image_segmenter\/"\s+"selfie_segmenter\//, 'Selfie Segmenter, from Google MediaPipe'],
       ['depth.py', /MATTE_REPO = "onnx-community\/BiRefNet_lite"/, 'BiRefNet lite'],
       ['depth.py', /^REPO = "onnx-community\/depth-anything-v2-small"/m, 'Depth Anything V2 Small']
     ]
@@ -194,7 +195,7 @@ describe('what is at work in it, and what the Library holds', () => {
     // No other: a model is an address, or a repository by its name.
     const code = readdirSync(join(root, 'sidecar/forge_sidecar/capabilities')).filter((f) => f.endsWith('.py')).map(at).join('\n')
     const from = [...code.matchAll(/^(?:\w+_)?(?:REPO|MODEL_URL) = /gm)]
-    expect(from).toHaveLength(4)
+    expect(from).toHaveLength(5)
   })
 
   it('OpenMoji in the words it asks for, the titles\' maker, and every program that comes with the app or is fetched', () => {

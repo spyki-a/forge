@@ -66,7 +66,7 @@ vi.mock('node:fs/promises', async (original) => {
   }
 })
 
-import { CONVERTED_PARTIAL, IDLE_CACHE_MS, MOMENTS_FOLDER, STEADY_FILE, sweepConverted, sweepIdleCaches, sweepMoments, sweepSteady } from '../src/main/cacheSweep'
+import { CONVERTED_PARTIAL, IDLE_CACHE_MS, MOMENTS_FOLDER, PRINT_FILE, STEADY_FILE, sweepConverted, sweepFilms, sweepIdleCaches, sweepMoments, sweepSteady } from '../src/main/cacheSweep'
 
 const DAY = 24 * 60 * 60 * 1000
 const now = Date.now()
@@ -258,6 +258,49 @@ describe('converted: only a stray partial, never a copy', () => {
   })
 })
 
+describe('prints: an old film, a row’s small picture of one, and all that stood there for a moment', () => {
+  const [A, B, C] = ['aaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbb', 'cccccccccccccccc']
+  const films = (key: string): string[] => [`${key}-1274.mp4`, `${key}-1274.matte.mp4`, `${key}-900.uncut.mp4`, `${key}.still.jpg`, `${key}.cut.png`]
+
+  it('takes the old ones, and never a printed picture, a fresh film, or a name 3dit does not write', async () => {
+    const u = userData()
+    for (const name of films(A)) u.put(`prints/${name}`, OLD)
+    for (const name of films(B)) u.put(`prints/${name}`, NEARLY)
+    // A picture's print is made again when a project opens, before it is seen: a launch must not take it. (cutoutFilms.int.test.ts holds the shapes to the names main writes.)
+    const stays = [`${C}-1274.png`, `${C}-1274.uncut.png`, `${C}-1274.png.0f8fad5b-d9cb-469f-a165-70867728950e.part`, `${C}.mp4`, `${C}-1274.MOV`, `my ${C}-1274.mp4`, `${C}-1274.mp4.txt`, `${C}.still.png`, 'Bride.mp4']
+    for (const name of stays) u.put(`prints/${name}`, OLD)
+    expect((await sweepFilms(u.dir, IDLE_CACHE_MS, now)).sort()).toEqual(films(A).map((name) => `prints/${name}`).sort())
+    for (const name of [...films(B), ...stays]) expect(u.there(`prints/${name}`), name).toBe(true)
+    for (const name of films(A)) expect(PRINT_FILE.test(name), name).toBe(true)
+    expect(stays.filter((name) => PRINT_FILE.test(name))).toEqual(stays.slice(0, 3))
+  })
+
+  it('empties the working folder, however fresh what is in it', async () => {
+    const u = userData()
+    u.folder('prints/work/0f8fad5b-d9cb-469f-a165-70867728950e')
+    u.put('prints/work/print.part')
+    u.put(`prints/${A}-1274.mp4`)
+    expect((await sweepFilms(u.dir, IDLE_CACHE_MS, now)).sort()).toEqual(['prints/work/0f8fad5b-d9cb-469f-a165-70867728950e', 'prints/work/print.part'])
+    expect(readdirSync(join(u.dir, 'prints/work'))).toEqual([])
+    expect(u.there(`prints/${A}-1274.mp4`)).toBe(true)
+  })
+
+  it('a working folder that is a link is not read: what it points at keeps every file', async (ctx) => {
+    const u = userData()
+    const mine = join(root, `mine${n++}`)
+    mkdirSync(mine)
+    writeFileSync(join(mine, 'wedding.mp4'), 'x')
+    mkdirSync(join(u.dir, 'prints'))
+    try {
+      symlinkSync(mine, join(u.dir, 'prints/work'), process.platform === 'win32' ? 'junction' : 'dir')
+    } catch {
+      return ctx.skip()
+    }
+    expect(await sweepFilms(u.dir, IDLE_CACHE_MS, now)).toEqual([])
+    expect(existsSync(join(mine, 'wedding.mp4'))).toBe(true)
+  })
+})
+
 describe('nothing else under userData is read or touched', () => {
   it('leaves every other folder byte for byte, however old and however named', async () => {
     const u = userData()
@@ -274,18 +317,19 @@ describe('nothing else under userData is read or touched', () => {
     expect(await sweeps.steady).toEqual([])
     expect(await sweeps.moments).toEqual([])
     expect(await sweeps.converted).toEqual([])
+    expect(await sweeps.films).toEqual([])
     expect(snapshot(u.dir)).toEqual(before)
   })
 
-  it('reads only the three folders it names', async () => {
+  it('reads only the four folders it names', async () => {
     const fs = await import('node:fs/promises')
     const u = userData()
-    for (const folder of ['steady', 'moments', 'converted', 'titles', 'raster']) mkdirSync(join(u.dir, folder))
+    for (const folder of ['steady', 'moments', 'converted', 'prints', 'titles', 'raster', 'cutouts']) mkdirSync(join(u.dir, folder))
     vi.mocked(fs.readdir).mockClear()
     const sweeps = sweepIdleCaches(u.dir, IDLE_CACHE_MS, now)
-    await Promise.all([sweeps.steady, sweeps.moments, sweeps.converted])
+    await Promise.all([sweeps.steady, sweeps.moments, sweeps.converted, sweeps.films])
     const read = vi.mocked(fs.readdir).mock.calls.map(([path]) => basename(String(path))).sort()
-    expect(read).toEqual(['converted', 'moments', 'steady'])
+    expect(read).toEqual(['converted', 'moments', 'prints', 'steady'])
   })
 })
 
@@ -412,7 +456,7 @@ describe('the wiring (ipc.ts)', () => {
     return ipc.slice(at, ipc.indexOf('\n  })', at))
   }
 
-  it('starts the three sweeps once at launch, beside the export’s, and awaits none of them there', () => {
+  it('starts the four sweeps once at launch, beside the export’s, and awaits none of them there', () => {
     expect(count(/sweepIdleCaches\(/g)).toBe(1)
     expect(count(/const idleCaches = sweepIdleCaches\(app\.getPath\('userData'\), IDLE_CACHE_MS\)\n/g)).toBe(1)
     const prep = ipc.indexOf("void sweepPreparations(app.getPath('userData'), 7 * 24 * 60 * 60 * 1000)")
@@ -438,6 +482,15 @@ describe('the wiring (ipc.ts)', () => {
     expect(body).not.toContain('idleCaches.steady')
     expect(body.indexOf('await idleCaches.moments')).toBeLessThan(body.indexOf('return extractMomentFrames('))
     expect(count(/idleCaches\.moments/g)).toBe(1)
+  })
+
+  it('a project that opens waits for the films’ sweep, and then touches its own: a sweep under way would take one it had just seen', () => {
+    for (const channel of ['project:open', 'project:recover']) {
+      const body = handler(channel)
+      expect([...body.matchAll(/await idleCaches\.films\n\s+\w+\.project = await withPrintsHere\(/g)], channel).toHaveLength(1)
+    }
+    expect(count(/idleCaches\.films/g)).toBe(2)
+    expect(count(/await withPrintsHere\(/g)).toBe(2)
   })
 
   it('nothing waits for the partial copies’ sweep, and the window never waits for any', () => {

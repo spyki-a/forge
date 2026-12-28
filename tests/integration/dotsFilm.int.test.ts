@@ -1,10 +1,15 @@
-import { writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import ffprobeInstaller from '@ffprobe-installer/ffprobe'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { SMALL } from '@shared/render/dotsFilm'
 import { planesOf, printFilm, smallFrames, type FilmPrint, type FilmStretch } from '../../src/main/render/dotsFilm'
 import { printDots } from '../../src/main/render/dotsPrint'
+import { openFilm } from '@shared/render/plan'
+import { rampSourceAt } from '@shared/render/speed'
+import { ciNotice } from './helperDiag'
 import { FFMPEG, outputDir, run } from './output'
 
 /*
@@ -42,10 +47,10 @@ async function made(name: string, runs: FilmStretch['film']['runs'], shown: numb
   await smallFrames(stretch, { rgb, light }, goes)
   expect((await planesOf(light)).length).toBe(shown.length)
   await writeFile(mask, Buffer.concat(await Promise.all(shown.map(maskOf))))
-  const to = { colour: join(dir, `${name}.mp4`), matte: join(dir, `${name}-matte.mp4`) }
+  const to = { colour: join(dir, `${name}.mp4`), matte: join(dir, `${name}-matte.mp4`), work: dir }
   const whole = more.person === null
   await printFilm(stretch, { light, person: mask, box: WHOLE, look: LOOK, width: W, height: H, cell: 7.2, ...more }, to, goes)
-  return { colour: await pixels(to.colour, 'rgb24'), matte: whole ? null : await pixels(to.matte, 'gray') }
+  return { colour: await pixels(to.colour, 'rgb24'), matte: whole || more.look?.ground ? null : await pixels(to.matte, 'gray') }
 }
 /** The middle of what is seen in each frame, across. */
 const middles = (matte: Buffer): number[] =>
@@ -108,5 +113,129 @@ describe('a moving print', () => {
       const near = [frame - 2, frame - 1, frame, frame + 1, frame + 2].filter((f) => f >= 0 && f < 45)
       expect(near.reduce((a, b) => (apart(i, b) < apart(i, a) ? b : a)), `picture of frame ${i}`).toBe(frame)
     })
+  }, 60_000)
+})
+
+/*
+ * Which frame of the film stands where: films whose every frame says its own
+ * number, twelve squares of black and white, so that a print's lips are held
+ * to a frame and not to a feeling.
+ */
+describe('the frames of a print are the timeline’s own', () => {
+  const [CW, CH, BITS] = [192, 64, 12]
+  const counting = async (name: string, rate: string, frames: number, size = `${CW}:${CH}`, folder = dir): Promise<string> => {
+    const raw = Buffer.alloc(CW * CH * frames)
+    for (let f = 0; f < frames; f++) for (let i = 0; i < CW * CH; i++) raw[f * CW * CH + i] = (f >> Math.floor((i % CW) / (CW / BITS))) & 1 ? 235 : 20
+    const [plain, path] = [join(dir, 'counting.gray'), join(folder, name)]
+    await writeFile(plain, raw)
+    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${CW}x${CH}`, '-r', rate, '-i', plain, '-vf', `scale=${size}`, ...(name.endsWith('.avi') ? ['-c:v', 'mpeg4', '-q:v', '2'] : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-g', '48']), '-pix_fmt', 'yuv420p', path])
+    return path
+  }
+  const numberOf = (plane: Uint8Array): number => Array.from({ length: BITS }, (_, b) => (plane[SMALL * (SMALL / 2) + Math.floor(((b + 0.5) * SMALL) / BITS)] > 128 ? 1 << b : 0)).reduce((a, b) => a + b)
+  const numbers = async (path: string, film: FilmStretch['film'], name: string): Promise<number[]> => {
+    const to = { rgb: join(dir, `${name}.rgb`), light: join(dir, `${name}.light`) }
+    await smallFrames({ path, width: CW, height: CH, film }, to, goes)
+    return (await planesOf(to.light)).map(numberOf)
+  }
+  /** The film's frame the timeline shows `k` of its own after the cut: the last one whose moment is nearer to this frame of it, or an earlier, than to the next. By arithmetic, and none of the graph's. */
+  const shows = (rate: number, { at, frames, speed = 1, to = speed }: FilmStretch['film']['runs'][number], k: number): number => {
+    const long = (frames / FPS) * (to === speed ? speed : (to - speed) / Math.log(to / speed))
+    const until = at + rampSourceAt(speed, to, long, (k + 0.5) / FPS)
+    return Math.ceil(until * rate - 1e-3) - 1
+  }
+
+  it.each([['24', 24, 'mp4'], ['25', 25, 'mp4'], ['30000/1001', 30000 / 1001, 'mp4'], ['30', 30, 'mp4'], ['50', 50, 'mp4'], ['60', 60, 'mp4'], ['25', 25, 'avi']] as const)('of a film of %s pictures a second, at its own speed, at twice it and on a ramp', async (rate, per, kind) => {
+    const path = await counting(`counting-${Math.round(per)}.${kind}`, rate, Math.ceil(per * 5))
+    const runs = [{ at: 39 / FPS, frames: 4 }, { at: 61 / FPS, frames: 4, speed: 2 }, { at: 80 / FPS, frames: 4, speed: 1.2, to: 1.4 }, { at: 0, frames: 4 }]
+    const seen = await numbers(path, { fps: FPS, runs }, `n${Math.round(per)}${kind}`)
+    expect(seen).toEqual(runs.flatMap((one) => [0, 1, 2, 3].map((k) => shows(per, one, k))))
+  }, 60_000)
+
+  it('of a file with no index of its key frames, wherever it is cut: what the export shows of it there, for neither can look further back', async () => {
+    // Not beside the others: the type checker reads every .ts under tests.
+    const folder = await mkdtemp(join(tmpdir(), 'forge-dots-'))
+    const path = await counting('counting.ts', '30', 270, undefined, folder)
+    const places = [0, 0.05, 0.4, 1.7, 2.03, 4.4, 5.77, 7.1].map((at) => Math.round(at * FPS))
+    const live = await Promise.all(places.map(async (inPoint) => {
+      const { input, picture } = openFilm({ inPoint, duration: 40 }, { path }, FPS)
+      const { stdout } = await run(FFMPEG, ['-v', 'error', ...input, '-vf', [...picture, `fps=${FPS}:start_time=0`, `scale=${SMALL}:${SMALL}:flags=area`, 'format=gray'].join(','), '-frames:v', '40', '-f', 'rawvideo', '-'], { encoding: 'buffer', maxBuffer: 1 << 26 })
+      return Array.from({ length: 40 }, (_, k) => numberOf(new Uint8Array(stdout as unknown as Buffer).subarray(k * SMALL * SMALL)))
+    }))
+    const seen = await numbers(path, { fps: FPS, runs: places.map((inPoint) => ({ at: inPoint / FPS, frames: 40 })) }, 'ts')
+    expect(seen).toEqual(live.flat())
+    // Not one frame held for all of it: the film moves on.
+    expect(new Set(seen).size).toBeGreaterThan(100)
+    await rm(folder, { recursive: true, force: true })
+  }, 60_000)
+
+  it('of a recorded window that was made larger in the middle', async () => {
+    const parts = [await counting('small.mkv', '30', 60), await counting('wide.mkv', '30', 60, '384:128')]
+    const [list, path] = [join(dir, 'parts.txt'), join(dir, 'window.mkv')]
+    await writeFile(list, parts.map((part) => `file '${part.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'))
+    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', path])
+    const { stdout } = await run(FFMPEG, ['-v', 'error', '-reinit_filter:v', '0', '-i', path, '-vf', "scale,select='eq(n,0)'", '-vsync', '0', '-f', 'framemd5', '-'])
+    if (String(stdout).split('\n').filter((l) => l !== '' && !l.startsWith('#')).length !== 1) return ciNotice('dotsFilm.int: -reinit_filter', 'this build of ffmpeg builds the graph again whatever -reinit_filter says: a print of a recorded window that changes size is not checked.')
+    // Its second half counts from 0 again.
+    const seen = await numbers(path, { fps: FPS, runs: [{ at: 55 / FPS, frames: 12 }] }, 'window')
+    expect(seen).toEqual([...range(55, 5), ...range(0, 7)])
+  }, 60_000)
+})
+
+describe('a print as a file', () => {
+  const stretch = (runs: FilmStretch['film']['runs']): FilmStretch => ({ path: film, width: W, height: H, film: { fps: FPS, runs } })
+  const parts = (name: string): { rgb: string; light: string; person: string } => ({ rgb: join(dir, `${name}.rgb`), light: join(dir, `${name}.light`), person: join(dir, `${name}.person`) })
+  const ready = async (name: string, runs: FilmStretch['film']['runs'], shown: number[]): Promise<Omit<FilmPrint, 'width' | 'height'>> => {
+    const p = parts(name)
+    await smallFrames(stretch(runs), p, goes)
+    await writeFile(p.person, Buffer.concat(await Promise.all(shown.map(maskOf))))
+    return { light: p.light, person: p.person, box: WHOLE, look: LOOK, cell: 7.2 }
+  }
+
+  it('says its colours in both of its files, as a card’s picture has them: the picture alone does not show a wrong word', async () => {
+    await made('said', [{ at: 0, frames: 10 }], range(0, 10))
+    for (const name of ['said.mp4', 'said-matte.mp4']) {
+      const { stdout } = await run(ffprobeInstaller.path, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_space,color_transfer,color_primaries,color_range', '-of', 'json', join(dir, name)])
+      expect(JSON.parse(String(stdout)).streams[0], name).toEqual({ color_range: 'tv', color_space: 'smpte170m', color_transfer: 'iec61966-2-1', color_primaries: 'bt709' })
+    }
+  }, 60_000)
+
+  it('is refused at an odd size, and leaves nothing', async () => {
+    const what = await ready('odd', [{ at: 0, frames: 3 }], range(0, 3))
+    for (const [width, height] of [[W - 1, H], [W, H - 1]])
+      await expect(printFilm(stretch([{ at: 0, frames: 3 }]), { ...what, width, height }, { colour: join(dir, 'odd.mp4'), matte: join(dir, 'odd-matte.mp4'), work: dir }, goes)).rejects.toThrow('even size')
+    expect((await readdir(dir)).filter((name) => /^odd.*mp4$|part$|screen$/.test(name))).toEqual([])
+  }, 60_000)
+
+  it('stopped, and made again at once under the same name: the first one takes nothing of the second’s with it', async () => {
+    const what = await ready('again', [{ at: 0, frames: 45 }], range(0, 45))
+    const to = { colour: join(dir, 'again.mp4'), matte: join(dir, 'again-matte.mp4'), work: dir }
+    const once = (signal: AbortSignal): Promise<string> => printFilm(stretch([{ at: 0, frames: 45 }]), { ...what, width: 2 * W, height: 2 * H }, to, signal).then(() => 'made', (err: Error) => err.name)
+    const first = new AbortController()
+    const one = once(first.signal)
+    while (!(await readdir(dir)).some((name) => name.endsWith('.part'))) await new Promise((done) => setTimeout(done, 5))
+    first.abort()
+    const two = once(goes)
+    expect([await one, await two]).toEqual(['CancelledError', 'made'])
+    expect((await readdir(dir)).filter((name) => /^again.*mp4$|part$|screen$/.test(name)).sort()).toEqual(['again-matte.mp4', 'again.mp4'])
+    for (const name of [to.colour, to.matte]) expect((await run(FFMPEG, ['-v', 'error', '-i', name, '-f', 'framemd5', '-'])).stdout.toString().split('\n').filter((l) => /^0,/.test(l)).length).toBe(45)
+  }, 60_000)
+
+  it('on a ground of its own is the still’s, beside it, for the cards that have no clip under them', async () => {
+    const look = { ...LOOK, ground: '#e4572e' }
+    const { colour } = await made('ground', [{ at: 0, frames: 15 }], range(0, 15), { look })
+    const matte = join(dir, 'ground.matte.png')
+    await sharp(await maskOf(7), { raw: { width: SMALL, height: SMALL, channels: 1 } }).png().toFile(matte)
+    const still = await sharp(await printDots({ picture: join(dir, 'in-07.png'), matte, cut: 'subject', box: WHOLE, look, width: W, height: H, cell: 7.2 }, () => undefined)).removeAlpha().raw().toBuffer()
+    // An edge is half a colour coarser in a film: whole places are held, a pixel in from any edge of the still.
+    let [held, off] = [0, 0]
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      const i = y * W + x
+      const same = [1, 2].every((d) => [i - d, i + d, i - d * W, i + d * W].every((n) => Math.abs(still[n * 3 + 1] - still[i * 3 + 1]) < 8))
+      if (!same) continue
+      held++
+      if ([0, 1, 2].some((c) => Math.abs(colour[(7 * W * H + i) * 3 + c] - still[i * 3 + c]) > 40)) off++
+    }
+    expect(held).toBeGreaterThan(0.3 * W * H)
+    expect(off / held).toBeLessThan(0.01)
   }, 60_000)
 })

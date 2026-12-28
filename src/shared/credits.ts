@@ -37,6 +37,7 @@ const AT_WORK: CreditLine[] = [
   { lead: 'Whisper, by OpenAI', rest: 'turns speech into words, in the form SYSTRAN made of it' },
   { lead: 'UVR-MDX-NET Inst HQ 4', rest: 'splits voice from music, from Ultimate Vocal Remover by Anjok07, aufr33 and its contributors' },
   { lead: 'BlazeFace, from Google MediaPipe', rest: 'finds faces to follow' },
+  { lead: 'Selfie Segmenter, from Google MediaPipe', rest: 'finds the person in a video' },
   { lead: 'BiRefNet lite', rest: 'finds the subject of a photo' },
   { lead: 'Depth Anything V2 Small', rest: 'finds what is near and far in a photo' },
   { lead: 'yt-dlp', rest: "brings in a link's video" }

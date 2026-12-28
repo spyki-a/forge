@@ -33,10 +33,15 @@ import { dirname, join, resolve } from 'node:path'
  * else a job ends. A finished half is pointed at by a project, and a finished
  * model is a download with its own Remove: neither is ever touched.
  *
+ * And two of `prints/` (`sweepFilms`): what stood there for a moment while a
+ * film was printed (`prints/work/`), at every launch, whatever its age; and the
+ * films themselves with their rows' small pictures, untouched for 30 days. One
+ * is ten times a printed picture, and opening a project touches its own.
+ *
  * Settings' Clear (appFiles.ts) runs the first two at a shorter age, and
- * `sweepLeftPulls` and `sweepPrints` with them. The prints are Clear's alone:
- * a project does point at one, and a launch must not take what an open would
- * then have to make again.
+ * `sweepLeftPulls` and `sweepPrints` with them. The printed pictures are
+ * Clear's alone: a project does point at one, and a launch must not take what
+ * an open would then have to make again.
  *
  * Every other folder (titles, raster, voice, voiceover, downloads, url, the
  * converted copies, helper-cache, the rest of models, python, assets, tools,
@@ -51,6 +56,7 @@ const STEADY = 'steady'
 const MOMENTS = 'moments'
 const CONVERTED = 'converted'
 const PRINTS = 'prints'
+const WORK = 'work'
 
 /** A motion file's whole name (render/steady.ts `steadyFileName`). */
 export const STEADY_FILE = /^[0-9a-f]{24}\.trf$/
@@ -58,8 +64,10 @@ export const STEADY_FILE = /^[0-9a-f]{24}\.trf$/
 export const MOMENTS_FOLDER = /^[0-9a-f]{24}$/
 /** What a pull that died, or a sweep Windows would not let finish, leaves beside them. */
 export const LEFT_PULL = /^[0-9a-f]{24}\.pulling-(?:sweep-)?[0-9a-f-]{36}$/
-/** A printed picture (cutoutCalls.ts `printName`), or one whose write was cut short. */
-export const PRINT_FILE = /^[0-9a-f]{16}-\d{2,6}(?:\.uncut)?\.png(?:\.[0-9a-f-]{36}\.part)?$/
+/** A moving print, its outline (cutoutCalls.ts `printName`), or a row's small picture of a video (cutouts.ts `stillsOf`). */
+export const FILM_FILE = /^[0-9a-f]{16}(?:-\d{2,6}(?:\.uncut|\.matte)?\.mp4|\.still\.jpg|\.cut\.png)$/
+/** Any of what is printed: those, and a printed picture, or one whose write was cut short. */
+export const PRINT_FILE = new RegExp(`${FILM_FILE.source}|${/^[0-9a-f]{16}-\d{2,6}(?:\.uncut)?\.png(?:\.[0-9a-f-]{36}\.part)?$/.source}`)
 /** A copy's write cut short: `<copy>.jpg|png.<pid>-<random>.part` (imports.ts). A copy itself ends in .jpg or .png, never .part. */
 export const CONVERTED_PARTIAL = /\.(?:jpg|png)\.\d+-[0-9a-z]{1,6}\.part$/
 
@@ -165,6 +173,28 @@ export async function sweepPrints(userData: string, maxAgeMs: number, now: numbe
   }
 }
 
+/** At launch, before a project opens: `prints/work/` emptied, and old films in `prints/`. Returns the names removed. */
+export async function sweepFilms(userData: string, maxAgeMs: number, now = Date.now()): Promise<string[]> {
+  try {
+    const dir = join(userData, PRINTS)
+    const removed: string[] = []
+    const work = join(dir, WORK)
+    const real = async (path: string): Promise<boolean> => (await lstat(path).catch(() => null))?.isDirectory() ?? false
+    if ((await real(dir)) && (await real(work))) {
+      for (const name of await readdir(work).catch(() => [] as string[])) {
+        const path = inside(work, name)
+        if (path && (await rm(path, { recursive: true, force: true }).then(() => true, () => false))) removed.push(`${PRINTS}/${WORK}/${name}`)
+      }
+    }
+    for (const { name, path } of await idle(dir, FILM_FILE, 'file', maxAgeMs, now)) {
+      if (await rm(path, { force: true }).then(() => true, () => false)) removed.push(`${PRINTS}/${name}`)
+    }
+    return removed
+  } catch {
+    return []
+  }
+}
+
 /** What `sweepSteady`, `sweepMoments`, `sweepLeftPulls` and `sweepPrints` would take at this age, by the same rule, each one's path. Removes nothing. */
 export async function idleWorking(userData: string, maxAgeMs: number, now: number, inUse: (path: string) => boolean): Promise<string[]> {
   const moments = join(userData, MOMENTS)
@@ -204,14 +234,15 @@ export async function sweepPartials(userData: string, maxAgeMs = PARTIAL_LEFT_MS
   }
 }
 
-/** One sweep per folder, started together: the export waits for the steady one only, a moment's pull for the moments one only. */
+/** One sweep per folder, started together: the export waits for the steady one only, a moment's pull for the moments one only, and the opening of a project for the films' only. */
 export interface IdleCacheSweeps {
   steady: Promise<string[]>
   moments: Promise<string[]>
   converted: Promise<string[]>
+  films: Promise<string[]>
 }
 
-/** Start the three sweeps; none of their promises rejects. */
+/** Start the four sweeps; none of their promises rejects. */
 export function sweepIdleCaches(userData: string, maxAgeMs: number, now = Date.now()): IdleCacheSweeps {
   const never = (work: () => Promise<string[]>): Promise<string[]> => {
     try {
@@ -223,6 +254,7 @@ export function sweepIdleCaches(userData: string, maxAgeMs: number, now = Date.n
   return {
     steady: never(() => sweepSteady(userData, maxAgeMs, now)),
     moments: never(() => sweepMoments(userData, maxAgeMs, now)),
-    converted: never(() => sweepConverted(userData, maxAgeMs, now))
+    converted: never(() => sweepConverted(userData, maxAgeMs, now)),
+    films: never(() => sweepFilms(userData, maxAgeMs, now))
   }
 }

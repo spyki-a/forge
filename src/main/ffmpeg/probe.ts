@@ -11,13 +11,15 @@ interface FfprobeStream extends ProbedPicture {
   codec_name?: string
   avg_frame_rate?: string
   duration?: string
+  start_time?: string
+  tags?: Record<string, string>
   /** `-show_streams` prints it: "1/15360" for ffmpeg's own mp4s, "1/90000" for MPEG-TS, "1/1000" for webm. */
   time_base?: string
 }
 
 interface FfprobeOutput {
   streams?: FfprobeStream[]
-  format?: { duration?: string }
+  format?: { duration?: string; start_time?: string }
 }
 
 function parseFps(rate: string | undefined): number | null {
@@ -108,6 +110,25 @@ export async function probeWithClock(path: string): Promise<{ info: MediaInfo; t
     fps: kindFromExt === 'image' ? null : parseFps(video?.avg_frame_rate)
   }
   return { info, timeBase: parseTimeBase(video?.time_base) }
+}
+
+/**
+ * A film's pictures: how large they arrive, and the second the last of them
+ * ends, counted as `-ss` counts. A file is as long as its longest stream, and
+ * the bundled ffmpeg does not fail when it is opened past the last picture for
+ * a frame that is to stay: it crashes. Null where the file does not say
+ * (a Matroska file says it in a tag). Null altogether: no pictures in it.
+ */
+export async function probePictures(path: string): Promise<{ width: number; height: number; ends: number | null } | null> {
+  const { streams, format } = await runProbe(path)
+  const video = streams?.find((s) => s.codec_type === 'video')
+  const { width, height } = uprightSize(video)
+  if (!width || !height) return null
+  const [h, m, s] = (video?.tags?.DURATION ?? '').split(':').map(Number)
+  const long = Number(video?.duration ?? h * 3600 + m * 60 + s)
+  const late = Number(video?.start_time ?? 0) - Number(format?.start_time ?? 0)
+  const ends = long + (Number.isFinite(late) ? late : 0)
+  return { width, height, ends: Number.isFinite(ends) && ends > 0 ? ends : null }
 }
 
 /** How many ffprobes an import runs at once (POLISH.md Round 6 item 5): a drop of 300 files started 300 together. */

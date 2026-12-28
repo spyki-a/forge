@@ -1,5 +1,13 @@
-import type { CutFacts, CutHead } from './cutout'
+import type { CutFacts, CutHead, FilmStretch } from './cutout'
 import { factsOf, wholePicture } from './cutoutFacts'
+import { rampRate, rampSourceAt } from './render/speed'
+
+/** The second of the file that each frame of a stretch shows. */
+export const momentsOf = ({ fps, runs }: FilmStretch): number[] =>
+  runs.flatMap(({ at, frames, speed = 1, to = speed }) => {
+    const long = (frames / fps) * rampRate(speed, to)
+    return Array.from({ length: frames }, (_, i) => at + rampSourceAt(speed, to, long, i / fps))
+  })
 
 /** A person is to be there in this share of the frames, or the whole picture is printed: one who walks out half way would leave an empty poster. */
 const THERE = 0.9
@@ -20,7 +28,9 @@ const middleOf = (values: readonly number[]): number => [...values].sort((a, b) 
  * What a poster has to know of a stretch of video, from its frames' masks
  * (`side` by `side`, whatever the picture's shape): the room its person takes
  * over the whole of it. So a head that sways stays in its circle, and an edge
- * that cuts them for a moment counts as one that does.
+ * that cuts them for a moment counts as one that does. One who is there for a
+ * part of it only is not cut out, and their head is handed on all the same: the
+ * picture is then printed whole, and framed so that it holds it.
  */
 export function factsOfFilm(masks: readonly Uint8Array[], side: number, width: number, height: number): CutFacts {
   const seen = masks.map((mask) => {
@@ -34,7 +44,8 @@ export function factsOfFilm(masks: readonly Uint8Array[], side: number, width: n
   })
   const mostly = middleOf(seen.map((f) => f.yes))
   const there = seen.filter((f) => f.facts.found && f.yes >= LEAVING * mostly).map((f) => f.facts)
-  if (there.length === 0 || there.length < THERE * masks.length || middleOf(seen.map((f) => f.unsure)) > UNSURE) return wholePicture(width, height)
+  if (there.length === 0 || middleOf(seen.filter((f) => f.yes > 0).map((f) => f.unsure)) > UNSURE) return wholePicture(width, height)
+  if (there.length < THERE * masks.length) return { ...wholePicture(width, height), heads: headsOf(there, width / height) }
   const often = (side: keyof CutFacts['edges']): boolean => there.filter((f) => f.edges[side]).length > SEEN * there.length
   const [x, y] = [Math.min(...there.map((f) => f.box.x)), Math.min(...there.map((f) => f.box.y))]
   const edges = { top: often('top'), foot: often('foot'), left: often('left'), right: often('right') }

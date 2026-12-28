@@ -403,6 +403,7 @@ describe('across the bridge', () => {
     const ipc = source('src/main/ipc.ts')
     expect([...ipc.matchAll(/ipcMain\.handle\(CUTOUT_CHANNELS\.(\w+), (files\.pulling\()?/g)].map((m) => [m[1], m[2] !== undefined])).toEqual([
       ['find', false],
+      ['films', true],
       ['print', true],
       ['cancel', false]
     ])

@@ -223,13 +223,19 @@ function onCard(row: PictureRow, facts: CutFacts, slot: Box): PictureAt | Pictur
   return { ...at, cuts: [] }
 }
 
-/** A picture as it is, from edge to edge of a place whose sides are all the frame's or a block's. */
-function bleeds(facts: CutFacts, slot: Box): PictureAt {
+/** A picture as it is, from edge to edge of a place whose sides are all the frame's or a block's. The heads that are known are in it: of a photo with no cut-out none is, of a video whose person left half way theirs is. */
+function bleeds(facts: CutFacts, slot: Box): PictureAt | PictureProblem {
   const p = pixelsOf(facts)
   const [w, h] = [slot.w + 2 * UNDER, slot.h + 2 * UNDER]
   const s = Math.max(w / p.w, h / p.h)
-  const y0 = Math.min(p.h - h / s, FROM_TOP * p.h)
-  const x0 = (p.w - w / s) / 2
+  let y0 = Math.min(p.h - h / s, FROM_TOP * p.h)
+  let x0 = (p.w - w / s) / 2
+  if (p.group) {
+    const { x0: left, x1: right, top, foot } = p.group
+    if (right - left > w / s || foot - top > h / s) return 'face'
+    x0 = Math.min(left, Math.max(right - w / s, x0))
+    y0 = Math.min(top, Math.max(foot - h / s, y0))
+  }
   return { ...standing(facts, p, { x0, y0, x1: x0 + w / s, y1: y0 + h / s }, s, slot.x - UNDER, slot.y - UNDER), cuts: [] }
 }
 

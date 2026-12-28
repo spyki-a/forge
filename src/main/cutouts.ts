@@ -1,30 +1,41 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { access, mkdir, rm, stat, writeFile } from 'node:fs/promises'
+import { access, mkdir, open, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import sharp from 'sharp'
+import sharp, { type Sharp } from 'sharp'
 import { APP_PROPS_FOLDER } from '@shared/assets/catalog'
-import type { Cutout } from '@shared/cutout'
+import type { Cutout, FilmStretch } from '@shared/cutout'
 import {
   NO_PRESS,
   PRINTING_FAILED,
   cellIn,
   cutoutCancelRequest,
+  filmsRequest,
   findRequest,
+  madeWithNoPress,
   printName,
   printRequest,
   type CutoutProgress,
+  type FilmAsk,
+  type FoundFilm,
   type FoundPicture,
-  type PrintedPicture
+  type PrintAsk,
+  type PrintedFile,
+  type PrintedPicture,
+  type WholeBecause
 } from '@shared/cutoutCalls'
 import { factsOf, wholePicture } from '@shared/cutoutFacts'
+import { factsOfFilm, momentsOf, onlySure } from '@shared/cutoutFilm'
 import { PLAIN_DISK_FULL } from '@shared/errorText'
-import { PRINT_LONGEST, cellOf, printSize } from '@shared/render/dots'
-import { SIDECAR_METHODS, type ModelStatus, type SalientParams, type SalientResult } from '@shared/sidecar/protocol'
+import { PRINT_LONGEST, cellOf, filmSize, printSize } from '@shared/render/dots'
+import { SMALL } from '@shared/render/dotsFilm'
+import { SIDECAR_METHODS, type ModelStatus, type PeopleParams, type PeopleResult, type SalientParams, type SalientResult } from '@shared/sidecar/protocol'
 import type { MediaAsset } from '@shared/timeline'
 import { fileKey } from './assets'
+import { probePictures } from './ffmpeg/probe'
 import { CancelledError } from './ffmpeg/run'
 import { renameWithRetry } from './net/fetchFile'
+import { countOf, hasMatte, pictureOf, planesOf, printFilm, smallFrames, type FilmStretch as FilmToPrint } from './render/dotsFilm'
 import { printDots, uprightPicture } from './render/dotsPrint'
 import type { SidecarClient } from './sidecar/client'
 
@@ -41,6 +52,10 @@ import type { SidecarClient } from './sidecar/client'
  *   so nothing is ever drawn over, and the same print is made once.
  * - **Nothing is refused for want of the finder.** A picture it cannot cut is
  *   told so, and is printed whole.
+ * - **A film is printed one at a time**, whoever asks: one takes the processor
+ *   for six seconds. Its person is found anew for each print, for that is a
+ *   third of a second, and what stands meanwhile stands in `prints/work/`,
+ *   which every launch empties (cacheSweep.ts).
  *
  * No picture's name is in a log line or a failure: sharp's own words, and the
  * helper's, name the file, so neither goes on from here.
@@ -58,6 +73,8 @@ export interface CutoutsDeps {
 export interface Cutouts {
   /** `cutout:find`. */
   find(payload: unknown): Promise<FoundPicture[]>
+  /** `cutout:films`. */
+  films(payload: unknown): Promise<FoundFilm[]>
   /** `cutout:print`. */
   print(payload: unknown): Promise<PrintedPicture[]>
   /** `cutout:cancel`. */
@@ -68,7 +85,8 @@ export interface Cutouts {
    * A project's print as it was made, for one that is not on this computer:
    * its new place, or null when its picture cannot be read. Without the matte
    * it is the picture printed whole (cutoutCalls.ts `isUncut`). `side` is the
-   * shorter side of the project's canvas.
+   * shorter side of the project's canvas. Never a film: that takes seconds, and
+   * a project does not wait for it (renderer printing.ts `makeFilmsAgain`).
    */
   again(print: Pick<MediaAsset, 'path' | 'width' | 'height'> & { cutout: Cutout }, picture: string, side: number): Promise<{ path: string; size: number } | null>
   /**
@@ -77,13 +95,15 @@ export interface Cutouts {
    * the window is told which one it is, and after its Stop the answer is no.
    */
   row(of: number): { next(): boolean; done(): void }
-  /** This print is of a project that is open, or was in this run: Clear leaves it. */
+  /** This print is of a project that is open, or was in this run: Clear leaves it, and a film's thirty days begin anew. */
   hold(path: string): void
   isHeld(path: string): boolean
 }
 
 export const MATTES_FOLDER = 'cutouts'
 export const PRINTS_FOLDER = 'prints'
+/** In it, what stands for a moment while a film is looked at and printed. */
+export const WORK_FOLDER = 'work'
 
 /** A project with a few prints to make opens within this, and says nothing of them. */
 const QUIET_MS = 1000
@@ -93,12 +113,46 @@ const isThere = (path: string): Promise<boolean> => access(path).then(() => true
 /** One of the app's own props is a thing, whatever its outline looks like. */
 const isProp = (path: string): boolean => basename(dirname(path)) === APP_PROPS_FOLDER
 
+/** The longer side of a row's small picture of a film. */
+const STILL_LONGEST = 480
+
 /** The share of its pixels a picture has to leave clear for them to be a cut-out of its own, and not a stray soft corner. */
 const CLEAR_LEAST = 0.01
+
+const PIECE = 4 * 1024 * 1024
+/**
+ * Sixteen hex of what is in a film: its size and three pieces of 4 MB, the
+ * first, the middle and the last. All of a wedding's 40 GB would be minutes
+ * before anything was seen to happen.
+ */
+export async function filmKeyOf(path: string, signal: AbortSignal): Promise<string | null> {
+  const file = await open(path, 'r').catch(() => null)
+  if (!file) return null
+  try {
+    const { size } = await file.stat()
+    const hash = createHash('sha1').update(String(size))
+    const buffer = Buffer.allocUnsafe(Math.min(PIECE, size))
+    for (const from of [0, Math.max(0, Math.floor((size - PIECE) / 2)), Math.max(0, size - PIECE)]) {
+      if (signal.aborted) throw new CancelledError()
+      const { bytesRead } = await file.read(buffer, 0, buffer.length, from)
+      hash.update(buffer.subarray(0, bytesRead))
+    }
+    return hash.digest('hex').slice(0, 16)
+  } catch (err) {
+    if (err instanceof CancelledError) throw err
+    return null
+  } finally {
+    await file.close().catch(() => undefined)
+  }
+}
+
+/** A film's outline, by the name of its colours. */
+const matteBeside = (name: string): string => name.replace(/\.mp4$/, '.matte.mp4')
 
 export function createCutouts(deps: CutoutsDeps): Cutouts {
   const mattes = join(deps.userData, MATTES_FOLDER)
   const prints = join(deps.userData, PRINTS_FOLDER)
+  const work = join(prints, WORK_FOLDER)
   /** What runs, by what it is for. */
   const running = new Map<string, { id: string; controller: AbortController }>()
   /** The press stopped last. Its Stop may come between its finding and its printing, when nothing runs, and that printing must not start. */
@@ -148,9 +202,9 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
 
   /** The finder's own answer for the call: asked once, and only for a picture that needs it. */
   type Finder = 'here' | 'finder' | 'helper'
-  async function askFinder(signal: AbortSignal): Promise<Finder> {
+  async function askFinder(signal: AbortSignal, method: string = SIDECAR_METHODS.salientModel): Promise<Finder> {
     try {
-      const status = await deps.sidecar().request<ModelStatus>(SIDECAR_METHODS.salientModel, {}, { timeoutMs: 30_000, signal })
+      const status = await deps.sidecar().request<ModelStatus>(method, {}, { timeoutMs: 30_000, signal })
       return status.present ? 'here' : 'finder'
     } catch {
       return 'helper'
@@ -209,6 +263,162 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
     }
   }
 
+  /* -------------------------------------------------------------- films */
+
+  /** Films wait their turn here: `run` begins when the one before it has ended, however that ended. One that is stopped waits no longer. */
+  let filmsBefore: Promise<unknown> = Promise.resolve()
+  let filmsAtWork = 0
+  async function alone<T>(signal: AbortSignal, onWait: () => void, run: () => Promise<T>): Promise<T> {
+    goesOn(signal)()
+    if (filmsAtWork++ > 0) onWait()
+    const turn = new Promise<void>((go, stop) => {
+      signal.addEventListener('abort', () => stop(new CancelledError()), { once: true })
+      void filmsBefore.then(() => go())
+    })
+    const done = turn.then(run).finally(() => filmsAtWork--)
+    filmsBefore = Promise.allSettled([filmsBefore, done])
+    return done
+  }
+
+  /** A folder of its own for what stands meanwhile, gone again however it ends. */
+  async function inWork<T>(run: (path: (name: string) => string) => Promise<T>): Promise<T> {
+    const folder = join(work, randomUUID())
+    await mkdir(folder, { recursive: true })
+    try {
+      return await run((name) => join(folder, name))
+    } finally {
+      // The helper may hold its half-made file for one frame more.
+      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }).catch(() => undefined)
+    }
+  }
+
+  interface OpenFilm extends FilmToPrint {
+    /** The second its last picture ends, when the file says it. */
+    ends: number | null
+  }
+  /** The film, when it is there and has pictures where each run begins. */
+  async function openedFilm(path: string, film: FilmStretch): Promise<OpenFilm | null> {
+    const pictures = await probePictures(path).catch(() => null)
+    if (!pictures || (pictures.ends !== null && film.runs.some((run) => run.at >= pictures.ends!))) return null
+    return { path, ...pictures, film }
+  }
+
+  /** The person in each of the frames at `rgb`, as masks, which the file at `person` then holds. */
+  async function masksOf({ film }: OpenFilm, rgb: string, person: string, signal: AbortSignal): Promise<Uint8Array[]> {
+    const params: PeopleParams = { frames: rgb, out: person, runs: film.runs.map((run) => run.frames) }
+    await deps.sidecar().request<PeopleResult>(SIDECAR_METHODS.people, params, { signal })
+    const masks: Uint8Array[] = []
+    for (const mask of await planesOf(person)) {
+      masks.push(onlySure(mask, SMALL))
+      // Two thousandths of a second each: the rest of the app has its turn between.
+      if (masks.length % 5 === 0) await new Promise((done) => setImmediate(done))
+      goesOn(signal)()
+    }
+    await writeFile(person, Buffer.concat(masks))
+    return masks
+  }
+
+  async function findFilm({ path, film }: FilmAsk, finder: () => Promise<Finder>, signal: AbortSignal): Promise<FoundFilm> {
+    const key = await filmKeyOf(path, signal)
+    const opened = key === null ? null : await openedFilm(path, film)
+    if (!opened) return { gone: true }
+    const { width, height } = opened
+    return inWork(async (at) => {
+      try {
+        const [rgb, light, person] = [at('rgb'), at('light'), at('person')]
+        await smallFrames(opened, { rgb, light }, signal)
+        const state = await finder()
+        let because: WholeBecause = state === 'here' ? 'none' : state
+        let masks: Uint8Array[] = []
+        if (state === 'here') {
+          try {
+            masks = await masksOf(opened, rgb, person, signal)
+          } catch {
+            if (signal.aborted) throw new CancelledError()
+            // A file of the finder's that is damaged is taken away by the helper: then it is to be got again.
+            const now = await askFinder(signal, SIDECAR_METHODS.peopleModel)
+            because = now === 'here' ? 'failed' : now
+            console.warn('[forge] nobody could be cut out of a video')
+          }
+        }
+        const facts = masks.length > 0 ? factsOfFilm(masks, SMALL, width, height) : wholePicture(width, height)
+        const middle = countOf(opened) >> 1
+        const still = await stillsOf(key!, opened, middle, facts.found ? masks[middle] : null, at('still.png'), signal)
+        return facts.found && still.cut !== undefined ? { cut: 'subject', facts, still: { whole: still.whole, cut: still.cut } } : { cut: 'whole', facts, still: { whole: still.whole }, because }
+      } catch {
+        if (signal.aborted) throw new CancelledError()
+        console.warn('[forge] a video could not be read')
+        return { gone: true }
+      }
+    })
+  }
+
+  /** Two small pictures of a frame for the rows: all of it, and the person alone. */
+  async function stillsOf(key: string, opened: OpenFilm, frame: number, mask: Uint8Array | null, frameFile: string, signal: AbortSignal): Promise<{ whole: string; cut?: string }> {
+    const name = createHash('sha1').update(JSON.stringify([key, opened.film])).digest('hex').slice(0, 16)
+    const [whole, cut] = [join(prints, `${name}.still.jpg`), join(prints, `${name}.cut.png`)]
+    held.add(basename(whole)).add(basename(cut))
+    if (!(await isThere(whole)) || (mask && !(await isThere(cut)))) {
+      const scale = Math.min(1, STILL_LONGEST / Math.max(opened.width, opened.height))
+      const size = { width: Math.max(1, Math.round(opened.width * scale)), height: Math.max(1, Math.round(opened.height * scale)) }
+      // The middle may be after the film's end, where its last picture stays.
+      await pictureOf(opened, Math.min(momentsOf(opened.film)[frame], (opened.ends ?? Infinity) - 0.1), size, frameFile, signal)
+      const put = async (made: Sharp, path: string): Promise<void> => {
+        const part = `${frameFile}.${basename(path)}`
+        await made.toFile(part)
+        await renameWithRetry(part, path)
+      }
+      if (mask) {
+        // As the print cuts them (render/dotsFilm.ts): three times as sharp, about its middle.
+        const alpha = await sharp(Buffer.from(mask), { raw: { width: SMALL, height: SMALL, channels: 1 } }).resize(size.width, size.height, { fit: 'fill' }).linear(3, -255).extractChannel(0).raw().toBuffer()
+        await put(sharp(frameFile).joinChannel(alpha, { raw: { ...size, channels: 1 } }).png(), cut)
+      }
+      await put(sharp(frameFile).jpeg({ quality: 88 }), whole)
+    }
+    return { whole, ...(mask ? { cut } : {}) }
+  }
+
+  /** A stretch of a film as a print. `asItCan`: with no finder it is printed whole in its place, as a project's own is that nobody asked for. */
+  async function printFilmOf({ picture, film, cut, box, look, shown, side, as }: PrintAsk & { film: FilmStretch }, asItCan: boolean, finder: () => Promise<Finder>, onWait: () => void, signal: AbortSignal): Promise<PrintedPicture> {
+    const key = await filmKeyOf(picture, signal)
+    const opened = key === null ? null : await openedFilm(picture, film)
+    if (!opened) return { missing: 'picture' }
+    const size = as ?? filmSize({ width: box.width * opened.width, height: box.height * opened.height }, shown)
+    const { width, height } = size
+    const cell = as?.cell ?? cellOf(look.dot, side, width, shown)
+    const of = [key, film, cut, box.x, box.y, box.width, box.height, look.kind, look.dot, look.ink, look.paper, look.ground ?? null, width, height, Math.round(cell * 100)]
+    const name = createHash('sha1').update(JSON.stringify(of)).digest('hex').slice(0, 16)
+
+    const ready = async (person: boolean): Promise<PrintedFile | null> => {
+      const file = printName(name, cell, person || cut === 'whole' ? 'film' : 'uncut-film')
+      const [colour, matte] = [join(prints, file), hasMatte({ person: person ? '' : null, look }) ? join(prints, printName(name, cell, 'matte')) : null]
+      if (!(await isThere(colour)) || (matte && !(await isThere(matte)))) return null
+      hold(file)
+      return { path: colour, width, height, size: (await stat(colour)).size, frames: countOf(opened), ...(matte ? { matte } : {}) }
+    }
+    const there = await ready(cut === 'subject')
+    if (there) return there
+    let person = cut === 'subject'
+    if (person && (await finder()) !== 'here') {
+      if (!asItCan) return { missing: 'cut' }
+      person = false
+      const whole = await ready(false)
+      if (whole) return whole
+    }
+    return alone(signal, onWait, () =>
+      inWork(async (at) => {
+        const [rgb, light, masks] = [at('rgb'), at('light'), at('person')]
+        await smallFrames(opened, { rgb, light }, signal)
+        if (person) await masksOf(opened, rgb, masks, signal)
+        const file = printName(name, cell, person || cut === 'whole' ? 'film' : 'uncut-film')
+        await printFilm(opened, { light, person: person ? masks : null, box, look, width, height, cell }, { colour: join(prints, file), matte: join(prints, printName(name, cell, 'matte')), work: at('') }, signal)
+        const made = await ready(person)
+        if (!made) throw new Error('A print is not where it was put')
+        return made
+      })
+    )
+  }
+
   /* ------------------------------------------------------------ printing */
 
   /** The print with this name, made only when it is not there. */
@@ -238,9 +448,18 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
     const { kind, dot, ink, paper, ground } = look
     const prop = isProp(picture)
     const of = [key, prop, cut, box.x, box.y, box.width, box.height, kind, dot, ink, paper, ground ?? null, width, height, Math.round(cell * 100)]
-    const name = printName(createHash('sha1').update(JSON.stringify(of)).digest('hex').slice(0, 16), cell, uncut)
+    const name = printName(createHash('sha1').update(JSON.stringify(of)).digest('hex').slice(0, 16), cell, uncut ? 'uncut' : 'cut')
     const matte = cut === 'subject' && !uncut ? matteOf(key) : null
     return printed(name, () => printDots({ picture, matte, prop, cut: uncut ? 'whole' : cut, box, look, width, height, cell }, goOn))
+  }
+
+  function hold(path: string): void {
+    const name = basename(path)
+    held.add(name)
+    if (!name.endsWith('.mp4')) return
+    held.add(matteBeside(name))
+    const now = new Date()
+    for (const file of [name, matteBeside(name)]) void utimes(join(prints, file), now, now).catch(() => undefined)
   }
 
   return {
@@ -262,14 +481,46 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
       })
     },
 
-    async print(payload) {
-      const { id, for: about, prints: asked } = printRequest(payload)
+    async films(payload) {
+      const { id, for: about, films: asked } = filmsRequest(payload)
       return only({ id, for: about }, async (signal) => {
         const goOn = goesOn(signal)
-        const made: PrintedPicture[] = []
-        for (const [index, { picture, shown, side, ...how }] of asked.entries()) {
+        let finder: Promise<Finder> | null = null
+        const found: FoundFilm[] = []
+        for (const [index, ask] of asked.entries()) {
           goOn()
-          deps.onProgress({ id, stage: 'print', at: index + 1, of: asked.length })
+          const tell = (waiting: boolean): void => {
+            if (!signal.aborted) deps.onProgress({ id, stage: 'find', at: index + 1, of: asked.length, film: true, ...(waiting ? { waiting } : {}) })
+          }
+          tell(false)
+          found.push(await alone(signal, () => tell(true), () => findFilm(ask, () => (finder ??= askFinder(signal, SIDECAR_METHODS.peopleModel)), signal)))
+        }
+        return found
+      })
+    },
+
+    async print(payload) {
+      const { id, for: about, prints: asked, row } = printRequest(payload)
+      return only({ id, for: about }, async (signal) => {
+        const goOn = goesOn(signal)
+        let people: Promise<Finder> | null = null
+        const films = asked.filter((ask) => ask.film).length
+        const at = { film: 0, still: 0 }
+        const made: PrintedPicture[] = []
+        for (const { picture, shown, side, film, as, ...how } of asked) {
+          goOn()
+          const tell = (waiting: boolean): void => {
+            const where = row ?? (film ? { at: at.film, of: films } : { at: at.still, of: asked.length - films })
+            if (!signal.aborted) deps.onProgress({ id, stage: 'print', ...where, ...(film ? { film: true } : {}), ...(waiting ? { waiting } : {}) })
+          }
+          at[film ? 'film' : 'still']++
+          tell(false)
+          if (film) {
+            const ask = { picture, shown, side, film, as, ...how }
+            const finder = (): Promise<Finder> => (people ??= askFinder(signal, SIDECAR_METHODS.peopleModel))
+            made.push(await printFilmOf(ask, madeWithNoPress(id), finder, () => tell(true), signal).catch(inWords))
+            continue
+          }
           const key = await contentsOf(picture)
           const file = key === null ? null : await uprightPicture(picture).catch(() => null)
           if (key === null || !file) {
@@ -301,7 +552,7 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
     async again({ path, width, height, cutout }, picture, side) {
       // The size is a project file's word, and is printed without a press: never more than 3dit makes itself.
       const made = (n: number | null): n is number => Number.isInteger(n) && n! > 0 && n! <= PRINT_LONGEST
-      if (!made(width) || !made(height)) return null
+      if (cutout.film || !made(width) || !made(height)) return null
       const key = await contentsOf(picture)
       if (key === null) return null
       const { cut, box, look } = cutout
@@ -331,7 +582,7 @@ export function createCutouts(deps: CutoutsDeps): Cutouts {
       }
     },
 
-    hold: (path) => void held.add(basename(path)),
+    hold,
     isHeld: (path) => held.has(basename(path))
   }
 }
@@ -350,7 +601,8 @@ async function ownShape(picture: Upright): Promise<{ data: Buffer; width: number
 /** What went wrong with a print, with no file in its words. */
 function inWords(err: unknown): never {
   if (err instanceof CancelledError) throw err
-  const full = (err as { code?: unknown }).code === 'ENOSPC'
+  // ffmpeg says it in words, a write of main's own in a code.
+  const full = (err as { code?: unknown }).code === 'ENOSPC' || /no space left on device/i.test(String((err as Error).message))
   console.warn(`[forge] a picture could not be printed${full ? ': the disk is full' : ''}`)
   throw new Error(full ? PLAIN_DISK_FULL : PRINTING_FAILED)
 }

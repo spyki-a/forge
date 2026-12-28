@@ -387,8 +387,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
    * Caches untouched for 30 days (cacheSweep.ts): steady's motion files, the
    * moments' pulled frames and the stray partial copies. One promise per
    * folder, none awaited here: an export waits only for the steady one before
-   * it analyses, a moment's pull only for the moments one, and nothing waits
-   * for the partial copies'.
+   * it analyses, a moment's pull only for the moments one, the opening of a
+   * project only for the films' (it touches the ones it shows), and nothing
+   * waits for the partial copies'.
    */
   const idleCaches = sweepIdleCaches(app.getPath('userData'), IDLE_CACHE_MS)
   // What the AI helper was writing when it was killed: halves of a split, and models half fetched.
@@ -600,7 +601,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   /*
    * Files 3dit made (appFiles.ts): their sizes, and Clear. What a page sends
    * with either is not read. The handlers below that use the folders Clear
-   * empties, moments:frames, cutout:print and render:start, are registered
+   * empties, moments:frames, cutout:films, cutout:print and render:start, are registered
    * through `files`.
    */
   const cutter = createCutouts({
@@ -1263,6 +1264,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
 
   /* What is in a picture, and the picture in printed dots (shared/cutoutCalls.ts is the contract, cutouts.ts the work). */
   ipcMain.handle(CUTOUT_CHANNELS.find, (_e, payload: unknown) => cutter.find(payload))
+  ipcMain.handle(CUTOUT_CHANNELS.films, files.pulling((_e: unknown, payload: unknown) => cutter.films(payload)))
   ipcMain.handle(CUTOUT_CHANNELS.print, files.pulling((_e: unknown, payload: unknown) => cutter.print(payload)))
   ipcMain.handle(CUTOUT_CHANNELS.cancel, (_e, payload: unknown) => cutter.cancel(payload))
 
@@ -2003,6 +2005,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     const parsed = deserializeProject(raw)
     // What the app drew for it, made here as on open: an autosave can meet a picture a copy drew over (openCards.ts).
     await primePacks().catch(() => undefined)
+    await idleCaches.films
     parsed.project = await withPrintsHere(await drawOwnPictures(parsed.project), cutter)
     // An older autosave's Library items, marked as on open (docs/BETA.md R2 item 2).
     parsed.project = { ...parsed.project, assets: markLibraryAssets(parsed.project.assets, libraryRoots()) }
@@ -2152,6 +2155,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
     await primePacks().catch(() => undefined)
     file.project = await drawOwnPictures(file.project)
     // And its printed pictures, from the photos found above (openPrints.ts).
+    await idleCaches.films
     file.project = await withPrintsHere(file.project, cutter)
     // An older project's Library items, marked as 'assets:place' marks them now (docs/BETA.md R2 item 2).
     file.project = { ...file.project, assets: markLibraryAssets(file.project.assets, libraryRoots()) }

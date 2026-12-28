@@ -33,6 +33,8 @@ export const SELFTEST_GROUPS = {
     SIDECAR_METHODS.salientModel,
     SIDECAR_METHODS.split,
     SIDECAR_METHODS.splitModel,
+    SIDECAR_METHODS.people,
+    SIDECAR_METHODS.peopleModel,
     // The face finder runs on onnxruntime since 2026-12-25, and only this group runs a session. In a record an older app
     // wrote, `faces: ok` says no more than that mediapipe loaded, and an update of the app does not run the test again.
     SIDECAR_METHODS.faces,
