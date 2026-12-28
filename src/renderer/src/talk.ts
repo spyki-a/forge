@@ -18,7 +18,7 @@ import { LABELS } from '@shared/posters/layouts'
 import { clearPosters, freshId, layPosters } from '@shared/posters/lay'
 import type { Measure } from '@shared/posters/letters'
 import { FIRST_LOOK } from '@shared/posters/looks'
-import { MOST_POSTERS, NOT_READ, NOT_READY, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
+import { GONE, MOST_POSTERS, NOT_READ, NOT_READY, offersFor, placeRow, without, type Offer, type PosterSetting, type RowPoster } from '@shared/posters/pick'
 import { TOO_LONG, type KnownPicture, type PlacedPart, type PrintWant } from '@shared/posters/place'
 import {
   filesOf, filesThere, fromTalkView, hearLines, keepMended, keptPicks, putRight, talkClock, talkEnds, talkFiles, talkFilm, talkHeard, talkTimes, talkTrack, talkUnder, talkView, unsureIn, withGets, withTalkSound,
@@ -83,6 +83,7 @@ export interface TalkPlace {
 }
 
 export interface TalkPlan {
+  /** Those that can be made: a label with no room now is not among them, nor a poster 3dit thought of that no design holds. */
   posters: number
   labels: number
   /** Why there is nothing to press, or null. */
@@ -203,7 +204,8 @@ export interface TalkStore {
   draw: (solidClipIds: readonly string[], textClipIds: readonly string[]) => void
 }
 
-export const NO_ROOM = 'There is no room beside your face for this label.'
+/** On a label's row while that is so: with another shape of the video, or the zoom taken back, it has its place again. */
+export const NO_ROOM = 'No room beside your face here'
 export const NO_VIDEO = 'My video needs a video. What you dropped is in Upload.'
 export const MANY_POSTERS = `${MOST_POSTERS} posters is the most. Give some lines a label or nothing.`
 export const MANY_BOTH = `${MOST_BOTH} posters and labels is the most. Give some lines nothing.`
@@ -274,6 +276,10 @@ interface Asked {
   unread: string | null
 }
 
+/** What a line gets is 3dit's choice, and nothing on it is the person's: where it cannot be made it asks nothing of them. */
+export const byItself = (pick: TalkPick): boolean => !pick.getsOwn && !pick.own?.length
+/** Such a poster, none of it standing: it is in nobody's way, and its row says why there is none. */
+export const givesWay = (pick: TalkPick, got: RowPoster): boolean => !got.ok && !('waits' in got) && !('again' in got) && got.why !== GONE && byItself(pick) && pick.built === undefined
 const mine = ({ pick: { said } }: TalkLine): PosterPicture => ({ asset: said.asset, from: said.from / 1000 })
 const headsIn = ({ facts }: KnownPicture): readonly UnitRect[] => facts.heads.map((h) => ({ x: h.x - h.width / 2, y: h.top, width: h.width, height: h.foot - h.top }))
 const keyOf = (picture: PosterPicture): string => ('prop' in picture ? `p:${picture.prop}` : `a:${picture.asset}@${picture.from ?? ''}`)
@@ -786,7 +792,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   function asked(r: Reading, again?: ReadonlySet<string>): Asked {
     const { project, heard, spans } = r
     const talk = project.talk!
-    const own = heard.lines.flatMap((line, i) => (line.pick.gets === 'poster' || (line.pick.gets === 'label' && talkLabel(line.pick.id).ok) ? [{ line, span: spans[i] }] : []))
+    const can = ({ pick }: TalkLine): boolean => (pick.gets === 'poster' ? !givesWay(pick, talkIn(pick.id, pick.design)) : pick.gets === 'label' && talkLabel(pick.id).ok)
+    const own = heard.lines.flatMap((line, i) => (can(line) ? [{ line, span: spans[i] }] : []))
     const view = talkView(project, talk, own.map(({ line: { text, pick } }) => ({ text, pick })))
     const count = (gets: Gets): number => own.filter(({ line }) => line.pick.gets === gets).length
     const made = laidFrom(view)
@@ -811,12 +818,12 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     return (r.plan ??= ((): TalkPlan => {
       const { project, rows: lines } = r
       const stands = project.clips.some((c) => c.poster?.talk)
-      // A label with no room is not among them, and one nobody has placed yet is.
+      // One nobody has placed yet is among them.
       const labels = lines.filter((row) => row.gets === 'label').filter((row) => {
         const got = talkLabel(row.pick.id)
         return got.ok || got.waits === true
       }).length
-      const counts = { posters: lines.filter((row) => row.gets === 'poster').length, labels, stands }
+      const counts = { posters: lines.filter(({ gets, pick }) => gets === 'poster' && !givesWay(pick, talkIn(pick.id, pick.design))).length, labels, stands }
       /** The posters that would stay as they are but for this. What becomes of the others is said by itself. */
       const behind = (but?: ReadonlySet<string>): readonly string[] => [behindNote(project, { onPage: true, but })].filter((note) => note !== null)
       if (!r.setting) return { ...counts, problem: null, notes: behind() }

@@ -437,8 +437,8 @@ function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
   const [asking, setAsking] = useState(false)
   const bar = useRef<HTMLDivElement | null>(null)
   const far = useFar(bar, here, rows)
-  const of = (gets: TalkRow['gets']): number => rows.filter((r) => r.gets === gets).length
-  const bare = of('nothing')
+  const { posters, labels } = useEditor((s) => s.talkPlan())
+  const bare = rows.length - posters - labels
 
   /** Brought up to the top. */
   const show = (id: string): void => {
@@ -459,7 +459,7 @@ function Head({ rows }: { rows: readonly TalkRow[] }): ReactNode {
       </div>
       <div className={`space-y-0.5 pb-1.5 pt-2 ${quiet}`}>
         <p data-talk-count="" className="text-ink-300">
-          {`${some(of('poster'), 'poster')}, ${some(of('label'), 'label')}.`}
+          {`${some(posters, 'poster')}, ${some(labels, 'label')}.`}
         </p>
         <Beside
           press={

@@ -4,7 +4,7 @@ import type { Frames, Project } from '../timeline'
 import { bigSaid, withPerson } from './gets'
 import { facesDuring, labelPlaces, labelsFor, type LabelAt } from './label'
 import { designOf, LABELS } from './layouts'
-import { fillPicks, GONE, placeRow, without, type PosterSetting } from './pick'
+import { fillPicks, without, type PosterSetting } from './pick'
 import { placePoster, type KnownPicture, type PlacedPart } from './place'
 import { propsFor } from './pictures'
 import { talkClips, talkEnds, talkFiles, talkTimes, unsureIn, type TalkHeard, type TalkLine } from './talk'
@@ -66,10 +66,12 @@ export function labelRoom(project: Project, line: TalkLine, span: PosterSpan, se
 
 const isLabel = (design: string | undefined): boolean => LABELS.some((l) => l.id === design?.split('.')[0])
 
-/** Only 3dit thought it should have one, and none stands: a row that says why it cannot be would be a fault the person has to mend. */
-const givesWay = (pick: TalkPick): boolean => !pick.getsOwn && !pick.own?.length && pick.built === undefined
-
-/** Every line with what it lacks: the same object while it lacks nothing, or what it lacks waits for a look at the video. */
+/**
+ * Every line with what it lacks: the same object while it lacks nothing, or what
+ * it lacks waits for a look at the video. What a line gets is not touched: one
+ * that no design holds, or that has no room beside the face, is without a design
+ * for now, and is looked at again each time something changed.
+ */
 export function fillTalk(project: Project, heard: TalkHeard, setting: PosterSetting, eyes: TalkEyes): TalkHeard {
   const next = new Map<string, TalkPick>()
   const doubt = new Map(heard.lines.map((l) => [l.pick.id, unsureIn(heard.words, l)]))
@@ -91,11 +93,7 @@ export function fillTalk(project: Project, heard: TalkHeard, setting: PosterSett
   if (!waits) {
     const texts = posters.map((l) => l.text)
     const filled = fillPicks(texts, withPerson(texts, picks, (at) => eyes.me(posters[at]), setting), setting)
-    posters.forEach((l, i) => {
-      const pick = filled[i] as TalkPick
-      const got = givesWay(pick) ? placeRow(l.text, pick, setting) : null
-      next.set(pick.id, got && !got.ok && !('waits' in got) && got.why !== GONE ? { ...l.pick, gets: 'nothing' } : pick)
-    })
+    for (const pick of filled) next.set(pick.id, pick as TalkPick)
   }
 
   /* ---- labels, together: one place for all of them where it holds most */
@@ -107,7 +105,7 @@ export function fillTalk(project: Project, heard: TalkHeard, setting: PosterSett
     labels.forEach(({ line: { pick, text } }, i) => {
       const at = rooms[i].find((r) => r.design === pick.design) ?? (pick.own?.includes('design') ? null : chosen[i])
       const pictures = at && !at.bare ? labelPicture(text, pick, doubt.get(pick.id)) : pick.own?.includes('pictures') ? pick.pictures! : []
-      next.set(pick.id, at ? { ...pick, design: at.design, pictures } : givesWay(pick) ? { ...pick, gets: 'nothing' } : pick.own?.includes('design') ? pick : (without(pick, 'design') as TalkPick))
+      next.set(pick.id, at ? { ...pick, design: at.design, pictures } : pick.own?.includes('design') ? pick : (without(pick, 'design') as TalkPick))
     })
   }
   const lines = heard.lines.map((l) => {

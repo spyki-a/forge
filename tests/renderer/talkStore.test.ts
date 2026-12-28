@@ -817,6 +817,83 @@ describe('after an edit of the talk', () => {
   })
 })
 
+describe('chosen, and has room', () => {
+  const zoom = (scale: number, y: number): void => s().update((p) => ({ ...p, clips: p.clips.map((c) => (c.poster || isPropSound(c) ? c : { ...c, transform: { ...c.transform, scale, y } })) }))
+  const labels = (): TalkRow[] => rows().filter((r) => r.gets === 'label')
+  const states = (): unknown[] => rows().map(({ pick: { gets, design, pictures } }) => [gets, design, pictures])
+
+  it('a label 3dit chose stays one while the face leaves it no room: its row says so, it is not counted, and the zoom taken back it stands where it stood', async () => {
+    await hearFilm()
+    const [was, plan, before] = [states(), s().talkPlan(), steps()]
+    expect(plan.labels).toBe(3)
+    expect(labels()).toHaveLength(3)
+    zoom(3, 0.6)
+    await rest()
+    expect(labels()).toHaveLength(3)
+    for (const { pick: { id } } of labels()) expect(s().talkLabel(id)).toEqual({ ok: false, why: NO_ROOM })
+    expect(s().talkPlan()).toMatchObject({ posters: plan.posters, labels: 0, problem: null })
+    await press(s().buildTalk())
+    expect(linesOn().size).toBe(plan.posters)
+    zoom(1, 0)
+    await rest()
+    expect(states()).toEqual(was)
+    expect(s().talkPlan()).toMatchObject({ posters: plan.posters, labels: 3, problem: null })
+    await press(s().buildTalk())
+    expect(linesOn().size).toBe(plan.posters + 3)
+    // The two zooms and the two Builds, and nothing else.
+    expect(steps()).toBe(before + 4)
+  })
+  it('so with another shape of the video, and what somebody set to Nothing stays that', async () => {
+    await hearFilm()
+    const [first, ...others] = labels().map((r) => r.pick.id)
+    s().setGets(first, 'nothing')
+    const { width, height } = now().settings
+    const shape = (w: number, h: number): void => s().update((p) => ({ ...p, settings: { ...p.settings, width: w, height: h } }))
+    // So near the face is as wide as a picture that lies on its side.
+    zoom(4, 0)
+    await rest()
+    expect(s().talkPlan().labels).toBe(others.length)
+    shape(height, width)
+    await rest()
+    expect(labels().map((r) => r.pick.id)).toEqual(others)
+    expect(s().talkPlan().labels).toBe(others.length - 1)
+    expect(others.map((id) => s().talkLabel(id)).filter((got) => !got.ok)).toEqual([{ ok: false, why: NO_ROOM }])
+    shape(width, height)
+    await rest()
+    expect(labels().map((r) => r.pick.id)).toEqual(others)
+    expect(s().talkPlan().labels).toBe(others.length)
+    expect(pick(first)).toMatchObject({ gets: 'nothing', getsOwn: true })
+  })
+  it('a poster 3dit chose that no design holds is left out and says why, and one somebody asked for is in the way until it is mended', async () => {
+    await hearFilm()
+    const { pick: { id } } = rows().find((r) => r.gets === 'nothing')!
+    const plan = s().talkPlan()
+    const gets = (own: boolean): void => useEditor.setState({ project: { ...now(), talk: { ...now().talk!, lines: now().talk!.lines.map((l): TalkPick => (l.id === id ? { ...l, gets: 'poster', words: 'unbelievable'.repeat(9), getsOwn: own || undefined } : l)) } } })
+    gets(false)
+    await rest()
+    const got = s().talkPoster(id)
+    expect(got.ok || got.why).toBe('This word is too long for one poster')
+    expect(rows().find((r) => r.pick.id === id)!.gets).toBe('poster')
+    expect(s().talkPlan()).toMatchObject({ posters: plan.posters, labels: plan.labels, problem: null })
+    gets(true)
+    await rest()
+    expect(s().talkPlan()).toMatchObject({ posters: plan.posters + 1, problem: expect.stringContaining('too long') })
+    gets(false)
+    await rest()
+    await press(s().buildTalk())
+    expect(linesOn().size).toBe(plan.posters + plan.labels)
+    expect(linesOn().has(id)).toBe(false)
+  })
+  it('a project of the build before, whose label without room had become a line with nothing, opens as it was left', async () => {
+    await hearFilm()
+    const id = labels()[0].pick.id
+    open({ ...now(), talk: { ...now().talk!, lines: now().talk!.lines.map((l) => (l.id === id ? { id, said: l.said, gets: 'nothing' as const } : l)) } })
+    await rest()
+    expect(pick(id)).toMatchObject({ gets: 'nothing' })
+    expect(s().talkPlan()).toMatchObject({ labels: 2, problem: null })
+  })
+})
+
 describe('another look', () => {
   it('on posters that stand is printed first and put on in one step; with none there it is only chosen', async () => {
     await hearFilm()

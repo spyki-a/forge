@@ -12,7 +12,7 @@ import type { MediaAsset } from '@shared/timeline'
 import { useCatalog } from '../catalog'
 import type { PersonFinderState } from '../personFinder'
 import { useEditor } from '../store'
-import type { TalkAt, TalkFile, TalkLabel, TalkPlace, TalkRow, TalkState } from '../talk'
+import { NO_ROOM, type TalkAt, type TalkFile, type TalkLabel, type TalkPlace, type TalkRow, type TalkState } from '../talk'
 import { harnessCutouts } from './cutoutsStub'
 
 /**
@@ -318,7 +318,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
     keep('label', id, (row, line) => {
       const design = row.pick.design && freeOf(id).includes(row.pick.design) ? row.pick.design : freeOf(id)[0]
       const placed = design ? labelAt(row, line, design) : null
-      return placed ? { ok: true, design, parts: placed.parts.filter((p) => !p.prop || !touches(p.box, face)) } : { ok: false, why: 'There is no room beside your face for this label.' }
+      return placed ? { ok: true, design, parts: placed.parts.filter((p) => !p.prop || !touches(p.box, face)) } : { ok: false, why: NO_ROOM }
     })
   const talkPoster = (id: string): RowPoster => keep('poster', id, (row, line) => placeRow(row.shows, row.pick, setting(line)))
   const talkIn = (id: string, design: string): RowPoster => keep(`in:${design}`, id, (row, line) => placeRow(row.shows, row.pick, setting(line), design))

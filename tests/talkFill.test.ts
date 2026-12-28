@@ -140,14 +140,12 @@ describe('where a label stands', () => {
     const all = labels(fillTalk(p, heardOf(p), setting, eyes()))
     expect(all.length).toBeGreaterThan(2)
     expect(new Set(all.map((l) => l.pick.design)).size).toBe(1)
-    // Those 3dit thought of are none then; one the person asked for stays, and its row says why it has no place.
+    // Where the face takes all of the picture they are labels without a place, and have the same one again once there is room.
     const everywhere = eyes([{ x: 0, y: -0.7, width: 1, height: 1.7 }])
-    const heard = heardOf(p)
-    expect(labels(fillTalk(p, heard, setting, everywhere))).toEqual([])
-    const [{ pick: { id } }] = all
-    const asked = { ...heard, lines: heard.lines.map((l) => (l.pick.id === id ? { ...l, pick: { ...l.pick, getsOwn: true as const } } : l)) }
-    const full = labels(fillTalk(p, asked, setting, everywhere))
-    expect(full.map((l) => [l.pick.id, l.pick.design])).toEqual([[id, undefined]])
+    const full = fillTalk(p, fillTalk(p, heardOf(p), setting, eyes()), setting, everywhere)
+    expect(labels(full).map((l) => [l.pick.id, l.pick.gets, l.pick.design])).toEqual(all.map((l) => [l.pick.id, 'label', undefined]))
+    expect(fillTalk(p, full, setting, everywhere)).toBe(full)
+    expect(labels(fillTalk(p, full, setting, eyes())).map((l) => l.pick.design)).toEqual(all.map((l) => l.pick.design))
   })
   it('one the person chose stays, even where the face is now', () => {
     const p = filmed('', TALKS.hands)
@@ -221,12 +219,13 @@ it('a comma of the transcriber stands at the end of nothing that is shown, and s
   expect(got.project.clips.filter((c) => c.poster?.part === 'big' && /,$/.test(c.text!.content))).toEqual([])
 })
 
-it('a line no design holds is no poster by itself, and one the person made a poster stays one', () => {
+it('a line no design holds has none, and what it gets stays as it was chosen', () => {
   const p = filmed('', `I came home. It was ${'unbelievable'.repeat(6)} that day. And then we went home.`)
   const heard = heardOf(p)
   const long = heard.lines.reduce((a, b) => (b.text.length > a.text.length ? b : a))
   const as = (own: boolean): TalkHeard => ({ ...heard, lines: heard.lines.map((l) => ({ ...l, pick: { ...l.pick, gets: 'poster' as const, ...(own && l === long ? { getsOwn: true as const } : {}) } })) })
-  const got = (own: boolean): string | undefined => fillTalk(p, as(own), settingFor(p), eyes()).lines.find((l) => l.pick.id === long.pick.id)!.pick.gets
-  expect(got(false)).toBe('nothing')
-  expect(got(true)).toBe('poster')
+  for (const own of [false, true]) {
+    const { gets, design } = fillTalk(p, as(own), settingFor(p), eyes()).lines.find((l) => l.pick.id === long.pick.id)!.pick
+    expect([gets, design]).toEqual(['poster', undefined])
+  }
 })

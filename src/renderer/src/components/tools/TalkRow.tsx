@@ -9,7 +9,7 @@ import type { Gets } from '@shared/posters/types'
 import { wordsOf } from '@shared/posters/words'
 import { mediaUrl } from '../../media'
 import { useEditor } from '../../store'
-import type { TalkRow as Row } from '../../talk'
+import { byItself, givesWay, type TalkRow as Row } from '../../talk'
 import { lit } from '../ui/lit'
 import { LabelFace, PictureFace, PosterFace } from './PosterFace'
 import { ALL_PROPS, Designs, DOUBTED, FACE, label, PICTURES, Pictures, quiet, RowWords, Trouble, UNSURE } from './PosterRow'
@@ -92,7 +92,8 @@ export const TalkLine = memo(
               </p>
             )}
             {why !== null && (
-              <p data-poster-problem="" className="mt-0.5 text-[10.5px] leading-snug text-red-800">
+              // Red is for what the person has to see to: one 3dit chose by itself is left out, and that is all.
+              <p data-poster-problem="" className={`mt-0.5 text-[10.5px] leading-snug ${(got ? givesWay(pick, got) : byItself(pick)) ? 'text-ink-500' : 'text-red-800'}`}>
                 {why}
               </p>
             )}

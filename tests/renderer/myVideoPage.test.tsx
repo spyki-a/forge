@@ -38,6 +38,7 @@ const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
 const { MyVideo, NOTHING_CHOSEN } = await import('../../src/renderer/src/components/tools/MyVideo')
 const { NONE_LEFT, PART, TalkLine, TOUCHES } = await import('../../src/renderer/src/components/tools/TalkRow')
+const { NO_ROOM } = await import('../../src/renderer/src/talk')
 const { ENDS_TOO_SOON } = await import('../../src/renderer/src/components/tools/BeginsAt')
 const { YOU } = await import('../../src/renderer/src/components/tools/PosterRow')
 const { SHELF_TOOLS } = await import('../../src/renderer/src/components/shelf/tools')
@@ -392,6 +393,17 @@ describe('the list', () => {
     drawn()
     const same = (TalkLine as unknown as { compare: (a: object, b: object) => boolean }).compare
     expect(props().map((p, i) => same(before[i], p)).flatMap((is, i) => (is ? [] : [i]))).toEqual([7])
+  })
+
+  it('a label with no room says so on its row and is not counted; red is only for what somebody asked for', () => {
+    const none = { posters: 2, labels: 1, problem: null, notes: [], stands: false }
+    const own = rows().map((row, i) => (i === 5 ? { ...row, pick: { ...row.pick, getsOwn: true as const } } : row))
+    open('ready', { rows: own, talkLabel: () => ({ ok: false, why: NO_ROOM }), talkPlan: () => none })
+    expect(said('2 posters, 1 label.')).toBe(true)
+    expect(said('The other 4 lines get nothing.')).toBe(true)
+    const told = all('data-poster-problem')
+    expect(told.map(wordsOf)).toEqual([NO_ROOM, NO_ROOM])
+    expect(told.map((el) => String(el.props.className).includes('text-red'))).toEqual([false, true])
   })
 
   it('the time in a row goes to its line, and the page says which one is said now', () => {
