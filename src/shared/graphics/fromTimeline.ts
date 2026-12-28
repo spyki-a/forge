@@ -6,8 +6,10 @@ import { captionSpec } from '../captions/line'
 import { captionLookStyles, isCaptionLooks, lookOfLine } from '../captions/looks'
 import { resolveStyle, type CaptionStyle, type StyleOverrides } from '../captions/style'
 import type { CaptionLayer, CaptionLayersSpec } from './spec'
-import { captionedPart, captionEnds, captionTrack } from '../captions/timeline'
+import type { FontMeasure } from '../captions/cards'
+import { captionedPart, captionEnds, captionsTold, captionTrack } from '../captions/timeline'
 import { captionClips } from '../captions/quiet'
+import { underTheChin } from '../captions/chin'
 import { smartPlacement } from '../captions/smart'
 import { captionFrameAt, captionPlayedWindowMs, captionRetimed, type CaptionRoute } from '../captions/placement'
 import { shapedScript } from '../render/textAnimation'
@@ -27,6 +29,8 @@ import { libassMissesFamily } from '../captions/libassFaces'
 export interface GraphicsBuildOptions {
   width: number
   height: number
+  /** Each face's advance widths, as the export's burned-in route reads them: a talk's words are divided into cards by them (captions/cards.ts). */
+  fontMeasure?: FontMeasure
 }
 
 /**
@@ -215,14 +219,12 @@ export function captionNeedsCanvas(style: CaptionStyle): boolean {
  * that genuinely varies — which word is lit — survives as `wordFrames`.
  */
 export function buildCaptionLayers(
-  project: Project,
+  given: Project,
   options: GraphicsBuildOptions
 ): CaptionLayersSpec | null {
-  const fps = project.settings.fps
-  const style = resolveStyle(
-    project.captions.styleId,
-    project.captions.overrides as StyleOverrides | undefined
-  )
+  const fps = given.settings.fps
+  const style = underTheChin(given, resolveStyle(given.captions.styleId, given.captions.overrides as StyleOverrides | undefined))
+  const { project, oneRow } = captionsTold(given, style, options.fontMeasure)
 
   // The same track the burned-in path builds from, so the two cannot disagree.
   const videoTrack = captionTrack(project)
@@ -234,7 +236,7 @@ export function buildCaptionLayers(
    * cut takes the shot where it starts (§5.2 rule 4). Null when placement is
    * the style's: every spec below is then what it always was.
    */
-  const placement = smartPlacement(project, style, { width: options.width, height: options.height })
+  const placement = smartPlacement(given, style, { width: options.width, height: options.height })
   /*
    * Caption looks in turn (captions/looks.ts): each line's spec and highlight
    * from its look, by its number among every line of its file's transcript —
@@ -291,7 +293,7 @@ export function buildCaptionLayers(
         startFrame,
         endFrame,
         // The highlight is left off: it moves, so the page sets it per frame.
-        spec: captionSpec(look, visible, -1, placement ? placement(startFrame) : null),
+        spec: captionSpec(look, visible, -1, placement ? placement(startFrame) : null, oneRow),
         wordFrames: visible.map((w) => at(w.startMs)),
         highlight: { color: look.highlightColor, scale: look.highlightScale }
       })
@@ -316,7 +318,7 @@ export function buildCaptionLayers(
      * agree with or without a range (EFFECTS.md §43). The frames after the
      * last line are the blank, which is already a picture: nothing more drawn.
      */
-    durationFrames: Math.max(projectDuration(project), ...layers.map((l) => l.endFrame)),
+    durationFrames: Math.max(projectDuration(given), ...layers.map((l) => l.endFrame)),
     layers
   }
 }

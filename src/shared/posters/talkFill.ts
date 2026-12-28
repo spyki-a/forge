@@ -116,3 +116,13 @@ export function fillTalk(project: Project, heard: TalkHeard, setting: PosterSett
   })
   return lines.every((l, i) => l === heard.lines[i]) ? heard : { ...heard, lines }
 }
+
+/** Every line with the heads that were found while it is said: the captions stand under them, in the window and in the file, with this page open or not. */
+export function withHeads(heard: TalkHeard, headsOf: (line: TalkLine) => readonly UnitRect[] | null): TalkHeard {
+  const short = (v: number): number => Math.round(v * 1e4) / 1e4
+  const lines = heard.lines.map((l) => {
+    const heads = l.pick.gets === 'nothing' ? null : headsOf(l)?.map(({ x, y, width, height }) => ({ x: short(x), y: short(y), width: short(width), height: short(height) }))
+    return !heads || JSON.stringify(heads) === JSON.stringify(l.pick.heads) ? l : { ...l, pick: { ...l.pick, heads } }
+  })
+  return lines.every((l, i) => l === heard.lines[i]) ? heard : { ...heard, lines }
+}

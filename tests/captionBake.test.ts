@@ -206,7 +206,7 @@ describe('bakeCaptions plans through planBakeOf', () => {
   const source = readFileSync(resolve(__dirname, '../src/renderer/src/captionBake.ts'), 'utf8')
 
   it('takes its plan from planBakeOf over the built spec, and plans nothing itself', () => {
-    expect([...source.matchAll(/const spec = buildCaptionLayers\(project, canvas\)/g)]).toHaveLength(1)
+    expect([...source.matchAll(/const spec = buildCaptionLayers\(project, \{ \.\.\.canvas, fontMeasure: captionMeasure\(\) \}\)/g)]).toHaveLength(1)
     const calls = [...source.matchAll(/\bplanBakeOf\(([^)]*)\)/g)].map((m) => m[1].trim())
     expect(calls, 'planBakeOf calls in captionBake.ts, by argument').toEqual(['spec'])
     expect([...source.matchAll(/\bplanCaptionBake\(/g)], 'planCaptionBake called directly').toHaveLength(0)

@@ -2,7 +2,7 @@ import type { Segment, Word } from '../transcript'
 import type { CaptionStyle } from './style'
 import { assTimeMs, placedStyle, type Third } from './placement'
 import { LOOK_ASS_NAMES, lookIndexOf } from './looks'
-import { fontPxOf, wrapRows } from '../render/textLayout'
+import { fontPxOf, spokenRoom, wrapRows } from '../render/textLayout'
 
 /**
  * Generate an ASS subtitle file with word-level highlighting.
@@ -88,6 +88,13 @@ export interface AssOptions {
    * that does not measure: the events as they always were.
    */
   fontMeasure?: (family: string, bold: boolean) => ((text: string) => number | null) | undefined
+  /**
+   * Each line is one row, whatever libass would make of it: a talk's cards
+   * were divided to fit (captions/cards.ts), and by libass's own sum, with the
+   * spoken word at its size, one that just fits would wrap. A line too wide
+   * all the same is made smaller, with the room its spoken word takes.
+   */
+  oneRow?: boolean
 }
 
 /**
@@ -228,18 +235,21 @@ function lineRows(
 ): { counts: number[]; starts: number[]; fit: number } | null {
   const family = assFamily(look.fontFamily) ?? assFamily(options.style.fontFamily) ?? 'Arial'
   const measure = options.fontMeasure?.(family, look.bold)
-  if (!measure || words.length === 0) return null
+  const { oneRow } = options
+  const unknown = oneRow && !words.some((w) => w === '' || /[\s\\]/.test(w)) ? { counts: [words.length], starts: [0], fit: 100 } : null
+  if (!measure || words.length === 0) return unknown
   // A word the painter would split or drop (a space in it, or nothing) is not one it wraps as one: not decided.
   // Nor one holding a backslash: libass has no escape for it, and under \q2 a backslash and n is a hard break.
   if (words.some((w) => w === '' || /[\s\\]/.test(w))) return null
-  if (measure(' ') === null || words.some((w) => measure(w) === null)) return null
+  if (measure(' ') === null || words.some((w) => measure(w) === null)) return unknown
   const px = fontPxOf({ size: look.fontSize / REFERENCE_HEIGHT }, height)
   const widthOf = (text: string): number => (measure(text) ?? 0) * px
   const safeWidth = Math.max(1, width - marginH * 2)
-  const rows = wrapRows(words, widthOf, safeWidth)
+  const rows = oneRow ? [[...words]] : wrapRows(words, widthOf, safeWidth)
+  const grows = oneRow ? spokenRoom(words.map(widthOf), look.highlightScale) : 0
   let shrink = 1
   for (const row of rows) {
-    const w = widthOf(row.join(' '))
+    const w = widthOf(row.join(' ')) + grows
     if (w > safeWidth) shrink = Math.min(shrink, safeWidth / w)
   }
   const drawn = Math.max(6, Math.round(px * shrink))

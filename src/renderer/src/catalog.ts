@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { caughtError } from '@shared/errorText'
+import { faceRead } from './captionMeasure'
 import type { AssetCatalog, FontMeta } from '@shared/assets/catalog'
 import type { TransitionDef, TransitionFamily } from '@shared/transitions/registry'
 import { TRANSITIONS } from '@shared/transitions/registry'
@@ -260,6 +261,7 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         const face = new FontFace(family, data, faceWeights(family))
         await face.load()
         document.fonts.add(face)
+        faceRead(family, data)
         set((s) => ({ loadedFonts: new Set(s.loadedFonts).add(family) }))
         return true
       } catch (err) {

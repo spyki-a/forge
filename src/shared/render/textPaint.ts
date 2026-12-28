@@ -4,7 +4,7 @@
 // too, where a canvas does not exist and where a stray `document` would be a
 // real bug — so the lib is asked for here rather than widened for everything.
 import type { Clip, TextSpec } from '../timeline'
-import { ASCENT, LINE_HEIGHT, fontPxOf, layoutText, rowStep, rowsHeight, wrapRows, type TextLayout } from './textLayout'
+import { ASCENT, LINE_HEIGHT, fontPxOf, layoutText, rowStep, rowsHeight, spokenRoom, wrapRows, type TextLayout } from './textLayout'
 import { piecesOf, stepAt, textAnimationById, type TextAnimation } from './textAnimation'
 import {
   gradientVector,
@@ -159,7 +159,9 @@ export function drawTextOnto(
   for (const row of rows) {
     ctx.font = fontString(row.paint, spec, row.px)
     ctx.letterSpacing = letterSpacingOf(row.paint, spec, row.px)
-    const measured = ctx.measureText(row.text).width
+    let measured = ctx.measureText(row.text).width
+    // One word that is too wide by itself grows when it is spoken, and ran off the frame: counted so while it is not, or it would change its size.
+    if (spec.oneRow) measured += spokenRoom(row.text.split(' ').map((word) => ctx.measureText(word).width), spec.oneRow)
     if (measured > safeWidth) fit = Math.min(fit, safeWidth / measured)
   }
 
@@ -296,7 +298,8 @@ function wrappedRows(ctx: CanvasRenderingContext2D, spec: TextSpec, layout: Text
     }
 
     // Greedy wrapping (textLayout.ts `wrapRows`, the one rule the burned-in captions call too).
-    for (const row of wrapRows(cased.split(/\s+/).filter(Boolean), (text) => ctx.measureText(text).width, safeWidth)) {
+    const words = cased.split(/\s+/).filter(Boolean)
+    for (const row of spec.oneRow ? [words] : wrapRows(words, (text) => ctx.measureText(text).width, safeWidth)) {
       rows.push({ text: row.join(' '), paint, px, firstWord: wordsSoFar })
       wordsSoFar += row.length
     }

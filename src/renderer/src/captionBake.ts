@@ -3,6 +3,8 @@ import type { CaptionLayer } from '@shared/graphics/spec'
 import { buildCaptionLayers } from '@shared/graphics/fromTimeline'
 import { captionBand, concatList, planBakeOf, type LineInk } from '@shared/captions/bake'
 import { drawTextOnto, facesFor } from '@shared/render/textPaint'
+import { captionMeasure } from './captionMeasure'
+import { captionFaces } from './captionPreview'
 import { useCatalog } from './catalog'
 import { newExportId, type PrepControl } from '@shared/render/exportId'
 
@@ -105,7 +107,9 @@ export async function bakeCaptions(
   exportId: string = newExportId(),
   control: PrepControl = {}
 ): Promise<BakedCaptions | null> {
-  const spec = buildCaptionLayers(project, canvas)
+  // A talk's words are divided by the widths of these faces: before they are there it would be by a guess, and the window has them.
+  for (const family of captionFaces(project)) await useCatalog.getState().ensureFont(family)
+  const spec = buildCaptionLayers(project, { ...canvas, fontMeasure: captionMeasure() })
   if (!spec) return null
 
   // The spec's caption lines, planned over the edit's length, not the last

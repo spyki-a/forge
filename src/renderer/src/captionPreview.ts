@@ -7,7 +7,7 @@ import { resolveStyle, type CaptionStyle, type StyleOverrides } from '@shared/ca
 import { captionLookStyles, lookOfLine } from '@shared/captions/looks'
 import { drawTextOnto, indicFontsFor } from '@shared/render/textPaint'
 import { captionWords } from '@shared/graphics/fromTimeline'
-import type { Word } from '@shared/transcript'
+import type { Transcript, Word } from '@shared/transcript'
 
 /**
  * Draw captions onto the preview canvas.
@@ -69,6 +69,16 @@ export interface PreviewCaption {
   lineNumber: number
 }
 
+const grouped = new WeakMap<Transcript, { most: number; groups: Word[][] }>()
+/** `groupWords`, once for a transcript and not at every frame: the cards of a talk of 25 minutes are two thousand, each looked for among all its words. */
+function groupsOf(transcript: Transcript, most: number): Word[][] {
+  const known = grouped.get(transcript)
+  if (known?.most === most) return known.groups
+  const groups = groupWords(transcript.segments, transcript.words, most)
+  grouped.set(transcript, { most, groups })
+  return groups
+}
+
 /**
  * The words on screen at a playhead frame, and which of them is being spoken.
  *
@@ -91,7 +101,7 @@ export function captionAt(
 
   const fps = project.settings.fps
   const sourceMs = framesToSeconds(sourceFrameFor(clip, frame), fps) * 1000
-  const groups = groupWords(transcript.segments, transcript.words, style.wordsPerLine)
+  const groups = groupsOf(transcript, style.wordsPerLine)
   // Held to where the clip's captions end (`end`, captions/timeline.ts `captionEndOf`), as both exports hold them.
   const played = captionPlayedWindowMs(clip, fps, end)
   const retimed = captionRetimed(clip)
@@ -112,9 +122,9 @@ export function captionAt(
   return null
 }
 
-/** The spec the preview paints for a line: `style` is the line's look (`captionLineStyle`). */
-export function previewCaptionSpec(style: CaptionStyle, caption: PreviewCaption, third?: Third | null): TextSpec {
-  return captionSpec(style, caption.words, caption.activeIndex, third)
+/** The spec the preview paints for a line: `style` is the line's look (`captionLineStyle`), `oneRow` whether it is a card of a talk (captions/cards.ts). */
+export function previewCaptionSpec(style: CaptionStyle, caption: PreviewCaption, third?: Third | null, oneRow = false): TextSpec {
+  return captionSpec(style, caption.words, caption.activeIndex, third, oneRow)
 }
 
 /**
@@ -129,9 +139,10 @@ export function drawCaptions(
   style: CaptionStyle,
   caption: PreviewCaption,
   fps: number,
-  third?: Third | null
+  third?: Third | null,
+  oneRow = false
 ): void {
-  const spec = previewCaptionSpec(style, caption, third)
+  const spec = previewCaptionSpec(style, caption, third, oneRow)
 
   /*
    * Drawn into the target box directly, rather than at output size and scaled.

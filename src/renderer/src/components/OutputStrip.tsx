@@ -9,6 +9,7 @@ import { captionRoute } from '@shared/graphics/fromTimeline'
 import { LOUDNESS_TARGETS } from '@shared/render/loudness'
 import { FRAME_RATES } from '@shared/project/frameRate'
 import { loudnessLine, outputSummary } from '@shared/project/outputSummary'
+import { underTheChin } from '@shared/captions/chin'
 import { smartPlacementState } from '@shared/captions/smart'
 import type { CaptionLooks } from '@shared/captions/looks'
 import { lookFamilies } from '@shared/captions/libraryFonts'
@@ -959,7 +960,7 @@ export function OutputStrip(): ReactNode {
                 {style.position !== 'center' && (
                   <Slider
                     label="Margin"
-                    value={Math.round((style.marginV / REFERENCE_HEIGHT) * 100)}
+                    value={Math.round((underTheChin(project, style).marginV / REFERENCE_HEIGHT) * 100)}
                     min={0}
                     max={40}
                     suffix="%"

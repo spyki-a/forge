@@ -845,6 +845,8 @@ export interface TextSpec {
    * from zero across the whole content; -1 highlights nothing.
    */
   highlight?: { word: number; color?: string; scale?: number }
+  /** A caption's whose words were divided to fit on one row (captions/cards.ts), and how large the spoken one gets: a painter that measures them a hair wider makes them that much smaller, and never two rows. */
+  oneRow?: number
   /**
    * The words with a colour of their own: in order, one entry a word, and
    * absent when there is none, never []. The colour takes the place of the

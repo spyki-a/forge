@@ -15,6 +15,8 @@ import { linesOf, MOST_TYPED, wordsOf } from './words'
 const GETS = ['poster', 'label', 'nothing']
 /** A line of a talk that somebody wrote into the file: longer than anything said in one breath. */
 const MOST_SAID = 400
+/** More people than anybody films talking. */
+const MOST_HEADS = 12
 /** More lines than three hours of talk have. */
 const MOST_LINES = 5000
 
@@ -114,6 +116,17 @@ export function savedPosters(value: unknown, isKey: (id: unknown) => id is strin
   }
 }
 
+/** Heads as the person finder sees them: near the picture, and few. */
+function headsOf(value: unknown): NonNullable<TalkPick['heads']> {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, MOST_HEADS).flatMap((one) => {
+    if (!isRecord(one)) return []
+    const { x, y, width, height } = one
+    const near = (v: unknown): v is number => isNumber(v) && Math.abs(v) <= 2
+    return near(x) && near(y) && near(width) && near(height) && width > 0 && height > 0 ? [{ x, y, width, height }] : []
+  })
+}
+
 /** The lines of a talk (`Project.talk`); null for what is no list of them. One that does not say where it is said is none. */
 export function savedTalk(value: unknown, isKey: (id: unknown) => id is string): TalkList | null {
   if (!isRecord(value) || !Array.isArray(value.lines)) return null
@@ -125,12 +138,13 @@ export function savedTalk(value: unknown, isKey: (id: unknown) => id is string):
     let id = isKey(one.id) && one.id.length <= 100 ? one.id : `said-${i}`
     for (let n = 1; taken.has(id); n++) id = `said-${i}-${n}`
     taken.add(id)
-    const { gets: getsIs, words: wordsAre, getsOwn, ...rest } = one
+    const { gets: getsIs, words: wordsAre, getsOwn, heads: headsAre, ...rest } = one
+    const heads = headsOf(headsAre)
     const gets = GETS.includes(getsIs as string) ? (getsIs as TalkPick['gets']) : undefined
     const words = typeof wordsAre === 'string' && wordsAre.trim() !== '' && !/[\r\n]/.test(wordsAre) ? wordsAre.slice(0, MOST_SAID) : undefined
     // Its words are the transcript's, which is not here: its big words are held to its own when they are read (`bigOf`).
     const pick = choicesOf(rest, words ?? 'x '.repeat(200))
-    return [{ ...pick, id, said: { asset, from, to }, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}) }]
+    return [{ ...pick, id, said: { asset, from, to }, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}), ...(heads.length > 0 ? { heads } : {}) }]
   })
   // Nothing ticked is an answer too: then no line is read.
   const { of: ofIs, ...rest } = value

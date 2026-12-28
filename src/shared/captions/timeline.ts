@@ -4,6 +4,7 @@ import type { CaptionStyle } from './style'
 import { buildAss, toAssTime, type AssOptions } from './ass'
 import { captionFrameAt, captionPlayedWindowMs, captionRetimed, libassLineFrame, type ThirdLookup } from './placement'
 import { captionLookStyles } from './looks'
+import { talkCards, type CaptionsTold, type FontMeasure } from './cards'
 import { captionClips } from './quiet'
 import type { Segment, Word } from '../transcript'
 
@@ -90,6 +91,27 @@ export function captionSourceClip(project: Project, frame: number): Clip | null 
   return onTrack.find((c, i) => frame >= c.start && frame < ends[i]) ?? null
 }
 
+/**
+ * What every caption route draws from: the project itself, or, of a talk My
+ * video has heard, one in which each card is a sentence and one row
+ * (cards.ts). Asked by the window, the drawn export and the burned-in one with
+ * the same widths, so a card is the same in all three. The same answer while
+ * nothing changed: the window asks at every frame it plays.
+ */
+export function captionsTold(project: Project, style: CaptionStyle, measure?: FontMeasure): CaptionsTold {
+  if (!project.talk) return { project, oneRow: false }
+  const by = [project.tracks, project.transcripts, project.talk, project.settings, project.captions?.looks, measure, JSON.stringify(style)]
+  const known = told.get(project.clips)
+  if (known && by.every((one, i) => one === known.by[i])) return known.told ?? { project, oneRow: false }
+  const track = captionTrack(project)
+  const onTrack = track ? captionClips(project, track.id) : []
+  const cards = track && talkCards(project, track, onTrack, captionEnds(onTrack), style, measure)
+  const own = cards ? { project: cards, oneRow: true } : null
+  told.set(project.clips, { by, told: own })
+  return own ?? { project, oneRow: false }
+}
+const told = new WeakMap<Project['clips'], { by: readonly unknown[]; told: CaptionsTold | null }>()
+
 /** What the preview captions at one frame, as both exports do: the clip there without the stretches a poster or a label has the words of (quiet.ts), and where its captions end. */
 export function captionedAt(project: Project, frame: number): { clip: Clip; end: number } | null {
   const track = captionTrack(project)
@@ -123,6 +145,7 @@ export function captionEndOf(project: Project, clip: Clip): number {
  * every Fontsize is what it always was. `fontMeasure` is each face's advance
  * widths from the same file (buildAss decides a line's rows with it as the
  * canvas does); absent, libass wraps every line itself, as it always did.
+ * By it a talk's words are divided into cards too (`captionsTold`).
  *
  * The project's caption looks (captions/looks.ts `captionLookStyles`, the
  * one reader of `captions.looks`) go to buildAss for every clip: each file's
@@ -130,13 +153,14 @@ export function captionEndOf(project: Project, clip: Clip): number {
  * file gives a line the same look, and every clip's header is the same.
  */
 export function buildTimelineCaptions(
-  project: Project,
+  given: Project,
   style: CaptionStyle,
   canvas: { width: number; height: number },
   placement?: ThirdLookup | null,
   fontScale?: AssOptions['fontScale'],
   fontMeasure?: AssOptions['fontMeasure']
 ): string | null {
+  const { project, oneRow } = captionsTold(given, style, fontMeasure)
   const fps = project.settings.fps
   const videoTrack = captionTrack(project)
   if (!videoTrack) return null
@@ -195,7 +219,8 @@ export function buildTimelineCaptions(
         // Each face's own libass size (Round 5, item 3): main reads it from the font file; absent, every Fontsize as it was.
         ...(fontScale ? { fontScale } : {}),
         // Each face's advance widths (Round 5, the wrap): a line's rows decided once, as the canvas wraps it; absent, libass wraps.
-        ...(fontMeasure ? { fontMeasure } : {})
+        ...(fontMeasure ? { fontMeasure } : {}),
+        ...(oneRow ? { oneRow } : {})
       })
 
       const lines = ass.split('\n')

@@ -127,6 +127,11 @@ export function centreFix(layout: TextLayout): number {
   return layout.anchor === 'middle' ? layout.tracking / 2 : 0
 }
 
+/** How much wider a row gets for the word that is spoken, whichever of its words that is. */
+export function spokenRoom(widths: readonly number[], scale = 1): number {
+  return Math.max(0, scale - 1) * Math.max(0, ...widths)
+}
+
 /**
  * Greedy wrapping, the canvas's rule for one paragraph's words: a word joins
  * the row while the row with it measures no more than `maxWidth`, else it

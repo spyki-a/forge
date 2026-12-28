@@ -50,13 +50,14 @@ export function captionOffsetY(style: CaptionStyle): number {
  * it moves the line there — `position`, and `offsetY` as `captionOffsetY`
  * gives it for a style at that position, the style's distance from the edge
  * kept (placement.ts `placedStyle`). Absent, or the style's own third, and
- * the spec is today's.
+ * the spec is today's. `oneRow`: a card of a talk (captions/cards.ts).
  */
 export function captionSpec(
   style: CaptionStyle,
   words: Word[],
   activeIndex: number,
-  placement?: Third | null
+  placement?: Third | null,
+  oneRow = false
 ): TextSpec {
   const size = style.fontSize / REFERENCE_HEIGHT
   const placed = placedStyle(style, placement)
@@ -106,6 +107,7 @@ export function captionSpec(
             scale: style.highlightScale
           }
         : undefined,
+    ...(oneRow ? { oneRow: Math.max(1, style.highlightScale) } : {}),
     margin: CAPTION_MARGIN,
     offsetX: 0,
     offsetY: captionOffsetY(placed),

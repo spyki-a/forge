@@ -23,7 +23,7 @@ import {
   filesOf, filesThere, fromTalkView, hearLines, keepMended, keptPicks, putRight, talkClock, talkEnds, talkFiles, talkFilm, talkHeard, talkTimes, talkTrack, talkUnder, talkView, unsureIn, withGets, withTalkSound,
   type TalkHeard, type TalkLine
 } from '@shared/posters/talk'
-import { fillTalk, labelIn, labelPicture, labelRoom, personIn, spansOf, type TalkEyes } from '@shared/posters/talkFill'
+import { fillTalk, labelIn, labelPicture, labelRoom, personIn, spansOf, withHeads, type TalkEyes } from '@shared/posters/talkFill'
 import { behindNote, cutPictures, notBuilt, wholePictures } from '@shared/posters/talkFollow'
 import type { PosterSpan } from '@shared/posters/times'
 import { isFilm, type BigWords, type Gets, type PosterLook, type PosterPicture, type TalkList, type TalkPick } from '@shared/posters/types'
@@ -268,6 +268,7 @@ interface Asked {
 }
 
 const mine = ({ pick: { said } }: TalkLine): PosterPicture => ({ asset: said.asset, from: said.from / 1000 })
+const headsIn = ({ facts }: KnownPicture): readonly UnitRect[] => facts.heads.map((h) => ({ x: h.x - h.width / 2, y: h.top, width: h.width, height: h.foot - h.top }))
 const keyOf = (picture: PosterPicture): string => ('prop' in picture ? `p:${picture.prop}` : `a:${picture.asset}@${picture.from ?? ''}`)
 const keyOfShown = (shown: Shown): string => JSON.stringify([shown.picture, shown.film])
 
@@ -352,13 +353,18 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
         const got = seen.known(mine(line), true)
         // The thing beside its words is a part of it: placed without it, it would be another label a moment later.
         if (got === null || labelPicture(line.text, line.pick, unsureIn(heard.words, line)).some((p) => seen.known(p, true) === null)) return null
-        const heads = got === 'gone' ? NONE : got.facts.heads
-        if (heads.length > 0) return heads.map((h) => ({ x: h.x - h.width / 2, y: h.top, width: h.width, height: h.foot - h.top }))
+        const heads = got === 'gone' ? NONE : headsIn(got)
+        if (heads.length > 0) return heads
         return pictures.whole(project, seen.shown(mine(line))) === 'none' ? NONE : SOMEWHERE
       }
     }
   }
 
+  /** The heads that were found while a line is said, or null while nobody has looked, or nobody could: `SOMEWHERE` is no place of a face. */
+  const headsOn = (project: Project, seen: Seen) => (line: TalkLine): readonly UnitRect[] | null => {
+    const got = seen.known(mine(line), true)
+    return got === null || got === 'gone' || got.facts.heads.length === 0 ? null : headsIn(got)
+  }
   const lookOf = (project: Project): PosterLook => project.talk?.look ?? project.posters?.look ?? FIRST_LOOK
   const settingIn = (project: Project, look: PosterLook, measure: Measure, seen: Seen, filling: boolean): PosterSetting => ({
     look, measure, spoken: true, canvas: { width: project.settings.width, height: project.settings.height }, photos: NONE, known: (picture) => seen.known(picture, filling), unread: seen.unread
@@ -390,7 +396,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     const given = givingWay(posters.map((l) => l.text), posters.map((l) => l.pick), setting, all)
     const now = new Map(posters.map((l, i) => [l.pick.id, given[i] as TalkPick]))
     const lines = heard.lines.map((l) => ((now.get(l.pick.id) ?? l.pick) === l.pick ? l : { ...l, pick: now.get(l.pick.id)! }))
-    return into(fillTalk(project, { ...heard, lines }, setting, eyesOn(project, heard, seen)))
+    return into(withHeads(fillTalk(project, { ...heard, lines }, setting, eyesOn(project, heard, seen)), headsOn(project, seen)))
   }
 
   const PARTS = ['clips', 'tracks', 'assets', 'transcripts', 'talk', 'settings'] as const

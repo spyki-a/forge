@@ -4,6 +4,7 @@ import { app } from 'electron'
 import { randomUUID } from 'node:crypto'
 import type { Project } from '@shared/timeline'
 import { buildTimelineCaptions } from '@shared/captions/timeline'
+import { underTheChin } from '@shared/captions/chin'
 import { smartPlacement } from '@shared/captions/smart'
 import { resolveStyle, type StyleOverrides } from '@shared/captions/style'
 import type { CaptionStyle } from '@shared/captions/style'
@@ -105,10 +106,8 @@ export async function prepareCaptions(
 ): Promise<PreparedCaptions | null> {
   if (!project.captions?.enabled) return null
 
-  const style = resolveStyle(
-    project.captions.styleId,
-    project.captions.overrides as StyleOverrides | undefined
-  )
+  // Of a talk so low that no caption lies on the face, as the window and the canvas bake have it.
+  const style = underTheChin(project, resolveStyle(project.captions.styleId, project.captions.overrides as StyleOverrides | undefined))
   const fontsDir = await libassFontsDir()
   // Each face's libass size and advance widths, read from the file libass will draw it from (Round 5, item 3 and the wrap).
   const { fontScale, fontMeasure } = await libassFontFaces(fontsDir, captionLookStyles(project.captions, style))

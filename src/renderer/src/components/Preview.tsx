@@ -70,7 +70,9 @@ import { graphicTargetsAt } from '@shared/graphics/targets'
 import { momentTextures } from '@shared/render/momentTextures'
 import { clipRateAt, clipSpeed, frameInFile } from '@shared/render/speed'
 import { activeCaptionStyle, captionAt, captionFaces, captionLineStyle, drawCaptions } from '../captionPreview'
-import { captionedAt } from '@shared/captions/timeline'
+import { captionedAt, captionsTold } from '@shared/captions/timeline'
+import { captionMeasure } from '../captionMeasure'
+import { underTheChin } from '@shared/captions/chin'
 import { smartPlacement } from '@shared/captions/smart'
 import { lineThird } from '@shared/captions/placement'
 import { captionRoute } from '@shared/graphics/fromTimeline'
@@ -2092,17 +2094,19 @@ export function Preview(): ReactNode {
          * disappear from the preview while they still burned into the exported
          * file. Both sides ask the same shared function now.
          */
-        const captioned = captionedAt(project, playhead)
+        const style = underTheChin(project, activeCaptionStyle(project))
+        // Of a talk My video has heard the exports draw cards of one row, divided once for all of them (captions/cards.ts).
+        const told = captionsTold(project, style, captionMeasure())
+        const captioned = captionedAt(told.project, playhead)
         if (captioned) {
           // Where its captions end: under a transition the next clip takes them over there, on both exports too.
           const { clip: source, end } = captioned
-          const style = activeCaptionStyle(project)
-          const caption = captionAt(project, source, playhead, style, end)
+          const caption = captionAt(told.project, source, playhead, style, end)
           // Smart placement: the line's third as the export's route for these captions asks it (§5.4) — libass and the
           // bake first show a line that starts part-way through a frame on different frames (placement.ts).
           const route = captionRouting.route
           // The line's look (captions/looks.ts: one look unless the project has looks in turn), as the export draws the same line.
-          if (caption) drawCaptions(ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route, end))
+          if (caption) drawCaptions(ctx, frame, captionLineStyle(project, style, caption), caption, fps, lineThird(captionPlacement, source, fps, caption.words, route, end), told.oneRow)
         }
       }
       ctx.restore()
