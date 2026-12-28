@@ -9,7 +9,7 @@ import type { PosterSetting } from '@shared/posters/pick'
 import type { PosterPicture, TalkPick } from '@shared/posters/types'
 import type { Project } from '@shared/timeline'
 import { known, settingOf, SQUARE, TALL, WIDE, type PictureName } from './fixtures/posters'
-import { filmed, SAID } from './fixtures/posters/talk'
+import { builtTalk, filmed, SAID } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 
 /*
@@ -145,6 +145,19 @@ describe('where a label stands', () => {
     // Small, and it has room under it: that is the first place then.
     const small = labelPlaces(() => [], [{ x: 500, y: 600, w: 100, h: 140 }], 1920)
     expect(small[0].design).toBe('label-foot.0')
+  })
+  it('one that opens the film begins with it, and not a frame before it', () => {
+    const text = 'My camera was old that day. We went home. Everybody was kind.'
+    for (const fps of [24, 30, 60]) {
+      // The recording begins with its first word.
+      const p = filmed('', text, { inPoint: Math.round(0.3 * fps) }, fps)
+      const [first, ...rest] = hearLines(p, [], () => 'line').lines.map((l, i) => ({ ...l.pick, id: `l${i}` }))
+      const got = builtTalk({ ...p, talk: { look: p.posters!.look, lines: [{ ...first, gets: 'label', getsOwn: true, big: { from: 1, count: 1 }, own: ['big'] }, ...rest] } })
+      const own = got.clips.filter((c) => c.poster?.line === first.id)
+      expect(own.some((c) => c.poster!.part === 'picture' && c.transitionIn)).toBe(true)
+      expect(Math.min(...own.map((c) => c.start)), `${fps}`).toBe(0)
+      expect(builtTalk(got).clips).toEqual(got.clips)
+    }
   })
   it('a line that was a poster and is a label now has neither its design nor its picture', () => {
     const p = filmed()

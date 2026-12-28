@@ -244,7 +244,7 @@ function arrival(part: PlacedPart, at: { from: Frames; to: Frames; over: boolean
   if (!over || part.comes === 'cut') return { start: from }
   const id = part.comes === 'sheet' ? sheet : part.comes === 'above' ? 'slide-down' : 'slide-up'
   const frames = slides(fps) + (part.comes === ground ? 0 : framesAt(OWN_WAY_LATER, fps))
-  return { start: from - early(fps), comes: { id, durationFrames: Math.min(frames, to - from), anchored: true } }
+  return { start: Math.max(0, from - early(fps)), comes: { id, durationFrames: Math.min(frames, to - from), anchored: true } }
 }
 
 /* --------------------------------------------------------- what leaves with it */
