@@ -12,7 +12,7 @@ import type { MediaAsset } from '@shared/timeline'
 import { useCatalog } from '../catalog'
 import type { PersonFinderState } from '../personFinder'
 import { useEditor } from '../store'
-import { NO_ROOM, type TalkAt, type TalkFile, type TalkLabel, type TalkPlace, type TalkRow, type TalkState } from '../talk'
+import { NO_ROOM, pausesCut, type TalkAt, type TalkFile, type TalkLabel, type TalkPausesSeen, type TalkPlace, type TalkRow, type TalkState } from '../talk'
 import { harnessCutouts } from './cutoutsStub'
 
 /**
@@ -215,6 +215,7 @@ export interface TalkFace {
   more?: Partial<Pick<TalkState, 'talkShare' | 'talkFinding' | 'talkWork'> & Pick<PersonFinderState, 'personModel' | 'personFetch' | 'personFailed'>>
   quiet?: true
   nobody?: true
+  pauses?: TalkPausesSeen
   problem?: string
   said?: string
 }
@@ -228,7 +229,7 @@ const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(don
  * Puts the page into a state, once the app's own catalogue is there. What comes
  * back brings the store's own ways back, and waits for the rows' pictures.
  */
-export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', seconds: 0 }], upright, stands, more = {}, quiet, nobody, problem, said }: TalkFace): Promise<{ ready: () => Promise<void>; undo: () => void }> {
+export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', seconds: 0 }], upright, stands, more = {}, quiet, nobody, pauses = { at: 'none' }, problem, said }: TalkFace): Promise<{ ready: () => Promise<void>; undo: () => void }> {
   const { getState, setState } = useEditor
   const before = getState()
   const { settings } = before.project
@@ -372,6 +373,7 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
   let shown: TalkFile[] = own.map((a, i): TalkFile => ({ asset: a.id, name: a.name, path: a.path, seconds: files[i].seconds || seconds, on: files[i].on ?? true }))
   let off = quiet === true
   let laid = stands === true
+  let paused = pauses
   let note = said ?? null
   let plan: { of: unknown[]; is: ReturnType<TalkState['talkPlan']> } | null = null
   let doubts: { rows: readonly TalkRow[]; all: boolean; lines: string[] } | null = null
@@ -405,6 +407,12 @@ export async function setTalk({ at, times = 1, files = [{ name: 'IMG_4127.MOV', 
     talkOffers: (id) => keep('offers', id, (row, line) => offersFor(row.shows, row.pick, setting(line))),
     talkStill: (id) => stills.get(`${frame.width}x${frame.height}x${rows.findIndex((r) => r.pick.id === id) % 6}`) ?? null,
     talkStanding: () => null,
+    talkPauses: () => paused,
+    cutPauses: () => {
+      if (paused.at === 'found') note = pausesCut(paused.count, paused.seconds, 0)
+      paused = { at: 'none' }
+      news()
+    },
     refreshTalk: () => undefined,
     addTalkVideo: async () => to('unheard'),
     useTalkFile: () => to('unheard'),

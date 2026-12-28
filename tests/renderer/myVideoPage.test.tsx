@@ -8,7 +8,7 @@ import type { BigWords, Gets, PosterPicture } from '@shared/posters/types'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { helperParts } from '@shared/sidecar/row'
 import type { MediaAsset, Project } from '@shared/timeline'
-import type { TalkAt, TalkPlace, TalkRow, TalkState } from '../../src/renderer/src/talk'
+import type { TalkAt, TalkPausesSeen, TalkPlace, TalkRow, TalkState } from '../../src/renderer/src/talk'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
 import census from '../fixtures/ui-census.json'
 import { catalog, FACES, openProject, playMain, stubPage } from './postersMain'
@@ -36,7 +36,7 @@ vi.mock('../../src/renderer/src/components/ui/CardCanvas', () => ({ CardCanvas: 
 
 const { useEditor } = await import('../../src/renderer/src/store')
 const { useCatalog } = await import('../../src/renderer/src/catalog')
-const { MyVideo, NOTHING_CHOSEN, NOTHING_CLEAR } = await import('../../src/renderer/src/components/tools/MyVideo')
+const { LOOKING_FOR_PAUSES, MyVideo, NOTHING_CHOSEN, NOTHING_CLEAR, TOO_LOUD } = await import('../../src/renderer/src/components/tools/MyVideo')
 const { HELD, NONE_LEFT, PART, TalkLine, TOUCHES, WITH_LIST } = await import('../../src/renderer/src/components/tools/TalkRow')
 const { NO_ROOM } = await import('../../src/renderer/src/talk')
 const { ENDS_TOO_SOON } = await import('../../src/renderer/src/components/tools/BeginsAt')
@@ -44,6 +44,7 @@ const { YOU } = await import('../../src/renderer/src/components/tools/PosterRow'
 const { SHELF_TOOLS } = await import('../../src/renderer/src/components/shelf/tools')
 
 const s = useEditor.getState
+const NO_PAUSES: TalkPausesSeen = { at: 'none' }
 const HERE = { present: true, bytes: 249_537 }
 const NOT_HERE = { present: false, bytes: 249_537 }
 
@@ -75,7 +76,7 @@ let page: EventTarget
 /** What the page's own elements are where it measures them. */
 let hostOf: (el: El) => unknown = () => null
 
-const ACTIONS = ['refreshTalk', 'addTalkVideo', 'useTalkFile', 'setTalkFile', 'hearTalk', 'hearAgain', 'turnTalkSoundOn', 'stopHearing', 'setGets', 'setTalkWords', 'setTalkBig', 'setTalkPictures', 'setTalkDesign', 'setTalkLook', 'openTalkRow', 'goToTalkLine', 'buildTalk', 'remakeTalk', 'cancelTalk', 'clearTalk', 'getPersonFinder', 'stopPersonFinder', 'getSpeechModel', 'cancelSpeechModel', 'openSettingsAt', 'setShelfTool'] as const
+const ACTIONS = ['refreshTalk', 'addTalkVideo', 'useTalkFile', 'setTalkFile', 'hearTalk', 'hearAgain', 'turnTalkSoundOn', 'stopHearing', 'setGets', 'setTalkWords', 'setTalkBig', 'setTalkPictures', 'setTalkDesign', 'setTalkLook', 'openTalkRow', 'goToTalkLine', 'buildTalk', 'cutPauses', 'remakeTalk', 'cancelTalk', 'clearTalk', 'getPersonFinder', 'stopPersonFinder', 'getSpeechModel', 'cancelSpeechModel', 'openSettingsAt', 'setShelfTool'] as const
 
 /** The page in a state, with a store that notes what it is asked and does the least of it. */
 function open(at: TalkAt, { rows = [], files = [video('talk')], speech = true, ...more }: { rows?: TalkRow[]; files?: MediaAsset[]; speech?: boolean } & Partial<Record<string, unknown>> = {}): void {
@@ -101,7 +102,7 @@ function open(at: TalkAt, { rows = [], files = [video('talk')], speech = true, .
       return doubts.is
     },
     talkSaid: () => null, talkQuiet: () => false, talkNobody: () => false, talkHere: () => null,
-    talkPoster: () => notReady, talkLabel: () => notReady, talkPlaces: () => PLACES, talkOffers: () => offers, talkIn: () => notReady, talkStill: () => null, talkStanding: () => null,
+    talkPoster: () => notReady, talkLabel: () => notReady, talkPlaces: () => PLACES, talkOffers: () => offers, talkIn: () => notReady, talkStill: () => null, talkStanding: () => null, talkPauses: () => NO_PAUSES,
     talkShare: null, talkFinding: null, talkWork: null, talkOpen: null
   }
   useEditor.setState({
@@ -286,9 +287,55 @@ describe('every state of the page', () => {
     }
   })
 
-  it('leaves room under the video for one thing more, and says nothing of it', () => {
-    open('ready', { rows: rows() })
-    expect(said('pause')).toBe(false)
+  describe('its long pauses', () => {
+    const pauses = (is: TalkPausesSeen, more: object = {}): void => open('ready', { rows: rows(), talkPauses: () => is, ...more })
+    const line = (): string[] => all('data-talk-pauses').map(wordsOf)
+    /** The page goes on with another answer. */
+    const then = (is: TalkPausesSeen): void => (useEditor.setState({ talkPauses: () => is }), drawn())
+
+    it('are told between the video and what the posters need, with how many there are, what goes with them, and one press', () => {
+      pauses({ at: 'found', count: 22, seconds: 22.6 }, { personModel: NOT_HERE })
+      expect(line()).toEqual(['22 long pauses. Without them your video is 23 seconds shorter.Cut them'])
+      const order = m.all().flatMap((el) => ['data-talk-pauses', 'data-person-get', 'data-look'].filter((name) => has(el, name)))
+      expect(order).toEqual(['data-talk-pauses', 'data-person-get', 'data-look'])
+      expect(one('data-talk-cut').props.title).toBe('One Undo brings them back')
+      click(one('data-talk-cut'))
+      expect(asked.at(-1)).toEqual(['cutPauses'])
+      then({ at: 'none' })
+      expect(line()).toEqual([])
+      pauses({ at: 'found', count: 1, seconds: 0.4 })
+      expect(line()).toEqual(['1 long pause. Without it your video is half a second shorter.Cut it'])
+    })
+
+    it('are nothing where there are none, and where the room is too loud that is said, with no press', () => {
+      pauses({ at: 'none' })
+      expect(line()).toEqual([])
+      pauses({ at: 'loud' })
+      expect(line()).toEqual([TOO_LOUD])
+      expect(all('data-talk-cut')).toEqual([])
+      open('unheard', { talkPauses: () => ({ at: 'found', count: 2, seconds: 2 }) })
+      expect(line()).toEqual([])
+    })
+
+    it('keep their place while they are looked for, and with none found nothing under it goes up', () => {
+      pauses({ at: 'listening' })
+      expect(line()).toEqual([LOOKING_FOR_PAUSES])
+      const high = String(one('data-talk-pauses').props.className)
+      expect(high).toContain('min-h-')
+      then({ at: 'none' })
+      expect([line(), one('data-talk-pauses').props.className]).toEqual([[''], high])
+      // Found after all, and cut, it is gone as ever.
+      then({ at: 'found', count: 2, seconds: 2 })
+      expect(line()).toHaveLength(1)
+      then({ at: 'none' })
+      expect(line()).toEqual([])
+    })
+
+    it('wait while something is heard or built', () => {
+      const found = { at: 'found', count: 2, seconds: 2 } as const
+      const waits = (at: TalkAt, more: object): unknown => (open(at, { rows: rows(), talkPauses: () => found, ...more }), one('data-talk-cut').props.disabled)
+      expect([waits('ready', {}), waits('hearing', {}), waits('ready', { talkWork: { line: 'Printing', at: 0, of: 2 }, postersBuilding: true }), waits('ready', { reelBuilding: true, reelMaker: 'Beat sync', reelStage: null })]).toEqual([false, true, true, true])
+    })
   })
 
   it('takes a video dropped anywhere on it', () => {

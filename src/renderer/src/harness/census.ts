@@ -1953,6 +1953,7 @@ async function narrationFilms(env: Env, { seconds = 12, person = { personModel: 
 const THREE_FILES = [{ name: 'IMG_4127.MOV', seconds: 96 }, { name: 'IMG_4131.MOV', seconds: 12, on: false }, { name: 'IMG_4140.MOV', seconds: 9, on: false }]
 
 /** "My video" in one of its states: its page opened by its card, the pictures of its rows there. `model`: whether the speech model is on this computer. */
+const PAUSES = { at: 'found', count: 22, seconds: 22.6 } as const
 async function talk(face: TalkFace, { model = true, then }: { model?: boolean; then?: () => Promise<void> } = {}): Promise<Built> {
   await ownCatalog()
   if (face.at !== 'no-helper' && face.at !== 'starting') {
@@ -3064,6 +3065,12 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'talk-lines-finder': async () => talk({ at: 'ready', more: { personModel: FINDER.not } }),
   'talk-lines-getting': async () => talk({ at: 'ready', more: { personModel: FINDER.not, personFetch: { progress: 0.4 } } }),
   'talk-lines-nobody': async () => talk({ at: 'ready', nobody: true }),
+  /* Its long pauses: found, one of them, not told apart from the room, not known yet, and cut. */
+  'talk-pauses': async () => talk({ at: 'ready', pauses: PAUSES }),
+  'talk-pause': async () => talk({ at: 'ready', pauses: { at: 'found', count: 1, seconds: 0.4 } }),
+  'talk-pauses-loud': async () => talk({ at: 'ready', pauses: { at: 'loud' } }),
+  'talk-pauses-waiting': async () => talk({ at: 'ready', pauses: { at: 'listening' } }),
+  'talk-pauses-cut': async () => talk({ at: 'ready', stands: true, pauses: PAUSES }, { then: async () => click(narrationPart('[data-talk-cut]')) }),
   'talk-finding': async () => talk({ at: 'ready', more: { talkFinding: { at: 3, of: 9 } } }),
   'talk-looking': async () => talk({ at: 'ready', more: { personModel: FINDER.not, personFailed: true, talkFinding: { at: 3, of: 9 } } }),
   'talk-look': async () => talk({ at: 'ready' }, { then: async () => click(narrationPart('[data-fold-down="poster-look"] button')) }),
@@ -3079,7 +3086,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'talk-names': async () => talk({ at: 'ready' }, { then: async () => click(narrationPart('[data-talk-again]')) }),
   /* The playhead on a line that is out of sight. */
   'talk-long': async () => talk({ at: 'ready', times: 12 }, { then: async () => editor().setPlayhead(editor().talkLines()[200].from + 5) }),
-  'talk-building': async () => talk({ at: 'ready', more: { talkWork: { line: 'Printing moving picture 3 of 9', at: 2, of: 9 } } }, { then: async () => useEditor.setState({ postersBuilding: true }) }),
+  'talk-building': async () => talk({ at: 'ready', pauses: PAUSES, more: { talkWork: { line: 'Printing moving picture 3 of 9', at: 2, of: 9 } } }, { then: async () => useEditor.setState({ postersBuilding: true }) }),
   'talk-built': async () => talk({ at: 'ready', stands: true, said: '9 posters and 6 labels placed over your video, as ordinary clips.' }),
   'talk-problem': async () => talk({ at: 'ready', problem: '30 posters is the most. Give some lines a label or nothing.' }),
   'talk-waits': async () => talk({ at: 'ready', stands: true }, { then: async () => useEditor.setState({ reelBuilding: true, reelMaker: 'Beat sync', reelStage: null }) }),

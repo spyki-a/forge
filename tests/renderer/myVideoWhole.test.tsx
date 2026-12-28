@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { NOTHING_CHANGED } from '@shared/posters/build'
+import { goneBefore, pausesOf } from '@shared/posters/pauses'
 import { linesBehind } from '@shared/posters/talkFollow'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { clipEnd, isPropSound, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
+import { saidWithPauses, type Said } from '../fixtures/posters/pauses'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
 import type { TalkRow } from '../../src/renderer/src/talk'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
@@ -104,6 +106,17 @@ async function hear(): Promise<void> {
   click(one('data-talk-hear'))
   await rest()
 }
+/** A talk with nine long pauses in it. */
+async function hearPaused(): Promise<Said> {
+  const talk = saidWithPauses('film')
+  await open()
+  const film = { ...video(`selfie-${nth}`), durationFrames: Math.floor(talk.seconds * 30) }
+  main.forge.probe = async () => ({ assets: [film], failed: [] })
+  main.levels.set(film.path, talk.levels)
+  says = async () => talk.transcript
+  await hear()
+  return talk
+}
 async function build(): Promise<void> {
   click(one('data-talk-build'))
   await rest()
@@ -197,6 +210,54 @@ describe('My video, by its own presses', () => {
     expect([laid(), films(), theirs()]).toEqual([[], [], own])
     expect(rows()).toHaveLength(12)
     expect(all('data-talk-clear')).toEqual([])
+  })
+
+  it('one press cuts its long pauses, before the Build or after it, and Undo has them back', async () => {
+    await hearPaused()
+    const line = (): string[] => all('data-talk-pauses').map(wordsOf)
+    const long = (): string | undefined => m.all().map(wordsOf).find((text) => /^\d:\d\d on the timeline$/.test(text))
+    const found = ['9 long pauses. Without them your video is 8 seconds shorter.Cut them']
+    expect([line(), long()]).toEqual([found, '0:39 on the timeline'])
+    const steps = s().past.length
+    const whole = long()
+    click(one('data-talk-cut'))
+    await rest()
+    const gone = '9 long pauses cut. Your video is 8 seconds shorter.'
+    expect([line(), long(), s().past.length]).toEqual([[], '0:31 on the timeline', steps + 1])
+    expect(foot()).toContain(gone)
+    s().undo()
+    await rest()
+    expect([line(), long(), foot().includes(gone)]).toEqual([found, whole, false])
+
+    await build()
+    expect(line()).toEqual(found)
+    const lines = new Set(laid().map((c) => c.poster!.line))
+    click(one('data-talk-cut'))
+    await rest()
+    expect([line(), foot().includes(gone), notices()]).toEqual([[], true, []])
+    expect([lipsOff(now()), linesBehind(now()).size, new Set(laid().map((c) => c.poster!.line))]).toEqual([[], 0, lines])
+    // Nothing is left to be done: what stands is what a Build would lay.
+    expect(s().talkToTell()).toBeNull()
+  })
+
+  it('and the posters of the other page go with what is said under them, each part of them', async () => {
+    const { levels } = await hearPaused()
+    s().typePosterWords('The light was perfect\nTake a photo\nBest day ever\nShe said yes\nGood light is free')
+    s().settlePosters(true)
+    await Promise.all([s().buildPosters(), rest(12)])
+    // They are laid behind the video, and somebody takes them over it.
+    s().update((p) => ({ ...p, clips: p.clips.map((c) => (c.poster ? { ...c, start: c.start - 834 } : c)) }))
+    const before = now()
+    const { goes } = pausesOf(before, new Map([['film', levels]]))
+    const typed = (p: Project): Clip[] => p.clips.filter((c) => c.poster && !c.poster.talk)
+    // Under some of them a part of a pause goes before their big word lands.
+    const ground = (c: Clip): Clip => typed(before).find((o) => o.poster!.line === c.poster!.line && o.poster!.part === 'ground')!
+    const by = ({ start }: Clip): number => start - goneBefore(goes, start)
+    expect(typed(before).filter((c) => by(c) !== by(ground(c))).length).toBeGreaterThan(0)
+    click(one('data-talk-cut'))
+    await rest()
+    const went = (c: Clip): number[] => [c.start, clipEnd(c)]
+    expect(typed(now()).map((c) => [c.poster!.part, ...went(c)])).toEqual(typed(before).map((c) => [c.poster!.part, ...went(c).map((at) => goneBefore(goes, at))]))
   })
 
   it('without the person finder all of the picture is printed, and its press cuts the person out of posters nobody chose', async () => {

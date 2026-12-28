@@ -9414,6 +9414,72 @@
     "newHome": "Shelf tile Narration > My video"
   },
   {
+    "label": "your video is",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pauses",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 219,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Cut them",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pauses",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 239,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "your video is",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pause",
+    "part": true,
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 219,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Cut it",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pause",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 239,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "It is too loud around you to find the long pauses.",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pauses-loud",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 216,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "Looking for long pauses",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pauses-waiting",
+    "file": "src/renderer/src/components/tools/MyVideo.tsx",
+    "line": 217,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
+    "label": "cut. Your video is",
+    "match": "text",
+    "home": "narration",
+    "needs": "talk-pauses-cut",
+    "part": true,
+    "file": "src/renderer/src/talk.ts",
+    "line": 226,
+    "newHome": "Shelf tile Narration > My video"
+  },
+  {
     "label": "Posters show all of the picture. To cut you out of it, 3dit needs the person finder.",
     "match": "text",
     "home": "narration",

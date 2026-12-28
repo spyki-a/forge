@@ -2081,6 +2081,9 @@ export function installHarnessBridge(): void {
       }
       return { values, buckets, durationMs: fakeDurationMs(path) }
     },
+    // Nobody speaks in a made-up file.
+    levels: async () => new Uint8Array(),
+    cancelLevels: async () => undefined,
 
     bakeParallax: unsupported('Depth baking'),
     cancelParallax: async () => undefined,

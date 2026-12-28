@@ -11,7 +11,7 @@ import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { partMegabytes } from '@shared/sidecar/row'
 import { useCatalog } from '../../catalog'
 import { buildWaitsLine, narrationWaits, useEditor } from '../../store'
-import type { TalkFile, TalkRow } from '../../talk'
+import { secondsSaid, type TalkFile, type TalkRow } from '../../talk'
 import { WhyWhole } from '../CutOuts'
 import { SpeechModelPress } from '../MediaPool'
 import { HelperPointer } from '../SettingsPanel'
@@ -63,6 +63,7 @@ export function MyVideo({ onBack, look }: { onBack: () => void; look: ReactNode 
           </div>
           <Source />
           <Hear />
+          {lines && <Pauses />}
           {lines && <Finder />}
           {lines && look}
         </div>
@@ -210,6 +211,37 @@ function Finding({ children }: { children?: ReactNode }): ReactNode {
   const finder = useEditor((s) => s.personModel?.present === true)
   if (finding) return <Waiting>{lookingLine(finding, finder, true)}</Waiting>
   return children ? <span className={`block ${quiet}`}>{children}</span> : null
+}
+
+export const TOO_LOUD = 'It is too loud around you to find the long pauses.'
+export const LOOKING_FOR_PAUSES = 'Looking for long pauses'
+/** How many long pauses there are and what goes with them, in the video's own time and not the pauses'. */
+export const pausesFound = (count: number, seconds: number): string => `${some(count, 'long pause')}. Without ${count === 1 ? 'it' : 'them'} your video is ${secondsSaid(seconds)} shorter.`
+
+/** The long pauses of the talk, and the press that cuts them. With none, and once they are cut, there is nothing here. */
+function Pauses(): ReactNode {
+  const is = useEditor((s) => s.talkPauses())
+  const hearing = useEditor((s) => s.talkAt() === 'hearing')
+  const other = useEditor((s) => s.talkWork !== null || narrationWaits(s, 'video') !== null)
+  // Mostly they are known before the lines are. Where they are not, the lines below stay where they are when it is told.
+  const [waited, setWaited] = useState(false)
+  if (is.at === 'listening' && !waited) setWaited(true)
+  if (is.at !== 'none' && is.at !== 'listening' && waited) setWaited(false)
+  if (is.at === 'none' && !waited) return null
+  return (
+    <div data-talk-pauses={is.at} className="flex min-h-[29px] items-center gap-2">
+      {is.at === 'listening' && <Waiting>{LOOKING_FOR_PAUSES}</Waiting>}
+      {is.at === 'loud' && <p className={quiet}>{TOO_LOUD}</p>}
+      {is.at === 'found' && (
+        <>
+          <p className={`min-w-0 flex-1 ${quiet}`}>{pausesFound(is.count, is.seconds)}</p>
+          <button type="button" data-talk-cut="" disabled={hearing || other} title="One Undo brings them back" onClick={once(useEditor.getState().cutPauses)} className={`shrink-0 ${small}`}>
+            {is.count === 1 ? 'Cut it' : 'Cut them'}
+          </button>
+        </>
+      )}
+    </div>
+  )
 }
 
 /* ------------------------------------------------------- from the video to its words */
