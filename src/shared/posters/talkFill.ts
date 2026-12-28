@@ -1,7 +1,7 @@
 import { sourceMsAt } from '../reframe/frameMap'
 import type { UnitRect } from '../reframe/types'
 import type { Frames, Project } from '../timeline'
-import { bigSaid, withPerson } from './gets'
+import { bigSaid, needNobody, withPerson } from './gets'
 import { facesDuring, labelPlaces, labelsFor, type LabelAt } from './label'
 import { designOf, LABELS } from './layouts'
 import { fillPicks, without, type PosterSetting } from './pick'
@@ -68,9 +68,11 @@ const isLabel = (design: string | undefined): boolean => LABELS.some((l) => l.id
 
 /**
  * Every line with what it lacks: the same object while it lacks nothing, or what
- * it lacks waits for a look at the video. What a line gets is not touched: one
- * that no design holds, or that has no room beside the face, is without a design
- * for now, and is looked at again each time something changed.
+ * it lacks waits for a look at the video. What needs nobody's face comes at once,
+ * and the rest from the top as far as the video was looked at; each goes round
+ * those that are there, and none is changed by what comes after it. What a line
+ * gets is not touched: one that no design holds, or that has no room beside the
+ * face, lacks a design, and is looked at again the next time.
  */
 export function fillTalk(project: Project, heard: TalkHeard, setting: PosterSetting, eyes: TalkEyes): TalkHeard {
   const next = new Map<string, TalkPick>()
@@ -86,28 +88,29 @@ export function fillTalk(project: Project, heard: TalkHeard, setting: PosterSett
     return !big || (left.big?.from === big.from && left.big.count === big.count) ? left : { ...left, big }
   }
 
-  /* ---- posters, all at once: who is on one goes by the one before it */
+  /* ---- posters: who is on one goes by the one before it */
   const posters = heard.lines.filter((l) => l.pick.gets === 'poster')
+  const texts = posters.map((l) => l.text)
   const picks = posters.map(ready)
-  const waits = posters.some((l, i) => !picks[i].pictures && eyes.me(l) === null)
-  if (!waits) {
-    const texts = posters.map((l) => l.text)
-    const filled = fillPicks(texts, withPerson(texts, picks, (at) => eyes.me(posters[at]), setting), setting)
-    for (const pick of filled) next.set(pick.id, pick as TalkPick)
-  }
+  const nobody = needNobody(texts, picks, setting)
+  const first = fillPicks(texts, picks, setting, (i) => nobody[i])
+  const unseen = posters.findIndex((l, i) => !nobody[i] && eyes.me(l) === null)
+  const until = unseen < 0 ? posters.length : unseen
+  for (const pick of fillPicks(texts, withPerson(texts, first, (i) => eyes.me(posters[i]), setting, until), setting, (i) => i < until)) next.set(pick.id, pick as TalkPick)
 
-  /* ---- labels, together: one place for all of them where it holds most */
+  /* ---- labels: one place for all of them, that of those above where it holds most */
   const spans = spansOf(project, heard)
   const labels = heard.lines.flatMap((line, i) => (line.pick.gets === 'label' ? [{ line: { ...line, pick: ready(line) }, span: spans[i], heads: eyes.heads(line) }] : []))
-  if (labels.every((l) => l.heads !== null)) {
-    const rooms = labels.map(({ line, span, heads }) => labelRoom(project, line, span, setting, heads!, doubt.get(line.pick.id)))
-    const chosen = labelsFor(rooms)
-    labels.forEach(({ line: { pick, text } }, i) => {
-      const at = rooms[i].find((r) => r.design === pick.design) ?? (pick.own?.includes('design') ? null : chosen[i])
-      const pictures = at && !at.bare ? labelPicture(text, pick, doubt.get(pick.id)) : pick.own?.includes('pictures') ? pick.pictures! : []
-      next.set(pick.id, at ? { ...pick, design: at.design, pictures } : pick.own?.includes('design') ? pick : (without(pick, 'design') as TalkPick))
-    })
-  }
+  const far = labels.findIndex((l) => l.heads === null)
+  const rooms: LabelAt[][] = []
+  labels.slice(0, far < 0 ? undefined : far).forEach(({ line, span, heads }) => {
+    const { pick, text } = line
+    const room = labelRoom(project, line, span, setting, heads!, doubt.get(pick.id))
+    rooms.push(room)
+    const at = room.find((r) => r.design === pick.design) ?? (pick.own?.includes('design') ? undefined : labelsFor(rooms).at(-1))
+    const pictures = at && !at.bare ? labelPicture(text, pick, doubt.get(pick.id)) : pick.own?.includes('pictures') ? pick.pictures! : []
+    next.set(pick.id, at ? { ...pick, design: at.design, pictures } : pick.own?.includes('design') ? pick : (without(pick, 'design') as TalkPick))
+  })
   const lines = heard.lines.map((l) => {
     const pick = next.get(l.pick.id)
     return !pick || JSON.stringify(pick) === JSON.stringify(l.pick) ? l : { ...l, pick }

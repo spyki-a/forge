@@ -75,7 +75,7 @@ beforeEach(() => {
   main.forge.probe = async (paths: string[]) => ({ assets: paths.map((path) => (path.endsWith('.mp4') ? video(path.split('/').pop()!.replace('.mp4', '')) : photoAt('couple'))), failed: [] })
   main.forge.pickMedia = async () => ['/videos/film.mp4']
   stubPage(main)
-  Object.assign(world, { looks: 'selfie', because: 'none', findGate: null, printGate: null, failing: false, finds: [], prints: [] })
+  Object.assign(world, { looks: 'selfie', because: 'none', findGate: null, printGate: null, failing: false, finds: [], cutShort: 0, prints: [] })
   world.gone.clear()
   world.clear()
   useCatalog.setState({ ...useCatalog.getInitialState(), catalog, root: '/app/assets', loadedFonts: FACES })
@@ -235,6 +235,43 @@ describe('from no video to a film', () => {
     useEditor.setState({ project: { ...now(), assets: now().assets.map((a) => ({ ...a, offline: true })) } })
     expect(s().talkAt()).toBe('missing')
   })
+})
+
+it('the posters come one by one while the video is looked at: some before anybody was found, and none is another one when the next comes', async () => {
+  /** Each look waits for the next `go`. */
+  let go = (): void => undefined
+  const gate = (): void => void (world.findGate = new Promise((done) => (go = done)))
+  gate()
+  // Some of its lines name a thing the app has a picture of, which is wanted only once somebody was found.
+  const text = 'I teach in a small town. We had 40 chairs for 90 children. My students come at seven. They sleep until I open the big window. So I wrote a book. The umbrella in the corner is mine. My wife laughs at it. Nobody is ever late now. The old clock on the wall never stops. That is why I still teach. My camera stays at home these days. It took me 3 winters to learn that. One of them cried. We walk to the river with them. Come and sit with us.'
+  says.set('film', async () => heard('film', text))
+  main.forge.probe = async () => ({ assets: [video('film', text)], failed: [] })
+  await hearFilm()
+  const shown = (): Map<string, string> => new Map(rows().flatMap(({ pick: { id, design, pictures } }) => (design ? [[id, JSON.stringify([design, pictures])]] : [])))
+  let had = shown()
+  expect(had.size).toBeGreaterThan(0)
+  expect([...had.keys()].every((id) => s().talkPoster(id).ok)).toBe(true)
+  // One that waits for its person is at no fault.
+  const waiting = rows().filter((r) => r.gets === 'poster' && !had.has(r.pick.id))
+  expect(waiting.length).toBeGreaterThan(0)
+  for (const { pick: { id } } of waiting) expect(s().talkPoster(id)).toMatchObject({ ok: false, waits: true })
+  const sizes = [had.size]
+  for (let i = 0; i < 60 && s().talkFinding; i++) {
+    const open = go
+    gate()
+    open()
+    await rest(50)
+    const has = shown()
+    for (const [id, is] of had) expect(has.get(id)).toBe(is)
+    had = has
+    if (has.size > sizes.at(-1)!) sizes.push(has.size)
+  }
+  expect(sizes.length).toBeGreaterThan(3)
+  expect(had.size).toBe(count('poster') + count('label'))
+  // Nothing was looked at twice for it, and no look was broken off for the next thing that is wanted.
+  expect(world.cutShort).toBe(0)
+  const looks = world.finds.flat().filter(({ film }) => film)
+  expect(new Set(looks.map((one) => JSON.stringify(one))).size).toBeLessThanOrEqual(count('poster') + count('label'))
 })
 
 describe('stopped', () => {

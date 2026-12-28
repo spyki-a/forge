@@ -247,7 +247,7 @@ interface Reading {
   spans: readonly PosterSpan[]
   seen: Seen
   setting: PosterSetting | null
-  /** Somebody on a poster is still to be looked at: until then none that waits for its picture has a design (talkFill.ts). */
+  /** A poster waits for its picture: until none does, those without a design have not had their turn (talkFill.ts), and are at no fault. */
   waits: boolean | null
   posters: Map<string, RowPoster>
   offers: Map<string, readonly Offer[]>
@@ -461,7 +461,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     if (!got) return NOT_THERE
     const { r, line, setting } = got
     // Nothing is wrong with a line that has no design yet.
-    if (!design && (r.waits ??= r.heard.lines.some((l) => l.pick.gets === 'poster' && !l.pick.pictures && r.seen.known(mine(l), true) === null))) return once(r.posters, id, () => unreadOf(r, line) ?? NOT_LOOKED)
+    r.waits ??= r.heard.lines.some((l) => l.pick.gets === 'poster' && !l.pick.design && (l.pick.pictures ?? [mine(l)]).some((p) => r.seen.known(p, true) === null))
+    if (!design && r.waits) return once(r.posters, id, () => unreadOf(r, line) ?? NOT_LOOKED)
     return once(r.posters, `${id} ${design}`, () => placeRow(line.text, line.pick, setting, design))
   }
   /** The video could not be read where this line is said. */
@@ -606,10 +607,10 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     if (r) pictures.faces(project, facesWanted(r), 'talk')
     const keys = list.map(keyOfShown)
     if (finding && keys.length > 0 && keys.every((key) => finding!.keys.has(key))) return
-    finding?.stop.abort()
+    const before = finding
     finding = null
     if (get().talkFinding) set({ talkFinding: null })
-    if (keys.length === 0 || keys.join() === sought) return
+    if (keys.length === 0 || keys.join() === sought) return before?.stop.abort()
     const search = (finding = { stop: new AbortController(), keys: new Set(keys) })
     void pictures
       .find(project, list, 'talk', (at, count, film) => void (finding === search && film && set({ talkFinding: { at, of: count } })), search.stop.signal)
@@ -621,6 +622,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
         set({ talkFinding: null })
         foundOut()
       })
+    // Only now: what is looked at is wanted by the new one too, and goes on.
+    before?.stop.abort()
   }
 
   /** What is new since the last edit goes into the list, with no undo step: it is no change of the person's. */

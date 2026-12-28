@@ -1,6 +1,6 @@
 import { kindsOf, listsIn, numberIn, placeIn, SAID_PLACES } from './kinds'
 import { bigOf } from './inputs'
-import { designOf, LAYOUTS } from './layouts'
+import { designOf, LAYOUTS, type Layout } from './layouts'
 import { offersFor, type PosterSetting } from './pick'
 import { propsFor } from './pictures'
 import type { BigWords, PosterPick, PosterPicture } from './types'
@@ -389,6 +389,26 @@ function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
 
 /* ------------------------------------------------------------- who is on which poster */
 
+/** The one of its list with the person: the first, or the last where that closes the talk. */
+const theirsIn = (lists: readonly number[], at: number): number => (lists[lists.length - 1] === lists[at] ? lists.length - 1 : lists[at])
+const fitsIn = (line: string, pick: PosterPick, pictures: PosterPicture[], setting: PosterSetting, ok: (layout: Layout) => boolean): boolean =>
+  offersFor(line, { ...pick, pictures }, setting).some((o) => o.ok && ok(LAYOUTS.find((l) => l.id === o.layout)!))
+/** A design made for its words (a number, a question), with nobody on it. */
+const strongIn = (line: string, pick: PosterPick, setting: PosterSetting): boolean => {
+  const kinds = kindsOf(line)
+  return kinds.length > 0 && fitsIn(line, pick, [], setting, (l) => l.pictures === 0 && [...(l.kinds ?? []), ...(l.suits ?? [])].some((kind) => kinds.includes(kind)))
+}
+
+/** Which lines need nobody to be looked for: what they show is chosen already, or is not the person whoever is found (`withPerson`). They need not wait for the video, and nor does whoever watches the page. */
+export function needNobody(lines: readonly string[], picks: readonly PosterPick[], setting: PosterSetting): boolean[] {
+  const lists = listsIn(lines, SAID_PLACES)
+  return picks.map((pick, at) => {
+    if (pick.pictures || (pick.design && designOf(pick.design)?.layout.pictures === 0)) return true
+    if (lists[at] >= 0) return at !== theirsIn(lists, at)
+    return at > 0 && at < lines.length - 1 && strongIn(lines[at], pick, setting)
+  })
+}
+
 /**
  * The person themselves on the posters of their talk. The first and the last
  * are always them; a line with a design made for its words (a number, a
@@ -397,37 +417,25 @@ function byRule(text: string, pick: Pick<PosterPick, 'big'>): BigWords | null {
  * list, whose posters stand one after the other, one shows them, for else they
  * are the same picture in the same place three times; the others are one family
  * (`fillPicks`). `me`: the video while that line is said, or null where nothing
- * of it can be shown. What is chosen already stays.
+ * of it can be shown. `until`: the line nobody has looked at yet, and from there
+ * on nothing is chosen, for it goes by the ones before. What is chosen already
+ * stays.
  */
-export function withPerson(lines: readonly string[], picks: readonly PosterPick[], me: (at: number) => PosterPicture | null, setting: PosterSetting): readonly PosterPick[] {
+export function withPerson(lines: readonly string[], picks: readonly PosterPick[], me: (at: number) => PosterPicture | null, setting: PosterSetting, until = lines.length): readonly PosterPick[] {
   let before = false
   const lists = listsIn(lines, SAID_PLACES)
-  /** The one of its list with the person: the first, or the last where that closes the talk. */
-  const theirs = (at: number): number => (lists[lines.length - 1] === lists[at] ? lines.length - 1 : lists[at])
+  const nobody = needNobody(lines, picks, setting)
   const next = picks.map((pick, at): PosterPick => {
-    if (pick.pictures) {
-      before = pick.pictures.some((p) => 'asset' in p)
+    if (at >= until) return pick
+    if (nobody[at]) {
+      before = pick.pictures?.some((p) => 'asset' in p) ?? false
       return pick
     }
     const [line, own] = [lines[at], me(at)]
     const big = pick.big ?? bigOf(line, pick)
-    const fits = (pictures: PosterPicture[], ok: (layout: string) => boolean): boolean => offersFor(line, { ...pick, pictures }, setting).some((o) => o.ok && ok(o.layout))
-    const shows = (pictures: 0 | 1, ...kinds: readonly string[][]) => (id: string): boolean => {
-      const layout = LAYOUTS.find((l) => l.id === id)!
-      return layout.pictures === pictures && (pictures === 1 || kinds.length === 0 || [...(layout.kinds ?? []), ...(layout.suits ?? [])].some((kind) => kinds[0].includes(kind)))
-    }
-    const chosen = pick.design ? designOf(pick.design)?.layout.pictures : undefined
-    if (chosen === 0) {
-      before = false
-      return pick
-    }
-    if (lists[at] >= 0 && at !== theirs(at)) {
-      before = false
-      return pick
-    }
-    const strong = fits([], shows(0, kindsOf(line)))
+    const strong = strongIn(line, pick, setting)
     const thing = big && propsFor(line, big).find((p) => p.sure && p.thing)
-    if (own && fits([own], shows(1)) && (at === 0 || at === lines.length - 1 || lists[at] >= 0 || (!strong && !(before && thing)))) {
+    if (own && fitsIn(line, pick, [own], setting, (l) => l.pictures === 1) && (at === 0 || at === lines.length - 1 || lists[at] >= 0 || (!strong && !(before && thing)))) {
       before = true
       return { ...pick, pictures: [own] }
     }

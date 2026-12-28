@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UnitRect } from '@shared/reframe/types'
-import { withPerson } from '@shared/posters/gets'
+import { needNobody, withPerson } from '@shared/posters/gets'
 import { designOf, LABELS } from '@shared/posters/layouts'
 import { faceOf, labelPlaces } from '@shared/posters/label'
 import { fillTalk, labelIn, labelRoom, personIn, spansOf, type TalkEyes } from '@shared/posters/talkFill'
@@ -8,7 +8,7 @@ import { dressPosters, dressPrints } from '@shared/posters/dress'
 import { wordsOf } from '@shared/posters/words'
 import { hearLines, talkEnds, talkView, withGets, type TalkHeard, type TalkLine } from '@shared/posters/talk'
 import { fillPicks, placeRow, type PosterSetting } from '@shared/posters/pick'
-import type { PosterPicture, TalkPick } from '@shared/posters/types'
+import type { PosterPick, PosterPicture, TalkPick } from '@shared/posters/types'
 import type { Project } from '@shared/timeline'
 import { known, settingOf, SQUARE, TALL, WIDE, type PictureName } from './fixtures/posters'
 import { builtTalk, filmed, SAID, talkSetting } from './fixtures/posters/talk'
@@ -69,6 +69,35 @@ describe('who is on which poster', () => {
     const last = of(lines.slice(0, 8))
     expect([last[0], last[7]]).toEqual(['person', 'person'])
   })
+  it('and those are one family before anybody was looked for', () => {
+    const lines = ['We began in March.', 'First, pack two cameras.', 'Second, write the names of all of the family down on a card.', 'Third, call.', 'Fourth, 40 people.', 'Fifth, pack two cameras.', 'And we went home.']
+    const setting = settingFor(filmed())
+    const picks = lines.map((_, i) => ({ id: `a${i}` }))
+    const nobody = needNobody(lines, picks, setting)
+    expect(nobody).toEqual([false, false, true, true, true, true, false])
+    const got = fillPicks(lines, picks, setting, (at) => nobody[at])
+    expect(new Set(got.map((pick) => pick.design?.split('.')[0]))).toEqual(new Set([undefined, got[2].design!.split('.')[0]]))
+  })
+  it('nor do their pictures, read one after the other, take one of them out of it', () => {
+    const lines = ['We began in March.', 'First, the camera.', 'Second, write the names of all of the family down in a book.', 'Third, the umbrella.', 'Fourth, a clock.', 'And we went home.']
+    const base = settingFor(filmed())
+    const picks: readonly PosterPick[] = lines.map((_, i) => ({ id: `a${i}` }))
+    const may = (at: number): boolean => at > 1 && at < 5
+    const once = fillPicks(lines, picks, base, may)
+    expect(new Set(once.slice(2, 5).map((pick) => pick.pictures?.length))).toEqual(new Set([1]))
+    const read = new Set<string>()
+    let now = picks
+    for (let i = 0; i < 4; i++) {
+      now = fillPicks(lines, now, { ...base, known: (q) => ('prop' in q && !read.has(q.prop) ? null : base.known(q)) }, may)
+      // All of them are asked for at once, and none is made before the last is there.
+      const [prop] = now.slice(2, 5).flatMap((pick) => pick.pictures!.flatMap((q) => ('prop' in q && !read.has(q.prop) ? [q.prop] : [])))
+      if (prop === undefined) break
+      expect(now.some((pick) => pick.design)).toBe(false)
+      read.add(prop)
+    }
+    expect(read.size).toBe(3)
+    expect(now).toEqual(once)
+  })
   it('a line with a design made for its words keeps it, and a thing it names comes after a poster with the person', () => {
     const lines = ['We began in March.', 'Only 40 of us stayed.', 'Everybody was kind.', 'My camera was old that day.', 'And we went home.']
     const picks = lines.map((_, i) => ({ id: `a${i}` }))
@@ -88,10 +117,49 @@ describe('who is on which poster', () => {
     expect(next[1].pick.design).toBe('wall.0')
     for (const [i, l] of posters(own).entries()) if (i > 1) expect(next[i].pick).toEqual(l.pick)
   })
-  it('nothing is decided before the video was looked at, and where it cannot be shown the lines have what a typed one has', () => {
+  it('come one by one: what needs nobody at once, the rest from the top as far as the video was looked at, and none is another one when the next comes', () => {
+    let atOnce = 0
+    // Line by line, all in one look, and from the end: after an edit some of it is known from before.
+    const orders: readonly ((line: number, lines: number) => number)[] = [(line) => line, () => 0, (line, lines) => lines - 1 - line]
+    // The head goes to and fro, and a label may have no room where the others are.
+    const HEADS: readonly UnitRect[] = [{ x: 0.2, y: 0.4, width: 0.6, height: 0.5 }, { x: 0.44, y: 0.3, width: 0.1, height: 0.14 }, HEAD, { x: 0.2, y: 0, width: 0.6, height: 0.3 }]
+    const looked: TalkEyes = { me: eyes().me, heads: (l) => [HEADS[Math.round(l.pick.said.from) % HEADS.length]] }
+    const { photographer, gym, cook, hands } = TALKS
+    for (const [name, text] of Object.entries({ photographer, gym, cook, hands, SAID })) for (const order of orders) {
+      const p = filmed('', text)
+      const base = settingFor(p)
+      const all = heardOf(p)
+      const place = new Map(all.lines.map((l, i) => [l.pick.id, i]))
+      const made = (h: TalkHeard): Map<string, string> => new Map(h.lines.flatMap(({ pick }) => (pick.design ? [[pick.id, JSON.stringify([pick.design, pick.pictures])]] : [])))
+      const turn = (l: TalkLine): number => order(place.get(l.pick.id)!, all.lines.length)
+      let now = all
+      let begun = false
+      for (let seen = 0; seen <= Math.max(...all.lines.map(turn)) + 1; seen++) {
+        const far = (l: TalkLine): boolean => turn(l) >= seen
+        const sight: TalkEyes = { me: (l) => (far(l) ? null : looked.me(l)), heads: (l) => (far(l) ? null : looked.heads(l)) }
+        const had = made(now)
+        now = fillTalk(p, now, base, sight)
+        for (const [id, is] of had) expect(made(now).get(id), `${name}, line ${place.get(id)! + 1}`).toBe(is)
+        // A line that waits for its person waits, and so does what is under it. What is above does not.
+        const first = all.lines.findIndex(far)
+        for (const l of posters(now)) if (first < 0 || place.get(l.pick.id)! < first) expect(l.pick.design, `${name}: ${l.text}`).toBeTruthy()
+        if (begun) continue
+        begun = true
+        atOnce += posters(now).filter((l) => l.pick.design).length
+        expect(posters(now).some((l) => l.pick.pictures?.some((q) => 'asset' in q))).toBe(false)
+        expect(labels(now).some((l) => l.pick.design)).toBe(false)
+      }
+      // The film is the same one however long the look took.
+      const once = fillTalk(p, all, base, looked)
+      expect(made(now), name).toEqual(made(once))
+      const spans = spansOf(p, once)
+      once.lines.forEach((l, i) => l.pick.gets === 'label' && l.pick.design && expect(labelRoom(p, l, spans[i], base, looked.heads(l)!).map((r) => r.design), `${name}: ${l.text}`).toContain(l.pick.design))
+    }
+    expect(atOnce).toBeGreaterThan(20)
+  })
+  it('where the video cannot be shown the lines have what a typed one has', () => {
     const p = filmed()
     const all = heardOf(p)
-    expect(fillTalk(p, all, settingFor(p), { me: () => null, heads: () => null })).toBe(all)
     const base = settingFor(p)
     const gone = posters(fillTalk(p, all, { ...base, known: (q: PosterPicture) => ('asset' in q ? 'gone' : base.known(q)) }, eyes()))
     expect(gone.every((l) => l.pick.design && !(l.pick.pictures ?? []).some((q) => 'asset' in q))).toBe(true)

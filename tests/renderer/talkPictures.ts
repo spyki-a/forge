@@ -15,6 +15,8 @@ import { photoAt } from './postersMain'
 export interface PlayedPictures extends PosterPictures {
   /** Each call of `find`, by what it was to look for. */
   finds: Shown[][]
+  /** How often the look at a video was stopped with no newer call there that wants the same. */
+  cutShort: number
   prints: PrintWant[][]
   /** What a video shows; null: nobody. */
   looks: PictureName | null
@@ -36,20 +38,27 @@ export function playPictures(): PlayedPictures {
   const until = (gate: Promise<void> | null, signal: AbortSignal): Promise<unknown> => Promise.race([gate ?? Promise.resolve(), new Promise((go) => signal.addEventListener('abort', go, { once: true }))])
   const nameOf = (picture: PosterPicture): string => ('asset' in picture ? picture.asset : picture.prop)
   const world: PlayedPictures = {
-    finds: [], prints: [], looks: 'selfie', because: 'none', gone: new Set(), findGate: null, printGate: null, failing: false,
+    finds: [], cutShort: 0, prints: [], looks: 'selfie', because: 'none', gone: new Set(), findGate: null, printGate: null, failing: false,
     clear: () => known.clear(),
     known: (_, shown) => (world.gone.has(nameOf(shown.picture)) ? 'gone' : (known.get(keyOf(shown)) ?? null)),
     path: (_, picture) => `/pictures/${nameOf(picture)}`,
     still: (_, shown) => (known.has(keyOf(shown)) ? `/stills/${nameOf(shown.picture)}.jpg` : null),
     whole: (_, shown) => (known.get(keyOf(shown))?.facts.found === false ? world.because : null),
     async find(_, wanted, __, said, signal) {
-      world.finds.push([...wanted])
-      for (const [i, shown] of wanted.entries()) {
+      const own = [...wanted]
+      world.finds.push(own)
+      // The app's own pictures are read at once, beside the look at a video.
+      for (const [i, shown] of [...wanted].sort((a, b) => Number('asset' in a.picture) - Number('asset' in b.picture)).entries()) {
         // What is known is not looked for again, and is no news.
         if (known.has(keyOf(shown))) continue
         const video = 'asset' in shown.picture && shown.film !== undefined
         said(i + 1, wanted.length, video)
-        await until(world.findGate, signal)
+        if ('asset' in shown.picture) {
+          const cut = (): void => void (world.finds.at(-1) === own && world.cutShort++)
+          signal.addEventListener('abort', cut)
+          await until(world.findGate, signal)
+          signal.removeEventListener('abort', cut)
+        }
         if (signal.aborted) return
         const facts = !video ? PICTURES.thing : world.looks ? PICTURES[world.looks] : wholePicture(1080, 1920)
         known.set(keyOf(shown), { picture: shown.picture, facts, clear: 'prop' in shown.picture })

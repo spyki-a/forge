@@ -332,7 +332,7 @@ export function without(pick: PosterPick, ...what: PosterChoice[]): PosterPick {
 /** Lines said as a list, First, Second, Third, that have nothing yet: one design for all of them that each can take, with a picture each or with none. */
 function fillFamily(rows: readonly Row[], members: readonly number[], setting: PosterSetting): Map<number, PosterPick> | null {
   const unused = setting.photos.filter((asset) => canShow(asset, setting) && !rows.some((r) => r.pick.pictures?.some((p) => 'asset' in p && p.asset === asset)))
-  const props = members.map((at) => propAt(dealt(rows), at))
+  const props = members.map((at) => rows[at].pick.pictures?.[0] ?? propAt(dealt(rows), at))
   const sets: (PosterPicture | null)[][] = [
     ...(unused.length >= members.length ? [members.map((_, i) => ({ asset: unused[i] }))] : []),
     ...(props.every((p, i) => p && props.findIndex((q) => q && 'prop' in q && 'prop' in p && q.prop === p.prop) === i) ? [props] : []),
@@ -340,7 +340,7 @@ function fillFamily(rows: readonly Row[], members: readonly number[], setting: P
   ]
   for (const set of sets) {
     const picks = members.map((at, i): PosterPick => ({ ...rows[at].pick, big: rows[at].big!, pictures: set[i] ? [set[i]!] : [] }))
-    if (picks.some((p) => p.pictures!.some((q) => setting.known(q) === null))) return null
+    if (picks.some((p) => p.pictures!.some((q) => setting.known(q) === null))) return setting.spoken ? new Map(members.map((at, i) => [at, { ...rows[at].pick, pictures: picks[i].pictures }])) : null
     const offers = members.map((at, i) => showing(offersFor(rows[at].line, picks[i], setting), picks[i].pictures!))
     const all = offers[0].filter((o) => offers.every((list) => list.some((p) => p.ok && p.design === o.design)))
     const first = turnOf(rows, members[0], all, true, false)
@@ -362,6 +362,8 @@ function fillFamily(rows: readonly Row[], members: readonly number[], setting: P
 }
 
 const empty = (pick: PosterPick): boolean => !pick.pictures && !pick.design && !pick.own?.length
+/** One of a spoken list with the thing it was given, which is still to be read: its family is chosen once all of theirs are. */
+const waitsForThing = (pick: PosterPick): boolean => !pick.design && !pick.own?.length && pick.pictures?.length === 1 && 'prop' in pick.pictures[0]
 
 /** The most posters of one Build. */
 export const MOST_POSTERS = 30
@@ -372,9 +374,10 @@ const MOST_FILLED = 2 * MOST_POSTERS
  * Every line's pick, with what was missing filled in and nothing else touched:
  * a pick that lacks nothing is the very same object, and so is the list when
  * no line lacked anything. What needs a picture that is not known yet
- * waits for the next time.
+ * waits for the next time. `may`: the lines whose turn it is; the others are
+ * gone round and left as they are.
  */
-export function fillPicks(all: readonly string[], picks: readonly PosterPick[], of: PosterSetting): readonly PosterPick[] {
+export function fillPicks(all: readonly string[], picks: readonly PosterPick[], of: PosterSetting, may: (at: number) => boolean = () => true): readonly PosterPick[] {
   const setting = inAnyColour(of)
   const lines = all.slice(0, MOST_FILLED)
   const rows: Row[] = lines.map((line, i) => {
@@ -393,14 +396,21 @@ export function fillPicks(all: readonly string[], picks: readonly PosterPick[], 
     // A line that no design holds is looked at each time and gets the same nothing: that is no change.
     if (pick !== rows[at].pick && JSON.stringify(pick) !== JSON.stringify(rows[at].pick)) rows[at] = { ...rows[at], pick }
   }
+  const isOpen = ({ pick }: Row): boolean => empty(pick) || (setting.spoken === true && waitsForThing(pick))
+  const waiting = new Set<number>()
   for (let at = 0; at < rows.length; at++) {
+    if (!may(at)) continue
     const members = lists[at] < 0 ? [] : lists.flatMap((f, i) => (f === lists[at] ? [i] : []))
     // Of somebody who talks one of them has its picture already, and the others are a family without it.
-    const open = setting.spoken ? members.filter((i) => empty(rows[i].pick)) : members
-    if (open[0] === at && open.every((i) => empty(rows[i].pick) && rows[i].big)) {
+    const open = setting.spoken ? members.filter((i) => may(i) && isOpen(rows[i])) : members
+    if (open[0] === at && open.every((i) => isOpen(rows[i]) && rows[i].big)) {
       const family = fillFamily(rows, open, setting)
-      if (family) for (const [i, pick] of family) put(i, pick)
+      if (family) for (const [i, pick] of family) {
+        put(i, pick)
+        if (!pick.design) waiting.add(i)
+      }
     }
+    if (waiting.has(at)) continue
     const like = members.map((i) => (i === at ? undefined : layoutOf(rows[i].pick.design)?.id)).find(Boolean)
     put(at, fillRow(rows, at, setting, like))
   }
