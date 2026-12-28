@@ -70,6 +70,40 @@ describe('a card with no colour and no glow of its own', () => {
   })
 })
 
+describe('the outline that is set beside a style', () => {
+  /*
+   * Captions have one by themselves (Pop's is a sixth of a letter's height), and
+   * most styles have none of their own. It was laid over the letters after them:
+   * a caption in Neon was a black bar with a green light round it.
+   */
+  const OUTLINE = '#010203'
+  const outlined = TEXT_STYLES.filter((s) => s.base.fill.kind !== 'none').map((s) => s.id)
+
+  it.each([['no style', undefined] as const, ...outlined.map((id) => [id, id] as const)])('%s: goes round the letters and never over them', (_name, styleId) => {
+    let own = 0
+    for (const [when, move, clock] of CLOCKS) {
+      for (const highlight of [undefined, { word: 1, color: '#ffd400', scale: 1.18 }]) {
+        const drawn = draw({ content: 'abc def ghi', styleId, stroke: 1 / 6, strokeColor: OUTLINE, highlight, ...move }, clock).filter((d) => d.shadow === '')
+        drawn.forEach((d, i) => {
+          if (d.op !== 'strokeText' || d.colour !== OUTLINE) return
+          own++
+          const over = drawn.slice(i + 1).find((other) => other.op === 'fillText' && other.what === d.what && other.left === d.left && other.y === d.y)
+          expect(over, `${when}, lit ${highlight?.word ?? 'none'}: ${d.what} is painted over its outline`).toBeDefined()
+        })
+      }
+    }
+    const base = textStyleById(styleId)?.base
+    // A style's own outline is the one that is drawn.
+    if (!base?.stroke) expect(own).toBeGreaterThan(0)
+  })
+
+  it('there are many such styles, and Neon is one', () => {
+    const without = TEXT_STYLES.filter((s) => s.base.fill.kind !== 'none' && !s.base.stroke).map((s) => s.id)
+    expect(without.length).toBeGreaterThan(20)
+    expect(without).toContain('neon-green')
+  })
+})
+
 describe('a word in a colour of its own', () => {
   // No letter twice, so that a piece of one letter says which word it is of.
   const content = 'abc def ghi\njkl mno'

@@ -711,14 +711,19 @@ function paintLine(
     ctx.restore()
   }
 
-  if (paint.stroke && paint.stroke.width > 0) {
+  // A style with no stroke of its own still honours the clip's outline control,
+  // so the manual slider is not silently disabled by picking a style. Under the
+  // letters, like a style's own: over them it hid a caption's, whose outline is
+  // as wide as they are.
+  const stroke = paint.stroke ?? (spec.stroke > 0 ? { width: spec.stroke, color: spec.strokeColor } : undefined)
+  if (stroke && stroke.width > 0) {
     ctx.save()
-    ctx.lineWidth = paint.stroke.width * fontPx
+    ctx.lineWidth = stroke.width * fontPx
     ctx.lineJoin = 'round'
     ctx.miterLimit = 2
     // The outline is one colour under words of several, but it is all there is of hollow ones.
     eachRun(ctx, text, x, paint.fill.kind === 'none' ? runs : undefined, (part, at, own) => {
-      ctx.strokeStyle = own ?? paint.stroke!.color
+      ctx.strokeStyle = own ?? stroke.color
       ctx.strokeText(part, at, y)
     })
     ctx.restore()
@@ -732,17 +737,6 @@ function paintLine(
       ctx.fillStyle = own ?? ramp
       ctx.fillText(part, at, y)
     })
-    ctx.restore()
-  }
-
-  // A style with no stroke of its own still honours the clip's outline control,
-  // so the manual slider is not silently disabled by picking a style.
-  if (!paint.stroke && spec.stroke > 0) {
-    ctx.save()
-    ctx.lineWidth = spec.stroke * fontPx
-    ctx.lineJoin = 'round'
-    ctx.strokeStyle = spec.strokeColor
-    ctx.strokeText(text, x, y)
     ctx.restore()
   }
 
