@@ -2084,6 +2084,10 @@ export function installHarnessBridge(): void {
     // Nobody speaks in a made-up file.
     levels: async () => new Uint8Array(),
     cancelLevels: async () => undefined,
+    // A made-up video is one take.
+    findVideoCuts: async () => [],
+    cancelVideoCuts: async () => undefined,
+    onVideoCutsProgress: () => () => undefined,
 
     bakeParallax: unsupported('Depth baking'),
     cancelParallax: async () => undefined,

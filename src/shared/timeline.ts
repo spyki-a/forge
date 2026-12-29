@@ -1195,6 +1195,24 @@ export interface Project {
   talk?: TalkList
   /** The switch in Library > Props: a prop brings no sound while it is false. Absent is on. */
   propSounds?: false
+  /** What was chosen in Beat sync for a reel with videos in it. Absent until something is. */
+  beatReel?: BeatReelChoice
+}
+
+/** How long a picture of a beat-synced reel stays; the song makes it longer or shorter. */
+export const REEL_PACES = ['calm', 'normal', 'fast'] as const
+export type ReelPace = (typeof REEL_PACES)[number]
+
+/** Beat sync's choices. Each is absent as it comes, and none of them counts frames. */
+export interface BeatReelChoice {
+  /** The files that are in, by asset id, in the person's order. Absent: all of them, in Upload's order. */
+  on?: string[]
+  /** Those that were taken out: a file in neither list was uploaded later, and goes last. */
+  off?: string[]
+  /** Absent: normal. */
+  pace?: ReelPace
+  /** The whole picture, with black beside it. Absent: the frame is filled. */
+  whole?: true
 }
 
 /** A project's graphics settings (docs/CLIPS.md §6.1); `sound` is §6.14's switch. */
@@ -1274,6 +1292,9 @@ export function clipEnd(clip: Clip): Frames {
 export function clipCoversFrame(clip: Clip, frame: Frames): boolean {
   return frame >= clip.start && frame < clipEnd(clip)
 }
+
+/** The rule of every clip Beat sync places. Here, for who only asks whether a clip is one of them. */
+export const REEL_RULE = 'reel.beatsync'
 
 /** The rule of the sound one of the app's own props brings (edit/propSounds.ts). */
 export const PROP_SOUND_RULE = 'prop.sound'

@@ -1,5 +1,5 @@
 import type { Clip, MediaAsset, Motion, MotionMove, Project } from '../timeline'
-import { findFreeSlot, secondsToFrames } from '../timeline'
+import { REEL_RULE, findFreeSlot, secondsToFrames } from '../timeline'
 import type { MusicAnalysis, PlannedCut, TransitionTier } from './cutPlan'
 import { planCuts, type CutPlanOptions } from './cutPlan'
 
@@ -12,7 +12,7 @@ import { planCuts, type CutPlanOptions } from './cutPlan'
  * settle into a pattern. See docs/AUTOMATION.md §5.
  */
 
-export const REEL_RULE = 'reel.beatsync'
+export { REEL_RULE }
 
 export interface ReelShot {
   assetId: string

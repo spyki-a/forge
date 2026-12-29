@@ -32,6 +32,7 @@ import {
   type SplitRunResult
 } from '@shared/splitModel'
 import { LEVELS_CHANNELS, type LevelsRequest } from '@shared/levels'
+import { VIDEO_CUTS_CHANNELS, type VideoCutsProgress, type VideoCutsRequest } from '@shared/videoCuts'
 import type {
   FaceModelProgress,
   FaceModelRequest,
@@ -421,6 +422,15 @@ const api = {
   /** How loud a file is, a level each hundredth of a second (shared/levels.ts). Rejects "Cancelled" once `cancelLevels` named its id. */
   levels: (request: LevelsRequest): Promise<Uint8Array> => ipcRenderer.invoke(LEVELS_CHANNELS.read, request),
   cancelLevels: (id: string): Promise<void> => ipcRenderer.invoke(LEVELS_CHANNELS.cancel, { id }),
+
+  /** Where a video has cuts of its own, in ms (shared/videoCuts.ts). Rejects "Cancelled" once `cancelVideoCuts` named its id. */
+  findVideoCuts: (request: VideoCutsRequest): Promise<number[]> => ipcRenderer.invoke(VIDEO_CUTS_CHANNELS.find, request),
+  cancelVideoCuts: (id: string): Promise<void> => ipcRenderer.invoke(VIDEO_CUTS_CHANNELS.cancel, { id }),
+  onVideoCutsProgress: (cb: (update: VideoCutsProgress) => void): (() => void) => {
+    const listener = (_e: unknown, update: VideoCutsProgress): void => cb(update)
+    ipcRenderer.on(VIDEO_CUTS_CHANNELS.progress, listener)
+    return () => ipcRenderer.removeListener(VIDEO_CUTS_CHANNELS.progress, listener)
+  },
 
   /** Cut a photo into depth planes. Slow once, then cached on disk. */
   bakeParallax: (request: {

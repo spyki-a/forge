@@ -1,8 +1,7 @@
-import { framesToSeconds, type Frames } from '../timeline'
+import { framesToSeconds, type Frames, type ReelPace } from '../timeline'
 import { atSpeed, type MusicAnalysis } from './cutPlan'
 
-/** How long a picture stays, chosen by the person; the song makes it longer or shorter. */
-export type Pace = 'calm' | 'normal' | 'fast'
+export type Pace = ReelPace
 
 /** What a piece begins on. `even`: nothing is heard there, but a piece had to end. */
 export type PieceOn = 'start' | 'biggest' | 'great' | 'hit' | 'bar' | 'beat' | 'attack' | 'even'

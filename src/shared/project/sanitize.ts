@@ -36,7 +36,7 @@
  * every reader handles.
  */
 
-import type { Clip, HalfPart, MediaAsset, Project } from '../timeline'
+import { REEL_PACES, type BeatReelChoice, type Clip, type HalfPart, type MediaAsset, type Project } from '../timeline'
 import { filmOf, printOf } from '../cutoutCalls'
 import { isLocalAbsolutePath } from '../localPath'
 import { savedPart, savedPosters, savedTalk } from '../posters/saved'
@@ -804,11 +804,27 @@ export function sanitizeProject(raw: Record<string, unknown>): Record<string, un
     if (checked) project.talk = checked
     else delete project.talk
   }
+  if (project.beatReel !== undefined) {
+    const checked = savedReelChoice(project.beatReel)
+    if (checked) project.beatReel = checked
+    else delete project.beatReel
+  }
   // Off is the one thing it can say: absent is on.
   if (project.propSounds !== undefined && project.propSounds !== false) delete project.propSounds
   if (project.vocabulary !== undefined && typeof project.vocabulary !== 'string') delete project.vocabulary
   if (typeof project.name !== 'string') project.name = 'Untitled'
   return project
+}
+
+/** Beat sync's choices: what is right in them stays as it is, the rest goes. Null: nothing is left. */
+function savedReelChoice(value: unknown): BeatReelChoice | null {
+  if (!isRecord(value)) return null
+  const ids = (list: unknown): string[] | undefined => (Array.isArray(list) && list.every((id) => typeof id === 'string') ? list : undefined)
+  const choice: Record<string, unknown> = { ...value }
+  for (const key of ['on', 'off']) if (key in choice && !ids(choice[key])) delete choice[key]
+  if ('pace' in choice && !REEL_PACES.some((pace) => pace === choice.pace)) delete choice.pace
+  if ('whole' in choice && choice.whole !== true) delete choice.whole
+  return Object.keys(choice).length > 0 ? choice : null
 }
 
 /** For a caller that holds a typed project. */
