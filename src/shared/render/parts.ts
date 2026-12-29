@@ -1,6 +1,6 @@
 import type { Clip, Frames, MediaAsset, Project } from '../timeline'
 import { assetById, clipEnd, projectDuration } from '../timeline'
-import { drawsItself } from '../edit/recipes'
+import { drawsItself, type SelfDrawnField } from '../edit/recipes'
 import { extOf } from '../media'
 import { transitionById } from '../transitions/registry'
 import { encoderInfo } from './encode'
@@ -76,6 +76,8 @@ const stillHeld = (cores: number, pixels: number, size: number, most: number): n
 
 /** Bytes a pixel of a PNG on the disk, where the project does not know its size: 3dit drew it. A photograph in it does not pack, and words do. */
 const PACKED = { photo: 1.5, flat: 0.1 } as const
+/** What 3dit draws in a few plain colours. In a card ring, a clipping or a moment there may be photographs. */
+const FLAT_KINDS: readonly SelfDrawnField[] = ['text', 'solid', 'title']
 
 /** Pixels of a film read again in a ms of the processor: a frame of 4K is 46 ms and one of 1080p 16, with its place in the picture. */
 const FILM_PIXELS_A_MS = 1.8e5
@@ -101,7 +103,7 @@ function filesOf(project: Project, clip: Clip, asset: MediaAsset, cores: number,
   const height = asset.frames?.box?.height ?? asset.height ?? 1080
   const files: Taken[] = []
   // A picture 3dit drew for this export keeps the record of what it was drawn from: that size is another file's.
-  const flat = clip.text || clip.solid || clip.title
+  const flat = FLAT_KINDS.some((kind) => clip[kind])
   const size = flat ? width * height * PACKED.flat : drawsItself(clip) ? 0 : asset.size
   if (asset.frames) files.push({ ...still(asset.frames.pattern, width, height, size, asset.frames.count), again: 0 })
   else if (asset.kind === 'image') files.push(still(asset.path, width, height, size))
