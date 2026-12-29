@@ -5453,8 +5453,8 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * Beat sync with videos in it (harness/reelStates.ts): videos alone; with photos between them, one that somebody
    * talks in, one taken out and one gone last; every one taken out; two on the timeline, heard under the reel; too
    * little to show, and one too short; one over three minutes and big ones, which take long to look through; the
-   * second of three being looked through; built, with the biggest hit named; built on a song with no steady beat, one
-   * video not read; more files than pieces.
+   * second of three being looked through; built, with the biggest hit named; one of its pieces selected; built on a
+   * song with no steady beat, one video not read; more files than pieces.
    */
   'reel-videos': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32, tall: true }, { seconds: 9 }, { seconds: 61 }] }),
   'reel-mixed': async () => reel({ videos: [{ seconds: 95 }, { seconds: 14 }, { seconds: 32, tall: true }], photos: 9, talks: 1, press: [2, 3, 3] }),
@@ -5464,6 +5464,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'reel-long': async () => reel({ videos: [{ seconds: 260 }, { seconds: 100, big: true }, { seconds: 120, big: true }], pace: 'calm' }),
   'reel-looking': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32 }, { seconds: 9 }], look: 'wait', build: 'looking' }),
   'reel-built': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32, tall: true }, { seconds: 25 }], photos: 3, build: 'done' }),
+  'reel-piece': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32, tall: true }, { seconds: 25 }], build: 'done', piece: true }),
   'reel-no-beat': async () => reel({ videos: [{ seconds: 40 }, { seconds: 32 }], beat: 'no-beat', look: 'fail', build: 'done' }),
   'reel-many': async () => reel({ videos: [{ seconds: 20 }, { seconds: 30 }, { seconds: 15 }], photos: 100, build: 'done' }),
   /*

@@ -1151,7 +1151,7 @@
     "newHome": "Shelf tile One photo"
   },
   {
-    "label": "shots placed. Every one is an ordinary clip.",
+    "label": "1 shot placed. It is an ordinary clip.",
     "match": "text",
     "home": "beatsync",
     "needs": "generated",
@@ -1165,7 +1165,7 @@
     "home": "director",
     "needs": "generated",
     "file": "src/renderer/src/components/Director.tsx",
-    "line": 316,
+    "line": 378,
     "newHome": "Shelf tile Director"
   },
   {
@@ -1316,7 +1316,7 @@
     "part": true,
     "count": 2,
     "file": "src/renderer/src/components/CurveEditor.tsx",
-    "line": 316,
+    "line": 378,
     "newHome": "timeline sidebar (Curve tray), Curves tab",
     "note": "Count 2: one per key: the census keys zoom twice."
   },
@@ -9485,7 +9485,7 @@
     "home": "narration",
     "needs": "talk-lines-finder",
     "file": "src/renderer/src/components/tools/MyVideo.tsx",
-    "line": 316,
+    "line": 378,
     "newHome": "Shelf tile Narration > My video"
   },
   {
@@ -9504,7 +9504,7 @@
     "home": "narration",
     "needs": "talk-lines-nobody",
     "file": "src/renderer/src/components/tools/MyVideo.tsx",
-    "line": 316,
+    "line": 378,
     "newHome": "Shelf tile Narration > My video"
   },
   {
@@ -10171,7 +10171,7 @@
     "home": "url",
     "needs": "link-transcript",
     "file": "src/renderer/src/components/tools/BestClips.tsx",
-    "line": 316,
+    "line": 378,
     "newHome": "Shelf tile URL, the last thing in Best clips' row of choices",
     "note": "Reads the transcript Get transcript fetched; downloads nothing. Greyed until there are words, and while one runs."
   },
@@ -13652,15 +13652,15 @@
     "note": "Step 12: the \"Uses:\" line with no photo in Upload. Videos too since 2026-12-29."
   },
   {
-    "label": "photos in Upload",
+    "label": "in Upload",
     "match": "text",
     "home": "beatsync",
     "needs": "photo-clip",
     "part": true,
-    "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 132,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 42,
     "newHome": "Shelf tile Beat sync — the source line at the top of its panel",
-    "note": "Step 12: the \"Uses:\" line — “all 3 photos in Upload” with the census’s three; the store takes every image (store.ts buildReel / buildFilmstrip)."
+    "note": "The \"Uses:\" line, \"all 3 photos and 1 video in Upload\" with the census’s files; the reel takes videos too since 2026-12-29 (reelLines.ts reelUses)."
   },
   {
     "label": "no photos yet — upload some",
@@ -16201,6 +16201,16 @@
     "newHome": "Shelf tile Beat sync"
   },
   {
+    "label": "shots placed. Every one is an ordinary clip.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-built",
+    "part": true,
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 378,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
     "label": "The biggest hit is at",
     "match": "text",
     "home": "beatsync",
@@ -16268,10 +16278,19 @@
     "note": "The bar that shows another moment of a video in the same place (2026-12-29)."
   },
   {
+    "label": "This piece shows the whole video.",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/MomentStrip.tsx",
+    "line": 12,
+    "newHome": "Trimmer dock, over the waveform"
+  },
+  {
     "label": "Drag to choose the moment. Its place and length stay.",
     "match": "title",
     "home": "dock",
-    "needs": "video-clip",
+    "needs": "reel-piece",
     "file": "src/renderer/src/components/MomentStrip.tsx",
     "line": 13,
     "newHome": "Trimmer dock, over the waveform"

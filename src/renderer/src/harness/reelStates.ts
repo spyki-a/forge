@@ -1,4 +1,4 @@
-import type { Clip, MediaAsset } from '@shared/timeline'
+import { REEL_RULE, type Clip, type MediaAsset } from '@shared/timeline'
 import { useEditor } from '../store'
 import { harnessBeats, harnessVideoCuts } from './bridge'
 
@@ -88,6 +88,8 @@ export interface ReelFace {
   pace?: 'calm' | 'fast'
   /** Build is pressed: until it is done, or until it looks through the videos. */
   build?: 'done' | 'looking'
+  /** Then the third piece is selected: the Trimmer opens with its Moment bar. */
+  piece?: true
 }
 
 const plain = { volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
@@ -130,7 +132,12 @@ export async function setReel(face: ReelFace, song: MediaAsset): Promise<void> {
   if (face.pace) store.setReelPace(face.pace)
   if (!face.build) return
   const built = store.buildReel()
-  if (face.build === 'done') return built
+  if (face.build === 'done') {
+    await built
+    const third = useEditor.getState().project.clips.filter((c) => c.generatedBy?.rule === REEL_RULE)[2]
+    if (face.piece) useEditor.getState().revealClip(third.id)
+    return
+  }
   while (!useEditor.getState().reelStage) await new Promise((resolve) => setTimeout(resolve, 20))
 }
 
