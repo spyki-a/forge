@@ -1,5 +1,7 @@
 import { isPhoto } from '../edit/photos'
 import { songClip } from '../edit/song'
+import { songsWhole } from '../posters/songWhole'
+import { clipsHeard } from '../render/audibility'
 import { REEL_RULE, clipEnd, framesToSeconds, type BeatReelChoice, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
 import { VIDEO_CUTS_LONGEST_SECONDS, type VideoLook } from '../videoCuts'
 import { couldShow, ownStep, type FillOptions, type ReelItem } from './reelMoments'
@@ -112,13 +114,25 @@ export function withChoiceOf(restored: Project, now: Project): Project {
   return { ...bare, beatReel: { ...now.beatReel, ...(on ? { on } : {}), ...(off ? { off } : {}), ...(pressed ? { pressed } : {}) } }
 }
 
-/** How many clips of videos are heard while the song plays: a reel is laid over them, and their sound goes on under it. */
-export function heardUnder(project: Project, song: Clip): number {
-  const heard = (clip: Clip): boolean => {
-    const [asset, track] = [project.assets.find((a) => a.id === clip.assetId), project.tracks.find((t) => t.id === clip.trackId)]
-    return asset?.kind === 'video' && asset.hasAudio && track?.kind === 'video' && !track.muted && !clip.muted && clip.volume > 0
-  }
-  return project.clips.filter((clip) => clip.generatedBy?.rule !== REEL_RULE && clip.start < clipEnd(song) && clipEnd(clip) > song.start && heard(clip)).length
+/**
+ * The clips of videos that are heard while the song plays: a reel is laid over
+ * them, and their sound goes on under it. One whose sound stands on a track of
+ * its own is heard there, and that is the clip. Not the reel's own pieces: who
+ * turned one on wants to hear it. Nor the song, though it is a video's.
+ */
+export function heardUnder(project: Project): Clip[] {
+  const song = songClip(songsWhole(project))
+  if (!song) return []
+  const videos = new Set(project.assets.flatMap((asset) => (asset.kind === 'video' ? [asset.id] : [])))
+  const sounds = new Set(project.tracks.flatMap((track) => (track.kind === 'audio' ? [track.id] : [])))
+  const isSong = (clip: Clip): boolean => clip.assetId === song.assetId && sounds.has(clip.trackId)
+  return clipsHeard(project).filter((clip) => videos.has(clip.assetId) && clip.generatedBy?.rule !== REEL_RULE && !isSong(clip) && clip.start < clipEnd(song) && clipEnd(clip) > song.start)
+}
+
+/** Those, and nothing else, are muted: the Mute of each of them in the Trimmer brings it back. */
+export function withUnderMuted(project: Project): Project {
+  const under = new Set(heardUnder(project).map((clip) => clip.id))
+  return under.size === 0 ? project : { ...project, clips: project.clips.map((clip) => (under.has(clip.id) ? { ...clip, muted: true } : clip)) }
 }
 
 /* ------------------------------------------------------ what is known of a file */

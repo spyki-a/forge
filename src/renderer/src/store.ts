@@ -205,7 +205,7 @@ import {
 } from '@shared/automation/reel'
 import { planPieces } from '@shared/automation/beatCuts'
 import { fillPieces, longestPiece, tooShortFor } from '@shared/automation/reelMoments'
-import { cutsKey, isLongVideo, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, withRoom, type KnownCuts } from '@shared/automation/reelItems'
+import { cutsKey, isLongVideo, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, withRoom, withUnderMuted, type KnownCuts } from '@shared/automation/reelItems'
 import { linesAfter, linesBefore, reelNotice, type BuiltReel, type ReelTold } from '@shared/automation/reelLines'
 import { atSpeed, pickTransition, type MusicAnalysis, type TransitionTier } from '@shared/automation/cutPlan'
 import { accentsFrom } from '@shared/automation/lyrics'
@@ -2628,6 +2628,8 @@ interface EditorState extends PrintingState, PostersState, PersonFinderState, Ta
   putReelFilesIn: () => void
   setReelPace: (pace: ReelPace) => void
   setReelWhole: (whole: boolean) => void
+  /** Mutes the clips that Beat sync's tile says are heard under the reel, and no other: one edit, one undo step. */
+  muteUnderReel: () => void
   cancelReel: () => void
   buildReel: () => Promise<void>
   clearReel: () => void
@@ -5670,6 +5672,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   putReelFilesIn: () => chooseForReel(withAllIn),
   setReelPace: (pace) => chooseForReel((p) => withReelChoice(p, 'pace', pace)),
   setReelWhole: (whole) => chooseForReel((p) => withReelChoice(p, 'whole', whole ? true : undefined)),
+  muteUnderReel: () => get().update(withUnderMuted),
 
   cancelReel: () => {
     set({ reelCancelled: true })

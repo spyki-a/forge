@@ -60,12 +60,14 @@ export interface BeforeReel {
   pace: ReelPace
   /** How long the song plays; null while there is none. */
   song: Frames | null
-  /** How many other clips are heard under it (`heardUnder`). */
-  under?: number
 }
 
+/** Of so many clips that are heard under the reel (`heardUnder`), and what the press beside it says. */
+export const underLine = (n: number): string => (n === 1 ? 'A clip on your timeline is heard under the reel. Mute it to hear only the song.' : `${n} clips on your timeline are heard under the reel. Mute them to hear only the song.`)
+export const muteUnder = (n: number): string => (n === 1 ? 'Mute it' : 'Mute them')
+
 /** What the person had better know before the press, of a reel with a video in it: what cannot be used, what comes again, how long the first look takes. */
-export function linesBefore({ on }: Pick<ReelFiles, 'on'>, { known, fps, pace, song, under = 0 }: BeforeReel): string[] {
+export function linesBefore({ on }: Pick<ReelFiles, 'on'>, { known, fps, pace, song }: BeforeReel): string[] {
   const videos = on.filter((file) => file.kind === 'video')
   if (videos.length === 0) return []
   const items = reelItems(on, known, fps)
@@ -92,8 +94,6 @@ export function linesBefore({ on }: Pick<ReelFiles, 'on'>, { known, fps, pace, s
       lines.push(`${gives} and the song is ${clockOf(seconds)}, so some pictures come again. Add more, or take a shorter part of the song.`)
     }
   }
-
-  if (under > 0) lines.push(under === 1 ? 'A clip on your timeline is heard under the reel. Mute it to hear only the song.' : `${under} clips on your timeline are heard under the reel. Mute them to hear only the song.`)
 
   const ahead = toLookThrough(withRoom(on, known, song, { fps, pace }), known).filter((file) => !isLongVideo(file, fps))
   const takes = lookSeconds(ahead, fps)

@@ -241,13 +241,29 @@ describe('what it says', () => {
     expect(lines(m, 'data-reel-line')).toEqual(['1 video cannot be used: nowhere in it are 0.9 seconds without a cut.'])
   })
 
-  it('that a clip on the timeline is heard under the reel, until it is muted', () => {
+  it('that clips on the timeline are heard under the reel, with the press that mutes them and nothing else (V37)', () => {
     const song = clip('song', 'song', 'a1', 0, 1440)
-    const m = open([video('A', 90)], { clips: [song, clip('mine', 'A', 'v1', 0, 300)] })
-    expect(lines(m, 'data-reel-line')).toEqual(['A clip on your timeline is heard under the reel. Mute it to hear only the song.'])
-    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map((c) => (c.id === 'mine' ? { ...c, muted: true } : c)) } }))
+    const clips = [song, clip('mine', 'A', 'v1', 0, 300), clip('two', 'A', 'v1', 300, 300), clip('off', 'A', 'v1', 600, 300, { muted: true }), clip('after', 'A', 'v1', 1500, 60), { ...piece('piece', 'A', 900), muted: false }]
+    const m = open([video('A', 90)], { clips })
+    expect(lines(m, 'data-reel-line')).toEqual(['2 clips on your timeline are heard under the reel. Mute them to hear only the song.'])
+    const before = state().project
+    const press = m.all().find((el) => 'data-reel-mute' in el.props)!
+    fire(m, press, 'onClick', { detail: 1 })
+    expect(state().project.clips).toEqual(clips.map((c) => (c.id === 'mine' || c.id === 'two' ? { ...c, muted: true } : c)))
+    expect([lines(m, 'data-reel-line'), lines(m, 'data-reel-mute')]).toEqual([[], []])
+    // It goes away under the pointer: the second click of a double-click reaches nobody.
+    expect([page.press(2), page.press(1)]).toEqual([false, true])
+    // One step, and what was muted before is as it was.
+    expect(state().past).toHaveLength(1)
+    state().undo()
+    expect(state().project).toEqual(before)
     m.render()
-    expect(lines(m, 'data-reel-line')).toEqual([])
+    expect(lines(m, 'data-reel-mute')).toEqual(['Mute them'])
+    // One alone.
+    const alone = open([video('A', 90)], { clips: clips.filter((c) => c.id !== 'two') })
+    expect([lines(alone, 'data-reel-line'), lines(alone, 'data-reel-mute')]).toEqual([['A clip on your timeline is heard under the reel. Mute it to hear only the song.'], ['Mute it']])
+    // Without a video in the reel nothing is said of it, as before.
+    expect(lines(open([video('A', 90), photo('p')], { clips, beatReel: { on: ['p'], off: ['A'] } }), 'data-reel-mute')).toEqual([])
   })
 
   it('a song and no file at all', () => {

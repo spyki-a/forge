@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { linesAfter, linesBefore, reelCount, reelNotice, reelUses } from '@shared/automation/reelLines'
-import { cutsKey, heardUnder, lookSeconds, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, withRoom, type KnownCuts } from '@shared/automation/reelItems'
+import { linesAfter, linesBefore, muteUnder, reelCount, reelNotice, reelUses, underLine } from '@shared/automation/reelLines'
+import { cutsKey, heardUnder, lookSeconds, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, withRoom, withUnderMuted, type KnownCuts } from '@shared/automation/reelItems'
 import { fillPieces, longestPiece } from '@shared/automation/reelMoments'
 import { planPieces } from '@shared/automation/beatCuts'
 import { removeAssets } from '@shared/edit/removeAssets'
-import { REEL_RULE, emptyProject, type Clip, type MediaAsset, type Project, type ReelPace } from '@shared/timeline'
+import { REEL_RULE, emptyProject, type Clip, type MediaAsset, type Project, type ReelPace, type Track } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
 import { madeSong } from './madeReels'
 
@@ -239,17 +239,38 @@ describe('the words of the tile', () => {
 
   it('clips of videos that are heard under the reel, and what to do', () => {
     const music = { ...clip('song', 'a1'), start: 100, duration: 300 }
-    const under = (over: Partial<Clip>, tracks?: Project['tracks']): number => {
-      const p = project([video('a')], { clips: [music, { ...clip('a', 'v1'), start: 0, duration: 200, ...over }], ...(tracks ? { tracks } : {}) })
-      return heardUnder(p, music)
-    }
+    const p = (over: Partial<Clip>, more: Partial<Track> = {}, a: Partial<MediaAsset> = {}): Project =>
+      project([video('a', 20, a)], { clips: [music, { ...clip('a', 'v1'), start: 0, duration: 200, ...over }], tracks: emptyProject().tracks.map((t) => (t.id === 'v1' ? { ...t, ...more } : t)) })
+    const under = (...asked: Parameters<typeof p>): number => heardUnder(p(...asked)).length
     expect(under({})).toBe(1)
     expect([under({ duration: 100 }), under({ start: 400 }), under({ start: 399 })]).toEqual([0, 0, 1])
-    expect([under({ muted: true }), under({ volume: 0 }), under({}, emptyProject().tracks.map((t) => ({ ...t, muted: t.kind === 'video' })))]).toEqual([0, 0, 0])
+    // Only what is in the mix: by the export's own rule (audibility.ts), and not by the two mutes alone.
+    const silent: Record<string, number> = {
+      muted: under({ muted: true }), 'at no volume': under({ volume: 0 }), 'its track muted': under({}, { muted: true }), 'its track hidden': under({}, { hidden: true }),
+      'a frozen picture': under({ hold: true }), 'a speed ramp': under({ ramp: { from: 1, to: 2 } }), 'a video without a sound': under({}, {}, { hasAudio: false })
+    }
+    for (const [what, count] of Object.entries(silent)) expect(count, what).toBe(0)
+    expect(under({ volume: 0, keyframes: { volume: [{ frame: 0, value: 1 }] } })).toBe(1)
+    const solo = p({})
+    expect(heardUnder({ ...solo, tracks: solo.tracks.map((t) => (t.id === 'a1' ? { ...t, solo: true } : t)) })).toEqual([])
     // The reel's own pieces are not heard, though somebody turned one on: that was meant.
     expect(under({ generatedBy: { rule: REEL_RULE, reason: '' } })).toBe(0)
-    expect(before([video('a', 60)], 'normal', { under: 1 })).toEqual(['A clip on your timeline is heard under the reel. Mute it to hear only the song.'])
-    expect(before([video('a', 60)], 'normal', { under: 3 })).toEqual(['3 clips on your timeline are heard under the reel. Mute them to hear only the song.'])
+    expect(heardUnder({ ...solo, clips: solo.clips.slice(1) })).toEqual([])
+    expect([underLine(1), muteUnder(1)]).toEqual(['A clip on your timeline is heard under the reel. Mute it to hear only the song.', 'Mute it'])
+    expect([underLine(3), muteUnder(3)]).toEqual(['3 clips on your timeline are heard under the reel. Mute them to hear only the song.', 'Mute them'])
+  })
+
+  it('a sound that was lifted off its video is heard on its own track; the song is not, though it is a video’s', () => {
+    const at = { start: 0, duration: 200 }
+    const lifted = project([video('a'), video('film')], { clips: [{ ...clip('film', 'a1'), start: 0, duration: 300 }, { ...clip('film', 'v1'), id: 'its picture', ...at, audioDetached: true }, { ...clip('a', 'v1'), id: 'picture', ...at, audioDetached: true }, { ...clip('a', 'a2'), id: 'sound', ...at }, { ...clip('song', 'a2'), id: 'a voice of the person’s, or another song', ...at, start: 200 }] })
+    expect(heardUnder(lifted).map((c) => c.id)).toEqual(['sound'])
+    const muted = withUnderMuted(lifted)
+    expect(muted.clips.filter((c) => c.muted).map((c) => c.id)).toEqual(['sound'])
+    expect(heardUnder(muted)).toEqual([])
+    expect(withUnderMuted(muted)).toBe(muted)
+    // The song's own video, with its sound on, is heard a second time under it.
+    const twice = { ...lifted, clips: lifted.clips.map((c) => (c.id === 'its picture' ? { ...c, audioDetached: false } : c)) }
+    expect(heardUnder(twice).map((c) => c.id)).toEqual(['its picture', 'sound'])
   })
 
   it('a video too short carries the true number of the pace (V24), and one that long is not too short', () => {

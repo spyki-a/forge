@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Crop, Layers, Loader2, Mic, Music, Plus } from 'lucide-react'
 import { ON_THE_BIGGEST_HIT, REEL_RULE } from '@shared/automation/reel'
 import { heardUnder, reelFiles } from '@shared/automation/reelItems'
-import { NOTHING_IN, clockOf, linesBefore, reelCount } from '@shared/automation/reelLines'
+import { NOTHING_IN, clockOf, linesBefore, muteUnder, reelCount, underLine } from '@shared/automation/reelLines'
 import { addMusicLineFor } from '@shared/edit/addMusic'
 import { songClip } from '@shared/edit/song'
 import { songsWhole } from '@shared/posters/songWhole'
@@ -71,18 +71,18 @@ export function BeatSync(): ReactNode {
   const [adding, setAdding] = useState(false)
   const videoCuts = useEditor((s) => s.videoCuts)
   const told = useEditor((s) => s.reelTold)
-  const { setReelPace, setReelWhole, revealClip } = useEditor.getState()
+  const { setReelPace, setReelWhole, muteUnderReel, revealClip } = useEditor.getState()
 
   const { assets, beatReel, clips, talk, tracks, transcripts, settings: { fps } } = project
   const files = useMemo(() => reelFiles(project), [assets, beatReel, clips, talk, tracks, transcripts])
   const photoIn = files.on.some((file) => file.kind === 'image')
   const videoIn = files.on.some((file) => file.kind === 'video')
   const { pace = 'normal', whole = false } = beatReel ?? {}
-  const before = useMemo(() => {
-    if (!videoIn) return []
-    const song = songClip(songsWhole(project))
-    return linesBefore(files, { known: videoCuts, fps, pace, song: song?.duration ?? null, under: song && heardUnder(project, song) })
-  }, [files, videoCuts, fps, pace])
+  const before = useMemo(
+    () => (videoIn ? linesBefore(files, { known: videoCuts, fps, pace, song: songClip(songsWhole(project))?.duration ?? null }) : []),
+    [files, videoCuts, fps, pace]
+  )
+  const under = useMemo(() => (videoIn ? heardUnder(project).length : 0), [files])
 
   const reel = useMemo(() => clips.filter((clip) => clip.generatedBy?.rule === REEL_RULE), [clips])
   const reelShots = reel.length
@@ -286,6 +286,22 @@ export function BeatSync(): ReactNode {
           {line}
         </p>
       ))}
+      {under > 0 && (
+        <div className="flex items-end gap-2">
+          <p data-reel-line="" className="min-w-0 flex-1 text-[10.5px] leading-snug text-ink-600">
+            {underLine(under)}
+          </p>
+          {/* It goes with its line, and Build comes up under the pointer. */}
+          <button
+            type="button"
+            data-reel-mute=""
+            onClick={once(muteUnderReel)}
+            className="shrink-0 rounded bg-ink-800 px-2 py-1 text-[10.5px] text-ink-400 hover:bg-ink-700 hover:text-ink-200"
+          >
+            {muteUnder(under)}
+          </button>
+        </div>
+      )}
 
       {/* A double-click is one press (UI round 1, decisions U21 and U22), as in One photo: Stop comes in under the end of Build, Build under Clear, and with a shot selected Clear closes the dock and slides the panel. */}
       <div
