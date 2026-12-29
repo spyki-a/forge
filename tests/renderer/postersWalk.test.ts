@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { appPropFile } from '@shared/assets/catalog'
+import { captionFrameAt } from '@shared/captions/placement'
 import { deserializeProject, serializeProject } from '@shared/project'
 import { addTrack, clipEnd, isPropSound, isPropSoundLane, MAX_TRACKS, trackCount, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { joined } from '@shared/edit/joined'
@@ -240,11 +241,15 @@ const theTalks = (p: Project): Clip[] => p.clips.filter((c) => c.poster?.talk)
 /** A clip as it was laid: its card and its words are drawn a moment later, and a prop's sound gets its level. */
 const asLaid = (clips: readonly Clip[]): string => JSON.stringify(sorted(clips.map((c) => ({ ...c, solid: 0, text: c.text?.content }))))
 
-/** Whether a word is really heard: of one that a hand cut out, the transcript may have the silence behind it. */
-function isSaid(p: Project, w: HeardWord): boolean {
+/** Where the middle of a word may be: as it is written, as its line opens with it, and where it is really heard. Beside a pause these are far apart, and of one that a hand cut out only the silence behind it may be there: then none. */
+function middlesOf(p: Project, w: HeardWord): number[] {
+  const { fps } = p.settings
+  const written = [w.at, opensAt(w, fps)].map((at) => (at + w.to) / 2)
   const voice = told?.voice[w.index]
-  const middle = voice && ((voice.from + voice.to) / 2000) * p.settings.fps
-  return middle === undefined || talkClips(p).some((c) => sourceFrameAt(c, c.start) <= middle && sourceFrameAt(c, clipEnd(c)) > middle)
+  if (!voice) return written
+  const middle = ((voice.from + voice.to) / 2000) * fps
+  const plays = talkClips(p).filter((c) => c.assetId === w.asset && sourceFrameAt(c, c.start) <= middle && sourceFrameAt(c, clipEnd(c)) > middle).map((c) => captionFrameAt(c, (middle / fps) * 1000, fps)!)
+  return plays.length === 0 ? [] : [...written, plays.reduce((near, at) => (Math.abs(at - w.at) < Math.abs(near - w.at) ? at : near))]
 }
 /** What is not right about the posters of the talk, and what a press on one page did to what is not its own. */
 function wrongTalk(before: Project, after: Project, name: string): string | null {
@@ -270,9 +275,10 @@ function wrongTalk(before: Project, after: Project, name: string): string | null
     const [from, to] = [Math.min(...own.map((c) => c.start)), Math.max(...own.map(clipEnd))]
     // One that would flash is lent a moment of its neighbour's words.
     const lent = Math.round(LENDS * after.settings.fps) + 2 * early(after.settings.fps)
-    // The first one after a pause is said at its end, wherever in the pause the transcript lets it begin.
-    const middle = (w: HeardWord): number => (opensAt(w, after.settings.fps) + w.to) / 2
-    const other = words.find((w, i) => (i < says.from || i > says.to) && middle(w) > from + lent && middle(w) < to - lent && isSaid(after, w))
+    const other = words.find((w, i) => {
+      const middles = i < says.from || i > says.to ? middlesOf(after, w) : []
+      return middles.length > 0 && middles.every((at) => at > from + lent && at < to - lent)
+    })
     if (other) return `the poster of ${nth} from ${from} to ${to} stands over a word that is not its own at ${other.at}`
   }
   return null
