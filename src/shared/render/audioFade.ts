@@ -1,4 +1,5 @@
 import { overlapFrames, type Clip, type Frames } from '../timeline'
+import { clipSpeed } from './speed'
 
 /**
  * Fades in and out of a clip's sound.
@@ -150,6 +151,30 @@ export function audioFadeFilters(clip: FadedClip, fps: number): string[] {
     )
   }
   return out
+}
+
+/** In seconds, on either side of a jump. */
+const JUMP = 0.005
+
+/**
+ * Where a stretch of one recording was left out, the sound before it goes down
+ * and the sound after it comes up, in 5 ms each, in the file.
+ *
+ * The room has a hum under the voice, and at such a cut it jumps from one place
+ * of its wave to another: a tick, 10 dB over the room at two of the fifteen
+ * cuts that took the pauses out of a talk. A split has none, for its halves go
+ * on from each other. A song that begins again is left as it is: its first
+ * beat is there. And a fade that is there already does it.
+ */
+export function jumpFadeFilters(clip: Clip, previous: Clip | null, next: Clip | null, fps: number): string[] {
+  if (!(fps > 0)) return []
+  const leftOut = (one: Clip | null, other: Clip | null): boolean =>
+    one !== null && other !== null && one.assetId === other.assetId && one.start + one.duration === other.start && other.inPoint - (one.inPoint + one.duration * clipSpeed(one)) > 1
+  const fades = clipFades(clip)
+  return [
+    ...(fades.in === 0 && leftOut(previous, clip) ? [`afade=t=in:st=0:d=${JUMP}:curve=${FADE_CURVE}`] : []),
+    ...(fades.out === 0 && leftOut(clip, next) ? [`afade=t=out:st=${(clip.duration / fps - JUMP).toFixed(6)}:d=${JUMP}:curve=${FADE_CURVE}`] : [])
+  ]
 }
 
 /**

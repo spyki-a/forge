@@ -47,8 +47,8 @@ beforeAll(async () => {
   for (let i = 0; i < sound.length; i++) {
     const t = i / SOUND
     const word = WORDS.findIndex(([from, to]) => t >= from && t < to)
-    // A room at -54 dB, and three notes that are no octaves of each other.
-    sound[i] = Math.round(32767 * (noise() * 0.0035 + (word < 0 ? 0 : [210, 463, 1187].reduce((sum, hz, k) => sum + 0.09 * Math.sin(2 * Math.PI * (hz + 37 * word * (k + 1)) * (t - WORDS[word][0])), 0))))
+    // A room at -54 dB with a hum under it, as rooms have, and three notes that are no octaves of each other.
+    sound[i] = Math.round(32767 * (noise() * 0.0035 + 0.015 * Math.sin(2 * Math.PI * 47 * t) + (word < 0 ? 0 : [210, 463, 1187].reduce((sum, hz, k) => sum + 0.09 * Math.sin(2 * Math.PI * (hz + 37 * word * (k + 1)) * (t - WORDS[word][0])), 0))))
   }
   await writeFile(at('voice.raw'), Buffer.from(sound.buffer))
 }, 60_000)
@@ -150,18 +150,22 @@ describe('a talk without its long pauses, as a file', () => {
       expect(rms(cut.sound, s, 0.08) / rms(uncut.sound, were[i], 0.08)).toBeCloseTo(1, 1)
     }
 
-    // Where two rooms meet there is neither a click nor a hole.
+    // Where two rooms meet there is neither a click nor a hole. Without the hum, whose wave is longer than the pieces.
     let gone = 0
-    const room = rms(uncut.sound, 0.3, 0.8)
+    const [hiss, was] = [cut.sound, uncut.sound].map((sound) => sound.map((v, i) => v - (sound[i - 1] ?? 0)))
+    const room = rms(was, 0.3, 0.8)
+    const sharpest = (sound: Float32Array, from: number, seconds: number): number => sound.slice(Math.round(from * SOUND), Math.round((from + seconds) * SOUND)).reduce((most, v, i, all) => (i > 0 ? Math.max(most, Math.abs(v - all[i - 1])) : most), 0)
     for (const { from, to } of goes) {
       const joint = (from - gone) / one.fps
       gone += to - from
       if (joint < 0.03 || joint > projectDuration(after) / one.fps - 0.05) continue
       for (let ms = -20; ms < 20; ms += 5) {
-        const heard = rms(cut.sound, joint + ms / 1000, 0.005) / room
+        const heard = rms(hiss, joint + ms / 1000, 0.005) / room
         expect(heard, `at ${joint.toFixed(2)} ${ms} ms`).toBeGreaterThan(0.4)
         expect(heard, `at ${joint.toFixed(2)} ${ms} ms`).toBeLessThan(2)
       }
+      // The hum jumps to another place of its wave there, which is a tick.
+      expect(sharpest(hiss, joint - 0.002, 0.004) / sharpest(was, 0.3, 0.8), `at ${joint.toFixed(2)}`).toBeLessThan(1.2)
     }
   }, 180_000)
 })

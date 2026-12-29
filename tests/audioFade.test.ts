@@ -4,6 +4,7 @@ import {
   clipFades,
   defaultFadeFrames,
   hasFades,
+  jumpFadeFilters,
   FADE_CURVE
 } from '@shared/render/audioFade'
 import { buildRenderPlan } from '@shared/render/plan'
@@ -54,6 +55,36 @@ describe('clipFades', () => {
       expect(clipFades(clip({ fadeIn: bad })).in).toBe(0)
     }
     expect(clipFades(clip({ duration: 0, fadeIn: 10 }))).toEqual({ in: 0, out: 0 })
+  })
+})
+
+describe('jumpFadeFilters', () => {
+  const before = clip({ id: 'one', start: 0, duration: 60, inPoint: 30 })
+  const after = clip({ id: 'two', start: 60, duration: 90, inPoint: 140 })
+  const both = (one: Clip, two: Clip): string[][] => [jumpFadeFilters(one, null, two, FPS), jumpFadeFilters(two, one, null, FPS)]
+
+  it('takes the sound down before a stretch that was left out, and brings it up after it', () => {
+    expect(both(before, after)).toEqual([[`afade=t=out:st=1.995000:d=0.005:curve=${FADE_CURVE}`], [`afade=t=in:st=0:d=0.005:curve=${FADE_CURVE}`]])
+    // Between two of them it has both.
+    expect(jumpFadeFilters(after, before, clip({ start: 150, inPoint: 400 }), FPS)).toHaveLength(2)
+    // In a file that plays at another speed what goes on is told by the file's frames.
+    expect(both({ ...before, speed: 2 }, { ...after, inPoint: 200, speed: 2 }).flat()).toHaveLength(2)
+  })
+
+  it.each<[string, Partial<Clip>, Partial<Clip>]>([
+    ['the halves of a split', {}, { inPoint: 90 }],
+    ['the halves of a split at twice the speed', { speed: 2 }, { inPoint: 150, speed: 2 }],
+    ['a song that begins again', {}, { inPoint: 0 }],
+    ['another file', {}, { assetId: 'b' }],
+    ['one that stands further on', {}, { start: 61 }],
+    ['one that comes in over it', {}, { start: 50 }]
+  ])('leaves %s as it is', (_name, one, two) => {
+    expect(both({ ...before, ...one }, { ...after, ...two })).toEqual([[], []])
+  })
+
+  it('leaves a side that fades already to that fade', () => {
+    expect(both({ ...before, fadeOut: 10 }, after).map((f) => f.length)).toEqual([0, 1])
+    expect(both(before, { ...after, fadeIn: 10 }).map((f) => f.length)).toEqual([1, 0])
   })
 })
 

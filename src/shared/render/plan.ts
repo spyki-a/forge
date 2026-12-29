@@ -23,7 +23,7 @@ import { effectiveCrop, evenDown, safeCrop, scaleCrop, type Size } from './crop'
 import { flatSumExpression, type FlatSum } from '../reframe/expression'
 import { followKeys } from '../reframe/keys'
 import { atempoChain, clipRamp, clipSpeed, frameInFile, rampRate, rampVideoFilter, sourceFramesFor, speedVideoFilter } from './speed'
-import { audioFadeFilters, fadesWithNeighbours } from './audioFade'
+import { audioFadeFilters, fadesWithNeighbours, jumpFadeFilters } from './audioFade'
 import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
 import { audioRole, clampGain, isAudible, onlyPropsHeard, playsOwnSound, type AudioRole } from './audibility'
@@ -2523,11 +2523,13 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   }
   for (const list of byTrack.values()) list.sort((a, b) => a.start - b.start)
 
-  const withNeighbourFades = (clip: Clip): Clip => {
+  const fadeFilters = (clip: Clip): string[] => {
     const lane = byTrack.get(clip.trackId) ?? []
     const i = lane.findIndex((c) => c.id === clip.id)
-    const fades = fadesWithNeighbours(clip, i > 0 ? lane[i - 1] : null, lane[i + 1] ?? null)
-    return { ...clip, fadeIn: fades.fadeIn, fadeOut: fades.fadeOut }
+    const [previous, next] = [i > 0 ? lane[i - 1] : null, lane[i + 1] ?? null]
+    const { fadeIn, fadeOut } = fadesWithNeighbours(clip, previous, next)
+    const faded = { ...clip, fadeIn, fadeOut }
+    return [...audioFadeFilters(faded, fps), ...jumpFadeFilters(faded, previous, next, fps)]
   }
 
   const addAudio = (index: number, input: string[], clip: Clip, label: string, into: string[], runUp: number): void => {
@@ -2706,7 +2708,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * fade offset by the clip's position, and getting it wrong would push a
        * fade-out past the end of the stream, where it silently does nothing.
        */
-      ...audioFadeFilters(withNeighbourFades(clip), fps),
+      ...fadeFilters(clip),
       /*
        * One delay per channel, repeated — not `:all=1`.
        *
