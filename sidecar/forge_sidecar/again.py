@@ -85,6 +85,27 @@ def song_stops(samples: "Any", rate: int) -> float:
     return min(last * seconds, samples.size / rate)
 
 
+def tuning(spectrogram: "Any", rate: int, bins: int) -> float:
+    """How far beside A = 440 a song is tuned, in parts of one of `bins` to the octave, as librosa finds it by itself.
+
+    By itself it looks at the whole song at once, and in one of four minutes
+    that was the most memory of the whole answer (1 GB with all the rest): here
+    it is read in pieces. capabilities/beats.py asks for it too.
+    """
+    import librosa
+    import numpy as np
+
+    pitches, heights = [], []
+    for first in range(0, spectrogram.shape[1], 1024):
+        pitch, height = librosa.piptrack(S=spectrogram[:, first : first + 1024], sr=rate)
+        pitches.append(pitch[pitch > 0])
+        heights.append(height[pitch > 0])
+    pitch, height = np.concatenate(pitches), np.concatenate(heights)
+    if pitch.size == 0:
+        return 0.0
+    return float(librosa.pitch_tuning(pitch[height >= np.median(height)], bins_per_octave=bins))
+
+
 def _in_step(samples: "Any", rate: int, stops: float, leaves: float, takes: float, beat: float) -> float:
     """`takes`, to 3 ms: the place where the sound rises round it as it does round `leaves`.
 
@@ -134,8 +155,10 @@ def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: 
         return None
     hop = 512
     frames = [int(round(beat * rate / hop)) for beat in beats[:last]]
-    mel = librosa.power_to_db(librosa.feature.melspectrogram(y=samples, sr=rate, hop_length=hop, n_mels=48), top_db=60)
-    chroma = librosa.feature.chroma_stft(y=samples, sr=rate, hop_length=hop)
+    heard = np.abs(librosa.stft(samples, n_fft=2048, hop_length=hop)) ** 2
+    mel = librosa.power_to_db(librosa.feature.melspectrogram(S=heard, sr=rate, n_mels=48), top_db=60)
+    chroma = librosa.feature.chroma_stft(S=heard, sr=rate, tuning=tuning(heard, rate, 12))
+    del heard
 
     def by_beat(curve: "Any") -> "Any":
         """One column a beat, from each beat to the next that is heard whole."""
