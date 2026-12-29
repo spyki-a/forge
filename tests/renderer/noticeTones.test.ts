@@ -60,7 +60,7 @@ describe('a message that says something failed, or where a file is', () => {
     ['a folder whose files were not added', 'store.ts', 'text', 1],
     ['a song whose beats could not be read', 'store.ts', 'reelBeatsLine(get().helperStatus)', 2],
     ['a song with no beats', 'store.ts', 'No beats found in that track', 2],
-    ['a reel with no room for it', 'store.ts', 'Every video track has clips under the song', 2],
+    ['a reel with no room for it', 'store.ts', 'Every video track has clips under the song', 3],
     ['the words a reel was to be cut on', 'store.ts', 'Could not read the words, so the reel is cut on the beats alone.', 1],
     ['a reel’s depth', 'store.ts', 'Depth could not be baked, so the photos keep the ordinary move.', 1],
     ['a build dropped because the edit changed', 'store.ts', 'while the music was being analysed — build it again', 2],
