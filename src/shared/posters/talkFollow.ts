@@ -123,6 +123,32 @@ function readFound(had: Project, picks: readonly TalkPick[]): Found {
   return found
 }
 
+/** One that a hand has moved keeps its length only as far as what comes next on its tracks leaves it room: that is nearer now, and there they lay on each other. */
+function leavesRoom(before: Project, after: Project, moved: ReadonlySet<string>): Project {
+  const { fps } = after.settings
+  const stood = new Map(before.clips.map((c) => [c.id, c]))
+  const theirs = after.clips.filter((c) => c.poster?.talk && moved.has(c.poster.line))
+  const less = new Map<string, { from: Frames; by: number }>()
+  for (const line of new Set(theirs.map((c) => c.poster!.line))) {
+    const own = theirs.filter((c) => c.poster!.line === line)
+    const from = Math.min(...own.map((c) => c.start))
+    const by = Math.min(...own.flatMap((c) => after.clips.flatMap((o) => {
+      if (o.trackId !== c.trackId || o.poster?.line === line || o.start <= c.start || o.start + early(fps) >= clipEnd(c)) return []
+      // What it lay over before it lies over still.
+      const [a, b] = [stood.get(c.id), stood.get(o.id)]
+      return a && b && b.start + 2 * early(fps) < clipEnd(a) ? [] : [(o.start - from) / (clipEnd(c) - from)]
+    })))
+    if (by < 1) less.set(line, { from, by })
+  }
+  if (less.size === 0) return after
+  return { ...after, clips: after.clips.map((c) => {
+    const is = c.poster?.talk && less.get(c.poster.line)
+    if (!is) return c
+    const [start, end] = [c.start, clipEnd(c)].map((at) => is.from + Math.round((at - is.from) * is.by))
+    return { ...c, start, duration: Math.max(1, end - start) }
+  }) }
+}
+
 function follows(had: Project, given: Project): Project {
   if (sameTalk(talkClips(had), talkClips(given))) return given
   const { own, before, was } = readFound(had, given.talk!.lines)
@@ -186,18 +212,18 @@ function follows(had: Project, given: Project): Project {
   const asMoved: Project = { ...after, clips, talk: { ...after.talk, lines } }
 
   const rows = picks.flatMap((pick): (PosterRow & { span: PosterSpan })[] => (of.has(pick.id) && !gone.has(pick.id) && !moved.has(pick.id) ? [{ line: now.at.get(pick.id)!.line.text, pick, poster: null, of: of.get(pick.id)!, span: now.at.get(pick.id)!.span }] : []))
-  if (rows.length === 0) return withoutEmpty(asMoved)
+  if (rows.length === 0) return leavesRoom(before, withoutEmpty(asMoved), moved)
   // They get it from where they stood before the edit: the engine reads what a poster is from how its clips lie to one another.
   const stands: Project = { ...after, clips: clips.map((c) => (c.poster?.talk && !moved.has(c.poster.line) ? (stood.get(c.id) ?? c) : c)) }
   const talk = { ...after.talk, lines: picks.map((pick, i) => (gone.has(pick.id) || moved.has(pick.id) ? lines[i] : pick)) }
   const laid = layPosters(talkView(stands, talk, rows.map((r) => ({ text: r.line, pick: r.pick as TalkPick })), moved), rows, { prints: new Map(), props: new Map() }, { clock: talkClock(rows.map((r) => r.span), personIn(after, now.heard.lines)) })
-  if (laid.done) return fromTalkView(laid.project, stands, talk)
+  if (laid.done) return leavesRoom(before, fromTalkView(laid.project, stands, talk), moved)
   // Beside a poster that a hand has moved the next one can need more tracks than there can be. Each that has less time now is as much shorter then, or it would stand over the words of the next line.
   const share = new Map(rows.flatMap(({ pick, span }) => {
     const had = was.at.get(pick.id)?.span.duration ?? 0
     return span.duration < had ? [[pick.id, span.duration / had] as const] : []
   }))
-  return {
+  return leavesRoom(before, {
     ...asMoved,
     clips: clips.map((c) => {
       const [less, block] = [c.poster?.talk && share.get(c.poster.line), c.poster?.talk && blocks.get(c.poster.line)]
@@ -207,7 +233,7 @@ function follows(had: Project, given: Project): Project {
       return { ...c, start, duration: Math.max(1, end - start) }
     }),
     talk: { ...asMoved.talk!, lines: lines.map((pick) => (pick.at && share.has(pick.id) ? { ...pick, at: { ...pick.at, to: pick.at.from + (pick.at.to - pick.at.from) * share.get(pick.id)! } } : pick)) }
-  }
+  }, moved)
 }
 
 /* ----------------------------------------------------------- the lips go with the voice */

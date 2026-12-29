@@ -12,6 +12,7 @@ import { addTrack, clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type
 import type { TalkPick } from '@shared/posters/types'
 import { wordsOf } from '@shared/posters/words'
 import { frozen, newId } from './fixtures/posters/laid'
+import { laidOnEachOther } from './fixtures/posters/pauses'
 import { builtTalk, filmed, lipsOff, SAID, takeOut } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 
@@ -81,8 +82,35 @@ describe('where they stand after it', () => {
     const now = hearLines(got, got.talk!.lines, () => 'x')
     const span = spansOf(got, now)[now.lines.findIndex((l) => l.pick.id === second)]
     expect(Math.abs(Math.max(...own(got, second).map(clipEnd)) - (span.start + span.duration))).toBeLessThanOrEqual(2)
-    // The one that was pushed keeps its length.
-    expect(own(got, third).map((c) => c.duration)).toEqual(own(pushed, third).map((c) => c.duration))
+    // The one that was pushed keeps its length as far as the next one leaves it: they do not lie on each other.
+    const next = Math.min(...got.clips.flatMap((c) => (c.poster && c.poster.line !== third && c.start > Math.min(...own(got, third).map((o) => o.start)) ? [c.start] : [])))
+    expect(Math.abs(Math.max(...own(got, third).map(clipEnd)) - next)).toBeLessThanOrEqual(2)
+    expect(laidOnEachOther(pushed, got)).toEqual([])
+    // At a speed that leaves it all of its room it keeps it.
+    const slower = edited(pushed, { ...pushed, clips: pushed.clips.map((c) => (c.id === 'talk' ? { ...c, speed: 0.8, duration: Math.floor(c.duration / 0.8) } : c)) })
+    expect(own(slower, third).map((c) => c.duration)).toEqual(own(pushed, third).map((c) => c.duration))
+  })
+  it('one that a hand made longer makes room for what stood behind it on its track and came nearer', () => {
+    const line = base.clips.filter((c) => c.poster?.talk).sort((a, b) => a.start - b.start)[0].poster!.line
+    const own = (p: Project): Clip[] => p.clips.filter((c) => c.poster?.line === line)
+    const end = Math.max(...own(base).map(clipEnd))
+    const lead = own(base).find((c) => c.poster!.part === 'lead')!
+    const photo: Clip = { ...lead, id: 'photo', poster: undefined, start: end + 40, duration: 25 }
+    // A pause behind its last word goes.
+    const { to } = wordsAt(base, line)
+    const without = (p: Project): Project => takeOut(p, to + 1, to + 9)
+    const long = frozen({ ...base, clips: [...base.clips.map((c) => (c.poster?.line === line && clipEnd(c) === end ? { ...c, duration: c.duration + 40 } : c)), photo] })
+    // Beside the others, and as the only one.
+    for (const p of [long, { ...long, clips: long.clips.filter((c) => !c.poster || c.poster.line === line) }]) {
+      const got = edited(p, without(p))
+      expect(got.clips.find((c) => c.id === 'photo')!.start).toBe(end + 32)
+      expect(own(got).map((c) => c.id)).toEqual(own(p).map((c) => c.id))
+      expect(Math.max(...own(got).map(clipEnd))).toBe(end + 32)
+      expect(laidOnEachOther(p, got)).toEqual([])
+    }
+    // With nothing behind it, it is as long as it was made.
+    const free = { ...long, clips: long.clips.filter((c) => c.id !== 'photo') }
+    expect(Math.max(...own(edited(free, without(free))).map(clipEnd))).toBe(end + 40)
   })
   it('one that a hand has moved keeps its time in a saved project when it comes to the first frame', () => {
     // A third of a second has no end to its decimals, whatever frame it begins at.

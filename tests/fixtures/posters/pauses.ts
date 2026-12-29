@@ -87,6 +87,8 @@ export function laidOnEachOther(before: Project, after: Project): string[] {
     const own = p.clips.filter((c) => c.trackId === t.id && !isPropSound(c)).sort((a, b) => a.start - b.start)
     return own.flatMap((a, i) => own.slice(i + 1).filter((b) => b.start < clipEnd(a) && !slidesOver(a, b) && !slidesOver(b, a)).map((b) => `${a.id} and ${b.id} on ${t.name}`))
   })
-  const had = new Set(pairs(before))
-  return pairs(after).filter((one) => !had.has(one))
+  const [had, were] = [new Set(pairs(before)), new Set(before.clips.map((c) => c.id))]
+  // A picture that was cut in pieces lies where it lay.
+  const whole = (pair: string): string => pair.split(' ').map((id) => (were.has(id) ? id : id.replace(/-p?\d+$/, ''))).join(' ')
+  return pairs(after).filter((one) => !had.has(whole(one)))
 }
