@@ -10,6 +10,7 @@ import {
   PLAYERS_KEPT_VIDEO,
   heldPlayers,
   playerStale,
+  playerWeight,
   playersAhead
 } from '@shared/render/players'
 
@@ -84,6 +85,58 @@ describe('a long edit', () => {
     // Sixty cuts in the next two seconds.
     const fast = Array.from({ length: 60 }, (_, i) => clip(`f${i}`, 100 + i, 1))
     expect(heldPlayers(fast, 95, FPS, null, PLAYERS_KEPT_AUDIO).size).toBe(60)
+  })
+})
+
+describe('a big picture takes the places of several', () => {
+  const size = (width: number | null, height: number | null): { width: number | null; height: number | null } => ({ width, height })
+
+  it('4K those of four, whichever way up; 1920x1080, what is smaller and what has no size known one each', () => {
+    expect([size(3840, 2160), size(2160, 3840)].map(playerWeight)).toEqual([4, 4])
+    expect([size(1920, 1080), size(1080, 1920), size(640, 360), size(null, null), undefined].map(playerWeight)).toEqual([1, 1, 1, 1, 1])
+    expect(playerWeight(size(2704, 1520))).toBeCloseTo(1.98, 2)
+  })
+
+  /** An edit played from its start as Preview.tsx plays it: asked each half second. The most players open at once, and in how many steps each clip was opened before its cut. */
+  function played(clips: Clip[], weight?: (clip: Clip) => number): { most: number; ahead: number[] } {
+    const open = new Map<string, number>()
+    let most = 0
+    const ahead: number[] = []
+    for (let frame = 0; frame < lastFrame(clips); frame++) {
+      if (frame % STEP === 0) {
+        const held = heldPlayers(clips, frame, FPS, null, PLAYERS_KEPT_VIDEO, weight)
+        for (const id of [...open.keys()]) if (!held.has(id)) open.delete(id)
+        for (const c of playersAhead(clips, frame, FPS).slice(0, PLAYERS_AHEAD_MAX)) if (!open.has(c.id)) open.set(c.id, frame)
+      }
+      for (const c of clips) {
+        if (!covers(c, frame)) continue
+        if (!open.has(c.id)) open.set(c.id, frame)
+        if (frame === c.start) ahead.push(c.start - open.get(c.id)!)
+      }
+      most = Math.max(most, open.size)
+    }
+    return { most, ahead }
+  }
+
+  it('so a reel of forty pieces of 4K has a dozen films open and no more, and each is opened as early as before', () => {
+    for (const length of [45, 24]) {
+      const reel = edit(40, 1, length)
+      const four = played(reel, () => 4)
+      expect(four.most, `${length} frames`).toBeLessThanOrEqual(12)
+      expect(played(reel).most).toBe(40)
+      expect(four.ahead).toEqual(played(reel).ahead)
+      // But for those the film begins with, two seconds and more before its cut.
+      expect(Math.min(...four.ahead.slice(5))).toBeGreaterThanOrEqual(2 * FPS)
+    }
+  })
+
+  it('what is on screen and what comes next stays open, however big; and the nearest first, big and small', () => {
+    const huge = edit(12)
+    const held = heldPlayers(huge, 200, FPS, null, PLAYERS_KEPT_VIDEO, () => 1000)
+    expect([...held].sort()).toEqual(['c4', 'c5', 'c6'])
+    // c4 is under the playhead: 40 places for c0 to c9, and eight of the others are what is left.
+    const mixed = heldPlayers(edit(60), 200, FPS, null, PLAYERS_KEPT_VIDEO, (c) => (Number(c.id.slice(1)) < 10 ? 4 : 1))
+    expect([...mixed].map((id) => Number(id.slice(1))).sort((a, b) => a - b)).toEqual(Array.from({ length: 18 }, (_, i) => i))
   })
 })
 
@@ -196,7 +249,7 @@ describe('the preview releases by that rule (Preview.tsx, by its source)', () =>
     at('const nearStep = Math.max(1, Math.round(fps / 2))')
     at('const near = Math.floor(playhead / nearStep) * nearStep')
     at('const loopStart = loop ? rangeIn ?? 0 : null')
-    at('heldPlayers(videos, near, fps, loopStart, PLAYERS_KEPT_VIDEO)')
+    at('heldPlayers(videos, near, fps, loopStart, PLAYERS_KEPT_VIDEO, (clip) => playerWeight(assets.get(clip.assetId)))')
     at('heldPlayers(pictures, near, fps, loopStart, 0)')
     at('heldPlayers(sounds, near, fps, loopStart, PLAYERS_KEPT_AUDIO)')
     expect(preview).toContain('project.assets, near, fps, loopStart])')

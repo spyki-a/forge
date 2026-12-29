@@ -47,6 +47,7 @@ import {
   PLAYERS_KEPT_VIDEO,
   heldPlayers,
   playerStale,
+  playerWeight,
   playersAhead,
   type MadeFrom
 } from '@shared/render/players'
@@ -835,7 +836,7 @@ export function Preview(): ReactNode {
     }
     return [
       new Set([
-        ...heldPlayers(videos, near, fps, loopStart, PLAYERS_KEPT_VIDEO),
+        ...heldPlayers(videos, near, fps, loopStart, PLAYERS_KEPT_VIDEO, (clip) => playerWeight(assets.get(clip.assetId))),
         ...heldPlayers(pictures, near, fps, loopStart, 0)
       ]),
       heldPlayers(sounds, near, fps, loopStart, PLAYERS_KEPT_AUDIO)

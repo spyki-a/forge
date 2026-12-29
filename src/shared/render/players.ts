@@ -1,4 +1,4 @@
-import { clipEnd, type Clip, type Frames } from '../timeline'
+import { clipEnd, type Clip, type Frames, type MediaAsset } from '../timeline'
 
 /**
  * Which clips keep a media player in the preview.
@@ -18,6 +18,7 @@ import { clipEnd, type Clip, type Frames } from '../timeline'
  *
  * Chosen, not measured: high enough that a short edit keeps every one, because
  * a jump back to a released clip shows nothing until its file has opened again.
+ * It counts pictures of 1920x1080, whichever way up: see `playerWeight`.
  */
 export const PLAYERS_KEPT_VIDEO = 48
 /** The same for sound clips: fewer, because a sound is opened before it is reached. */
@@ -26,6 +27,17 @@ export const PLAYERS_KEPT_AUDIO = 24
 export const PLAYERS_AHEAD_SECONDS = 3
 /** The most clips opened early in one go, so a fast-cut edit does not open many large files at once. */
 export const PLAYERS_AHEAD_MAX = 4
+
+/**
+ * How many of the places kept a video's player takes. An open player holds some
+ * decoded pictures of its film, and one of 4K is as large as four of 1920x1080.
+ * A reel of forty pieces of 4K kept every piece that had played open, which is
+ * what 160 of the ordinary ones hold. A smaller picture takes a whole place too:
+ * it is a decoder and an open file all the same.
+ */
+export function playerWeight(asset: Pick<MediaAsset, 'width' | 'height'> | undefined): number {
+  return Math.max(1, ((asset?.width ?? 0) * (asset?.height ?? 0)) / (1920 * 1080))
+}
 
 const aheadFrames = (fps: number): Frames => Math.round(PLAYERS_AHEAD_SECONDS * fps)
 
@@ -39,7 +51,7 @@ function distanceTo(clip: Clip, frame: Frames): Frames {
  * The clips whose player stays, by id.
  *
  * A clip is held when it covers `frame`, when it is among the `kept` nearest,
- * or when it starts within the ahead window. With a loop, each of the three is
+ * each counted by its `weight`, or when it starts within the ahead window. With a loop, each of the three is
  * asked from the loop's start as well (`loopStart`, null with no loop): a
  * loop's return is a jump that nothing else announces. A clip a held clip is
  * shaped by is held too, wherever it stands on the timeline.
@@ -49,7 +61,8 @@ export function heldPlayers(
   frame: Frames,
   fps: number,
   loopStart: Frames | null,
-  kept: number
+  kept: number,
+  weight: (clip: Clip) => number = () => 1
 ): Set<string> {
   const ahead = aheadFrames(fps)
   const from = loopStart === null ? [frame] : [frame, loopStart]
@@ -58,12 +71,14 @@ export function heldPlayers(
     .sort((a, b) => a.distance - b.distance)
 
   const held = new Set<string>()
-  nearestFirst.forEach(({ clip, distance }, index) => {
+  let taken = 0
+  for (const { clip, distance } of nearestFirst) {
     const soon = from.some((f) => clip.start > f && clip.start <= f + ahead)
-    if (index >= kept && distance > 0 && !soon) return
+    taken += weight(clip)
+    if (taken > kept && distance > 0 && !soon) continue
     held.add(clip.id)
     if (clip.matte) held.add(clip.matte.clipId)
-  })
+  }
   return held
 }
 
