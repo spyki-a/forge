@@ -369,6 +369,12 @@ describe('a song that plays faster or slower, the only sound there is', () => {
   it('begins where its clip does, with loudness on as with it off, measured or not', async () => {
     // One beep, a second into the clip as the file plays; the clip begins at 3 s.
     const song = drawSound('beep.wav', SECONDS, (t) => (t >= 2 && t < 2.2 ? 0.4 * Math.sin(2 * Math.PI * 1000 * t) : 0))
+    // And two of them: each has its own place.
+    const pair = project(song, TARGET)
+    const played = { ...pair.clips[1], duration: 2 * FPS, inPoint: FPS, speed: 2 }
+    const two = join(dir, 'fast-two.mp4')
+    await startRender({ project: { ...pair, clips: [pair.clips[0], { ...played, start: FPS }, { ...played, id: 'other', trackId: 'a2', start: 4 * FPS }] }, outputPath: two, preset: 'ultrafast', tempDir: join(dir, 'tmp') }, () => undefined).promise
+    expect((await begins(two)).beeps.map((at) => Math.round(at * 10) / 10)).toEqual([1.5, 4.5])
     for (const speed of [1, 1.25, 2, 0.5]) {
       for (const [how, loudness, deaf] of [['off', undefined, false], ['on', TARGET, false], ['not measured', TARGET, true]] as const) {
         const p = project(song, loudness)

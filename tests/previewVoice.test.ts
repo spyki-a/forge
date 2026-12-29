@@ -192,7 +192,8 @@ describe('the export did not move', () => {
       // Laid out on the film's own clock (plan.ts `addAudio`). Its 60 frames at 1.5x are three seconds of the file, and it plays from the file's start (`trimOpened`).
       'aformat=sample_fmts=fltp:channel_layouts=stereo,aresample=48000:async=1:min_hard_comp=0.03:first_pts=0,atrim=end=3.000000,atempo=1.5,' + text +
       'volume=0.8,afade=t=in:st=0:d=0.1667:curve=qsin,afade=t=out:st=1.7000:d=0.3000:curve=qsin'
-    const delay = `,adelay=${Array(8).fill('48000S').join('|')}`
+    // Counted in samples, so the rate they are at is said behind it (loudness.int.test.ts hears why).
+    const delay = `,adelay=${Array(8).fill('48000S').join('|')},aformat=sample_rates=48000`
     const found = chains(voice).map((c) => c.replace(/^\[\d+:a\]/, ''))
     expect(found).toEqual([`${chain}[va0]`, `${chain}${delay}[aa0]`])
   })

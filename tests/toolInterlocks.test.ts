@@ -104,8 +104,8 @@ const GUARDS: {
     // Its photos and videos are one list since a reel takes videos: greyed while nothing of it is in.
     guard: ['reelBuilding', 'gridBuilding', 'files.on.length === 0', '!musicClip'],
     flags: ['reelBuilding', 'gridBuilding'],
-    // and Add music's `disabled={adding}`
-    disables: 2,
+    // and Add music's `disabled={adding}`, and the two groups of choices that a running build has taken with it
+    disables: 4,
     self: 'beat-sync'
   },
   {
