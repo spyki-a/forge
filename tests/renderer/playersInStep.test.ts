@@ -356,22 +356,28 @@ describe('a player that has no picture yet', () => {
     expect([players.waits(film, 910), players.waits(film, 1110)]).toEqual([true, true])
   })
 
-  it('is not waited for where its file cannot be read, nor where there is none', () => {
+  it('is not waited for where its file cannot be read', () => {
     const players = playersInStep()
     expect(players.waits(without({ error: {} }), 0)).toBe(false)
-    expect(players.waits(undefined, 0)).toBe(false)
   })
 })
 
 describe('the preview (Preview.tsx, by its source)', () => {
   const preview = readFileSync(resolve(__dirname, '../../src/renderer/src/components/Preview.tsx'), 'utf8')
 
-  it('leads a player that plays by these rules alone, and draws nothing while the one on top is waited for', () => {
+  it('leads a player that plays by these rules alone, and draws nothing while one the frame is black without is waited for', () => {
     // The colour and its cut-out both go through the one door, and take the speed that comes back.
     expect([...preview.matchAll(/inStep\.current\.lead\(/g)]).toHaveLength(1)
     expect(preview).toMatch(/const speed = seek\(video, target, held \? 0 : rate, sounds\)[\s\S]{0,900}const matteSpeed = seek\(matte, target, held \? 0 : rate, sounds\)[\s\S]{0,1400}video\.playbackRate = speed/)
     expect(preview).toMatch(/if \(matteSpeed > 0 && Math\.abs\(matte\.playbackRate - matteSpeed\) > 0\.001\) matte\.playbackRate = matteSpeed\n/)
-    expect(preview).toMatch(/const waits = playing \? inStep\.current\.waits\(playersAt\(playhead\)\.at\(-1\), now\) : stopped\.current\.onTheWay\(playersAt\(playhead\), now\)\s+if \(\(playing \|\| dirty\.current\) && !waits\) \{\s+dirty\.current = false\s+draw\(\)/)
+    expect(preview).toMatch(/const waits = playing \? playersSeen\(playhead\)\.filter\(\(player\) => inStep\.current\.waits\(player, now\)\)\.length > 0 : stopped\.current\.onTheWay\(playersAt\(playhead\), now\)\s+if \(\(playing \|\| dirty\.current\) && !waits\) \{\s+dirty\.current = false\s+draw\(\)/)
+  })
+
+  it('waits for the films the frame is black without (filmsSeen), and takes a still for one that hides them once it is there', () => {
+    const asks = preview.slice(preview.indexOf('const playersSeen = '), preview.indexOf('const tick = (): void => {', preview.indexOf('const playersSeen = ')))
+    expect(asks).toMatch(/activeVideoClips\(project, frame\)\.filter\([\s\S]*asset\.kind === 'video' \|\| \([\s\S]*element\.complete && element\.naturalWidth > 0\)[\s\S]*filmsSeen\(on, frame, ASPECTS\[aspect\]\)/)
+    // A colour card's picture is kept under its version (elementFor).
+    expect(asks).toContain('pool.current.get(clip.solid ? `${clip.id}:${clip.solid.version}` : clip.id)')
   })
 
   it('sends a player that is kept from before back to the start of its piece before its cut, and none that is on screen', () => {

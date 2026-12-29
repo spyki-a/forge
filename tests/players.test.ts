@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { clipEnd, type Clip } from '@shared/timeline'
+import { clipEnd, type Clip, type MediaAsset } from '@shared/timeline'
 import { LIVE_DRAWN_FIELDS } from '@shared/edit/recipes'
 import {
   PLAYERS_AHEAD_MAX,
   PLAYERS_AHEAD_SECONDS,
   PLAYERS_KEPT_AUDIO,
   PLAYERS_KEPT_VIDEO,
+  filmsSeen,
   heldPlayers,
   playerStale,
   playerWeight,
@@ -196,6 +197,63 @@ describe('what is opened early', () => {
   })
 })
 
+describe('the films the frame is black without, for which the picture before is kept a moment', () => {
+  const asset = (path: string, width = 1920, height = 1080, more: Partial<MediaAsset> = {}): MediaAsset => ({
+    id: path, path: `/m/${path}`, name: path, kind: /\.mp4$/.test(path) ? 'video' : 'image', durationFrames: 900, width, height, fps: 30, hasVideo: true, hasAudio: true, size: 1, ...more
+  })
+  const [film, tall, photo, png] = [asset('film.mp4'), asset('tall.mp4', 1080, 1920), asset('photo.jpg', 1080, 1920), asset('words.png', 1080, 1920)]
+  const at = (transform: Partial<Clip['transform']>): Partial<Clip> => ({ transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, ...transform } })
+  type On = [string, MediaAsset, Partial<Clip>?]
+  /** Of these clips, the lowest first, at a frame of a tall video. */
+  const seen = (on: On[], frame = 50): string[] => filmsSeen(on.map(([id, asset, more]) => ({ clip: clip(id, 0, 90, more), asset })), frame, { width: 1080, height: 1920 }).map(({ clip }) => clip.id)
+
+  it('is the one on top, whatever its own shape is, and what is seen round it', () => {
+    expect(seen([['a', tall], ['b', tall]])).toEqual(['b'])
+    // A wide film in a tall frame does not hide the one below it: that is its blurred copy, as large as the frame.
+    expect(seen([['blurred', film, at({ fit: 'cover' })], ['b', film]])).toEqual(['b', 'blurred'])
+    // Cut to the frame's own shape it does.
+    expect(seen([['a', tall], ['b', film, { crop: { x: 600, y: 0, width: 608, height: 1080 } }]])).toEqual(['b'])
+    expect(seen([['a', tall], ['b', film, at({ fit: 'cover' })]])).toEqual(['b'])
+    // As good as the whole frame is the frame.
+    expect(seen([['a', film, at({ scale: 0.92 })]])).toEqual(['a'])
+    expect(seen([['a', film, at({ x: 0.06 })]])).toEqual(['a'])
+  })
+
+  it('is no small one, none beside another, and none that is seen through: the canvas stood still for those as well', () => {
+    expect(seen([['talk', tall], ['small', film, at({ x: 0.6, y: 0.6, scale: 0.3 })]])).toEqual(['talk'])
+    const half = (y: number): Partial<Clip> => at({ y, scale: 1, scaleY: 0.5, fit: 'cover' })
+    expect(seen([['upper', film, half(-0.5)], ['lower', film, half(0.5)]])).toEqual([])
+    const cut = { ...tall, matte: '/m/tall.matte.mp4' }
+    expect(seen([['talk', tall], ['cut out', cut]])).toEqual(['talk'])
+    const through: Partial<Clip>[] = [
+      at({ opacity: 0.4 }), { matte: { clipId: 'words' } }, { key: { color: '#00ff00', similarity: 0.2, blend: 0.1 } as unknown as NonNullable<Clip['key']> },
+      { mask: { mode: 'reveal', blur: 0, shape: { kind: 'ellipse', x: 0.5, y: 0.5, width: 0.2, height: 0.2, feather: 0, rotation: 0, invert: false } } as unknown as NonNullable<Clip['mask']> }
+    ]
+    for (const more of through) expect(seen([['talk', tall], ['through', tall, more]]), JSON.stringify(more)).toEqual(['talk'])
+    // A mask that only blurs a part leaves the whole picture.
+    expect(seen([['talk', tall], ['blur', tall, { mask: { ...through[3].mask!, mode: 'blur', blur: 9 } }]])).toEqual(['blur'])
+  })
+
+  it('is none behind a photo or a colour card that hides it, and is every one behind what may be clear', () => {
+    expect(seen([['a', tall], ['photo', photo]])).toEqual([])
+    expect(seen([['a', tall], ['phone photo', asset('x.png', 1080, 1920, { source: '/dcim/IMG_1.HEIC' })]])).toEqual([])
+    const card = (more: Partial<NonNullable<Clip['solid']>> = {}): Partial<Clip> => ({ solid: { color: '#ff0000', opacity: 1, version: 3, ...more } })
+    expect(seen([['a', tall], ['card', png, card()]])).toEqual([])
+    const clear: On[] = [
+      ['words', png], ['wash', png, card({ opacity: 0.5 })], ['circle', png, card({ shape: { kind: 'circle' } })],
+      ['wide photo', asset('wide.jpg')], ['turned', photo, at({ rotation: 4 })], ['moved', photo, at({ x: 0.06 })],
+      ['faded in', photo, { keyframes: { opacity: [{ frame: 0, value: 0, ease: 'linear' }, { frame: 30, value: 1, ease: 'linear' }] } }],
+      ['turning', photo, { keyframes: { rotation: [{ frame: 0, value: 0, ease: 'linear' }] } }], ['on its way', photo, { path: [{ frame: 0, x: 1, y: 0 }, { frame: 20, x: 0, y: 0 }] }]
+    ]
+    for (const on of clear) expect(seen([['a', tall], on]), on[0]).toEqual(['a'])
+  })
+
+  it('while one goes over into another is both of them', () => {
+    const on: On[] = [['a', tall], ['b', tall, { transitionIn: { id: 'dissolve', durationFrames: 15 } }]]
+    expect([seen(on, 14), seen(on, 15)]).toEqual([['b', 'a'], ['b']])
+  })
+})
+
 describe('a player made for a file that is not the clip’s file any more (Round 10, item 10.9)', () => {
   const made = (path: string, offline = false): { path: string; offline: boolean } => ({ path, offline })
 
@@ -279,6 +337,7 @@ describe('the preview releases by that rule (Preview.tsx, by its source)', () =>
     expect(early).toMatch(/sourceFrameFor\(clip, clip\.start\)[\s\S]*made\.paused && Math\.abs\(made\.currentTime - inPoint\) > 0\.02\) made\.currentTime = inPoint/)
     // A clip sticker's cut-out is a second player, opened with its clip.
     expect(early).toContain('[elementFor(clip, asset), stickerMatteFor(clip, asset)]')
+    // Those that begin after the playhead itself: `near` only says when to ask again (tests/renderer/playersInStep.test.ts).
     expect([...preview.matchAll(/\bplayersAhead\(/g)]).toHaveLength(1)
   })
 

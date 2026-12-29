@@ -1,4 +1,7 @@
+import { extOf } from '../media'
 import { clipEnd, type Clip, type Frames, type MediaAsset } from '../timeline'
+import { isFullFrameMask } from './mask'
+import { clipBox } from './plan'
 
 /**
  * Which clips keep a media player in the preview.
@@ -86,6 +89,55 @@ export function heldPlayers(
 export function playersAhead(clips: readonly Clip[], frame: Frames, fps: number): Clip[] {
   const last = frame + aheadFrames(fps)
   return clips.filter((clip) => clip.start > frame && clip.start <= last).sort((a, b) => a.start - b.start)
+}
+
+type Shown = { clip: Clip; asset: MediaAsset }
+type Canvas = { width: number; height: number }
+
+/** From so much of the frame on, a clip is the picture that is looked at, and not one beside another or on top of it. */
+const MOST_OF_IT = 0.75
+
+/** Stands on most of the frame, and nothing of what is below is seen through it. The film's own shape is not asked: a wide one in a tall frame has black over it and under it, and is the picture all the same. */
+function takesFrame({ clip, asset }: Shown, canvas: Canvas): boolean {
+  if (clip.matte || clip.key || asset.matte || (clip.mask?.mode === 'reveal' && !isFullFrameMask(clip.mask))) return false
+  const { x, y, width, height, opacity } = clipBox(clip, canvas)
+  const [across, down] = [Math.min(canvas.width, x + width) - Math.max(0, x), Math.min(canvas.height, y + height) - Math.max(0, y)]
+  return opacity === 1 && across > 0 && down > 0 && across * down >= MOST_OF_IT * canvas.width * canvas.height
+}
+
+/** Covers the frame to its edges at this frame of the timeline, and for certain. Of a still only what can have no clear part: a photo, a whole colour card. */
+function hidesTheRest(shown: Shown, frame: Frames, canvas: Canvas): boolean {
+  const { clip, asset } = shown
+  if (!takesFrame(shown, canvas) || clip.transform.rotation || clip.keyframes?.rotation || clip.keyframes?.opacity || clip.path) return false
+  if (clip.transitionIn && frame < clip.start + clip.transitionIn.durationFrames) return false
+  if (asset.kind !== 'video' && !(clip.solid ? clip.solid.opacity >= 1 && !clip.solid.shape : ['jpg', 'jpeg', 'heic', 'heif'].includes(extOf(asset.source ?? asset.path)))) return false
+  const box = clipBox(clip, canvas)
+  let [width, height] = [box.width, box.height]
+  if (box.fit === 'contain') {
+    const picture = clip.crop ?? asset
+    if (!picture.width || !picture.height) return false
+    const fit = Math.min(box.width / picture.width, box.height / picture.height)
+    ;[width, height] = [picture.width * fit, picture.height * fit]
+  }
+  // In the middle of its box. A pixel is nobody's black bar.
+  const [left, top] = [box.x + (box.width - width) / 2, box.y + (box.height - height) / 2]
+  return left <= 1 && top <= 1 && left + width >= canvas.width - 1 && top + height >= canvas.height - 1
+}
+
+/**
+ * The films the frame would be black without, of the clips that are on (the
+ * lowest first): each that takes most of the frame, down to the first clip that
+ * hides what is below it. For one of these the picture before it is kept a moment
+ * (playersInStep.ts, `waits`); a small one, or one behind a photo, was waited
+ * for as well, and the whole canvas stood still for it.
+ */
+export function filmsSeen<T extends Shown>(on: readonly T[], frame: Frames, canvas: Canvas): T[] {
+  const seen: T[] = []
+  for (const shown of [...on].reverse()) {
+    if (shown.asset.kind === 'video' && takesFrame(shown, canvas)) seen.push(shown)
+    if (hidesTheRest(shown, frame, canvas)) break
+  }
+  return seen
 }
 
 /** The file a player was made on, and whether that file was missing at the time. */

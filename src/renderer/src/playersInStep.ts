@@ -52,8 +52,8 @@ const BEFORE_END = 0.1
 export interface PlayersInStep<T extends PlayedPlayer> {
   /** Called at each picture of the window, for a player whose clip is on. The speed it is to play at; `heard`: it is not made faster. */
   lead(player: T, seconds: number, speed: number, heard: boolean, now: number): number
-  /** Whether the picture that is on the canvas stays: the player on top has none yet. */
-  waits(top: T | undefined, now: number): boolean
+  /** Whether the picture that is on the canvas stays: this player, which the frame would be black without, has none yet. */
+  waits(player: T, now: number): boolean
 }
 
 export function playersInStep<T extends PlayedPlayer>(): PlayersInStep<T> {
@@ -105,16 +105,15 @@ export function playersInStep<T extends PlayedPlayer>(): PlayersInStep<T> {
       setOut.set(player, now)
       return speed
     },
-    waits(top, now) {
-      if (!top) return false
-      if (top.readyState >= 2 || top.error) {
-        without.delete(top)
+    waits(player, now) {
+      if (player.readyState >= 2 || player.error) {
+        without.delete(player)
         return false
       }
       // Not asked for a while: it was stopped, or its clip was over, and may have had a picture since.
-      const before = without.get(top)
+      const before = without.get(player)
       const since = before && now - before.asked < ASKED_AGAIN ? before.since : now
-      without.set(top, { since, asked: now })
+      without.set(player, { since, asked: now })
       return now - since < LONGEST_WAIT
     }
   }

@@ -45,6 +45,7 @@ import {
   PLAYERS_AHEAD_MAX,
   PLAYERS_KEPT_AUDIO,
   PLAYERS_KEPT_VIDEO,
+  filmsSeen,
   heldPlayers,
   playerStale,
   playerWeight,
@@ -2191,6 +2192,16 @@ export function Preview(): ReactNode {
       activeVideoClips(project, frame)
         .flatMap(({ clip }) => [pool.current.get(clip.id), pool.current.get(`${clip.id}#matte`)])
         .filter((element) => element instanceof HTMLVideoElement)
+    /** The players a frame is black without, while it plays. A photo hides what is below it once it is there. */
+    const playersSeen = (frame: number): HTMLVideoElement[] => {
+      const on = activeVideoClips(project, frame).filter(({ clip, asset }) => {
+        const element = pool.current.get(clip.solid ? `${clip.id}:${clip.solid.version}` : clip.id)
+        return asset.kind === 'video' || (element !== undefined && !(element instanceof HTMLVideoElement) && element.complete && element.naturalWidth > 0)
+      })
+      return filmsSeen(on, frame, ASPECTS[aspect])
+        .map(({ clip }) => pool.current.get(clip.id))
+        .filter((element) => element instanceof HTMLVideoElement)
+    }
     const tick = (): void => {
       /*
        * Repaint when something changed, or when it is moving. Not otherwise.
@@ -2210,7 +2221,8 @@ export function Preview(): ReactNode {
        * before stays on the canvas until there is one.
        */
       const now = performance.now()
-      const waits = playing ? inStep.current.waits(playersAt(playhead).at(-1), now) : stopped.current.onTheWay(playersAt(playhead), now)
+      // Every one is asked: for each it is counted by itself how long it has had none.
+      const waits = playing ? playersSeen(playhead).filter((player) => inStep.current.waits(player, now)).length > 0 : stopped.current.onTheWay(playersAt(playhead), now)
       if ((playing || dirty.current) && !waits) {
         dirty.current = false
         draw()
@@ -2277,7 +2289,7 @@ export function Preview(): ReactNode {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [draw, playing, playhead, fps, project, layersAtFrame, setPlayhead, setPlaying, syncMedia, loop, rangeIn, rangeOut])
+  }, [draw, playing, playhead, fps, project, aspect, layersAtFrame, setPlayhead, setPlaying, syncMedia, loop, rangeIn, rangeOut])
 
   /*
    * The selected text clip, when the playhead is actually over it.
