@@ -82,6 +82,7 @@ import { LIVE_DRAWN_FIELDS } from '@shared/edit/recipes'
 import { catalogFamilies, useCatalog } from '../catalog'
 import { isAssetDrag, readDragPayload, type DragPayload } from '../dragPayload'
 import { dropOnCanvas } from '../dropHandlers'
+import { stoppedSeeks } from '../stoppedSeeks'
 import { DROP_CHOICES, dropPlace, type DropIntent, type DropPlace } from '@shared/render/dropIntent'
 
 export interface ViewTransform {
@@ -392,6 +393,8 @@ export function Preview(): ReactNode {
    * AudioContext on a re-render would cut the sound every time a panel moved.
    */
   const mixer = useRef(new PreviewMixer())
+  /** Where the players are sent while nothing plays. */
+  const stopped = useRef(stoppedSeeks<HTMLVideoElement>())
   /** The scrub throttle's state, and the timer that ends the current burst. */
   const scrubRef = useRef<ScrubState>(NO_SCRUB)
   const burstStop = useRef<number>(0)
@@ -622,8 +625,10 @@ export function Preview(): ReactNode {
    * far from the playhead and for one whose file was found again alike.
    */
   const dropPooled = useCallback((clipId: string, element: MediaElement): void => {
-    if (element instanceof HTMLVideoElement) closePlayer(element)
-    else element.remove()
+    if (element instanceof HTMLVideoElement) {
+      stopped.current.leave(element)
+      closePlayer(element)
+    } else element.remove()
     pool.current.delete(clipId)
     // The graded copy is keyed by clip too, and is a full-size canvas.
     forgetGrade(clipId)
@@ -1050,6 +1055,16 @@ export function Preview(): ReactNode {
         )
       }
 
+      /** Stopped, a player is led by the rules of stoppedSeeks.ts, but for a moment that is about to sound: that one is heard where the playhead is. */
+      const seek = (video: HTMLVideoElement, target: number): void => {
+        if (!isPlaying && !decision.burst) {
+          stopped.current.aim(video, target, performance.now())
+          return
+        }
+        stopped.current.leave(video)
+        if (Math.abs(video.currentTime - target) > (isPlaying ? DRIFT_TOLERANCE : 0.02)) video.currentTime = target
+      }
+
       for (const { clip, asset } of activeVideoClips(project, frame)) {
         activeIds.add(clip.id)
         if (asset.kind === 'image') continue
@@ -1061,9 +1076,7 @@ export function Preview(): ReactNode {
         const target = framesToSeconds(shown, fps)
         // One that stands behind the end of its film is held on the last picture: played there, a video begins again.
         const held = clip.hold || shown < wanted
-        if (Math.abs(video.currentTime - target) > (isPlaying ? DRIFT_TOLERANCE : 0.02)) {
-          video.currentTime = target
-        }
+        seek(video, target)
 
         /*
          * The sticker's matte, driven to the same instant.
@@ -1077,9 +1090,7 @@ export function Preview(): ReactNode {
         const matte = pool.current.get(`${clip.id}#matte`)
         if (matte instanceof HTMLVideoElement) {
           activeIds.add(`${clip.id}#matte`)
-          if (Math.abs(matte.currentTime - target) > (isPlaying ? DRIFT_TOLERANCE : 0.02)) {
-            matte.currentTime = target
-          }
+          seek(matte, target)
           const rate = clipRateAt(clip, frame)
           if (rate > 0 && Math.abs(matte.playbackRate - rate) > 0.001) matte.playbackRate = rate
           if (isPlaying && !held && matte.paused) void matte.play().catch(() => undefined)
@@ -2168,6 +2179,11 @@ export function Preview(): ReactNode {
 
   useEffect(() => {
     let raf = 0
+    /** The players a frame is made of. */
+    const playersAt = (frame: number): HTMLVideoElement[] =>
+      activeVideoClips(project, frame)
+        .flatMap(({ clip }) => [pool.current.get(clip.id), pool.current.get(`${clip.id}#matte`)])
+        .filter((element) => element instanceof HTMLVideoElement)
     const tick = (): void => {
       /*
        * Repaint when something changed, or when it is moving. Not otherwise.
@@ -2182,14 +2198,18 @@ export function Preview(): ReactNode {
        * `draw` is a useCallback over the project, the playhead and the view
        * settings, so its identity changing IS the signal that the picture is
        * stale. Playback is its own reason to keep going.
+       *
+       * Stopped, a player on its way to another place has no picture: the one
+       * before stays on the canvas until there is one.
        */
-      if (dirty.current || playing) {
+      const now = performance.now()
+      if (playing || (dirty.current && !stopped.current.onTheWay(playersAt(playhead), now))) {
         dirty.current = false
         draw()
       }
+      if (!playing) stopped.current.goOn(now)
 
       if (playing) {
-        const now = performance.now()
         /*
          * The ducker, advanced once per frame.
          *
