@@ -4,9 +4,9 @@ import { ON_THE_BIGGEST_HIT, REEL_RULE, planReel } from '@shared/automation/reel
 import { reelFiles } from '@shared/automation/reelItems'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { TRANSITIONS } from '@shared/transitions/registry'
-import type { VideoCutsProgress, VideoCutsRequest } from '@shared/videoCuts'
+import type { VideoCutsProgress, VideoCutsRequest, VideoLook } from '@shared/videoCuts'
 import { useCatalog } from '../../src/renderer/src/catalog'
-import { REEL_BEATS_UNREAD, REEL_NO_LANE, REEL_STOPPED, useEditor } from '../../src/renderer/src/store'
+import { REEL_BEATS_UNREAD, REEL_NO_LANE, REEL_SONG_CHANGED, REEL_STOPPED, useEditor } from '../../src/renderer/src/store'
 import { madeSong } from '../madeReels'
 
 /*
@@ -43,6 +43,8 @@ interface Main {
   progress: ((p: VideoCutsProgress) => void) | null
   beats: (path: string, range: { startMs: number; endMs: number }) => Promise<MusicAnalysis>
   look: (request: VideoCutsRequest) => Promise<number[]>
+  /** Where a file's picture ends, in ms. */
+  ends: (path: string) => number | null
 }
 let main: Main
 
@@ -60,7 +62,8 @@ beforeEach(() => {
   main = {
     asked: [], looked: [], stopped: [], progress: null,
     beats: async (_path, { startMs, endMs }) => madeSong({ seconds: (endMs - startMs) / 1000, bpm: 120, seed: 3 }),
-    look: async () => []
+    look: async () => [],
+    ends: () => null
   }
   vi.stubGlobal('window', {
     forge: {
@@ -68,10 +71,10 @@ beforeEach(() => {
         main.asked.push('song')
         return main.beats(path, range)
       },
-      findVideoCuts: (request: VideoCutsRequest) => {
+      findVideoCuts: async (request: VideoCutsRequest): Promise<VideoLook> => {
         main.asked.push(request.path)
         main.looked.push(request)
-        return main.look(request)
+        return { cuts: await main.look(request), ends: main.ends(request.path) }
       },
       cancelVideoCuts: async (id: string) => void main.stopped.push(id),
       onVideoCutsProgress: (cb: (p: VideoCutsProgress) => void) => {
@@ -128,6 +131,56 @@ describe('Build', () => {
     const own = pieces().filter((c) => c.assetId === 'C')
     expect(own.length).toBeGreaterThan(2)
     for (const c of own) for (const cut of [120, 285, 480, 633]) expect(cut >= c.inPoint + c.duration + 2 || cut <= c.inPoint - 2, `${c.inPoint}`).toBe(true)
+  })
+
+  it('no piece goes behind where a picture ends, though the file goes on with its sound', async () => {
+    main.ends = (path) => (path.includes('B') ? 6000 : null)
+    state().setReelPace('fast')
+    await state().buildReel()
+    const own = pieces().filter((c) => c.assetId === 'B')
+    expect(own.length).toBeGreaterThan(1)
+    for (const c of own) expect(c.inPoint + c.duration).toBeLessThan(180)
+  })
+
+  it('a video is asked at its own rate, for that is how its frames are counted', async () => {
+    useEditor.setState({ project: projectOf([video('A', 20, { fps: 25 }), video('B', 20, { fps: null })]) })
+    await state().buildReel()
+    expect(main.looked.map((r) => r.fps)).toEqual([25, 30])
+  })
+
+  it('of forty videos those the song has room for are looked through, and all of them are counted', async () => {
+    const forty = Array.from({ length: 40 }, (_, i) => video(`v${i}`, i === 5 ? 0.2 : 8))
+    useEditor.setState({ project: projectOf(forty) })
+    const stages = new Set<string | null>()
+    main.look = async () => (stages.add(state().reelStage), [])
+    await state().buildReel()
+    // 24 s at 1.3 s a piece, where the song is loud all through.
+    expect(main.looked).toHaveLength(19)
+    expect([...stages].at(-1)).toBe('looking through video 19 of 19')
+    expect([pieces()[0].assetId, pieces().at(-1)!.assetId]).toEqual(['v0', 'v39'])
+    const used = new Set(pieces().map((c) => c.assetId)).size
+    expect(used).toBe(pieces().length)
+    expect(told().at(-1)).toContain(`${used} of 40 videos used`)
+    expect(state().reelTold!.lines).toEqual([`${used} of 40 videos are in it. Choose Fast to fit more.`])
+  })
+
+  it('one that is too short is not said to have found no room', async () => {
+    useEditor.setState({ project: projectOf([...FILES, video('blink', 0.2)]) })
+    await state().buildReel()
+    expect(told().at(-1)).toContain('3 of 4 videos')
+    expect(state().reelTold!.lines).toEqual([])
+  })
+
+  it('and the others too where those have less to show than it seemed', async () => {
+    const forty = Array.from({ length: 40 }, (_, i) => video(`v${i}`, 8))
+    useEditor.setState({ project: projectOf(forty) })
+    // Every second one is a flicker of cuts: no piece fits between them.
+    main.look = async ({ path }) => (Number(/v(\d+)/.exec(path)![1]) % 2 === 1 ? [] : Array.from({ length: 13 }, (_, i) => 600 * (i + 1)))
+    state().setReelPace('calm')
+    main.beats = async () => madeSong({ seconds: 24, bpm: 120, seed: 3 })
+    await state().buildReel()
+    expect(new Set(pieces().map((c) => c.assetId)).size).toBe(pieces().length)
+    for (const c of pieces()) expect(Number(c.assetId.slice(1)) % 2).toBe(1)
   })
 
   it('a second build asks for no video again, takes the same track and no more', async () => {
@@ -244,10 +297,13 @@ describe('what goes wrong', () => {
     expect(main.looked.filter((r) => r.path === '/v/B.mp4')).toHaveLength(2)
   })
 
-  it('one over three minutes is not looked through', async () => {
+  it('one over three minutes is only asked where its picture ends, and nobody is told to wait for it', async () => {
     useEditor.setState({ project: projectOf([video('A', 181), video('B', 10)]) })
+    const stages: (string | null)[] = []
+    main.look = async () => (stages.push(state().reelStage), [])
     await state().buildReel()
-    expect(main.looked.map((r) => r.path)).toEqual(['/v/B.mp4'])
+    expect(main.looked.map((r) => r.path)).toEqual(['/v/A.mp4', '/v/B.mp4'])
+    expect(stages).toEqual([null, 'looking through the video'])
     expect(pieces().length).toBeGreaterThan(5)
   })
 
@@ -262,6 +318,23 @@ describe('what goes wrong', () => {
     await build
     expect(main.looked).toHaveLength(1)
     expect(state().project).toBe(other)
+  })
+
+  it('one opened, or a new one begun, while a video is looked through: main is told to stop, and nothing is said', async () => {
+    for (const open of [() => state().newProject(), () => state().loadProject(projectOf([photo('z')]), '/p/other.forge', [])]) {
+      main.stopped = []
+      main.looked = []
+      useEditor.setState({ project: projectOf(), videoCuts: {}, notices: [] })
+      main.look = () => never()
+      const build = state().buildReel()
+      await until('the first video', () => main.looked.length === 1)
+      open()
+      await build
+      expect(main.stopped).toEqual([main.looked[0].id])
+      expect(told()).toEqual([])
+      expect(pieces()).toEqual([])
+      expect([state().reelBuilding, state().reelCancelled, state().past]).toEqual([false, false, []])
+    }
   })
 
   it('a file that is taken out while it builds is not in the reel', async () => {
@@ -291,6 +364,65 @@ describe('what goes wrong', () => {
     await state().buildReel()
     expect(pieces()).toEqual([])
     expect(told()).toHaveLength(1)
+  })
+})
+
+describe('the song is changed while the videos are looked through', () => {
+  /** A build that is held at its first video, what is done meanwhile, and its end. */
+  async function meanwhile(change: () => void): Promise<Project> {
+    let answer: (cuts: number[]) => void = () => undefined
+    main.look = ({ path }) => (path.includes('A') ? new Promise((done) => (answer = done)) : Promise.resolve([]))
+    const build = state().buildReel()
+    await until('the first video', () => main.looked.length === 1)
+    change()
+    const { project } = state()
+    answer([])
+    await build
+    return project
+  }
+  const song = (over: Partial<Clip>) => (): void => state().update((p) => ({ ...p, clips: p.clips.map((c) => (c.id === 'the-song' ? { ...c, ...over } : c)) }))
+
+  it('moved: the reel is where it is now', async () => {
+    await meanwhile(song({ start: 200 }))
+    expect(pieces()[0].start).toBe(200)
+    expect(pieces().at(-1)!.start + pieces().at(-1)!.duration).toBe(920)
+  })
+
+  const other = clip('another', 'song', 'a1', 60, 300)
+  const changes: Record<string, () => void> = {
+    trimmed: song({ duration: 500 }),
+    'begun later in the file': song({ inPoint: 90 }),
+    'played faster': song({ speed: 1.5 }),
+    muted: song({ muted: true }),
+    'taken away': () => state().update((p) => ({ ...p, clips: [] })),
+    'a short part of it in its place': () => state().update((p) => ({ ...p, clips: [other] })),
+    'another song of that length in its place': () => state().update((p) => ({ ...p, assets: [...p.assets, { ...SONG, id: 'second', path: '/m/second.wav' }], clips: [clip('another', 'second', 'a1', 60, 720)] })),
+    'counted in other frames': () => state().update((p) => ({ ...p, settings: { ...p.settings, fps: 24 } }))
+  }
+  for (const [how, change] of Object.entries(changes)) {
+    it(`${how}: nothing is laid over a song that was not read, and it is said`, async () => {
+      const left = await meanwhile(change)
+      expect(told()).toEqual([REEL_SONG_CHANGED])
+      expect(state().project).toBe(left)
+      expect([state().reelBuilding, state().reelStage]).toEqual([false, null])
+    })
+  }
+
+  it('and so it is with photos, while their depth is made', async () => {
+    const photos = ['a', 'b', 'c'].map(photo)
+    for (const [change, start] of [[song({ start: 200 }), 200], [song({ start: 0 }), 0], [song({ duration: 300 }), null]] as const) {
+      useEditor.setState({
+        project: projectOf(photos), notices: [], reelParallax: true,
+        bakeParallax: (async () => {
+          if (state().project.clips.some((c) => c.id === 'the-song' && c.start === 60 && c.duration === 720)) change()
+          return null
+        }) as never
+      })
+      await state().buildReel()
+      if (start === null) expect([told(), pieces()]).toEqual([[REEL_SONG_CHANGED], []])
+      else expect([pieces()[0].start, pieces().at(-1)!.start + pieces().at(-1)!.duration]).toEqual([start, start + 720])
+    }
+    useEditor.setState({ bakeParallax: real.bakeParallax })
   })
 })
 
@@ -330,6 +462,21 @@ describe('the choice', () => {
     expect(state().project.beatReel!.on).toEqual(['B', 'C'])
     state().undo()
     expect(order()).toEqual(['B', 'q', 'C'])
+    // One that was taken out of the reel is out when it is back.
+    state().removeAsset('p')
+    expect(state().project.beatReel!.off).toEqual(['A'])
+    state().undo()
+    expect(state().project.beatReel!.off).toEqual(['A', 'p'])
+    expect(order()).toEqual(['B', 'q', 'C'])
+  })
+
+  it('a photo whose file is missing is in no reel, with a video beside it or without', async () => {
+    for (const assets of [[photo('p'), { ...photo('q'), offline: true }, video('A', 20)], [photo('p'), { ...photo('q'), offline: true }]]) {
+      useEditor.setState({ project: projectOf(assets) })
+      await state().buildReel()
+      expect(pieces().length).toBeGreaterThan(3)
+      expect(pieces().some((c) => c.assetId === 'q')).toBe(false)
+    }
   })
 })
 

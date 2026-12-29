@@ -1,6 +1,7 @@
+import { APP_NAME } from '../appName'
 import { framesToSeconds, type Frames, type MediaAsset, type ReelPace } from '../timeline'
 import { PACES, type SongPlan } from './beatCuts'
-import { cutsKey, isLongVideo, lookSeconds, reelItems, toLookThrough, type KnownCuts, type ReelFiles } from './reelItems'
+import { cutsKey, isLongVideo, lookSeconds, reelItems, toLookThrough, withRoom, type KnownCuts, type ReelFiles } from './reelItems'
 import { secondsToShow, tooShortFor, type FilledReel } from './reelMoments'
 
 /** What the Beat sync tile says of a reel's files, before it is built and after. */
@@ -25,9 +26,9 @@ function counted(files: readonly Pick<MediaAsset, 'kind'>[], between = ' and '):
 export const reelCount = ({ all }: ReelFiles): string => counted(all, ', ') || '0 photos'
 
 /** The "Uses:" line. */
-export function reelUses({ all, on }: ReelFiles): string {
-  if (all.length === 0) return NO_REEL_FILES
-  if (on.length === 0) return 'nothing yet — every picture is taken out'
+export function reelUses({ all, on, talks, missing }: ReelFiles): string {
+  if (all.length === 0) return missing > 0 ? `nothing yet — ${missing === 1 ? 'the file is' : `${missing} files are`} missing` : NO_REEL_FILES
+  if (on.length === 0) return talks.length === all.length ? `nothing yet — somebody talks in your ${all.length === 1 ? 'video' : 'videos'}` : 'nothing yet — every picture is taken out'
   // The numbers say nothing more while they go as the files lie in Upload.
   if (on.length < all.length || on.some((file, i) => file !== all[i])) return on.length === 1 ? counted(on) : `${counted(on)}, in the order of their numbers`
   if (all.length === 1) return `the one ${all[0].kind === 'video' ? 'video' : 'photo'} in Upload`
@@ -56,16 +57,18 @@ export interface BeforeReel {
   pace: ReelPace
   /** How long the song plays; null while there is none. */
   song: Frames | null
+  /** How many other clips are heard under it (`heardUnder`). */
+  under?: number
 }
 
 /** What the person had better know before the press, of a reel with a video in it: what cannot be used, what comes again, how long the first look takes. */
-export function linesBefore({ on }: Pick<ReelFiles, 'on'>, { known, fps, pace, song }: BeforeReel): string[] {
+export function linesBefore({ on }: Pick<ReelFiles, 'on'>, { known, fps, pace, song, under = 0 }: BeforeReel): string[] {
   const videos = on.filter((file) => file.kind === 'video')
   if (videos.length === 0) return []
   const items = reelItems(on, known, fps)
   const { files, least } = tooShortFor(items, { fps, pace })
   const short = videos.filter((file) => files.includes(file.id))
-  const chopped = short.filter((file) => (known[cutsKey(file)]?.length ?? 0) > 0 && framesToSeconds(file.durationFrames, fps) >= least + 1 / fps)
+  const chopped = short.filter((file) => (known[cutsKey(file)]?.cuts.length ?? 0) > 0 && framesToSeconds(file.durationFrames, fps) >= least + 1 / fps)
   const lines: string[] = []
   const needs = atLeast(least, fps)
   const brief = short.length - chopped.length
@@ -87,9 +90,11 @@ export function linesBefore({ on }: Pick<ReelFiles, 'on'>, { known, fps, pace, s
     }
   }
 
-  const ahead = toLookThrough(on, known, fps)
+  if (under > 0) lines.push(under === 1 ? 'A clip on your timeline is heard under the reel. Mute it to hear only the song.' : `${under} clips on your timeline are heard under the reel. Mute them to hear only the song.`)
+
+  const ahead = toLookThrough(withRoom(on, known, song, { fps, pace }), known).filter((file) => !isLongVideo(file, fps))
   const takes = lookSeconds(ahead, fps)
-  if (takes > WORTH_SAYING_SECONDS) lines.push(`Looking through your ${ahead.length === 1 ? 'video' : `${ahead.length} videos`} takes about ${lookTime(takes)} the first time.`)
+  if (takes > WORTH_SAYING_SECONDS) lines.push(`Looking through ${ahead.length === videos.length ? `your ${ahead.length === 1 ? 'video' : `${ahead.length} videos`}` : `${ahead.length} of your ${videos.length} videos`} takes about ${lookTime(takes)}, once each time you open ${APP_NAME}.`)
   return lines
 }
 
@@ -125,7 +130,8 @@ export function linesAfter({ plan, filled, files, pace, unread }: BuiltReel): st
   const lines: string[] = []
   if (plan.feel === 'hits') lines.push(NO_STEADY_BEAT)
   const left = files.length - filled.used.length - filled.tooShort.length
-  if (left > 0) lines.push(`${usedOf(files, filled)} are in it. ${pace === 'fast' ? 'Take a longer part of the song' : 'Choose Fast'} to fit more.`)
+  const said = usedOf(files, filled)
+  if (left > 0) lines.push(`${said} ${said.startsWith('1 ') && !said.includes(' and ') ? 'is' : 'are'} in it. ${pace === 'fast' ? 'Take a longer part of the song' : 'Choose Fast'} to fit more.`)
   if (unread > 0) lines.push(`${count(unread, 'video')} could not be looked through, so a piece may hold a cut of its own.`)
   return lines
 }

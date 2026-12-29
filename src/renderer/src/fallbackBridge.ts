@@ -94,7 +94,7 @@ export function installFallbackBridge(): void {
     levels: unavailable,
     cancelLevels: async () => undefined,
     // A reel with videos: asked by its Build, which has no beats to begin with here.
-    findVideoCuts: async () => [],
+    findVideoCuts: async () => ({ cuts: [], ends: null }),
     cancelVideoCuts: async () => undefined,
     onVideoCutsProgress: () => () => undefined,
     // Printed dots: asked from a photo's panel, by which time the warning is on screen.

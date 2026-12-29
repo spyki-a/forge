@@ -7,7 +7,7 @@ const opened = (beatReel: unknown): Project => sanitizedProject(JSON.parse(JSON.
 
 describe('what was chosen for a reel, in a project that came from a file', () => {
   it('is kept as it is where it is right, with what a newer build put beside it', () => {
-    for (const choice of [{ on: ['a', 'b'], off: ['c'], pace: 'fast', whole: true }, { on: [] }, { pace: 'calm', later: 4 }]) {
+    for (const choice of [{ on: ['a', 'b'], off: ['c'], pressed: ['b'], pace: 'fast', whole: true }, { on: [] }, { pace: 'calm', later: 4 }]) {
       expect(opened(choice).beatReel).toEqual(choice)
     }
   })
@@ -19,6 +19,7 @@ describe('what was chosen for a reel, in a project that came from a file', () =>
   it.each<[string, unknown]>([
     ['a number for a file', { on: ['a', 4] }],
     ['a word for the files', { off: 'a' }],
+    ['a number for what was pressed', { pressed: [4] }],
     ['a pace there is not', { pace: 'furious' }],
     ['a switch that says off', { whole: false }],
     ['a list', ['a']],

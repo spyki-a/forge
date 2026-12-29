@@ -36,7 +36,7 @@ function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last
   const bar = useRef<HTMLDivElement | null>(null)
   const thumb = useRef<HTMLDivElement | null>(null)
   /** The video's own cuts, in ms, once a reel's Build has found them (store.ts `videoCuts`). Nothing is started for them here. */
-  const cuts = useEditor((s) => s.videoCuts[cutsKey(asset)])
+  const cuts = useEditor((s) => s.videoCuts[cutsKey(asset)]?.cuts)
 
   const total = Math.max(1, asset.durationFrames)
   const piece = Math.min(total, sourceFramesFor(clip))

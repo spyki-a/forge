@@ -106,7 +106,7 @@ describe('what it shows', () => {
     open()
     const marks = (): string[] => m.all().filter((el) => 'data-video-cut' in el.props).map((el) => (el.props.style as { left: string }).left)
     expect(marks()).toEqual([])
-    useEditor.setState({ videoCuts: { [cutsKey(film)]: [3500, 10_000], [cutsKey({ ...film, size: 11 })]: [7000] } })
+    useEditor.setState({ videoCuts: { [cutsKey(film)]: { cuts: [3500, 10_000], ends: null }, [cutsKey({ ...film, size: 11 })]: { cuts: [7000], ends: null } } })
     m.render()
     expect(marks()).toEqual(['25%', `${(300 / 420) * 100}%`])
     // They are the video's: they stay where they are while its moment is moved.

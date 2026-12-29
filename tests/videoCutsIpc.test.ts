@@ -67,7 +67,8 @@ it('how far it is goes to the page under its id, and the cuts are the answer', a
   await begun(1)
   looks[0].o.onProgress!(0.4)
   looks[0].done([1000, 4000, 4100])
-  expect(await answer).toEqual([1000])
+  // The file is made up: where its picture ends nobody can say.
+  expect(await answer).toEqual({ cuts: [1000], ends: null })
   expect(electron.sent).toEqual([{ channel: VIDEO_CUTS_CHANNELS.progress, payload: { id: 'a', done: 0.4 } }])
 })
 

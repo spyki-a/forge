@@ -204,9 +204,9 @@ import {
   videoReelClips
 } from '@shared/automation/reel'
 import { planPieces } from '@shared/automation/beatCuts'
-import { fillPieces, longestPiece } from '@shared/automation/reelMoments'
-import { cutsKey, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, type KnownCuts } from '@shared/automation/reelItems'
-import { linesAfter, linesBefore, reelNotice, type ReelTold } from '@shared/automation/reelLines'
+import { fillPieces, longestPiece, tooShortFor } from '@shared/automation/reelMoments'
+import { cutsKey, isLongVideo, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, withRoom, type KnownCuts } from '@shared/automation/reelItems'
+import { linesAfter, linesBefore, reelNotice, type BuiltReel, type ReelTold } from '@shared/automation/reelLines'
 import { atSpeed, pickTransition, type MusicAnalysis, type TransitionTier } from '@shared/automation/cutPlan'
 import { accentsFrom } from '@shared/automation/lyrics'
 import { sandwich, unsandwich } from '@shared/automation/sandwich'
@@ -1607,6 +1607,8 @@ export const REEL_BEATS_UNREAD = "The song's beats could not be read, and this t
  * Director's Stop says the same sentence.
  */
 export const REEL_STOPPED = 'Stopped. Nothing was placed.'
+/** Its cuts are on another part of the song by then, or on another song. */
+export const REEL_SONG_CHANGED = 'The song was changed while the reel was being made, so nothing was placed. Build it again.'
 
 /** Beat sync and One photo at the track ceiling, with every video track busy under the song (Round 7, item 1). */
 export const REEL_NO_LANE =
@@ -1684,19 +1686,36 @@ function chooseForReel(change: (project: Project) => Project): void {
 const stopLook = (id: string): void => void window.forge.cancelVideoCuts(id).catch(() => undefined)
 
 /**
- * Looks through a reel's videos for cuts of their own, one at a time, each file
- * once while the app is open. How many of them could not be: those are one take
- * each, and nothing stops for them. A Stop ends it at once (WaitStopped).
+ * The song a reel was read from, where it stands now: it can be moved while the
+ * videos are looked through or depth is made. Null where another part of it, or
+ * another song, would be heard under the reel.
  */
-async function lookThrough(files: readonly MediaAsset[], fps: number, signal: AbortSignal, left: () => boolean): Promise<number> {
-  const asks = toLookThrough(files, editor().videoCuts, fps)
-  let unread = 0
+function songStill(read: Clip, fps: number): Clip | null {
+  const project = songsWhole(editor().project)
+  const now = songClip(project)
+  const same = now?.assetId === read.assetId && now.inPoint === read.inPoint && now.duration === read.duration && clipSpeed(now) === clipSpeed(read)
+  return same && project.settings.fps === fps ? now : null
+}
+
+/**
+ * Looks through a reel's videos for cuts of their own and for where their
+ * pictures end, one at a time, each file once while the app is open. The ids of
+ * those that could not be: they are one take each, and nothing stops for them. A
+ * Stop ends it at once (WaitStopped).
+ */
+async function lookThrough(files: readonly MediaAsset[], fps: number, signal: AbortSignal, left: () => boolean): Promise<string[]> {
+  const asks = toLookThrough(files, editor().videoCuts)
+  // A long one is only asked where it ends: nobody waits for that.
+  const long = asks.filter((asset) => isLongVideo(asset, fps))
+  const looks = asks.filter((asset) => !long.includes(asset))
+  const unread: string[] = []
   const heard = window.forge.onVideoCutsProgress(({ id, done }) => {
     if (id === reelLook) useEditor.setState({ reelProgress: done })
   })
   try {
-    for (const [i, asset] of asks.entries()) {
-      useEditor.setState({ reelStage: asks.length === 1 ? 'looking through the video' : `looking through video ${i + 1} of ${asks.length}`, reelProgress: 0 })
+    for (const asset of [...long, ...looks]) {
+      const i = looks.indexOf(asset)
+      if (i >= 0) useEditor.setState({ reelStage: looks.length === 1 ? 'looking through the video' : `looking through video ${i + 1} of ${looks.length}`, reelProgress: 0 })
       const id = (reelLook = crypto.randomUUID())
       try {
         const found = await untilStopped(window.forge.findVideoCuts({ id, path: asset.path, durationMs: framesToSeconds(asset.durationFrames, fps) * 1000, fps: asset.fps ?? fps }), signal)
@@ -1705,7 +1724,7 @@ async function lookThrough(files: readonly MediaAsset[], fps: number, signal: Ab
         if (err instanceof WaitStopped) throw err
         // Without the reason: what a program says of a file names it.
         console.warn('A video could not be looked through')
-        unread++
+        unread.push(asset.id)
       }
       if (left()) return unread
     }
@@ -6242,28 +6261,50 @@ export const useEditor = create<EditorState>((set, get) => ({
 
       if (withVideo) {
         // The song first: it takes seconds, and without it there is nothing to look through the videos for.
-        const unread = await lookThrough(files, fps, stop.signal, left)
-        if (get().reelCancelled || left()) return
-        const now = clearGenerated(songsWhole(get().project), REEL_RULE)
         const { pace = 'normal', whole = false } = project.beatReel ?? {}
-        // One that was taken out of the project meanwhile is not in it.
-        const still = files.filter((file) => now.assets.some((asset) => asset.id === file.id))
-        const items = reelItems(still, get().videoCuts, fps)
-        const plan = planPieces(read, { fps, frames: musicClip.duration, pace, speed, longest: longestPiece(items, { fps, pace }) })
-        const filled = fillPieces(items, plan, { fps, pace })
-        if (filled.moments.length === 0) {
-          notify(linesBefore({ on: still }, { known: get().videoCuts, fps, pace, song: null })[0] ?? 'Nothing is in your reel', 'info')
+        const o = { fps, pace }
+        const unread = new Set<string>()
+        // One that is taken out of the project meanwhile is not in it.
+        const still = (some: readonly MediaAsset[]): MediaAsset[] => some.filter((file) => get().project.assets.some((asset) => asset.id === file.id))
+        const cut = (some: readonly MediaAsset[]): Pick<BuiltReel, 'plan' | 'filled'> => {
+          const items = reelItems(some, get().videoCuts, fps)
+          const plan = planPieces(read, { ...o, frames: musicClip.duration, speed, longest: longestPiece(items, o) })
+          return { plan, filled: fillPieces(items, plan, o) }
+        }
+        // Of more videos than the song has room for, no more than that.
+        let some = withRoom(files, get().videoCuts, musicClip.duration, o)
+        for (const id of await lookThrough(some, fps, stop.signal, left)) unread.add(id)
+        if (get().reelCancelled || left()) return
+        let made = cut(still(some))
+        // They had less to show than it seemed, and there are others.
+        if (some.length < files.length && (made.filled.again > 0 || made.filled.moments.length === 0)) {
+          some = files
+          for (const id of await lookThrough(some, fps, stop.signal, left)) unread.add(id)
+          if (get().reelCancelled || left()) return
+          made = cut(still(some))
+        }
+        const song = songStill(musicClip, fps)
+        if (!song) {
+          notify(REEL_SONG_CHANGED, 'info')
           return
         }
-        const lane = freeVideoLane(now, musicClip.start, clipEnd(musicClip), videoTrack)
+        const now = clearGenerated(songsWhole(get().project), REEL_RULE)
+        const there = still(files)
+        if (made.filled.moments.length === 0) {
+          notify(linesBefore({ on: there }, { known: get().videoCuts, fps, pace, song: null })[0] ?? 'Nothing is in your reel', 'info')
+          return
+        }
+        // All the files are counted, those too that were not looked through.
+        const filled = { ...made.filled, tooShort: tooShortFor(reelItems(there, get().videoCuts, fps), o).files }
+        const built: BuiltReel = { plan: made.plan, filled, files: there, pace, unread: unread.size }
+        const lane = freeVideoLane(now, song.start, clipEnd(song), videoTrack)
         if (!lane) {
           notify(REEL_NO_LANE)
           return
         }
-        const { clips, tiers } = videoReelClips(lane.project, filled.moments, lane.track.id, { offset: musicClip.start, whole, motionAmount: reelMotion, transitionRate: reelTransitions })
+        const { clips, tiers } = videoReelClips(lane.project, filled.moments, lane.track.id, { offset: song.start, whole, motionAmount: reelMotion, transitionRate: reelTransitions })
         get().update(() => withReelTransitions({ ...lane.project, clips: [...lane.project.clips, ...clips] }, clips, tiers))
         placed = true
-        const built = { plan, filled, files: still, pace, unread }
         set({ reelTold: { clip: clips[0].id, lines: linesAfter(built) } })
         const where = lane.track.id === videoTrack.id ? '' : ` on ${lane.track.name}`
         const transitions = tiers.filter((tier) => tier !== null).length
@@ -6383,6 +6424,11 @@ export const useEditor = create<EditorState>((set, get) => ({
 
       // Start from a clean slate so re-running replaces rather than stacks. Read
       // it back from the store: the bakes above wrote to the project.
+      const song = songStill(musicClip, fps)
+      if (!song) {
+        notify(REEL_SONG_CHANGED, 'info')
+        return
+      }
       const cleared = clearGenerated(songsWhole(get().project), REEL_RULE)
       const shots = planReel(images, analysis, { ...reelOptions, parallaxAssets })
       if (shots.length === 0) {
@@ -6394,12 +6440,12 @@ export const useEditor = create<EditorState>((set, get) => ({
 
       // Analysis times are relative to the window; the reel sits where the music
       // sits on the timeline.
-      const offset = musicClip.start
+      const offset = song.start
       const placedShots = shots.map((shot) => ({
         ...shot,
         startFrame: shot.startFrame + offset
       }))
-      openWithSong(placedShots[0], musicClip)
+      openWithSong(placedShots[0], song)
 
       /*
        * Hold the last shot to the end of the music clip.
@@ -6410,7 +6456,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * over black because of exactly that. The timeline is the authority on how
        * long the reel should be, so the last shot is stretched to meet it.
        */
-      const musicEnd = musicClip.start + musicClip.duration
+      const musicEnd = clipEnd(song)
       const tail = placedShots[placedShots.length - 1]
       if (tail && tail.startFrame + tail.durationFrames < musicEnd) {
         tail.durationFrames = musicEnd - tail.startFrame
@@ -6422,7 +6468,7 @@ export const useEditor = create<EditorState>((set, get) => ({
        * added at the top. The shots then sit on their beats; on a busy lane
        * findFreeSlot walked them all later, off the beat.
        */
-      const lane = freeVideoLane(cleared, musicClip.start, musicEnd, videoTrack)
+      const lane = freeVideoLane(cleared, song.start, musicEnd, videoTrack)
       if (!lane) {
         notify(REEL_NO_LANE)
         return
@@ -10454,6 +10500,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().stopPrinting()
     get().stopPosters()
     get().stopTalk()
+    if (reelLook !== null) get().cancelReel()
     set((s) => ({
       project,
       projectPath: null,
@@ -10494,6 +10541,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().stopPrinting()
     get().stopPosters()
     get().stopTalk()
+    if (reelLook !== null) get().cancelReel()
     set((s) => ({
       project,
       projectPath: path,

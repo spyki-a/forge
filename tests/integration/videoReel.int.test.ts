@@ -75,7 +75,7 @@ afterAll(async () => {
 function reelIn(width: number, height: number, whole = false): { project: Project; pieces: Clip[] } {
   const base: Project = { ...emptyProject(), settings: { ...emptyProject().settings, width, height, fps: FPS }, assets }
   const files = assets.filter((a) => a.kind !== 'audio')
-  const known = Object.fromEntries(FILMS.map((film, i) => [`10:${files.find((f) => f.id === film.id)!.path}`, [...FILMS[i].cuts]]))
+  const known = Object.fromEntries(FILMS.map((film) => [`10:${files.find((f) => f.id === film.id)!.path}`, { cuts: [...film.cuts], ends: film.seconds * 1000 }]))
   const items = reelItems(files, known, FPS)
   const o = { fps: FPS, pace: 'fast' as const }
   const plan = planPieces(madeSong({ seconds: SECONDS, bpm: 120, seed: 4 }), { ...o, frames: SECONDS * FPS, speed: 1, longest: longestPiece(items, o) })

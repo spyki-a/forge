@@ -14,7 +14,7 @@ import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { helperCan } from '@shared/sidecar/helperCan'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import type { Transcript } from '@shared/transcript'
-import type { VideoCutsProgress, VideoCutsRequest } from '@shared/videoCuts'
+import type { VideoCutsProgress, VideoCutsRequest, VideoLook } from '@shared/videoCuts'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { packBytes, packPlatform, type PackPlatform, type PlatformUnsupported } from '@shared/sidecar/pack'
 import {
@@ -1570,13 +1570,13 @@ export const harnessVideoCuts = {
 const lookListeners = new Set<(update: VideoCutsProgress) => void>()
 const looksStopped = new Set<string>()
 
-async function harnessLookThrough(request: VideoCutsRequest): Promise<number[]> {
+async function harnessLookThrough(request: VideoCutsRequest): Promise<VideoLook> {
   harnessVideoCuts.asked.push(request)
   for (const done of [0.25, 0.5]) for (const listener of lookListeners) listener({ id: request.id, done })
   while (harnessVideoCuts.does === 'wait' && !looksStopped.has(request.id)) await wait(30)
   if (looksStopped.delete(request.id)) throw new Error('Cancelled')
   if (harnessVideoCuts.does === 'fail') throw new Error('harness: the video could not be looked through')
-  return harnessVideoCuts.cuts.filter((ms) => ms < request.durationMs)
+  return { cuts: harnessVideoCuts.cuts.filter((ms) => ms < request.durationMs), ends: request.durationMs }
 }
 
 /** Steady 120 BPM, so beat-driven planning has something plausible to chew. */

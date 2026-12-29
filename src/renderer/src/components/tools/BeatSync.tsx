@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Crop, Layers, Loader2, Mic, Music, Plus } from 'lucide-react'
 import { ON_THE_BIGGEST_HIT, REEL_RULE } from '@shared/automation/reel'
-import { reelFiles } from '@shared/automation/reelItems'
+import { heardUnder, reelFiles } from '@shared/automation/reelItems'
 import { NOTHING_IN, clockOf, linesBefore, reelCount } from '@shared/automation/reelLines'
 import { addMusicLineFor } from '@shared/edit/addMusic'
 import { songClip } from '@shared/edit/song'
@@ -75,10 +75,11 @@ export function BeatSync(): ReactNode {
   const photoIn = files.on.some((file) => file.kind === 'image')
   const videoIn = files.on.some((file) => file.kind === 'video')
   const { pace = 'normal', whole = false } = beatReel ?? {}
-  const before = useMemo(
-    () => (videoIn ? linesBefore(files, { known: videoCuts, fps, pace, song: songClip(songsWhole(project))?.duration ?? null }) : []),
-    [files, videoCuts, fps, pace]
-  )
+  const before = useMemo(() => {
+    if (!videoIn) return []
+    const song = songClip(songsWhole(project))
+    return linesBefore(files, { known: videoCuts, fps, pace, song: song?.duration ?? null, under: song && heardUnder(project, song) })
+  }, [files, videoCuts, fps, pace])
 
   const reel = useMemo(() => clips.filter((clip) => clip.generatedBy?.rule === REEL_RULE), [clips])
   const reelShots = reel.length

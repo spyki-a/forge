@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { VideoLook } from '../../src/shared/videoCuts'
 import { PLAIN_FILE_UNREADABLE } from '../../src/shared/errorText'
 
 /*
@@ -36,6 +37,9 @@ beforeAll(async () => {
   await film('party.mp4', 12, `${SHAPE},geq=lum='if(${FLASHES.map((n) => `between(N,${n},${n + 2})`).join('+')},235,${SHOTS})':cb=128:cr=128`)
   // A light that changes every nine frames for forty seconds: each change stands alone, and there are 133 of them.
   await film('dance floor.mp4', 40, `nullsrc=s=64x36:r=${FPS},geq=lum='if(mod(floor(N/9),2),220,30)':cb=128:cr=128`)
+  // Two seconds of sound under a picture of 1.8, as an edited clip and a phone's often are.
+  await promisify(execFile)(ffmpegInstaller.path, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:s=64x36:r=${FPS}:d=1.8`, '-f', 'lavfi', '-i', 'sine=frequency=300:duration=2',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at('live.mov')])
   await writeFile(at('Bride and Groom.mp4'), 'not a film')
 }, 240_000)
 afterAll(() => rm(dir, { recursive: true, force: true }).catch(() => undefined))
@@ -43,7 +47,7 @@ afterAll(() => rm(dir, { recursive: true, force: true }).catch(() => undefined))
 describe('a video’s own cuts', () => {
   let told: { id: string; done: number }[] = []
   let cuts = createVideoCuts({ onProgress: () => undefined })
-  const find = (name: string, seconds: number, id = 'a'): Promise<number[]> => cuts.find({ id, path: at(name), durationMs: seconds * 1000, fps: FPS })
+  const find = (name: string, seconds: number, id = 'a'): Promise<VideoLook> => cuts.find({ id, path: at(name), durationMs: seconds * 1000, fps: FPS })
   beforeEach(() => {
     started.length = 0
     told = []
@@ -52,9 +56,10 @@ describe('a video’s own cuts', () => {
 
   it('are the frames where another shot begins, and no flash is one', async () => {
     const found = await find('party.mp4', 12)
-    expect(found.map((ms) => Math.round((ms * FPS) / 1000))).toEqual([120, 225])
+    expect(found.cuts.map((ms) => Math.round((ms * FPS) / 1000))).toEqual([120, 225])
     // In one pass, with no window of its own on Windows, and again in none.
     expect(started).toEqual([{ hidden: true }])
+    expect(found.ends).toBeCloseTo(12_000, -1)
     expect(await find('party.mp4', 12, 'b')).toEqual(found)
     expect(started).toHaveLength(1)
   }, 120_000)
@@ -67,13 +72,18 @@ describe('a video’s own cuts', () => {
   }, 120_000)
 
   it('of a dance floor are none, in one pass too', async () => {
-    expect(await find('dance floor.mp4', 40)).toEqual([])
+    expect((await find('dance floor.mp4', 40)).cuts).toEqual([])
     expect(started).toHaveLength(1)
   }, 120_000)
 
   it('of a video over three minutes are not looked for', async () => {
-    expect(await find('party.mp4', 181)).toEqual([])
+    expect((await find('party.mp4', 181)).cuts).toEqual([])
     expect(started).toHaveLength(0)
+  }, 60_000)
+
+  it('come with where its picture ends, which is not where its sound does', async () => {
+    const { ends } = await find('live.mov', 2.02)
+    expect(ends! / 1000).toBeCloseTo(1.8, 2)
   }, 60_000)
 
   it('of a file that is no film are an answer without its name', async () => {
@@ -85,7 +95,7 @@ describe('a video’s own cuts', () => {
     const [one, two] = [find('dance floor.mp4', 40, 'one'), find('party.mp4', 12, 'two')]
     cuts.cancel({ id: 'one' })
     await expect(one).rejects.toThrow('Cancelled')
-    expect(await two).toHaveLength(2)
+    expect((await two).cuts).toHaveLength(2)
     const three = find('dance floor.mp4', 40, 'three')
     for (let i = 0; i < 400 && started.length < 2; i++) await new Promise((r) => setTimeout(r, 5))
     expect(started).toHaveLength(2)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { PLAIN_FILE_UNREADABLE } from '../src/shared/errorText'
 import { NOT_A_LOCAL_FILE } from '../src/shared/localPath'
-import { VIDEO_CUTS_LONGEST_SECONDS, cutsAmong, videoCutsCancelRequest, videoCutsRequest, type VideoCutsProgress } from '../src/shared/videoCuts'
+import { VIDEO_CUTS_LONGEST_SECONDS, cutsAmong, videoCutsCancelRequest, videoCutsRequest, type VideoCutsProgress, type VideoLook } from '../src/shared/videoCuts'
 import { CancelledError } from '../src/main/ffmpeg/run'
 import type { FindShotsOptions, ShotsFound } from '../src/main/ffmpeg/shots'
 import { createVideoCuts, type VideoCuts } from '../src/main/videoCuts'
@@ -79,6 +79,9 @@ describe('main', () => {
   let looks: FindShotsOptions[] = []
   let ends: { done: (marks: number[]) => void; failed: (error: Error) => void }[] = []
   let told: VideoCutsProgress[] = []
+  /** The files whose picture's end was asked for, and what is said of it. */
+  let probed: string[] = []
+  let pictures: number | null = 8800
   let cuts: VideoCuts
   const look = (o: FindShotsOptions): Promise<ShotsFound> => {
     looks.push(o)
@@ -87,15 +90,16 @@ describe('main', () => {
       ends.push({ done: (marks) => resolve({ shots: [], cuts: marks.map((ms) => ({ ms, score: 1 })), scene: { threshold: 0.3, minShotMs: 500, backend: 'ffmpeg-select-rgb24' } }), failed: reject })
     })
   }
-  const ask = (name: string, more: object = {}): Promise<number[]> => cuts.find({ id: name, path: at(name), durationMs: 9000, fps: 30, ...more })
+  const ask = (name: string, more: object = {}): Promise<VideoLook> => cuts.find({ id: name, path: at(name), durationMs: 9000, fps: 30, ...more })
+  const found = (...cuts: number[]): VideoLook => ({ cuts, ends: 8800 })
   /** Until so many looks have begun: a file's size is read first. */
   const begun = async (n: number): Promise<void> => {
     for (let i = 0; i < 400 && looks.length < n; i++) await new Promise((r) => setTimeout(r, 5))
     expect(looks).toHaveLength(n)
   }
   beforeEach(() => {
-    ;[looks, ends, told] = [[], [], []]
-    cuts = createVideoCuts({ onProgress: (update) => told.push(update), look })
+    ;[looks, ends, told, probed, pictures] = [[], [], [], [], 8800]
+    cuts = createVideoCuts({ onProgress: (update) => told.push(update), look, ends: async (path) => (probed.push(path), pictures) })
   })
 
   it('looks through the whole file once and says which of the marks are cuts', async () => {
@@ -105,7 +109,7 @@ describe('main', () => {
     expect([looks[0].startMs, looks[0].endMs]).toEqual([undefined, undefined])
     looks[0].onProgress!(0.5)
     ends[0].done([2000, 5000, 5100])
-    expect(await answer).toEqual([2000])
+    expect(await answer).toEqual(found(2000))
     expect(told).toEqual([{ id: 'one.mp4', done: 0.5 }])
   })
 
@@ -114,26 +118,30 @@ describe('main', () => {
     await begun(1)
     ends[0].done([2000])
     await answer
-    expect(await ask('one.mp4', { id: 'later' })).toEqual([2000])
+    expect(await ask('one.mp4', { id: 'later' })).toEqual(found(2000))
     expect(looks).toHaveLength(1)
+    expect(probed).toEqual([at('one.mp4')])
     // Another file of the same length and time is another film.
     const same = new Date(1_700_000_000_000)
     await Promise.all(['one.mp4', 'two.mp4'].map((name) => utimes(at(name), same, same)))
     const again = ask('one.mp4')
     await begun(2)
     ends[1].done([3000])
-    expect(await again).toEqual([3000])
+    expect(await again).toEqual(found(3000))
     const other = ask('two.mp4')
     await begun(3)
     ends[2].done([])
-    expect(await other).toEqual([])
-    expect(await ask('two.mp4')).toEqual([])
+    expect(await other).toEqual(found())
+    expect(await ask('two.mp4')).toEqual(found())
     expect(looks).toHaveLength(3)
   })
 
-  it('a video longer than the limit is one take, and nothing is started', async () => {
-    expect(await ask('one.mp4', { durationMs: VIDEO_CUTS_LONGEST_SECONDS * 1000 + 1000 })).toEqual([])
+  it('a video longer than the limit is one take: it is not looked through, but asked where its picture ends', async () => {
+    pictures = 199_000
+    expect(await ask('one.mp4', { durationMs: VIDEO_CUTS_LONGEST_SECONDS * 1000 + 1000 })).toEqual({ cuts: [], ends: 199_000 })
     expect(looks).toHaveLength(0)
+    expect(probed).toEqual([at('one.mp4')])
+    cuts = createVideoCuts({ onProgress: () => undefined, look, ends: async () => null })
     const answer = ask('one.mp4', { durationMs: VIDEO_CUTS_LONGEST_SECONDS * 1000 })
     await begun(1)
     ends[0].done([])
@@ -154,7 +162,7 @@ describe('main', () => {
     const again = ask('one.mp4')
     await begun(3)
     ends[2].done([7000])
-    expect(await again).toEqual([7000])
+    expect(await again).toEqual(found(7000))
   })
 
   it('a second ask under one id ends the first', async () => {
@@ -164,7 +172,7 @@ describe('main', () => {
     await expect(first).rejects.toThrow('Cancelled')
     await begun(2)
     ends[1].done([4000])
-    expect(await second).toEqual([4000])
+    expect(await second).toEqual(found(4000))
   })
 
   it('what ffmpeg says of a file is told to nobody', async () => {
@@ -177,6 +185,6 @@ describe('main', () => {
     const again = ask('Bride and Groom.mp4')
     await begun(2)
     ends[1].done([7000])
-    expect(await again).toEqual([7000])
+    expect(await again).toEqual(found(7000))
   })
 })

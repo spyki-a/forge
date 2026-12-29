@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { cutsKey } from '@shared/automation/reelItems'
 import { exportParts, type Computer } from '@shared/render/parts'
 import { REEL_RULE, clipEnd, emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
-import type { VideoCutsProgress, VideoCutsRequest } from '@shared/videoCuts'
+import type { VideoCutsProgress, VideoCutsRequest, VideoLook } from '@shared/videoCuts'
 import { startRender } from '../../src/main/render/renderJob'
 import { createVideoCuts } from '../../src/main/videoCuts'
 import { madeSong } from '../madeReels'
@@ -27,6 +27,8 @@ const [W, H, FPS, SECONDS] = [90, 160, 30, 14]
 const FILMS = [
   { id: 'party', fps: 30, seconds: 8, size: [160, 90], cuts: [2, 4.1, 6], reds: [50, 185] },
   { id: 'walk', fps: 25, seconds: 7, size: [90, 160], cuts: [], reds: [95, 95] },
+  // Its sound goes on for more than a second behind its picture, and the project counts that too.
+  { id: 'live', fps: 30, seconds: 0.8, size: [160, 90], cuts: [], reds: [230, 230], file: 2 },
   { id: 'garden', fps: 30, seconds: 9, size: [160, 90], cuts: [], reds: [140, 140] }
 ] as const
 const LIGHT = { from: 60, step: 9 }
@@ -37,7 +39,7 @@ const SMALL: Computer = { memory: 300e6, cores: 8, platform: process.platform }
 /** The parts of the page's store used here, by a name the type checker does not follow (as lookCard.int.test.ts). */
 interface State {
   project: Project
-  videoCuts: Record<string, readonly number[]>
+  videoCuts: Record<string, VideoLook>
   notices: { text: string }[]
   buildReel: () => Promise<void>
   setReelPace: (pace: 'fast') => void
@@ -62,12 +64,13 @@ beforeAll(async () => {
   const asset = (id: string, over: Partial<MediaAsset>): MediaAsset => ({
     id, path: at(`${id}.mp4`), name: `${id}.mp4`, kind: 'video', durationFrames: 0, width: null, height: null, fps: null, hasVideo: true, hasAudio: false, size: 10, ...over
   })
-  for (const { id, fps, seconds, size, cuts, reds } of FILMS) {
+  for (const { id, fps, seconds, size, cuts, reds, ...film } of FILMS) {
+    const file = 'file' in film ? film.file : null
     const scene = cuts.length === 0 ? '0' : `mod(${cuts.map((s) => `gte(N,${Math.round(s * fps)})`).join('+')},2)`
     const [block, place] = ['floor(N/16)', 'mod(N,16)']
     const geq = `geq=lum='${LIGHT.from}+${LIGHT.step}*if(mod(${block},2),15-${place},${place})':cb='${BLUE.from}+${BLUE.step}*${block}':cr='if(${scene},${reds[1]},${reds[0]})'`
-    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:size=${size.join('x')}:rate=${fps}:duration=${seconds},format=yuv420p,${geq}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '6', '-pix_fmt', 'yuv420p', at(`${id}.mp4`)])
-    assets.push(asset(id, { fps, durationFrames: seconds * FPS, width: size[0], height: size[1] }))
+    await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:size=${size.join('x')}:rate=${fps}:duration=${seconds},format=yuv420p,${geq}`, ...(file === null ? [] : ['-f', 'lavfi', '-i', `sine=frequency=500:sample_rate=48000:duration=${file}`, '-c:a', 'aac']), '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '6', '-pix_fmt', 'yuv420p', at(`${id}.mp4`)])
+    assets.push(asset(id, { fps, durationFrames: (file ?? seconds) * FPS, hasAudio: file !== null, width: size[0], height: size[1] }))
   }
   await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `sine=frequency=300:sample_rate=48000:duration=${SECONDS}`, at('song.wav')])
   const song = asset('song', { path: at('song.wav'), kind: 'audio', durationFrames: SECONDS * FPS, hasVideo: false, hasAudio: true })
@@ -100,12 +103,15 @@ afterAll(async () => {
 })
 
 it('Build asks main for the cuts of every video, keeps them for the Trimmer, and lays no piece over one', () => {
-  expect(store.getState().notices.map((n) => n.text)).toEqual([expect.stringMatching(/^Built \d+ shots over 14\.0s, 3 of 3 videos used/)])
+  expect(store.getState().notices.map((n) => n.text)).toEqual([expect.stringMatching(/^Built \d+ shots over 14\.0s, 4 of 4 videos used/)])
   expect(looked.map((r) => r.path)).toEqual(FILMS.map((f) => at(`${f.id}.mp4`)))
   const { videoCuts } = store.getState()
   // Where the strip looks for its marks (MomentStrip.tsx).
-  expect(videoCuts[cutsKey(film('party'))].map((ms) => Math.round((ms / 1000) * FPS))).toEqual([60, 123, 180])
-  expect([videoCuts[cutsKey(film('walk'))], videoCuts[cutsKey(film('garden'))]]).toEqual([[], []])
+  expect(videoCuts[cutsKey(film('party'))].cuts.map((ms) => Math.round((ms / 1000) * FPS))).toEqual([60, 123, 180])
+  expect([videoCuts[cutsKey(film('walk'))].cuts, videoCuts[cutsKey(film('garden'))].cuts]).toEqual([[], []])
+  const live = pieces().filter((c) => c.assetId === 'live')
+  expect(live.length).toBeGreaterThan(0)
+  for (const c of live) expect(c.inPoint + c.duration, 'before its picture ends').toBeLessThanOrEqual(24)
   const own = pieces().filter((c) => c.assetId === 'party')
   expect(own.length).toBeGreaterThan(1)
   for (const c of own) for (const cut of [60, 123, 180]) expect(cut <= c.inPoint - 2 || cut >= c.inPoint + c.duration + 2, `${c.inPoint} + ${c.duration}`).toBe(true)

@@ -205,6 +205,15 @@ function thinned(items: readonly Item[], from: readonly number[], pieces: number
   return [...film, ...evenly(photos, pieces - film.length)].sort((a, b) => a - b)
 }
 
+/** Of more files than a song of so many seconds can have pieces, those it could show, spread as they are when it is cut. Those too short for any piece are not among them. */
+export function couldShow(items: readonly ReelItem[], seconds: number, o: FillOptions): string[] {
+  const all = items.map((item) => readItem(item, o.fps))
+  const { needs } = leastOf(all, o)
+  const able = all.flatMap((item, i) => (isShort(item, needs) ? [] : [i]))
+  // No song measured had more than four fifths of this.
+  return thinned(all, able, Math.ceil(seconds / PACES[o.pace].loud)).map((i) => items[i].assetId)
+}
+
 /** Whether each of these can have a piece of its own, one that it can hold: null, or those of whom one is too many, the shortest first. */
 function crowded(items: readonly Item[], who: readonly number[], lengths: readonly number[]): number[] | null {
   const byHold = [...who].sort((a, b) => items[a].holds - items[b].holds)

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { linesAfter, linesBefore, reelCount, reelNotice, reelUses } from '@shared/automation/reelLines'
-import { cutsKey, lookSeconds, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice } from '@shared/automation/reelItems'
+import { cutsKey, heardUnder, lookSeconds, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, withRoom, type KnownCuts } from '@shared/automation/reelItems'
 import { fillPieces, longestPiece } from '@shared/automation/reelMoments'
 import { planPieces } from '@shared/automation/beatCuts'
 import { removeAssets } from '@shared/edit/removeAssets'
-import { emptyProject, type Clip, type MediaAsset, type Project, type ReelPace } from '@shared/timeline'
+import { REEL_RULE, emptyProject, type Clip, type MediaAsset, type Project, type ReelPace } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
 import { madeSong } from './madeReels'
 
@@ -27,9 +27,10 @@ describe('what can be in it', () => {
   it('the person’s photos and videos, and nothing else', () => {
     const p = project([
       photo('a'), video('b'), video('c', 10, { library: true }), video('d', 10, { offline: true }), video('e', 10, { width: null }),
-      video('f', 10, { cutout: { of: 'a' } as unknown as MediaAsset['cutout'] }), photo('g', { size: 0 }), photo('h', { library: true })
+      video('f', 10, { cutout: { of: 'a' } as unknown as MediaAsset['cutout'] }), photo('g', { size: 0 }), photo('h', { library: true }), photo('i', { offline: true })
     ])
-    expect(reelFiles(p).all.map((a) => a.id)).toEqual(['a', 'b'])
+    expect(reelFiles(p)).toMatchObject({ all: [{ id: 'a' }, { id: 'b' }], missing: 2 })
+    expect(on(p)).toBe('ab')
   })
 
   it('not the video whose sound is the song', () => {
@@ -65,9 +66,25 @@ describe('the choice', () => {
   it('a file that leaves the project leaves the choice, and one in its place under the same name keeps it', () => {
     const chosen = ['d', 'c', 'b'].reduce(withPressed, withNoneIn(p))
     const less = removeAssets(chosen, ['c', 'a'])
-    expect(less.beatReel).toEqual({ on: ['d', 'b'], off: [] })
+    expect(less.beatReel).toEqual({ on: ['d', 'b'], off: [], pressed: ['d', 'b'] })
     const other = { ...chosen, assets: chosen.assets.map((a) => (a.id === 'd' ? photo('d', { path: '/q/other.jpg', size: 99 }) : a)) }
     expect(on(other)).toBe('dcb')
+  })
+
+  it('a file that is missing for now keeps its place, whatever is pressed meanwhile', () => {
+    const lost = (project: Project, id: string, offline: boolean): Project => ({ ...project, assets: project.assets.map((a) => (a.id === id ? { ...a, offline } : a)) })
+    const back = (project: Project): string => on(lost(project, 'c', false))
+    const chosen = ['d', 'c', 'b'].reduce(withPressed, withNoneIn(p))
+    for (const kind of [p, chosen]) {
+      const away = lost(kind, 'c', true)
+      expect(on(away)).not.toContain('c')
+      expect(back(withPressed(away, 'b'))).toBe(on(kind).replace('b', ''))
+      expect(back(withPressed(withPressed(away, 'b'), 'b'))).toBe(`${on(kind).replace('b', '')}b`)
+      expect(back(withAllIn(away))).toBe(kind === p ? 'abcd' : 'dcba')
+    }
+    // Taken out before it went, it stays out; and with all of them out, so is it.
+    expect(back(withPressed(lost(withPressed(p, 'c'), 'c', true), 'a'))).toBe('bd')
+    expect(back(withNoneIn(lost(p, 'c', true)))).toBe('')
   })
 
   it('pace and frame are kept beside it, and what is as it comes is not written', () => {
@@ -86,6 +103,9 @@ describe('the choice', () => {
     const gone = removeAssets(before, ['c'])
     expect(on(gone)).toBe('bd')
     expect(on(withChoiceOf(before, gone))).toBe('bcd')
+    // One that was out before it went is out when it is back.
+    const out = withPressed(before, 'c')
+    expect(on(withChoiceOf(out, removeAssets(out, ['c'])))).toBe('bd')
     // Nothing was chosen at all by then.
     expect('beatReel' in withChoiceOf(before, p)).toBe(false)
   })
@@ -109,19 +129,73 @@ describe('a talk (V14)', () => {
     expect(reelFiles(p).talks).toEqual([])
     expect(on(withAllIn(project(files, { transcripts: { a: words(1) } })))).toBe('ba')
   })
+  it('that another file was pressed says nothing of it: its words are heard later, and it is out', () => {
+    const files = [photo('p'), video('a'), video('b')]
+    const talks = { transcripts: { b: words(3) } }
+    const one = withPressed(project(files), 'p')
+    expect(on(one)).toBe('ab')
+    expect(on({ ...one, ...talks })).toBe('a')
+    expect(reelFiles({ ...one, ...talks }).talks.map((t) => t.id)).toEqual(['b'])
+    // The person's own press counts, before its words were heard too, and an undo leaves it.
+    const own = withPressed(withPressed(one, 'b'), 'b')
+    expect(on({ ...own, ...talks })).toBe('ab')
+    expect(on({ ...withAllIn(one), ...talks })).toBe('abp')
+    expect(on(withChoiceOf({ ...one, ...talks }, { ...own, ...talks }))).toBe('ab')
+    expect(on(withPressed({ ...own, ...talks }, 'b'))).toBe('a')
+    const gone = removeAssets({ ...own, ...talks }, ['b'])
+    expect(gone.beatReel).toEqual({ on: ['a'], off: ['p'], pressed: [] })
+    expect(on(withChoiceOf({ ...own, ...talks }, gone))).toBe('ab')
+  })
 })
 
 describe('what the videos are looked through for', () => {
+  const one = (...cuts: number[]): KnownCuts[string] => ({ cuts, ends: null })
   it('each file once: another file in its place is another one', () => {
     const files = [video('a'), photo('b'), video('c', 181), video('d')]
-    expect(toLookThrough(files, {}, 30).map((a) => a.id)).toEqual(['a', 'd'])
-    expect(toLookThrough(files, { [cutsKey(files[0])]: [] }, 30).map((a) => a.id)).toEqual(['d'])
-    expect(toLookThrough([video('a', 10, { size: 11 })], { [cutsKey(files[0])]: [] }, 30)).toHaveLength(1)
+    // A long one too: where its picture ends is asked of it.
+    expect(toLookThrough(files, {}).map((a) => a.id)).toEqual(['a', 'c', 'd'])
+    expect(toLookThrough(files, { [cutsKey(files[0])]: one() }).map((a) => a.id)).toEqual(['c', 'd'])
+    expect(toLookThrough([video('a', 10, { size: 11 })], { [cutsKey(files[0])]: one() })).toHaveLength(1)
   })
   it('the cuts come in ms and are used in frames of the film', () => {
     const a = video('a')
-    expect(reelItems([a], { [cutsKey(a)]: [2500, 4010] }, 24)[0]).toMatchObject({ kind: 'video', frames: 300, cuts: [60, 96.24], step: 4 })
+    expect(reelItems([a], { [cutsKey(a)]: one(2500, 4010) }, 24)[0]).toMatchObject({ kind: 'video', frames: 300, cuts: [60, 96.24], step: 4 })
   })
+  it('a video is as long as its picture, though its sound goes on: behind it an export is black', () => {
+    const a = video('a', 2)
+    const frames = (ends: number | null, fps = 30): number => reelItems([a], { [cutsKey(a)]: { cuts: [], ends } }, fps)[0].frames
+    expect([frames(1800), frames(1799.9), frames(null), frames(2500)]).toEqual([54, 53, 60, 60])
+    expect(frames(0)).toBe(0)
+    expect(reelItems([a], {}, 30)[0].frames).toBe(60)
+    // No piece of a reel goes behind it, at any pace.
+    const files = reelItems([a, video('b', 20)], { [cutsKey(a)]: { cuts: [], ends: 1800 } }, 30)
+    for (const pace of ['normal', 'fast'] as const) {
+      const plan = planPieces(madeSong({ seconds: 30 }), { fps: 30, frames: 900, pace, speed: 1, longest: longestPiece(files, { fps: 30, pace }) })
+      const own = fillPieces(files, plan, { fps: 30, pace }).moments.filter((m) => m.assetId === 'a')
+      expect(own.length).toBeGreaterThan(0)
+      for (const m of own) expect(m.inPoint + m.frames).toBeLessThan(54)
+    }
+  })
+
+  it('of forty videos only those a short song has room for, spread over all of them, the first and the last among them', () => {
+    const forty = Array.from({ length: 40 }, (_, i) => video(`v${i}`, i % 10 === 3 ? 0.2 : 8))
+    const o = { fps: 30, pace: 'normal' as const }
+    const some = withRoom(forty, {}, 20 * 30, o)
+    // 20 s at 1.3 s a piece, where the song is loud all through.
+    expect(some).toHaveLength(16)
+    expect([some[0].id, some.at(-1)!.id]).toEqual(['v0', 'v39'])
+    expect(some.some((a) => a.durationFrames < 30)).toBe(false)
+    expect(withRoom(forty, {}, 120 * 30, o)).toHaveLength(36)
+    expect(withRoom(forty, {}, 20 * 30, { ...o, pace: 'fast' }).length).toBeGreaterThan(some.length)
+    expect(withRoom(forty, {}, null, o)).toHaveLength(40)
+    // There are never more pieces than that.
+    for (const pace of ['calm', 'normal', 'fast'] as const) {
+      const items = reelItems(forty, {}, 30)
+      const pieces = planPieces(madeSong({ seconds: 20, seed: 3 }), { ...o, pace, frames: 600, speed: 1, longest: longestPiece(items, { ...o, pace }) }).pieces.length
+      expect(withRoom(forty, {}, 600, { ...o, pace }).length, pace).toBeGreaterThanOrEqual(Math.min(36, pieces))
+    }
+  })
+
   it('4K takes longer than 1080p', () => {
     expect(lookSeconds([video('a', 60)], 30)).toBeCloseTo(3, 1)
     expect(lookSeconds([video('a', 60, { width: 3840, height: 2160 })], 30)).toBeCloseTo(19.7, 1)
@@ -133,6 +207,9 @@ describe('the words of the tile', () => {
   it('what there is, and what it uses', () => {
     const twelve = Array.from({ length: 12 }, (_, i) => photo(`p${i}`))
     expect(reelUses(files(project([])))).toBe('no photos or videos yet — upload some')
+    expect(reelUses(files(project([video('a', 10, { offline: true })])))).toBe('nothing yet — the file is missing')
+    expect(reelUses(files(project([video('a', 10, { offline: true }), photo('b', { offline: true })])))).toBe('nothing yet — 2 files are missing')
+    expect(reelUses(files(project([video('a')], { transcripts: { a: words(3) } })))).toBe('nothing yet — somebody talks in your video')
     expect(reelUses(files(project(twelve)))).toBe('all 12 photos in Upload')
     expect(reelUses(files(project([photo('a')])))).toBe('the one photo in Upload')
     expect(reelUses(files(project([video('a')])))).toBe('the one video in Upload')
@@ -159,6 +236,21 @@ describe('the words of the tile', () => {
     expect(before([photo('b')])).toEqual([])
   })
 
+  it('clips of videos that are heard under the reel, and what to do', () => {
+    const music = { ...clip('song', 'a1'), start: 100, duration: 300 }
+    const under = (over: Partial<Clip>, tracks?: Project['tracks']): number => {
+      const p = project([video('a')], { clips: [music, { ...clip('a', 'v1'), start: 0, duration: 200, ...over }], ...(tracks ? { tracks } : {}) })
+      return heardUnder(p, music)
+    }
+    expect(under({})).toBe(1)
+    expect([under({ duration: 100 }), under({ start: 400 }), under({ start: 399 })]).toEqual([0, 0, 1])
+    expect([under({ muted: true }), under({ volume: 0 }), under({}, emptyProject().tracks.map((t) => ({ ...t, muted: t.kind === 'video' })))]).toEqual([0, 0, 0])
+    // The reel's own pieces are not heard, though somebody turned one on: that was meant.
+    expect(under({ generatedBy: { rule: REEL_RULE, reason: '' } })).toBe(0)
+    expect(before([video('a', 60)], 'normal', { under: 1 })).toEqual(['A clip on your timeline is heard under the reel. Mute it to hear only the song.'])
+    expect(before([video('a', 60)], 'normal', { under: 3 })).toEqual(['3 clips on your timeline are heard under the reel. Mute them to hear only the song.'])
+  })
+
   it('a video too short carries the true number of the pace (V24), and one that long is not too short', () => {
     const with60 = (seconds: number, pace: ReelPace): string | undefined => before([video('a', 60), video('b', seconds)], pace)[0]
     expect(with60(1, 'calm')).toBe('1 video is too short to use: it needs at least 1.6 seconds.')
@@ -170,17 +262,21 @@ describe('the words of the tile', () => {
 
   it('an edited film with no shot long enough is not called too short', () => {
     const b = video('b', 20)
-    const known = { [cutsKey(b)]: Array.from({ length: 19 }, (_, i) => (i + 1) * 1000) }
+    const known = { [cutsKey(b)]: { cuts: Array.from({ length: 19 }, (_, i) => (i + 1) * 1000), ends: null } }
     expect(before([video('a', 60), b], 'calm', { known })[0]).toBe('1 video cannot be used: nowhere in it are 1.6 seconds without a cut.')
   })
 
   it('one over three minutes (V23), and how long the first look takes when that is long (V18)', () => {
     expect(before([video('a', 200)])).toEqual(['1 video is longer than 3 minutes, so a piece may hold a cut of its own.'])
     const big = (id: string): MediaAsset => video(id, 60, { width: 3840, height: 2160 })
-    expect(before([big('a'), big('b')])).toEqual(['Looking through your 2 videos takes about 40 seconds the first time.'])
-    expect(before('abcdefghi'.split('').map(big))).toEqual(['Looking through your 9 videos takes about 3 minutes the first time.'])
+    expect(before([big('a'), big('b')])).toEqual(['Looking through your 2 videos takes about 40 seconds, once each time you open 3dit.'])
+    expect(before('abcdefghi'.split('').map(big))).toEqual(['Looking through your 9 videos takes about 3 minutes, once each time you open 3dit.'])
+    // Only those the song has room for are looked through, and a long one is not.
+    const many = Array.from({ length: 20 }, (_, i) => big(`v${i}`))
+    expect(before(many, 'calm', { song: 24 * 30 })).toEqual(['Looking through 10 of your 20 videos takes about 3 minutes, once each time you open 3dit.'])
+    expect(before([big('a'), big('b'), video('long', 200, { width: 3840, height: 2160 })])[1]).toBe('Looking through 2 of your 3 videos takes about 40 seconds, once each time you open 3dit.')
     expect(before([big('a')])).toEqual([])
-    expect(before([big('a'), big('b')], 'normal', { known: { [cutsKey(big('a'))]: [], [cutsKey(big('b'))]: [] } })).toEqual([])
+    expect(before([big('a'), big('b')], 'normal', { known: { [cutsKey(big('a'))]: { cuts: [], ends: null }, [cutsKey(big('b'))]: { cuts: [], ends: null } } })).toEqual([])
   })
 
   const build = (assets: MediaAsset[], pace: ReelPace, asked: Parameters<typeof madeSong>[0]) => {
@@ -198,6 +294,14 @@ describe('the words of the tile', () => {
     expect(reelNotice(built, { where: ' on V2', seconds: 60, transitions: 3, bpm: 120 })).toBe(
       `Built ${built.filled.moments.length} shots on V2 over 60.0s, 3 of 3 videos and ${photos} of 100 photos used, 3 with transitions, 120 BPM`
     )
+  })
+
+  it('one of two is, and two of three are', () => {
+    const [a, b, c] = [video('a', 20), video('b', 20), video('c', 20)]
+    const said = (used: string[], files: MediaAsset[]): string => linesAfter({ ...build([a], 'normal', { seconds: 30 }), files, filled: { moments: [], again: 0, used, tooShort: [] } })[0]
+    expect(said(['a'], [a, b])).toMatch(/^1 of 2 videos is in it\./)
+    expect(said(['a', 'b'], [a, b, c])).toMatch(/^2 of 3 videos are in it\./)
+    expect(said(['a', 'p'], [a, b, photo('p')])).toMatch(/^1 of 2 videos and 1 of 1 photo are in it\./)
   })
 
   it('no steady beat is said, and no speed is named', () => {

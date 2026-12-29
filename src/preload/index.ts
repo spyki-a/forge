@@ -32,7 +32,7 @@ import {
   type SplitRunResult
 } from '@shared/splitModel'
 import { LEVELS_CHANNELS, type LevelsRequest } from '@shared/levels'
-import { VIDEO_CUTS_CHANNELS, type VideoCutsProgress, type VideoCutsRequest } from '@shared/videoCuts'
+import { VIDEO_CUTS_CHANNELS, type VideoCutsProgress, type VideoCutsRequest, type VideoLook } from '@shared/videoCuts'
 import type {
   FaceModelProgress,
   FaceModelRequest,
@@ -423,8 +423,8 @@ const api = {
   levels: (request: LevelsRequest): Promise<Uint8Array> => ipcRenderer.invoke(LEVELS_CHANNELS.read, request),
   cancelLevels: (id: string): Promise<void> => ipcRenderer.invoke(LEVELS_CHANNELS.cancel, { id }),
 
-  /** Where a video has cuts of its own, in ms (shared/videoCuts.ts). Rejects "Cancelled" once `cancelVideoCuts` named its id. */
-  findVideoCuts: (request: VideoCutsRequest): Promise<number[]> => ipcRenderer.invoke(VIDEO_CUTS_CHANNELS.find, request),
+  /** Where a video has cuts of its own, and where its picture ends (shared/videoCuts.ts). Rejects "Cancelled" once `cancelVideoCuts` named its id. */
+  findVideoCuts: (request: VideoCutsRequest): Promise<VideoLook> => ipcRenderer.invoke(VIDEO_CUTS_CHANNELS.find, request),
   cancelVideoCuts: (id: string): Promise<void> => ipcRenderer.invoke(VIDEO_CUTS_CHANNELS.cancel, { id }),
   onVideoCutsProgress: (cb: (update: VideoCutsProgress) => void): (() => void) => {
     const listener = (_e: unknown, update: VideoCutsProgress): void => cb(update)

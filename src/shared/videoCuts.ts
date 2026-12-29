@@ -2,11 +2,12 @@ import { NOT_A_LOCAL_FILE, isLocalAbsolutePath } from './localPath'
 
 /**
  * Where a video has cuts of its own, so that no piece of a reel holds one. A
- * cut in the middle of a piece is seen as one that missed the beat. It is
- * looked for in main (main/videoCuts.ts), with ffmpeg alone.
+ * cut in the middle of a piece is seen as one that missed the beat. And where
+ * its picture ends, so that no piece shows what is behind it. It is looked for
+ * in main (main/videoCuts.ts), with ffmpeg alone.
  */
 export const VIDEO_CUTS_CHANNELS = {
-  /** VideoCutsRequest → number[], in ms of the file. Rejects with `Cancelled` after its stop. */
+  /** VideoCutsRequest → VideoLook. Rejects with `Cancelled` after its stop. */
   find: 'videoCuts:find',
   /** { id } → nothing. */
   cancel: 'videoCuts:cancel',
@@ -16,6 +17,18 @@ export const VIDEO_CUTS_CHANNELS = {
 
 /** A longer video counts as one take and is not looked through: it would take minutes. */
 export const VIDEO_CUTS_LONGEST_SECONDS = 180
+
+/** What is known of a video once it was looked through, in ms of the file. */
+export interface VideoLook {
+  /** Where another shot of it begins. */
+  cuts: number[]
+  /**
+   * Where its picture ends, when the file says so. A file is as long as its
+   * longest stream, and in a short clip that is often the sound: behind the
+   * picture's end an export shows black.
+   */
+  ends: number | null
+}
 
 export interface VideoCutsRequest {
   id: string

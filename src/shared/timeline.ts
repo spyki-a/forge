@@ -1209,6 +1209,8 @@ export interface BeatReelChoice {
   on?: string[]
   /** Those that were taken out: a file in neither list was uploaded later, and goes last. */
   off?: string[]
+  /** Those that a press put in. A video somebody talks in is in only then: that another file was pressed says nothing of it. */
+  pressed?: string[]
   /** Absent: normal. */
   pace?: ReelPace
   /** The whole picture, with black beside it. Absent: the frame is filled. */

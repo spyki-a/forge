@@ -821,7 +821,7 @@ function savedReelChoice(value: unknown): BeatReelChoice | null {
   if (!isRecord(value)) return null
   const ids = (list: unknown): string[] | undefined => (Array.isArray(list) && list.every((id) => typeof id === 'string') ? list : undefined)
   const choice: Record<string, unknown> = { ...value }
-  for (const key of ['on', 'off']) if (key in choice && !ids(choice[key])) delete choice[key]
+  for (const key of ['on', 'off', 'pressed']) if (key in choice && !ids(choice[key])) delete choice[key]
   if ('pace' in choice && !REEL_PACES.some((pace) => pace === choice.pace)) delete choice.pace
   if ('whole' in choice && choice.whole !== true) delete choice.whole
   return Object.keys(choice).length > 0 ? choice : null
