@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { handTransition } from '../src/shared/edit/recipes'
 import { canSlide, latestMoment, slideMoment } from '../src/shared/edit/slide'
 import { rampRate, sourceFrameAt, sourceFramesFor } from '../src/shared/render/speed'
-import { clipEnd, emptyProject, type Clip, type MediaAsset, type Project } from '../src/shared/timeline'
+import { REEL_RULE, clipEnd, emptyProject, type Clip, type MediaAsset, type Project } from '../src/shared/timeline'
 
 /* Another moment of a video in the same place (shared/edit/slide.ts): what the Trimmer's Moment strip moves. */
 
@@ -105,5 +105,16 @@ describe('whose moment is chosen by hand', () => {
     const talk = (lines: (typeof line)[]): Project => ({ ...project, clips: [clip('a', 'film', 0, 60, { inPoint: 90 }), clip('b', 'other', 0, 45, { trackId: 'v2' })], talk: { lines, look: {} as never } })
     expect(['a', 'b'].map((id) => canSlide(talk([line]), of(id, talk([line]))))).toEqual([false, true])
     expect(canSlide(talk([]), of('a', talk([])))).toBe(true)
+  })
+
+  it('a silent piece of a reel is free, though it is of the talk’s own film and on its track; switched on it is talk', () => {
+    const line = { said: { asset: 'film', from: 0, to: 900 }, layout: 'auto' } as unknown as NonNullable<Project['talk']>['lines'][number]
+    const free = (more: Partial<Clip>): boolean[] => {
+      const piece = clip('piece', 'film', 60, 30, { inPoint: 200, generatedBy: { rule: REEL_RULE, reason: 'on the beat' }, ...more })
+      const p: Project = { ...project, clips: [clip('a', 'film', 0, 60, { inPoint: 90 }), piece], talk: { lines: [line], look: {} as never } }
+      return p.clips.map((c) => canSlide(p, c))
+    }
+    expect(free({ muted: true })).toEqual([false, true])
+    expect(free({})).toEqual([false, false])
   })
 })
