@@ -2711,8 +2711,7 @@
 >   The film takes about five minutes to export on a busy Mac.
 > - Captions keep clear of the chin, not of the whole neck: lower down the phone lays its buttons.
 > - Where the cut-out is not good, the whole picture is one press away.
-> - Pauses and slips of the tongue stay. The press that cuts the long pauses is next: in that talk
->   there are 23, and without them it would be about 76 seconds.
+> - Slips of the tongue stay as they were said. So did the pauses, until the block below.
 >
 > **Found by two first users who only had the app and the film, and mended**: the list of lines was
 > hidden by the Trimmer; captions stood on the mouth; a poster of a misheard word; the same words
@@ -2744,6 +2743,51 @@
 >
 > `docs/EFFECTS.md` §87, `docs/SECURITY.md` §34, `docs/WINDOW.md` §8.9, `docs/WHERE-THINGS-ARE.md`
 > (Narration), `docs/CHECKLIST.md` rows 15zy to 15zzf.
+>
+> **2026-12-28, later: Cut the long pauses** (`364b7e1..10b1f15`, built for `0.1.0-beta.2`, not released). In
+> **My video**, between the video and the Look, one line: "17 long pauses. Without them your video is 15
+> seconds shorter." and **Cut them**. One press, one Undo, before a Build or after it; never by itself.
+>
+> - **It never cuts where somebody may be speaking.** A person further from the microphone, a whisper, a
+>   short remark: the first build had cut whole sentences of those away as pauses. What is not surely
+>   the room stays now. In your talk that means 17 pauses and not 22, and 80.6 s where 74 were possible.
+> - **The rest after a sentence is longer than one inside it**: about half a second and a third of one.
+> - **What lies beside the talk goes right with it**: posters, labels, captions, titles with their
+>   fades; a recorder's sound or a second camera is known by its sound and cut with the talk; a song
+>   under the talk is not cut; a song that begins behind it goes with its pictures, whole.
+> - In a room as loud as the voice the page says so and has no press.
+>
+> **What you may notice**: the picture jumps at a cut, as such videos do. A small sound of the mouth stays
+> at the start of your talk: 3dit cannot know that it is no word. A remark that is very faint, 16 to 20
+> dB under the voice, can still lose three quarters of a second. On Windows a talk of more than about
+> fifteen minutes with many pauses and posters can have too many pieces to export (by
+> reckoning, not tried); Undo brings it back whole.
+>
+> **An older fault, mended on the way**: a phone's video with a changing frame rate, cut where a picture
+> is missing, was seen up to a tenth of a second before it was heard, in every export. And a cut that
+> leaves a stretch of a recording out, by hand too, had a faint tick in the exported sound.
+>
+> **Not tried**: Windows by hand; a real recording of two people (it was made from one voice); a talk of
+> more than an hour.
+>
+> You watched the film of your talk without them (2026-12-28): "its perfect i can see the pauses gone
+> and its clear".
+>
+> Checked: the whole suite, 14,754 tests, before the last commit, and after it the 145 files that touch
+> an export once more, 2,168 tests, and the sound's own; both typechecks; 1,941 rows of the census; 292
+> states of the window at 1100 x 680, 1440 x 900 and 1920 x 1080 with nothing over anything or cut off;
+> 1,200 random walks; and in the built app your own talk by real presses: found, cut, one Undo, one Redo,
+> played over the cuts in step with the clock, built, exported, and the other way round, built and then
+> cut: the same 69 clips. Window and file at 18 moments beside six cuts: the same picture. All 16 pieces of
+> the voice 0.0 ms from where they belong; no cut louder than the room around it. Two tests of the suite run
+> out of their time on this Mac when it is busy (`reframeJob`'s "no AI helper" wants no helper;
+> `reframe.int`'s "VFR p0-half"), and pass alone.
+> CI on `10b1f15` (run 52439596112): Windows green, the cuts and the levels on its 2018 ffmpeg with
+> it. The Mac's job got no machine at GitHub again ("not acquired by Runner"), so on macOS this is this
+> Mac's word until the next push of code is read.
+>
+> `docs/EFFECTS.md` §88, `docs/SECURITY.md` §35, `docs/WINDOW.md` §8.9, `docs/WHERE-THINGS-ARE.md`
+> (Narration), `docs/CHECKLIST.md` rows 15zzg to 15zzi.
 
 ## 0. What "beta" means
 

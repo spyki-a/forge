@@ -3026,6 +3026,25 @@ to lines), `gets.ts` (what a line gets), `talk.ts` (where it stands), `talkFill.
 - After a change to posters run `postersWalk`, `talkWalk` and `myVideoWhole`; after one to when a
   poster or a label stands, `tests/talkRest.test.ts` too.
 
+**Cut the long pauses** (2026-12-28, `364b7e1..10b1f15`, the owner: "yes go ahead with the pauses
+button after this"). One line between the video and the Look, `Pauses` in `MyVideo.tsx`: how many there
+are, how much shorter the video is without them, and **Cut them**. It is there once the lines are, and
+gone when there are none left. The sound is read once a file (`levels.ts` in main and in shared); where
+the pauses are on the timeline is `pausesOf`, the project without them `withoutPauses`
+(`src/shared/posters/pauses.ts`), and the press is `cutPauses` in `talk.ts`. For whoever changes it:
+
+- **Never a word.** What is not surely the room ends a pause (`docs/EFFECTS.md` §88).
+- It cuts the talk, its lifted sound and every other recording of the same moment in one step, and
+  closes the holes on every track at once. So `push` takes a third argument, the project with the
+  posters moved as well: without it `postersFollow` puts typed posters back over other words.
+- A song that began under the talk is not cut and ends with the picture; one that begins behind the talk
+  goes with what follows. Nothing is heard over black that was not before, but for a locked track, and
+  then the foot of the page says so.
+- **Whoever reads the talk's words passes `project.talk?.pauses` to `wordsHeard`**, or a word beside a
+  cut pause is missing.
+- A poster somebody made longer by hand makes room for what comes nearer behind it, at every edit of
+  the talk (`leavesRoom`); the random walks found it.
+
 ## 9. UI Round 2 (2026-12-25/26): the record
 
 Settings and the Notepad, from the owner's two sketches (`docs/SHEETS.md` 32 and

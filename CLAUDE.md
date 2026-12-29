@@ -17,7 +17,7 @@ measurements and paper sketches that do not survive a new session.
 |---|---|
 | `docs/SHEETS.md` | the planning sketches, transcribed, each with build status: the first notebook's eighteen, and the second notebook's eleven (2026-10-02: the new layout, the "sidecar" panel — a name the code must not use, it is the Python helper — the Trimmer, URL chapters, transcript cutting, Narration, Best clips; photos under `docs/sheets/`) |
 | `docs/REFERENCES.md` | the reference recordings, what each was measured at, repo/CI facts |
-| `docs/EFFECTS.md` | ~13,600 lines: every effect, and every ffmpeg finding that cost real time |
+| `docs/EFFECTS.md` | ~13,680 lines: every effect, and every ffmpeg finding that cost real time |
 | `docs/WHERE-THINGS-ARE.md` | a map of the UI — read before adding a panel nobody can find (since UI Round 1, 2026-12-23/24: sixteen tiles, cards to choose from in five of them, and placing props inside Library > Props; since 2026-12-27 Narration is a tool: My words, my photos, and since 2026-12-28 My video) |
 | `docs/LLM.md` | the LLM design — the plan schema, the passes, what was rejected and why, and what is built; since 2026-12-26 also how a talk is read and asked for the phone, with its measurements (`src/main/phone/reader.ts`, `holdAi`; `tests/eval/talk.eval.test.ts` runs it on the real model), how many points a video gives and how the AI says what a message wants |
 | `docs/COMPARISON.md` | Forge against CapCut, Premiere, Resolve, Final Cut and the AI ad tools — every confirmed gap with its file:line, and what each runs on |
@@ -262,7 +262,10 @@ are divided into caption cards only by `captionsTold`
 burned-in one; a new caption route asks it and `underTheChin`, and passes on
 `oneRow`. What runs at every frame, or at every step of a drag, is kept by its
 clips. After a change here run `postersWalk`, `talkWalk`, `myVideoWhole` and
-`tests/talkRest.test.ts`.
+`tests/talkRest.test.ts`. Whoever reads a talk's words passes
+`project.talk?.pauses` to `wordsHeard`, or a word beside a pause that was cut is
+missing; and an edit that closes every track at once gives `push` its third
+argument (`closeUp`, `docs/WINDOW.md` §8.9).
 
 **What a component asks the store in a selector is the same object while
 nothing changed.** A list or a row made anew at each look repeats the drawing

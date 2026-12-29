@@ -13614,3 +13614,65 @@ had the clip's outline painted after the fill. Captions bring one a sixth of a l
 themselves, half of it over the letter: in 31 of the 42 styles they were black bars (since
 2026-09-16, found by an export with a drawn style). `tests/textPaintColours.test.ts` asks it of
 every style.
+
+## 88. The long pauses of a talk, told by its sound (2026-12-28)
+
+For the press in My video (`src/shared/levels.ts`, `src/shared/posters/pauses.ts`,
+`src/main/levels.ts`). Measured on a talk of 95.7 s off a phone and on made-up ones.
+
+**The words' times do not show the pauses.** The transcriber lets a word last until the next one
+begins: by the words the talk has 10 pauses of .7 s and more, by its sound 23. So the sound is read,
+a level each hundredth of a second, and a word's time only holds a cut back. The waveform's peaks
+are too coarse (at most 4000 for a whole file). 96 s of sound are read in a quarter of a second.
+
+**On the file's own clock**, `aresample=16000:async=1:min_hard_comp=0.03:first_pts=0`, as the export
+lays it: a sound that starts late would have its pauses early. And `highpass=f=120`: a room's hum was
+as loud as the end of a word.
+
+**Quiet is told by the room and not by the voice.** At first it was 21 dB under the voice, and a sound
+of up to a second 10 dB under it counted as a breath. A second person further from the microphone is
+made of just such sounds, and the transcript has none of that one's words to hold a cut back:
+
+| seconds of speech cut away | before | now |
+|---|---|---|
+| a second person 14 / 18 / 22 dB under the first | .13 / 8.27 / 19.15 | 0 / 0 / 0 |
+| a whisper 12 / 17 / 21 dB under | 2.18 / 6.09 / 13.82 | 0 / 0 / 0 |
+| short remarks 10 / 13 / 16 / 20 dB under | .91 / 2.65 / 4.86 / 5.97 | 0 / 0 / .67 / .84 |
+
+Now it is what lies within 8 dB of the room (nearer in a loud one, and with less than 9 dB between
+voice and room nothing is guessed), and a click of .06 s. It finds fewer: 17 in that talk and not 22.
+A pause that stays costs nothing.
+
+**What is left**: .15 s after a word, .35 s after one that ends a sentence, .2 s before the next. The
+rest after a thought was shorter than a stumble inside one when both got the same. The difference is
+all behind the word: before the next one a poster stood in it and hid that word from the captions.
+Under .3 s nothing is cut.
+
+**A word with a pause in it** has its middle in what was cut, and was in no piece at all. It is read in
+the piece with the most of it; in the last one with enough of it 96 of 2880 came up to .8 s late. This
+holds only where the press cut (`Project.talk.pauses`): at a cut by hand such a word is a word that
+was cut, and a project where nobody pressed reads as it did.
+
+**Two recordings of one moment** rise and fall together: .77 and more alike for a recorder or a camera
+further off, .13 and less for a song, other people, or the same person at another time; a song that
+was in the room while the talk was filmed .6 (`sameMoment`: .7 is asked, .85 under 8 s). They are cut
+with the talk. Left alone, a recorder's sound was 10.8 to 13.9 s behind the lips at the end of that
+talk; now 0.
+
+**A clip begins its frames at the cut**: `fps=N:start_time=0` for every ordinary video clip in an export
+(`plan.ts`), as a followed crop had it. A phone leaves pictures out in the dark; a clip cut where one is
+missing began with the next one, and all of it was seen up to .1 s before it was heard. Films with a
+steady rate come out as they did.
+
+**A tick at a cut in a quiet room.** Every room has a hum under 120 Hz, and where a stretch is left out it
+jumps from one place of its wave to another: steps of .01 to .03 in a film made 27 dB louder. Above 1 kHz
+that was up to 9.6 dB over the loudest of the room within .15 s, at two of 15 cuts plainly. A made-up room
+of hiss alone does not show it, nor does the level of 5 ms with the hum in it. So in the file the sound
+goes down and comes up again there in 5 ms each (`jumpFadeFilters`), at every cut that leaves a stretch
+of one recording out, by hand too; not at a split, not where a song begins again, and not where a fade
+is.
+
+**Known limit: the length of Windows' command line.** Each piece is an input of its own. By reckoning, a
+talk of ten minutes with 30 posters goes from 20,061 to 28,786 characters with the press, one of
+fifteen minutes from 20,137 to 32,510; Windows takes 32,767 and the export then says that there are too
+many pieces.

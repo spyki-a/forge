@@ -2984,3 +2984,16 @@ program.
   finding and the choosing of lines are all local. The day an AI model is asked about a talk that
   sentence goes; `tests/whatLeaves.test.ts` holds it.
 - Two new log lines, both fixed sentences: no name, no path, no word that was said.
+
+## 35. The long pauses (2026-12-28)
+
+Two new channels, `levels:read` and `levels:cancel` (`src/main/levels.ts`); no new host, file on disk
+or log line. The bundled ffmpeg is started once more a file, with `windowsHide`, reads one local file
+and writes nothing: how loud it is comes back, a number each hundredth of a second. The path goes
+through `isLocalAbsolutePath`; an id is at most 100 letters; no refusal repeats what was sent, and a
+failure says only that the file could not be read, for ffmpeg's own words hold its name. It is asked for
+the video of My video, and for what lies beside it on the timeline with a sound of its own. Stopped with
+the project, the page and the app.
+
+One new project field, `Project.talk.pauses`: stretches of a file that the press cut out, each an asset
+and two times within a day, at most 5,000 (`savedTalk`); one that is wrong is left out.

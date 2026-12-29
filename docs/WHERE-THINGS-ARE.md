@@ -1143,6 +1143,17 @@ camera, with posters and labels on top while they talk. From the top:
 5. **Build 9 posters, 2 labels**, **Build again**, **Clear**. What the person
    says is never cut or moved.
 
+Between the video and **Look**, once the lines are there: "17 long pauses.
+Without them your video is 15 seconds shorter." with **Cut them** (one: "Cut
+it"). One press, one Undo, before a Build or after it; about a third of a
+second stays, half a second after a sentence. Posters, labels, captions and
+what lies over the talk go with their words, a song under it is not cut, and a
+recorder's sound or a second camera is cut with it. The foot of the page then
+says how many went, and what stayed where it was. With no long pause there is
+no line. Where the room is as loud as the voice: "It is too loud around you to
+find the long pauses." Nothing is cut, and a sentence says why, where the video
+or another recording of it is on a locked track or speeds up or slows down.
+
 **Captions of such a talk** (OUTPUT > Captions) are one row that stands under
 the chin, and are silent while a poster or a label says the line. OUTPUT's
 **Margin** shows the place they have there; moved by hand they stay where the
