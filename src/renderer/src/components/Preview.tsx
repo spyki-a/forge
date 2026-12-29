@@ -2192,15 +2192,15 @@ export function Preview(): ReactNode {
       activeVideoClips(project, frame)
         .flatMap(({ clip }) => [pool.current.get(clip.id), pool.current.get(`${clip.id}#matte`)])
         .filter((element) => element instanceof HTMLVideoElement)
-    /** The players a frame is black without, while it plays. A photo hides what is below it once it is there. */
-    const playersSeen = (frame: number): HTMLVideoElement[] => {
+    /** The players a frame is black without, while it plays: where none of a group has a picture. A photo hides what is below it once it is there. */
+    const playersSeen = (frame: number): HTMLVideoElement[][] => {
       const on = activeVideoClips(project, frame).filter(({ clip, asset }) => {
         const element = pool.current.get(clip.solid ? `${clip.id}:${clip.solid.version}` : clip.id)
         return asset.kind === 'video' || (element !== undefined && !(element instanceof HTMLVideoElement) && element.complete && element.naturalWidth > 0)
       })
       return filmsSeen(on, frame, ASPECTS[aspect])
-        .map(({ clip }) => pool.current.get(clip.id))
-        .filter((element) => element instanceof HTMLVideoElement)
+        .map((films) => films.map(({ clip }) => pool.current.get(clip.id)).filter((element) => element instanceof HTMLVideoElement))
+        .filter((players) => players.length > 0)
     }
     const tick = (): void => {
       /*
@@ -2222,7 +2222,9 @@ export function Preview(): ReactNode {
        */
       const asked = performance.now()
       // Every one is asked: for each it is counted by itself how long it has had none.
-      const waits = playing ? playersSeen(playhead).filter((player) => inStep.current.waits(player, asked)).length > 0 : stopped.current.onTheWay(playersAt(playhead), asked)
+      const waits = playing
+        ? playersSeen(playhead).map((players) => players.map((player) => inStep.current.waits(player, asked))).some((group) => !group.includes(false))
+        : stopped.current.onTheWay(playersAt(playhead), asked)
       if ((playing || dirty.current) && !waits) {
         dirty.current = false
         draw()

@@ -204,8 +204,8 @@ describe('the films the frame is black without, for which the picture before is 
   const [film, tall, photo, png] = [asset('film.mp4'), asset('tall.mp4', 1080, 1920), asset('photo.jpg', 1080, 1920), asset('words.png', 1080, 1920)]
   const at = (transform: Partial<Clip['transform']>): Partial<Clip> => ({ transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, ...transform } })
   type On = [string, MediaAsset, Partial<Clip>?]
-  /** Of these clips, the lowest first, at a frame of a tall video. */
-  const seen = (on: On[], frame = 50): string[] => filmsSeen(on.map(([id, asset, more]) => ({ clip: clip(id, 0, 90, more), asset })), frame, { width: 1080, height: 1920 }).map(({ clip }) => clip.id)
+  /** Of these clips, the lowest first, at a frame of a tall video. 'a+b': one of the two is enough. */
+  const seen = (on: On[], frame = 50): string[] => filmsSeen(on.map(([id, asset, more]) => ({ clip: clip(id, 0, 90, more), asset })), frame, { width: 1080, height: 1920 }).map((films) => films.map(({ clip }) => clip.id).join('+'))
 
   it('is the one on top, whatever its own shape is, and what is seen round it', () => {
     expect(seen([['a', tall], ['b', tall]])).toEqual(['b'])
@@ -219,11 +219,13 @@ describe('the films the frame is black without, for which the picture before is 
     expect(seen([['a', film, at({ x: 0.06 })]])).toEqual(['a'])
   })
 
-  it('is no small one, none beside another, and none that is seen through: the canvas stood still for those as well', () => {
+  const half = (y: number): Partial<Clip> => at({ y, scale: 1, scaleY: 0.5, fit: 'cover' })
+  const cut = { ...tall, matte: '/m/tall.matte.mp4' }
+
+  it('is no small one over a whole one, and none that is seen through: the canvas stood still for those as well', () => {
     expect(seen([['talk', tall], ['small', film, at({ x: 0.6, y: 0.6, scale: 0.3 })]])).toEqual(['talk'])
-    const half = (y: number): Partial<Clip> => at({ y, scale: 1, scaleY: 0.5, fit: 'cover' })
-    expect(seen([['upper', film, half(-0.5)], ['lower', film, half(0.5)]])).toEqual([])
-    const cut = { ...tall, matte: '/m/tall.matte.mp4' }
+    // Though the one below is wide, and hides nothing over it and under it.
+    expect(seen([['wide', film], ['small', film, at({ x: 0.6, y: 0.6, scale: 0.3 })]])).toEqual(['wide'])
     expect(seen([['talk', tall], ['cut out', cut]])).toEqual(['talk'])
     const through: Partial<Clip>[] = [
       at({ opacity: 0.4 }), { matte: { clipId: 'words' } }, { key: { color: '#00ff00', similarity: 0.2, blend: 0.1 } as unknown as NonNullable<Clip['key']> },
@@ -232,6 +234,27 @@ describe('the films the frame is black without, for which the picture before is 
     for (const more of through) expect(seen([['talk', tall], ['through', tall, more]]), JSON.stringify(more)).toEqual(['talk'])
     // A mask that only blurs a part leaves the whole picture.
     expect(seen([['talk', tall], ['blur', tall, { mask: { ...through[3].mask!, mode: 'blur', blur: 9 } }]])).toEqual(['blur'])
+  })
+
+  it('is one that stands alone, though it does not fill the frame: it was black at every click', () => {
+    const alone: Record<string, On> = {
+      'a little smaller': ['a', film, at({ scale: 0.85 })], 'a little seen through': ['a', tall, at({ opacity: 0.95 })], 'on one half': ['a', film, half(-0.5)], small: ['a', film, at({ x: 0.6, y: 0.6, scale: 0.3 })],
+      'in a circle': ['a', tall, { mask: { mode: 'reveal', blur: 0, shape: { kind: 'ellipse', x: 0.5, y: 0.5, width: 0.2, height: 0.2, feather: 0, rotation: 0, invert: false } } as unknown as NonNullable<Clip['mask']> }],
+      'without its green': ['a', tall, { key: { color: '#00ff00', similarity: 0.2, blend: 0.1 } as unknown as NonNullable<Clip['key']> }], 'cut out': ['a', cut]
+    }
+    for (const [how, a] of Object.entries(alone)) {
+      expect(seen([a]), how).toEqual(['a'])
+      // Under words it is the same, and before a photo or behind one the frame is not black.
+      expect(seen([a, ['words', png]]), how).toEqual(['a'])
+      expect([seen([['photo', photo], a]), seen([a, ['photo', photo]])], how).toEqual([[], []])
+    }
+    expect(seen([['words', png]])).toEqual([])
+  })
+
+  it('and of two side by side one is enough: neither waits for the other', () => {
+    expect(seen([['upper', film, half(-0.5)], ['lower', film, half(0.5)]])).toEqual(['lower+upper'])
+    // Over a whole one it is that one alone.
+    expect(seen([['whole', tall], ['upper', film, half(-0.5)], ['lower', film, half(0.5)]])).toEqual(['whole'])
   })
 
   it('is none behind a photo or a colour card that hides it, and is every one behind what may be clear', () => {

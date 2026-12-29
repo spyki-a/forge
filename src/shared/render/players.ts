@@ -130,14 +130,23 @@ function hidesTheRest(shown: Shown, frame: Frames, canvas: Canvas): boolean {
  * hides what is below it. For one of these the picture before it is kept a moment
  * (playersInStep.ts, `waits`); a small one, or one behind a photo, was waited
  * for as well, and the whole canvas stood still for it.
+ *
+ * They come in groups: the frame is black where none of a group has a picture.
+ * One that takes the frame is a group by itself. Where none does, and nothing
+ * hides what is below, all of them together are one: a film made a little
+ * smaller, or two side by side, black at every click, and yet neither of two
+ * waits for the other.
  */
-export function filmsSeen<T extends Shown>(on: readonly T[], frame: Frames, canvas: Canvas): T[] {
-  const seen: T[] = []
+export function filmsSeen<T extends Shown>(on: readonly T[], frame: Frames, canvas: Canvas): T[][] {
+  const [seen, others]: [T[][], T[]] = [[], []]
   for (const shown of [...on].reverse()) {
-    if (shown.asset.kind === 'video' && takesFrame(shown, canvas)) seen.push(shown)
-    if (hidesTheRest(shown, frame, canvas)) break
+    if (shown.asset.kind === 'video') {
+      if (takesFrame(shown, canvas)) seen.push([shown])
+      else others.push(shown)
+    }
+    if (hidesTheRest(shown, frame, canvas)) return seen
   }
-  return seen
+  return seen.length === 0 && others.length > 0 ? [others] : seen
 }
 
 /** The file a player was made on, and whether that file was missing at the time. */

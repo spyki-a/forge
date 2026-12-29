@@ -370,7 +370,8 @@ describe('the preview (Preview.tsx, by its source)', () => {
     expect([...preview.matchAll(/inStep\.current\.lead\(/g)]).toHaveLength(1)
     expect(preview).toMatch(/const speed = seek\(video, target, held \? 0 : rate, sounds\)[\s\S]{0,900}const matteSpeed = seek\(matte, target, held \? 0 : rate, sounds\)[\s\S]{0,1400}video\.playbackRate = speed/)
     expect(preview).toMatch(/if \(matteSpeed > 0 && Math\.abs\(matte\.playbackRate - matteSpeed\) > 0\.001\) matte\.playbackRate = matteSpeed\n/)
-    expect(preview).toMatch(/const waits = playing \? playersSeen\(playhead\)\.filter\(\(player\) => inStep\.current\.waits\(player, asked\)\)\.length > 0 : stopped\.current\.onTheWay\(playersAt\(playhead\), asked\)\s+if \(\(playing \|\| dirty\.current\) && !waits\) \{\s+dirty\.current = false\s+draw\(\)/)
+    // Every player is asked, and the picture before is kept where none of a group has one. A group with no player in it waits for nobody.
+    expect(preview).toMatch(/const waits = playing\s+\? playersSeen\(playhead\)\.map\(\(players\) => players\.map\(\(player\) => inStep\.current\.waits\(player, asked\)\)\)\.some\(\(group\) => !group\.includes\(false\)\)\s+: stopped\.current\.onTheWay\(playersAt\(playhead\), asked\)\s+if \(\(playing \|\| dirty\.current\) && !waits\) \{\s+dirty\.current = false\s+draw\(\)/)
   })
 
   it('reads the clock when the drawing is over, as the players do', () => {
@@ -384,7 +385,7 @@ describe('the preview (Preview.tsx, by its source)', () => {
 
   it('waits for the films the frame is black without (filmsSeen), and takes a still for one that hides them once it is there', () => {
     const asks = preview.slice(preview.indexOf('const playersSeen = '), preview.indexOf('const tick = (): void => {', preview.indexOf('const playersSeen = ')))
-    expect(asks).toMatch(/activeVideoClips\(project, frame\)\.filter\([\s\S]*asset\.kind === 'video' \|\| \([\s\S]*element\.complete && element\.naturalWidth > 0\)[\s\S]*filmsSeen\(on, frame, ASPECTS\[aspect\]\)/)
+    expect(asks).toMatch(/activeVideoClips\(project, frame\)\.filter\([\s\S]*asset\.kind === 'video' \|\| \([\s\S]*element\.complete && element\.naturalWidth > 0\)[\s\S]*filmsSeen\(on, frame, ASPECTS\[aspect\]\)\s+\.map\([\s\S]*\.filter\(\(players\) => players\.length > 0\)/)
     // A colour card's picture is kept under its version (elementFor).
     expect(asks).toContain('pool.current.get(clip.solid ? `${clip.id}:${clip.solid.version}` : clip.id)')
   })
