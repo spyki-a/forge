@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg'
+import { planPieces } from '@shared/automation/beatCuts'
 import { SidecarClient } from '../../src/main/sidecar/client'
 import { attachHelperLog, reportFileToCi, withDeadline, type HelperLog } from './helperDiag'
 import { band, dholInSix, evenBeats, Made, noBeat, RATE, ROOTS, threeThreeTwo, trailer, type Band } from './madeSongs'
@@ -559,6 +560,18 @@ describeWithVenv('audio.beats', () => {
     expect(JSON.parse(out)).toEqual(Array(6).fill(5))
   }, 300_000)
 
+  it('has nothing to compare when all of a song would be played again, and says nothing of that to the log', () => {
+    const asked = [
+      'import warnings',
+      'import numpy as np',
+      'from forge_sidecar import again',
+      'song = np.sin(np.arange(22050 * 8) / 20).astype("float32") * 0.3',
+      'warnings.filterwarnings("error", message="Mean of empty slice")',
+      'print(again.song_loop(song, 22050, [i / 2 for i in range(17)], 0, 8.0, []) is not None)'
+    ].join('\n')
+    expect(execFileSync(VENV_PYTHON, ['-B', '-c', asked], { cwd: SIDECAR_DIR, env: { ...process.env, NUMBA_CACHE_DIR: dir }, encoding: 'utf8' }).trim()).toBe('True')
+  }, 300_000)
+
   /*
    * A song of four minutes took the helper a gigabyte, most of it for what
    * librosa asks of the whole song at once. Counted is what numpy is given, which
@@ -613,6 +626,14 @@ describeWithVenv('audio.beats', () => {
     const file = readFileSync(still)
     writeFileSync(still, file.fill(0, 44))
     for (const path of [brief, still]) expect((await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })).loop).toBeUndefined()
+  }, 300_000)
+
+  /* The song was cut shorter than its clip, or the file has no more in it. Whoever reads the answer reads all of it. */
+  it('answers in full for a part in which there is nothing', async () => {
+    const [all, none] = [await client.request<BeatResult>('audio.beats', { path: click, ffmpeg: FFMPEG }), await client.request<BeatResult>('audio.beats', { path: click, ffmpeg: FFMPEG, startMs: 60_000, endMs: 70_000 })]
+    expect(Object.keys(none).sort()).toEqual(Object.keys(all).filter((key) => key !== 'stopsMs' && key !== 'loop').sort())
+    expect(none).toMatchObject({ durationMs: 0, beats: [], beatIs: 'none', tiers: [], drops: [], hits: [], loud: { of: [] } })
+    for (const speed of [1, 1.25]) expect(planPieces(none, { fps: 30, frames: 90, pace: 'normal', speed }).pieces).toMatchObject([{ from: 0, frames: 90 }])
   }, 300_000)
 
   it('finds the build-up leading into the drop', async () => {

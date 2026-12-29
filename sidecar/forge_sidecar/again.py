@@ -115,9 +115,9 @@ def tuning(spectrogram: "Any", rate: int, bins: int) -> float:
 def _in_step(samples: "Any", rate: int, stops: float, leaves: float, takes: float, beat: float) -> float:
     """`takes`, to 3 ms: the place where the sound rises round it as it does round `leaves`.
 
-    A beat is known to a step of the tracker, 23 ms, and to where its onset was
-    walked back to: from one to another it was up to 57 ms more or less than
-    whole beats, and a join that far beside the beat is heard.
+    A person plays beside the beat, and the tracker of before 2026-12-29 knew it
+    to 23 ms: from one to another it was up to 57 ms more or less than whole
+    beats, and a join that far beside the beat is heard.
     """
     import librosa
     import numpy as np
@@ -186,7 +186,8 @@ def song_loop(samples: "Any", rate: int, beats: list[float], phase: int, stops: 
     def alike(leaves: int, takes: int) -> float:
         """A bar before the two places and a bar after them, beat beside beat."""
         pairs = [(leaves + d, takes + d) for d in range(-4, 4) if takes + d >= 0 and leaves + d < last - 1]
-        return float(np.mean([0.5 * sound[:, a] @ sound[:, b] + 0.5 * notes[:, a] @ notes[:, b] for a, b in pairs]))
+        # From the first beat to the last nothing stands beside them.
+        return float(np.mean([0.5 * sound[:, a] @ sound[:, b] + 0.5 * notes[:, a] @ notes[:, b] for a, b in pairs])) if pairs else -1.0
 
     best: tuple[float, int, int] | None = None
     # What is left out of the loud of it is no more than sixteen beats.

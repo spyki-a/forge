@@ -378,21 +378,21 @@ def register(server: Server) -> None:
         heard = _decode_mono(path, ffmpeg, from_ms, end_ms + WIDER_MS if ends and short else end_ms)
         first = int(round((start_ms - from_ms) / 1000 * ANALYSIS_RATE))
         samples = heard[first : first + int(round((end_ms - start_ms) / 1000 * ANALYSIS_RATE)) if ends else None]
-        if samples.size == 0:
-            return {"bpm": 0.0, "beats": [], "downbeats": [], "onsets": [], "durationMs": 0, "beatIs": "none", "sure": 0.0}
-        if samples.size >= WIDER_UNDER_MS / 1000 * ANALYSIS_RATE:
-            # Asked for to the end of the file, and that is long enough by itself.
+        if samples.size == 0 or samples.size >= WIDER_UNDER_MS / 1000 * ANALYSIS_RATE:
+            # Nothing of the file lies there; or it was asked for to the end of the file, and that is long enough by itself.
             heard, first = samples, 0
 
         context.raise_if_cancelled()
         context.progress(0.35, "finding onsets")
 
-        # Spectral flux: where energy rises sharply, i.e. transients.
-        onset_env = librosa.onset.onset_strength(y=samples, sr=ANALYSIS_RATE)
-        onset_frames = librosa.onset.onset_detect(
-            onset_envelope=onset_env, sr=ANALYSIS_RATE, backtrack=True
-        )
-        onset_times = librosa.frames_to_time(onset_frames, sr=ANALYSIS_RATE)
+        # Spectral flux: where energy rises sharply, i.e. transients. librosa takes no empty sound; all the rest here does.
+        onset_times: Any = []
+        if samples.size > 0:
+            onset_env = librosa.onset.onset_strength(y=samples, sr=ANALYSIS_RATE)
+            onset_frames = librosa.onset.onset_detect(
+                onset_envelope=onset_env, sr=ANALYSIS_RATE, backtrack=True
+            )
+            onset_times = librosa.frames_to_time(onset_frames, sr=ANALYSIS_RATE)
 
         context.raise_if_cancelled()
         context.progress(0.5, "tracking beats")
