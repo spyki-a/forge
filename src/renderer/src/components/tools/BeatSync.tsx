@@ -39,6 +39,9 @@ const PACES: Record<ReelPace, { name: string; about: string }> = {
   fast: { name: 'Fast', about: 'About 1 second a piece' }
 }
 
+/** What a running build has taken with it. A fieldset is as wide as its widest row unless it is told otherwise. */
+const HELD = 'min-w-0 disabled:opacity-50'
+
 export function BeatSync(): ReactNode {
   const project = useEditor((s) => s.project)
   const buildReel = useEditor((s) => s.buildReel)
@@ -115,7 +118,12 @@ export function BeatSync(): ReactNode {
       {/* Upload a file, and what the reel takes: the photos and videos, and the song (step 12). */}
       <SourceLine tool="beat-sync" />
 
-      {files.all.length > 0 && <ReelItems files={files} />}
+      {/* A build has taken its choices with it: what is pressed meanwhile would be in the tile and not in the reel. */}
+      {files.all.length > 0 && (
+        <fieldset disabled={building} className={HELD}>
+          <ReelItems files={files} />
+        </fieldset>
+      )}
 
       <p className="text-[10.5px] leading-snug text-ink-600">
         {videoIn
@@ -142,134 +150,136 @@ export function BeatSync(): ReactNode {
         </p>
       )}
 
-      {videoIn && (
-        <>
-          <div role="group" aria-label="Pace" className="space-y-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[10.5px] text-ink-400">Pace</span>
-              <span className="text-[10px] text-ink-600">{PACES[pace].about}</span>
+      <fieldset disabled={building} className={`space-y-2 ${HELD}`}>
+        {videoIn && (
+          <>
+            <div role="group" aria-label="Pace" className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[10.5px] text-ink-400">Pace</span>
+                <span className="text-[10px] text-ink-600">{PACES[pace].about}</span>
+              </div>
+              <div className="flex gap-1">
+                {REEL_PACES.map((one) => (
+                  <button
+                    key={one}
+                    type="button"
+                    data-reel-pace={one}
+                    aria-pressed={pace === one}
+                    onClick={() => setReelPace(one)}
+                    className={`flex-1 rounded px-1.5 py-1 text-[10.5px] ${lit(pace === one)}`}
+                  >
+                    {PACES[one].name}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex gap-1">
-              {REEL_PACES.map((one) => (
-                <button
-                  key={one}
-                  type="button"
-                  data-reel-pace={one}
-                  aria-pressed={pace === one}
-                  onClick={() => setReelPace(one)}
-                  className={`flex-1 rounded px-1.5 py-1 text-[10.5px] ${lit(pace === one)}`}
-                >
-                  {PACES[one].name}
-                </button>
-              ))}
-            </div>
-          </div>
 
+            <label className="flex cursor-pointer items-start gap-2 rounded p-1 hover:bg-ink-850">
+              <input
+                type="checkbox"
+                checked={!whole}
+                onChange={(e) => setReelWhole(!e.target.checked)}
+                className="mt-0.5 shrink-0 accent-accent-500"
+              />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 text-[11px] text-ink-200">
+                  <Crop size={11} className="text-accent-400" />
+                  Fill the frame
+                </span>
+                <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
+                  Cuts the sides off a picture of another shape, a photo too. Off: the
+                  whole picture, with black beside it.
+                </span>
+              </span>
+            </label>
+          </>
+        )}
+
+        {/* A video has its own movement. */}
+        {(photoIn || !videoIn) && (
+          <div className="flex items-center gap-2" title={videoIn ? 'Your photos move by themselves. Your videos do not.' : undefined}>
+            <span className="w-20 shrink-0 text-[10.5px] text-ink-400">Motion</span>
+            <input
+              type="range"
+              min={0}
+              max={35}
+              step={1}
+              value={Math.round(reelMotion * 100)}
+              onChange={(e) => setReelMotion(Number(e.target.value) / 100)}
+              className="min-w-0 flex-1"
+            />
+            <span className="w-14 shrink-0 text-right font-mono text-[10px] tabular-nums text-ink-600">
+              {reelMotion === 0 ? 'none' : `${Math.round(reelMotion * 100)}%`}
+            </span>
+          </div>
+        )}
+
+        {!videoIn && (
           <label className="flex cursor-pointer items-start gap-2 rounded p-1 hover:bg-ink-850">
             <input
               type="checkbox"
-              checked={!whole}
-              onChange={(e) => setReelWhole(!e.target.checked)}
+              checked={reelParallax}
+              onChange={(e) => setReelParallax(e.target.checked)}
               className="mt-0.5 shrink-0 accent-accent-500"
             />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-[11px] text-ink-200">
-                <Crop size={11} className="text-accent-400" />
-                Fill the frame
+                <Layers size={11} className="text-accent-400" />
+                Depth parallax
               </span>
               <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
-                Cuts the sides off a picture of another shape, a photo too. Off: the
-                whole picture, with black beside it.
+                Cuts each photo into depth planes so near things move faster than far
+                ones. Takes about 11 to 14 seconds per photo the first time, then it is
+                kept on this computer, not in the project file; the first photo on this
+                computer also downloads the depth model and, unless you have it already,
+                the subject finder. Photos too flat to separate keep the ordinary move.
               </span>
             </span>
           </label>
-        </>
-      )}
+        )}
 
-      {/* A video has its own movement. */}
-      {(photoIn || !videoIn) && (
-        <div className="flex items-center gap-2" title={videoIn ? 'Your photos move by themselves. Your videos do not.' : undefined}>
-          <span className="w-20 shrink-0 text-[10.5px] text-ink-400">Motion</span>
-          <input
-            type="range"
-            min={0}
-            max={35}
-            step={1}
-            value={Math.round(reelMotion * 100)}
-            onChange={(e) => setReelMotion(Number(e.target.value) / 100)}
-            className="min-w-0 flex-1"
-          />
-          <span className="w-14 shrink-0 text-right font-mono text-[10px] tabular-nums text-ink-600">
-            {reelMotion === 0 ? 'none' : `${Math.round(reelMotion * 100)}%`}
-          </span>
-        </div>
-      )}
+        {!videoIn && (
+          <label className="flex cursor-pointer items-start gap-2 rounded p-1 hover:bg-ink-850">
+            <input
+              type="checkbox"
+              checked={reelLyrics}
+              onChange={(e) => setReelLyrics(e.target.checked)}
+              className="mt-0.5 shrink-0 accent-accent-500"
+            />
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 text-[11px] text-ink-200">
+                <Mic size={11} className="text-accent-400" />
+                Cut to the words
+              </span>
+              <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
+                Splits the song, reads the vocal, and puts cuts on the words that
+                land hardest — a “b” or a “t” has a real attack in it, where a
+                word starting on a vowel has none. Kept where they were sung
+                rather than dragged onto the beat, which is the whole point.
+                Instrumental tracks fall back to beats on their own.
+              </span>
+            </span>
+          </label>
+        )}
 
-      {!videoIn && (
-        <label className="flex cursor-pointer items-start gap-2 rounded p-1 hover:bg-ink-850">
-          <input
-            type="checkbox"
-            checked={reelParallax}
-            onChange={(e) => setReelParallax(e.target.checked)}
-            className="mt-0.5 shrink-0 accent-accent-500"
-          />
-          <span className="min-w-0">
-            <span className="flex items-center gap-1.5 text-[11px] text-ink-200">
-              <Layers size={11} className="text-accent-400" />
-              Depth parallax
+        {(photoIn || !videoIn) && (
+          <div className="flex items-center gap-2" title={videoIn ? 'Between two photos. A cut into a video or out of one is plain.' : undefined}>
+            <span className="w-20 shrink-0 text-[10.5px] text-ink-400">Transitions</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(reelTransitions * 100)}
+              onChange={(e) => setReelTransitions(Number(e.target.value) / 100)}
+              className="min-w-0 flex-1"
+            />
+            <span className="w-14 shrink-0 text-right font-mono text-[10px] tabular-nums text-ink-600">
+              {reelTransitions === 0 ? 'cuts' : `${Math.round(reelTransitions * 100)}%`}
             </span>
-            <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
-              Cuts each photo into depth planes so near things move faster than far
-              ones. Takes about 11 to 14 seconds per photo the first time, then it is
-              kept on this computer, not in the project file; the first photo on this
-              computer also downloads the depth model and, unless you have it already,
-              the subject finder. Photos too flat to separate keep the ordinary move.
-            </span>
-          </span>
-        </label>
-      )}
-
-      {!videoIn && (
-        <label className="flex cursor-pointer items-start gap-2 rounded p-1 hover:bg-ink-850">
-          <input
-            type="checkbox"
-            checked={reelLyrics}
-            onChange={(e) => setReelLyrics(e.target.checked)}
-            className="mt-0.5 shrink-0 accent-accent-500"
-          />
-          <span className="min-w-0">
-            <span className="flex items-center gap-1.5 text-[11px] text-ink-200">
-              <Mic size={11} className="text-accent-400" />
-              Cut to the words
-            </span>
-            <span className="mt-0.5 block text-[10px] leading-snug text-ink-600">
-              Splits the song, reads the vocal, and puts cuts on the words that
-              land hardest — a “b” or a “t” has a real attack in it, where a
-              word starting on a vowel has none. Kept where they were sung
-              rather than dragged onto the beat, which is the whole point.
-              Instrumental tracks fall back to beats on their own.
-            </span>
-          </span>
-        </label>
-      )}
-
-      {(photoIn || !videoIn) && (
-        <div className="flex items-center gap-2" title={videoIn ? 'Between two photos. A cut into a video or out of one is plain.' : undefined}>
-          <span className="w-20 shrink-0 text-[10.5px] text-ink-400">Transitions</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(reelTransitions * 100)}
-            onChange={(e) => setReelTransitions(Number(e.target.value) / 100)}
-            className="min-w-0 flex-1"
-          />
-          <span className="w-14 shrink-0 text-right font-mono text-[10px] tabular-nums text-ink-600">
-            {reelTransitions === 0 ? 'cuts' : `${Math.round(reelTransitions * 100)}%`}
-          </span>
-        </div>
-      )}
+          </div>
+        )}
+      </fieldset>
 
       {before.map((line) => (
         <p key={line} data-reel-line="" className="text-[10.5px] leading-snug text-ink-600">
@@ -349,7 +359,7 @@ export function BeatSync(): ReactNode {
       {files.all.length > 0 && files.on.length === 0 && <div className="text-[10.5px] leading-snug text-amber-800">{NOTHING_IN}</div>}
       {reelShots > 0 && (
         <div className="text-[10.5px] text-emerald-800">
-          {reelShots} shots placed. Every one is an ordinary clip.
+          {reelShots === 1 ? '1 shot placed. It is an ordinary clip.' : `${reelShots} shots placed. Every one is an ordinary clip.`}
         </div>
       )}
       {told !== null && reel.some((clip) => clip.id === told.clip) && told.lines.map((line) => (

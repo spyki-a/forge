@@ -116,7 +116,9 @@ export function mountTree(element: ReactNode, host: (el: El) => unknown = () => 
   let memoed = new Map<string, Record<string, unknown>>()
   let current = element
 
-  const walk = (node: ReactNode, path: string, live: Set<string>): void => {
+  const walk = (node: ReactNode, at: string, live: Set<string>): void => {
+    // A key counts on an only child too: another one is another component there.
+    const path = isEl(node) && node.key !== null && !at.endsWith(`/#${node.key}`) ? `${at}/#${node.key}` : at
     if (Array.isArray(node)) {
       node.forEach((n, i) => walk(n as ReactNode, `${path}/${isEl(n) && n.key !== null ? `#${n.key}` : i}`, live))
       return

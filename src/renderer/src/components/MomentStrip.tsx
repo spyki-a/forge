@@ -34,7 +34,6 @@ export function MomentStrip(): ReactNode {
 
 function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last: number; fps: number }): ReactNode {
   const bar = useRef<HTMLDivElement | null>(null)
-  const thumb = useRef<HTMLDivElement | null>(null)
   /** The video's own cuts, in ms, once a reel's Build has found them (store.ts `videoCuts`). Nothing is started for them here. */
   const cuts = useEditor((s) => s.videoCuts[cutsKey(asset)]?.cuts)
 
@@ -59,9 +58,8 @@ function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last
     const box = bar.current?.getBoundingClientRect()
     if (event.button !== 0 || !box?.width) return
     event.preventDefault()
+    // And the window does not get the keys by a drag: the arrows are the playhead's, and moved the film after it.
     releaseFocusedField()
-    // The arrow keys are the window's from here, for the last frames of the way.
-    thumb.current?.focus({ preventScroll: true })
     const frames = total / box.width
     const at = (clientX: number): number => (clientX - box.left) * frames
     const wide = Math.max(LEAST_WIDE * frames, piece)
@@ -112,7 +110,6 @@ function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last
           className="relative h-3.5 cursor-pointer touch-none overflow-hidden rounded-sm bg-ink-700"
         >
           <div
-            ref={thumb}
             role="slider"
             tabIndex={0}
             aria-label="Moment"

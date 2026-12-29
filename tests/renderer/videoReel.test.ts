@@ -429,10 +429,13 @@ describe('the song is changed while the videos are looked through', () => {
 describe('the choice', () => {
   it('is no step of undo, and an undo of the reel leaves it', async () => {
     await state().buildReel()
-    state().pressReelFile('p')
-    state().setReelPace('fast')
+    // Each of them is something to save.
+    for (const choose of [() => state().pressReelFile('p'), () => state().setReelPace('fast')]) {
+      useEditor.setState({ dirty: false })
+      choose()
+      expect(state().dirty).toBe(true)
+    }
     expect(state().past).toHaveLength(1)
-    expect(state().dirty).toBe(true)
     state().undo()
     expect(pieces()).toEqual([])
     expect(state().project.beatReel).toMatchObject({ off: ['p'], pace: 'fast' })

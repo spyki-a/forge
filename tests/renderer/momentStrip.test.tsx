@@ -32,7 +32,7 @@ let page: EventTarget
 let m: Mounted
 let focused = 0
 /** The bar 100 px in from the window's edge. */
-const bar = { getBoundingClientRect: () => ({ left: 100, top: 0, width: 210, height: 14 }) }
+const bar = { getBoundingClientRect: () => ({ left: 100, top: 0, width: 210, height: 14 }), focus: () => void focused++ }
 function open(clips: Clip[] = [clip('a', 30), clip('b', 300)], asset: Partial<MediaAsset> = {}): void {
   m?.unmount()
   const base = emptyProject('moments')
@@ -102,6 +102,17 @@ describe('what it shows', () => {
     expect(m.all()).toEqual([])
   })
 
+  it('of several clips the one the Trimmer is on, and of another clip that one: its keys move nothing else', () => {
+    open([clip('a', 30), clip('b', 300, { inPoint: 90 })])
+    key('ArrowRight')
+    expect(at()).toBe(187)
+    useEditor.setState({ selectedClipIds: ['a', 'b'], selectedClipId: 'b' })
+    m.render()
+    expect(says()).toEqual(['Moment', '0:03.0 to 0:05.0 of 0:14'])
+    key('ArrowRight')
+    expect(state().project.clips.map((c) => c.inPoint)).toEqual([187, 91])
+  })
+
   it('a mark at each of the video’s own cuts, as soon as a Build has found them; none of another file’s', () => {
     open()
     const marks = (): string[] => m.all().filter((el) => 'data-video-cut' in el.props).map((el) => (el.props.style as { left: string }).left)
@@ -166,6 +177,29 @@ describe('by the hand', () => {
     pointer('pointerup', 100)
   })
 
+  it('leaves a step open that somebody else began, for them to close', () => {
+    open()
+    expect(state().begin()).toBe(true)
+    down(100)
+    pointer('pointermove', 90)
+    pointer('pointerup', 90)
+    // Still the same step.
+    state().slideMoment('b', 10)
+    state().commit()
+    expect(state().past).toHaveLength(1)
+    state().undo()
+    expect(state().project.clips.map((c) => c.inPoint)).toEqual([186, 186])
+  })
+
+  it('takes the keys from a text box, as a press anywhere else does', () => {
+    open()
+    let left = 0
+    vi.stubGlobal('document', { activeElement: { tagName: 'INPUT', type: 'text', blur: () => void left++ } })
+    down(100)
+    expect(left).toBe(1)
+    pointer('pointerup', 100)
+  })
+
   it('another finger, and the other button, move nothing', () => {
     open()
     down(150, 2)
@@ -192,7 +226,7 @@ describe('by the hand', () => {
 })
 
 describe('by the keys', () => {
-  it('a frame, a second with Shift, from the press on too; the window never hears of it', () => {
+  it('a frame, a second with Shift; the window never hears of it', () => {
     open()
     expect(key('ArrowRight')).toBe(true)
     expect([at(), state().playhead, state().playing]).toEqual([187, 30, false])
@@ -201,9 +235,14 @@ describe('by the keys', () => {
     expect(state().past).toHaveLength(2)
     expect([key('ArrowRight', { altKey: true }), key('ArrowRight', { metaKey: true }), key(' '), key('s')]).toEqual([false, false, false, false])
     expect(at()).toBe(157)
-    down(at() / 2 + 4)
-    expect(focused).toBe(1)
-    pointer('pointerup', at() / 2 + 4)
+  })
+
+  it('only where somebody went there with the keys: after a drag they are the playhead’s again', () => {
+    open()
+    down(100)
+    pointer('pointermove', 80)
+    pointer('pointerup', 80)
+    expect(focused).toBe(0)
   })
 
   it('held down it is one undo step, and the next press another', () => {

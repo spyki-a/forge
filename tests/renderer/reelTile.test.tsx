@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { ON_THE_BIGGEST_HIT, REEL_RULE } from '@shared/automation/reel'
+import { cutsKey } from '@shared/automation/reelItems'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
 import { pageWindow } from './pageWindow'
@@ -18,7 +19,7 @@ vi.mock('../../src/renderer/src/store', async (importOriginal) => {
   return { ...real, useEditor: Object.assign((select: (s: unknown) => unknown) => select(getState()), { ...real.useEditor }) }
 })
 vi.mock('../../src/renderer/src/components/MusicRange', () => ({ MusicRange: () => null }))
-vi.mock('../../src/renderer/src/components/tools/VideoFrame', () => ({ VideoFrame: ({ asset }: { asset: MediaAsset }) => createElement('i', { 'data-frame': asset.id }) }))
+vi.mock('../../src/renderer/src/components/tools/VideoFrame', () => ({ VideoFrame: ({ asset, at }: { asset: MediaAsset; at: number }) => createElement('i', { 'data-frame': asset.id, 'data-at': at }) }))
 vi.mock('../../src/renderer/src/components/MediaPool', () => ({ Thumbnail: ({ asset }: { asset: MediaAsset }) => createElement('i', { 'data-thumb': asset.id }) }))
 
 const { useEditor } = await import('../../src/renderer/src/store')
@@ -103,6 +104,10 @@ describe('what is shown for which files', () => {
     const m = open([video('A', 60), photo('p')])
     expect(has(m, [...SHOWN.videos, ...SHOWN.photos, ...SHOWN.photosOnly])).toEqual([true, true, true, true, false, false])
     expect(m.all().map((el) => el.props.title)).toContain('Between two photos. A cut into a video or out of one is plain.')
+    // The photo taken out, though it is still in Upload: nothing for photos.
+    press(m, 'p')
+    expect(has(m, [...SHOWN.videos, ...SHOWN.photos, ...SHOWN.photosOnly])).toEqual([true, true, false, false, false, false])
+    press(m, 'p', 1)
     // The video taken out: a reel of photos again.
     press(m, 'A')
     expect(has(m, [...SHOWN.videos, ...SHOWN.photos, ...SHOWN.photosOnly])).toEqual([false, false, true, true, true, true])
@@ -150,6 +155,9 @@ describe('the numbered tiles', () => {
     const m = open([video('A', 74), photo('p')])
     expect(m.all().filter((el) => 'data-frame' in el.props || 'data-thumb' in el.props).map((el) => el.props['data-frame'] ?? el.props['data-thumb'])).toEqual(['A', 'p'])
     expect(text(m)).toContain('1:14')
+    // Not its first one, which is black often enough; of a short one a third of the way in.
+    const at = (seconds: number): unknown => open([video('A', seconds)]).all().find((el) => 'data-frame' in el.props)!.props['data-at']
+    expect([at(74), at(1.5)]).toEqual([1, 0.5])
   })
 
   it('somebody talks in one: it starts out, and the tile says why', () => {
@@ -159,6 +167,12 @@ describe('the numbered tiles', () => {
     expect(lines(m, 'data-reel-talks')).toEqual(['Somebody talks in 1 of your videos, so it starts out. Press it to put it in.'])
     press(m, 'A')
     expect(lines(m, 'data-reel-talks')).toEqual([])
+    // Words that are heard while the tile is open are seen at once.
+    const late = open(files)
+    expect(tiles(late)).toBe('A1 p2 B3')
+    useEditor.setState((s) => ({ project: { ...s.project, transcripts: { B: { ...words, assetId: 'B' } } } }))
+    late.render()
+    expect(tiles(late)).toBe('A1 p2 B-')
   })
 })
 
@@ -180,6 +194,35 @@ describe('pace and frame', () => {
   })
 })
 
+describe('while it builds', () => {
+  it('nothing can be chosen that this build would not hear of; Stop can be pressed', () => {
+    const held = (m: Mounted): unknown[] => m.all().filter((el) => el.type === 'fieldset').map((el) => el.props.disabled)
+    const inside = (m: Mounted, test: (el: El) => boolean): boolean =>
+      m.all().filter((el) => el.type === 'fieldset').some((el) => {
+        const within = mountTree(el.props.children)
+        const found = within.all().some(test)
+        within.unmount()
+        return found
+      })
+    for (const files of [[video('A', 60), photo('p')], [photo('p')]]) {
+      const m = open(files)
+      expect(held(m)).toEqual([false, false])
+      expect(inside(m, (el) => 'data-reel-file' in el.props)).toBe(true)
+      expect(inside(m, (el) => el.type === 'input' && el.props.type === 'range')).toBe(true)
+      expect(inside(m, (el) => 'data-reel-pace' in el.props)).toBe(files.length === 2)
+      useEditor.setState({ reelBuilding: true, reelMaker: 'Beat sync' })
+      m.render()
+      expect(held(m)).toEqual([true, true])
+      expect(inside(m, (el) => el.type === 'button' && wordsOf(el) === 'Stop')).toBe(false)
+      expect(button(m, 'Stop').props.disabled).toBeUndefined()
+      // Another maker's build takes nothing from this tile.
+      useEditor.setState({ reelMaker: 'One photo' })
+      m.render()
+      expect(held(m)).toEqual([false, false])
+    }
+  })
+})
+
 describe('what it says', () => {
   it('before the build: too short, and too little for the song, by the pace that is on', () => {
     const m = open([video('A', 14), video('B', 0.9)])
@@ -187,6 +230,24 @@ describe('what it says', () => {
     expect(lines(m, 'data-reel-line')).toEqual([little])
     fire(m, button(m, 'Calm'), 'onClick', { detail: 1 })
     expect(lines(m, 'data-reel-line')[0]).toBe('1 video is too short to use: it needs at least 1.6 seconds.')
+  })
+
+  it('as soon as a video was looked through, what was found in it', () => {
+    const [a, b] = [video('A', 60), video('B', 20)]
+    const m = open([a, b])
+    expect(lines(m, 'data-reel-line')).toEqual([])
+    useEditor.setState({ videoCuts: { [cutsKey(b)]: { cuts: Array.from({ length: 24 }, (_, i) => (i + 1) * 800), ends: null } } })
+    m.render()
+    expect(lines(m, 'data-reel-line')).toEqual(['1 video cannot be used: nowhere in it are 0.9 seconds without a cut.'])
+  })
+
+  it('that a clip on the timeline is heard under the reel, until it is muted', () => {
+    const song = clip('song', 'song', 'a1', 0, 1440)
+    const m = open([video('A', 90)], { clips: [song, clip('mine', 'A', 'v1', 0, 300)] })
+    expect(lines(m, 'data-reel-line')).toEqual(['A clip on your timeline is heard under the reel. Mute it to hear only the song.'])
+    useEditor.setState((s) => ({ project: { ...s.project, clips: s.project.clips.map((c) => (c.id === 'mine' ? { ...c, muted: true } : c)) } }))
+    m.render()
+    expect(lines(m, 'data-reel-line')).toEqual([])
   })
 
   it('a song and no file at all', () => {
@@ -216,7 +277,7 @@ describe('what it says', () => {
 
   it('a reel of photos says none of that', () => {
     const m = open([photo('p')], { clips: [clip('song', 'song', 'a1', 0, 1440), piece('one', 'p', 0)] })
-    expect(text(m)).toContain('1 shots placed.')
+    expect(text(m)).toContain('1 shot placed. It is an ordinary clip.')
     expect(lines(m, 'data-reel-hint')).toEqual([])
   })
 
