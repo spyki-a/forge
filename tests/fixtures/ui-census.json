@@ -753,14 +753,14 @@
     "note": "Reworded in step 10 from “Import pictures or clips — …” (step 9’s known list): the media pool is the Upload tile now."
   },
   {
-    "label": "Upload some photos — they are what the cuts are made of.",
+    "label": "Upload some photos or videos — they are what the cuts are made of.",
     "match": "text",
     "home": "beatsync",
     "needs": "music-clip",
     "file": "src/renderer/src/components/tools/BeatSync.tsx",
-    "line": 210,
+    "line": 372,
     "newHome": "Shelf tile Beat sync",
-    "note": "Reworded in step 10 from “Import some photos — …” (step 9’s known list): the media pool is the Upload tile now."
+    "note": "Reworded in step 10 from “Import some photos — …” (step 9’s known list): the media pool is the Upload tile now. Videos too since 2026-12-29."
   },
   {
     "label": "Landing",
@@ -13642,14 +13642,14 @@
     "note": "Step 12 (WINDOW.md §6): every tool that takes media starts with “Upload a file” and what it will use, read from the project by its store action’s own rule (tools/SourceLine.tsx) — the user, sheet 20: “upload a file, or choose from the media”."
   },
   {
-    "label": "no photos yet — upload some",
+    "label": "no photos or videos yet — upload some",
     "match": "text",
     "home": "beatsync",
     "needs": "none",
-    "file": "src/renderer/src/components/tools/SourceLine.tsx",
-    "line": 62,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 9,
     "newHome": "Shelf tile Beat sync — the source line at the top of its panel",
-    "note": "Step 12: the \"Uses:\" line with no photo in Upload."
+    "note": "Step 12: the \"Uses:\" line with no photo in Upload. Videos too since 2026-12-29."
   },
   {
     "label": "photos in Upload",
@@ -15943,6 +15943,338 @@
     "line": 1348,
     "newHome": "Shelf tile Beat sync, under Analyse & build",
     "note": "Round 7 item 2 (buildWaitsLine): the line data-build-waits under the build button while another maker builds, its button greyed: here “Wait for the Director to finish”. Each tile’s busy badge stays on its own flag."
+  },
+  {
+    "label": "In your reel",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/ReelItems.tsx",
+    "line": 29,
+    "newHome": "Shelf tile Beat sync",
+    "note": "Beat sync with videos (2026-12-29), harness/reelStates.ts."
+  },
+  {
+    "label": "Take all out",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/ReelItems.tsx",
+    "line": 32,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Put all in",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/ReelItems.tsx",
+    "line": 35,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Press one to take it out. Press it again and it goes last.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/ReelItems.tsx",
+    "line": 10,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": ": press to take it out",
+    "match": "title",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "part": true,
+    "count": 4,
+    "file": "src/renderer/src/components/tools/ReelItems.tsx",
+    "line": 66,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "in Upload",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 35,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Pace",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 9,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Calm",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 37,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Normal",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 38,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Fast",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 39,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Fill the frame",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 187,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Cuts the sides off a picture of another shape, a photo too. Off: the whole picture, with black beside it.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-videos",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 190,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Your photos move by themselves. Your videos do not.",
+    "match": "title",
+    "home": "beatsync",
+    "needs": "reel-mixed",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 200,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Between two photos. A cut into a video or out of one is plain.",
+    "match": "title",
+    "home": "beatsync",
+    "needs": "reel-mixed",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 266,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": ", in the order of their numbers",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-mixed",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 36,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Somebody talks in 1 of your videos, so it starts out. Press it to put it in.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-mixed",
+    "file": "src/renderer/src/components/tools/ReelItems.tsx",
+    "line": 15,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": ": press to put it in, as the last one",
+    "match": "title",
+    "home": "beatsync",
+    "needs": "reel-mixed",
+    "part": true,
+    "count": 2,
+    "file": "src/renderer/src/components/tools/ReelItems.tsx",
+    "line": 66,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Nothing is in your reel. Press a picture above.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-out",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 1,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "nothing yet — every picture is taken out",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-out",
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 34,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "clips on your timeline are heard under the reel. Mute them to hear only the song.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-heard",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 66,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Mute them",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-heard",
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 66,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "is too short to use: it needs",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-short",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 80,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "so some pictures come again. Add more, or take a shorter part of the song.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-short",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 94,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "longer than 3 minutes, so a piece may hold a cut of its own.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-long",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 84,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": ", once each time you open",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-long",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 100,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "looking through video",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-looking",
+    "part": true,
+    "file": "src/renderer/src/store.ts",
+    "line": 1718,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Stop",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-looking",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 50,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "The biggest hit is at",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-built",
+    "part": true,
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 394,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Goes there and selects the piece",
+    "match": "title",
+    "home": "beatsync",
+    "needs": "reel-built",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 390,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "To show another moment, select a piece and drag the Moment bar in the Trimmer. Rebuild starts again: moments you moved are lost. Undo brings them back.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-built",
+    "file": "src/renderer/src/components/tools/BeatSync.tsx",
+    "line": 399,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "This song has no steady beat, so the cuts fall on its hits.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-no-beat",
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 11,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "could not be looked through, so a piece may hold a cut of its own.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-no-beat",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 138,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "to fit more.",
+    "match": "text",
+    "home": "beatsync",
+    "needs": "reel-many",
+    "part": true,
+    "file": "src/shared/automation/reelLines.ts",
+    "line": 137,
+    "newHome": "Shelf tile Beat sync"
+  },
+  {
+    "label": "Moment",
+    "match": "text",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/MomentStrip.tsx",
+    "line": 3,
+    "newHome": "Trimmer dock, over the waveform",
+    "note": "The bar that shows another moment of a video in the same place (2026-12-29)."
+  },
+  {
+    "label": "Drag to choose the moment. Its place and length stay.",
+    "match": "title",
+    "home": "dock",
+    "needs": "video-clip",
+    "file": "src/renderer/src/components/MomentStrip.tsx",
+    "line": 13,
+    "newHome": "Trimmer dock, over the waveform"
   },
   {
     "label": "Move to",

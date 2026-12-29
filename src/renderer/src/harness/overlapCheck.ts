@@ -134,7 +134,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'build-waits', needs: 'reel-building', homes: ['onephoto', 'gridsplit', 'filmstrip', 'director'] },
   { state: 'beat-sync-waits', needs: 'director-asking-more-room', homes: ['beatsync'] },
   // Beat sync with videos in it: the numbered tiles, the pace, and each line it can say.
-  ...['videos', 'mixed', 'out', 'short', 'long', 'looking', 'built', 'no-beat', 'many'].map((face) => ({ state: `reel-${face}`, needs: `reel-${face}`, homes: ['beatsync'] })),
+  ...['videos', 'mixed', 'out', 'heard', 'short', 'long', 'looking', 'built', 'no-beat', 'many'].map((face) => ({ state: `reel-${face}`, needs: `reel-${face}`, homes: ['beatsync'] })),
   // A clip selected: the Trimmer dock under the Shelf, alone and under the tiles that share its column.
   { state: 'dock', needs: 'video-clip', dock: true, homes: ['shelf'] },
   { state: 'dock-url', needs: 'video-clip', dock: true, homes: ['url'] },

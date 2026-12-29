@@ -64,6 +64,7 @@ describe('the states of the harness page', () => {
     ['videos', { videos: [{ seconds: 14 }, { seconds: 32, tall: true }, { seconds: 9 }, { seconds: 61 }] }, [/all 4 videos in Upload/, /About 2 seconds a piece/, /0:14/]],
     ['mixed', { videos: [{ seconds: 95 }, { seconds: 14 }, { seconds: 32, tall: true }], photos: 9, talks: 1, press: [2, 3, 3] }, [/9 photos and 1 video, in the order of their numbers/, /Somebody talks in 1 of your videos/]],
     ['out', { videos: [{ seconds: 14 }, { seconds: 32 }], photos: 3, out: true }, [/Nothing is in your reel/, /every picture is taken out/]],
+    ['heard', { videos: [{ seconds: 14 }, { seconds: 32 }, { seconds: 9 }], under: 2 }, [/2 clips on your timeline are heard under the reel\. Mute them to hear only the song\.\nMute them/]],
     ['short', { videos: [{ seconds: 9 }, { seconds: 0.5 }], photos: 1 }, [/1 video is too short to use/, /so some pictures come again/]],
     ['long', { videos: [{ seconds: 260 }, { seconds: 100, big: true }, { seconds: 120, big: true }], pace: 'calm' }, [/longer than 3 minutes/, /Looking through 2 of your 3 videos takes about 1 minute, once each time you open 3dit/]],
     ['looking', { videos: [{ seconds: 14 }, { seconds: 32 }, { seconds: 9 }], look: 'wait', build: 'looking' }, [/Building\nStop/, /looking through video \d of 3/]],

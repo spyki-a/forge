@@ -79,6 +79,8 @@ export interface ReelFace {
   /** The files that were pressed, by their places: out, or the last. */
   press?: readonly number[]
   out?: true
+  /** So many of the videos lie on the timeline already, and are heard under the reel. */
+  under?: number
   song?: number
   /** How the song is read: with its hits, or with no beat in it. */
   beat?: (typeof harnessBeats)['song']
@@ -112,11 +114,12 @@ export async function setReel(face: ReelFace, song: MediaAsset): Promise<void> {
   // By turns, as somebody has them: a photo after each video while there are both.
   const files = Array.from({ length: Math.max(videos.length, photos.length) }, (_, i) => [videos[i], photos[i]].filter((file) => file !== undefined)).flat()
   const music: Clip = { ...plain, id: 'reel-song', assetId: song.id, trackId: useEditor.getState().project.tracks.find((t) => t.kind === 'audio')!.id, start: 0, duration: frames(face.song ?? 48), inPoint: 0 }
+  const below = videos.slice(0, face.under ?? 0).map((v, i): Clip => ({ ...plain, id: `reel-under-${i}`, assetId: v.id, trackId: useEditor.getState().project.tracks.find((t) => t.kind === 'video')!.id, start: frames(5 * i), duration: frames(5), inPoint: 0 }))
   const words = { language: 'en', model: 'made up', durationMs: 1000, segments: [], words: [{ index: 0, text: 'hello', startMs: 0, endMs: 400, confidence: 1 }] }
   useEditor.getState().update((p) => ({
     ...p,
     assets: [...p.assets, ...files, { ...song, durationFrames: music.duration }],
-    clips: [...p.clips, music],
+    clips: [...p.clips, ...below, music],
     transcripts: { ...p.transcripts, ...Object.fromEntries(videos.slice(0, face.talks ?? 0).map((v) => [v.id, { ...words, assetId: v.id }])) }
   }))
   harnessBeats.song = face.beat ?? 'hits'
