@@ -12,7 +12,9 @@ import type { LinkClip } from '@shared/ingest/linkClip'
 import { LISTEN_BUSY, listenRequest, type ListenProgress, type ListenStage } from '@shared/ingest/listen'
 import { SIDECAR_METHODS, type ModelStatus } from '@shared/sidecar/protocol'
 import { helperCan } from '@shared/sidecar/helperCan'
+import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import type { Transcript } from '@shared/transcript'
+import type { VideoCutsProgress, VideoCutsRequest } from '@shared/videoCuts'
 import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { packBytes, packPlatform, type PackPlatform, type PlatformUnsupported } from '@shared/sidecar/pack'
 import {
@@ -1530,7 +1532,52 @@ function songFile(): string {
 }
 
 /** What finding a song's beats comes to: they are found, it is not done yet, it fails, or there are none (the census's Timing states). */
-export const harnessBeats = { does: 'find' as 'find' | 'wait' | 'fail' | 'none' }
+export const harnessBeats = {
+  does: 'find' as 'find' | 'wait' | 'fail' | 'none',
+  /** The beats alone; or with the hits and the loudness a reel with videos is cut by; or those with no steady beat. */
+  song: 'plain' as 'plain' | 'hits' | 'no-beat'
+}
+
+/** The rest of what the AI helper says of a song: loud from its middle on, a sound on every beat, and three hits, the second after a quiet. */
+function fakeHits(durationMs: number): Partial<MusicAnalysis> {
+  const at = (share: number): number => Math.round((durationMs * share) / 500) * 500
+  return {
+    per: 4,
+    barSure: 1,
+    attacks: Array.from({ length: Math.floor(durationMs / 500) }, (_, i) => ({ ms: i * 500, strength: i % 4 === 0 ? 0.8 : 0.4 })),
+    hits: [
+      { ms: at(0.2), strength: 0.6, sharp: true, quietMs: 0 },
+      { ms: at(0.5), strength: 1, sharp: true, quietMs: 900 },
+      { ms: at(0.8), strength: 0.7, sharp: false, quietMs: 0 }
+    ],
+    loud: { stepMs: 100, of: Array.from({ length: Math.ceil(durationMs / 100) }, (_, i) => (i * 200 < durationMs ? 0.25 : 0.85)) }
+  }
+}
+
+/**
+ * Looking through a video for its own cuts (main's `videoCuts:find`): it has
+ * `cuts`, in ms, or it waits half way until it is stopped, or it fails. `asked`
+ * records each ask. `window.__forgeVideoCutsStub`.
+ */
+export const harnessVideoCuts = {
+  does: 'find' as 'find' | 'wait' | 'fail',
+  cuts: [] as number[],
+  asked: [] as VideoCutsRequest[],
+  reset(): void {
+    Object.assign(harnessVideoCuts, { does: 'find', cuts: [], asked: [] })
+  }
+}
+const lookListeners = new Set<(update: VideoCutsProgress) => void>()
+const looksStopped = new Set<string>()
+
+async function harnessLookThrough(request: VideoCutsRequest): Promise<number[]> {
+  harnessVideoCuts.asked.push(request)
+  for (const done of [0.25, 0.5]) for (const listener of lookListeners) listener({ id: request.id, done })
+  while (harnessVideoCuts.does === 'wait' && !looksStopped.has(request.id)) await wait(30)
+  if (looksStopped.delete(request.id)) throw new Error('Cancelled')
+  if (harnessVideoCuts.does === 'fail') throw new Error('harness: the video could not be looked through')
+  return harnessVideoCuts.cuts.filter((ms) => ms < request.durationMs)
+}
 
 /** Steady 120 BPM, so beat-driven planning has something plausible to chew. */
 function fakeBeats(durationMs: number): Record<string, unknown> {
@@ -2053,7 +2100,10 @@ export function installHarnessBridge(): void {
       while (harnessBeats.does === 'wait') await new Promise((r) => setTimeout(r, 30))
       if (harnessBeats.does === 'fail') throw new Error('harness: the beats could not be read')
       const found = fakeBeats((range?.endMs ?? 30_000) - (range?.startMs ?? 0))
-      return harnessBeats.does === 'none' ? { ...found, beats: [] } : found
+      if (harnessBeats.does === 'none') return { ...found, beats: [] }
+      if (harnessBeats.song === 'plain') return found
+      const steady = harnessBeats.song === 'hits'
+      return { ...found, ...fakeHits(found.durationMs as number), beatIs: steady ? 'steady' : 'none', sure: steady ? 1 : 0.1 }
     },
 
     /*
@@ -2084,10 +2134,13 @@ export function installHarnessBridge(): void {
     // Nobody speaks in a made-up file.
     levels: async () => new Uint8Array(),
     cancelLevels: async () => undefined,
-    // A made-up video is one take.
-    findVideoCuts: async () => [],
-    cancelVideoCuts: async () => undefined,
-    onVideoCutsProgress: () => () => undefined,
+    // A made-up video is one take, unless it is told otherwise (harnessVideoCuts).
+    findVideoCuts: harnessLookThrough,
+    cancelVideoCuts: async (id: string) => void looksStopped.add(id),
+    onVideoCutsProgress: (cb: (update: VideoCutsProgress) => void) => {
+      lookListeners.add(cb)
+      return () => lookListeners.delete(cb)
+    },
 
     bakeParallax: unsupported('Depth baking'),
     cancelParallax: async () => undefined,
@@ -2410,6 +2463,7 @@ export function installHarnessBridge(): void {
   ;(window as unknown as { __forgeHelperStub: typeof harnessHelper }).__forgeHelperStub = harnessHelper
   ;(window as unknown as { __forgeSubjectStub: typeof harnessSubject }).__forgeSubjectStub = harnessSubject
   ;(window as unknown as { __forgePeopleStub: typeof harnessPeople }).__forgePeopleStub = harnessPeople
+  ;(window as unknown as { __forgeVideoCutsStub: typeof harnessVideoCuts }).__forgeVideoCutsStub = harnessVideoCuts
   ;(window as unknown as { __forgeSplitStub: typeof harnessSplit }).__forgeSplitStub = harnessSplit
   ;(window as unknown as { __forgeCutoutStub: typeof harnessCutouts }).__forgeCutoutStub = harnessCutouts
   // The look file in memory (`harnessLookFile`): put(text) a file to import, read the last export's text and name.

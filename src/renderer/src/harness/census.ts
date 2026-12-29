@@ -49,6 +49,7 @@ import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/repor
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
 import { harnessSubjectTrack } from './reframeStub'
 import { harnessCutouts } from './cutoutsStub'
+import { endReel, setReel, type ReelFace } from './reelStates'
 import { FINDER, setTalk, talkFilm, type TalkFace } from './talkStates'
 import type { PersonFinderState } from '../personFinder'
 import type { Gets } from '@shared/posters/types'
@@ -1593,6 +1594,13 @@ let silence: string | null = null
 /** A sound file in the media, on the silent WAV, with or without sound as the probe would say. */
 function censusAudio(id: string, name: string, hasAudio: boolean, fps: number): MediaAsset {
   return { id, path: silentWav(), name, kind: 'audio', durationFrames: 30 * fps, width: null, height: null, fps, hasVideo: false, hasAudio, size: 1 }
+}
+
+/** Beat sync's tile over files drawn for it. */
+async function reel(face: ReelFace): Promise<Built> {
+  await setReel(face, censusAudio('census-song', 'census song', true, editor().project.settings.fps))
+  await frames()
+  return { close: endReel }
 }
 
 /** A plain clip of a whole file at the start of a track. */
@@ -5441,6 +5449,21 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     useEditor.setState({ reelBuilding: true, reelMaker: 'Beat sync', reelStage: null })
     return {}
   },
+  /*
+   * Beat sync with videos in it (harness/reelStates.ts): videos alone; with photos between them, one that somebody
+   * talks in, one taken out and one gone last; every one taken out; too little to show, and one too short; one over
+   * three minutes and big ones, which take long to look through; the second of three being looked through; built,
+   * with the biggest hit named; built on a song with no steady beat, one video not read; more files than pieces.
+   */
+  'reel-videos': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32, tall: true }, { seconds: 9 }, { seconds: 61 }] }),
+  'reel-mixed': async () => reel({ videos: [{ seconds: 95 }, { seconds: 14 }, { seconds: 32, tall: true }], photos: 9, talks: 1, press: [2, 3, 3] }),
+  'reel-out': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32 }], photos: 3, out: true }),
+  'reel-short': async () => reel({ videos: [{ seconds: 9 }, { seconds: 0.5 }], photos: 1 }),
+  'reel-long': async () => reel({ videos: [{ seconds: 260 }, { seconds: 100, big: true }, { seconds: 120, big: true }], pace: 'calm' }),
+  'reel-looking': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32 }, { seconds: 9 }], look: 'wait', build: 'looking' }),
+  'reel-built': async () => reel({ videos: [{ seconds: 14 }, { seconds: 32, tall: true }, { seconds: 25 }], photos: 3, build: 'done' }),
+  'reel-no-beat': async () => reel({ videos: [{ seconds: 40 }, { seconds: 32 }], beat: 'no-beat', look: 'fail', build: 'done' }),
+  'reel-many': async () => reel({ videos: [{ seconds: 20 }, { seconds: 30 }, { seconds: 15 }], photos: 100, build: 'done' }),
   /*
    * One photo's own build under way: its Building, Stop and progress row (each reel tile shows its own build's,
    * and the other one waits: Round 7, item 2). `fresh` restores the store.
