@@ -501,6 +501,15 @@ describeWithVenv('audio.beats', () => {
     }
   }, 300_000)
 
+  it('says so of a song that has a rest of its own too', async () => {
+    await client.start()
+    const path = join(dir, 'song-rests.wav')
+    writeSong(path, 21.1, 'again')
+    const file = readFileSync(path)
+    writeFileSync(path, file.fill(0, 44 + 10 * 88_200, 44 + 10.4 * 88_200))
+    expect(Math.abs((await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })).stopsMs! - 21_100)).toBeLessThanOrEqual(30)
+  }, 300_000)
+
   it('does not take a rest in a song for its end, though the beginning comes again after it', async () => {
     await client.start()
     const path = join(dir, 'copied.wav')
@@ -508,6 +517,21 @@ describeWithVenv('audio.beats', () => {
     const { stopsMs, loop } = await client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG })
     expect(Math.abs(stopsMs! - 23_600)).toBeLessThanOrEqual(30)
     expect(loop!.toMs).toBeGreaterThan(16_000)
+  }, 300_000)
+
+  /* Nothing is heard between two claps, and a loop is its own beginning wherever it is. */
+  it('does not say that a loop of dry drums is over while it plays on', async () => {
+    const [claps, kit] = [new Made(30), new Made(30)]
+    evenBeats(100, 30, 0.6).forEach((at) => claps.snare(at))
+    evenBeats(124, 30, 0.1).forEach((at, i) => {
+      if (i % 2 === 0) kit.kick(at)
+      else kit.snare(at, 0.9)
+    })
+    for (const [name, song] of [['claps', claps], ['kit', kit]] as const) {
+      const { beats, stopsMs } = await listen(song.write(join(dir, `${name}.wav`)))
+      expect(beats.at(-1), name).toBeGreaterThan(29_000)
+      expect(stopsMs ?? 30_000, name).toBeGreaterThan(29_000)
+    }
   }, 300_000)
 
   it('leaves a song that fades out before it does', async () => {

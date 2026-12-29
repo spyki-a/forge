@@ -15,6 +15,9 @@ NOTHING_DB = 50
 GAP_SECONDS = 0.06
 """A stop of a phone's recorder. A song that takes a breath is quiet and not silent."""
 
+RESTS_SECONDS = 4
+"""A song that is still for as long once in so many seconds is so by itself. A drum or a clap that plays alone has nothing between two hits."""
+
 ALIKE = 0.9
 """How alike what comes after a gap has to be to the beginning, to be the beginning."""
 
@@ -47,9 +50,10 @@ def song_stops(samples: "Any", rate: int) -> float:
     beginning: it had begun again before the recorder was stopped. In a real
     one of 14.3 s the sound stops at 13.49, 160 ms are nothing at all, and what
     comes then is what stood at 1.83. And a file may end in seconds of silence.
-    A song has rests of its own, and a drum machine has nothing between two hits:
-    so that is looked for in the last fifth alone, and all that comes after it has
-    to be the beginning.
+    A song has rests of its own: so that is looked for in the last fifth alone,
+    and all that comes after it has to be the beginning. In a loop it always is,
+    so a gap that is like many before it is none: a clap on its own was said to be
+    over a fifth before its end.
     """
     import librosa
     import numpy as np
@@ -62,7 +66,9 @@ def song_stops(samples: "Any", rate: int) -> float:
     seconds = hop / rate
     first, last = int(heard[0]), int(heard[-1]) + 1
     gaps = [(int(a) + 1, int(b)) for a, b in zip(heard[:-1], heard[1:]) if b - a - 1 >= GAP_SECONDS * 100]
-    gaps = [gap for gap in gaps if gap[0] - first >= 0.8 * (last - first)]
+    late = first + 0.8 * (last - first)
+    rests = np.array([b - a for a, b in gaps if a < late])
+    gaps = [(a, b) for a, b in gaps if a >= late and (rests >= 0.8 * (b - a)).sum() * RESTS_SECONDS < (late - first) * seconds]
     if not gaps:
         return min(last * seconds, samples.size / rate)
 
