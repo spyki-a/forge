@@ -172,7 +172,7 @@ export function planCards(
   const text = caption.trim()
   if (!text) return []
 
-  const barSeconds = barSecondsFor(analysis.bpm)
+  const barSeconds = barSecondsFor(analysis.bpm, analysis.per)
   const cards = splitCaption(text, { barSeconds })
   if (cards.length === 0) return []
 
@@ -205,13 +205,13 @@ export function planCards(
 /**
  * Bar starts in ms.
  *
- * Downbeats when the analysis found them, every fourth beat when it only found
- * beats, and an even grid from the tempo when it found neither — a caption
+ * Downbeats when the analysis found them, a bar's count of beats when it only
+ * found beats, and an even grid from the tempo when it found neither — a caption
  * should still land sensibly on a track the analyser struggled with.
  */
 function barGrid(analysis: MusicAnalysis, barSeconds: number): number[] {
   if (analysis.downbeats.length >= 2) return analysis.downbeats
-  if (analysis.beats.length >= 4) return analysis.beats.filter((_, i) => i % 4 === 0)
+  if (analysis.beats.length >= 4) return analysis.beats.filter((_, i) => i % (analysis.per ?? 4) === 0)
 
   const step = barSeconds * 1000
   const count = Math.max(1, Math.ceil(analysis.durationMs / step))
@@ -241,6 +241,8 @@ function cutWord(reason: string): string {
       return 'section change'
     case 'buildup-end':
       return 'end of the build'
+    case 'opening':
+      return 'before the first beat'
     default:
       return 'on the beat'
   }

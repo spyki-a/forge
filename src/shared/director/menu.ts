@@ -212,7 +212,8 @@ export function buildCutMenu(analysis: MusicAnalysis | null, options: CutMenuOpt
     const cuts = planCuts(analysis, { fps, transitionRate: 0 })
     raw = cuts
       .filter((c) => c.ms > 0 && c.ms <= spanMs - minMs)
-      .map((c) => ({ ms: c.ms, reason: c.reason, energy: c.energyTier }))
+      // A cut before the song's first beat is one like any other here, and no drop or section.
+      .map((c) => ({ ms: c.ms, reason: c.reason === 'opening' ? 'grid' : c.reason, energy: c.energyTier }))
     const beatMs = analysis.bpm > 0 ? 60_000 / analysis.bpm : 500
     gridStepMs = chooseBeatsPerCut(analysis.bpm) * beatMs
   } else {

@@ -172,6 +172,17 @@ describe('buildCutMenu', () => {
     expect(withDrop.filter((c) => c.reason === 'drop')).toHaveLength(0)
   })
 
+  it('has the cuts before a song’s first beat as cuts like any other', () => {
+    // Its first beat is at 8 s. The model is told of no drop and no section there, and an ad that ends there lands on none.
+    const late = { ...music(120, 60), attacks: [] }
+    late.beats = late.beats.filter((ms) => ms >= 8000)
+    late.downbeats = late.downbeats.filter((ms) => ms >= 8000)
+    const cuts = buildCutMenu(late, { fps, seconds: 30 })
+    check(cuts)
+    expect(cuts.filter((c) => c.ms > 0 && c.ms < 8000).map((c) => [c.ms, c.reason])).toEqual([[2000, 'grid'], [4000, 'grid'], [6000, 'grid']])
+    expect(buildCutMenu(late, { fps, seconds: 7 }).at(-1)!.landsOn).toBeUndefined()
+  })
+
   it('takes the timeline as the authority on the window, not the decode', () => {
     /*
      * The analysis came back 4.4 s short of the clip once, and the reel had

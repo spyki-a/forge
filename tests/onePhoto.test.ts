@@ -125,6 +125,17 @@ describe('planOnePhotoReel', () => {
   })
 })
 
+describe('a song that opens without a beat', () => {
+  it('changes the framing before the first beat too, and says why', () => {
+    const late = analysis()
+    const { shots } = planOnePhotoReel({ ...base, analysis: { ...late, beats: late.beats.slice(15), downbeats: late.downbeats.slice(4), tiers: late.tiers.slice(15), sections: [], attacks: [{ ms: 2300, strength: 0.8 }] } })
+    const early = shots.filter((s) => s.startFrame < 240)
+    expect(early.map((s) => s.startFrame)).toEqual([0, 69, 120, 180])
+    expect(early.every((s) => s.reason.includes('before the first beat'))).toBe(true)
+    expect(early.every((s, i) => i === 0 || s.framing !== early[i - 1].framing)).toBe(true)
+  })
+})
+
 describe('planCards', () => {
   it('lands every card on a bar', () => {
     const a = analysis()
@@ -157,6 +168,16 @@ describe('planCards', () => {
     for (const card of many) {
       expect(card.startFrame).toBeLessThan((a.durationMs / 1000) * FPS)
     }
+  })
+
+  it('counts the bars of a waltz in threes', () => {
+    // 120 beats a minute in three: a bar is a second and a half.
+    const waltz = analysis({ per: 3, downbeats: [] })
+    const cards = planCards('one\ntwo\nthree', waltz, FPS)
+    expect(cards.map((c) => c.startFrame)).toEqual([0, 45, 90])
+    // One that begins on the last bar line there is stays as long as one of these bars.
+    const short = planCards('one\ntwo', { ...waltz, beats: waltz.beats.slice(0, 4) }, FPS)
+    expect(short.map((c) => c.durationFrames)).toEqual([45, 45])
   })
 
   it('falls back to a tempo grid when the analyser found no downbeats', () => {

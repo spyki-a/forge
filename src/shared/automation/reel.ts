@@ -223,7 +223,9 @@ export function planReel(
                 ? // Naming the word is the whole value of cutting to it: the
                   // timeline can then be read back against the song.
                   `on “${cut.label ?? 'the word'}”`
-                : 'on the beat') + (motion?.kind === 'parallax' ? ' · depth' : '')
+                : cut.reason === 'opening'
+                  ? 'before the first beat'
+                  : 'on the beat') + (motion?.kind === 'parallax' ? ' · depth' : '')
     })
   }
 

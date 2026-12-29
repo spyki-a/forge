@@ -56,7 +56,32 @@ export interface SongHit {
   quietMs: number
 }
 
-export type CutReason = 'grid' | 'section' | 'drop' | 'buildup-end' | 'lyric'
+/**
+ * The song as it is heard from a clip that plays it faster or slower: every
+ * time of it, and how many beats it has a minute.
+ */
+export function atSpeed(song: MusicAnalysis, speed: number): MusicAnalysis {
+  if (speed === 1 || !(speed > 0)) return song
+  const at = (ms: number): number => ms / speed
+  return {
+    ...song,
+    bpm: Math.round(song.bpm * speed * 100) / 100,
+    beats: song.beats.map(at),
+    downbeats: song.downbeats.map(at),
+    drops: song.drops.map((d) => ({ ...d, ms: at(d.ms), ...(d.hitMs === undefined ? {} : { hitMs: at(d.hitMs) }) })),
+    buildups: song.buildups.map((b) => ({ ...b, startMs: at(b.startMs), endMs: at(b.endMs), towardsMs: at(b.towardsMs) })),
+    sections: song.sections.map(at),
+    durationMs: at(song.durationMs),
+    ...(song.stopsMs === undefined ? {} : { stopsMs: at(song.stopsMs) }),
+    ...(song.loop ? { loop: { fromMs: at(song.loop.fromMs), toMs: at(song.loop.toMs) } } : {}),
+    ...(song.hits ? { hits: song.hits.map((h) => ({ ...h, ms: at(h.ms), quietMs: at(h.quietMs) })) } : {}),
+    ...(song.attacks ? { attacks: song.attacks.map((a) => ({ ...a, ms: at(a.ms) })) } : {}),
+    ...(song.loud ? { loud: { ...song.loud, stepMs: at(song.loud.stepMs) } } : {})
+  }
+}
+
+/** `opening`: one of the cuts through what a song has before its first beat. */
+export type CutReason = 'grid' | 'section' | 'drop' | 'buildup-end' | 'lyric' | 'opening'
 
 /** 1 = soft, 2 = directional, 3 = aggressive. Null means a hard cut. */
 export type TransitionTier = 1 | 2 | 3
@@ -174,31 +199,70 @@ export function transitionTierFor(reason: CutReason, energyTier: number): Transi
   return 1
 }
 
+const isStructural = (reason: CutReason): boolean => reason === 'drop' || reason === 'section' || reason === 'buildup-end'
+
+/** A cut on the grid stands no nearer than this to one the song itself asks for. */
+const GRID_KEEPS_MS = 600
+/** A sound fainter than this is nothing to cut on. */
+const OPENING_FAINT = 0.15
+
+/**
+ * The cuts before the music finds its beat. A song may open on seconds of pads
+ * or of nothing, and one picture held through all of it is dead air. So that
+ * time is divided too, near the length asked for, on what is heard there; where
+ * nothing is, evenly.
+ */
+function openingCuts(cuts: readonly PlannedCut[], attacks: NonNullable<MusicAnalysis['attacks']>, targetMs: number): number[] {
+  const first = cuts.find((c) => c.reason !== 'lyric')?.ms ?? 0
+  const edges = [0, ...cuts.filter((c) => c.ms < first).map((c) => c.ms), first]
+  return edges.slice(1).flatMap((to, i) => {
+    const from = edges[i]
+    const count = Math.round((to - from) / targetMs)
+    const step = (to - from) / count
+    return Array.from({ length: count }, (_, k) => {
+      const even = from + k * step
+      if (k === 0) return even
+      const away = (ms: number): number => Math.abs(ms - even) / step
+      const near = attacks.filter((a) => a.strength >= OPENING_FAINT && away(a.ms) <= 0.25)
+      return near.sort((a, b) => b.strength - away(b.ms) - (a.strength - away(a.ms)))[0]?.ms ?? even
+    })
+  })
+}
+
 export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): PlannedCut[] {
   const { fps } = options
   const target = options.targetShotSeconds ?? DEFAULT_TARGET_SHOT_SECONDS
   const transitionRate = options.transitionRate ?? DEFAULT_TRANSITION_RATE
+  // Only where these are known is the opening looked at. An answer without them is cut as it always was.
+  const { attacks } = analysis
 
   if (analysis.beats.length < 2) return []
 
   const baseBeats = options.beatsPerCut ?? chooseBeatsPerCut(analysis.bpm, target)
   const grid = analysis.downbeats.length >= 2 ? analysis.downbeats : analysis.beats
-  const beatsPerGridStep = analysis.downbeats.length >= 2 ? 4 : 1
+  const beatsPerGridStep = analysis.downbeats.length >= 2 ? (analysis.per ?? 4) : 1
 
-  /* Structural moments always get a cut: a section change outranks the grid. */
-  const structural = new Map<number, CutReason>()
-  for (const drop of analysis.drops) structural.set(drop.ms, 'drop')
+  /*
+   * Structural moments always get a cut: a section change outranks the grid.
+   * They are kept by the beat they are on, so that a section or a build-up that
+   * ends on the drop is the drop, wherever its sound comes in beside that beat.
+   */
+  const structural = new Map<number, { reason: CutReason; hitMs?: number }>()
+  for (const drop of analysis.drops) structural.set(drop.ms, { reason: 'drop', hitMs: drop.hitMs })
   for (const section of analysis.sections) {
-    if (!structural.has(section)) structural.set(section, 'section')
+    // A beat or two beside the drop it is the drop, found a second time.
+    if (attacks && analysis.drops.some((d) => Math.abs((d.hitMs ?? d.ms) - section) < GRID_KEEPS_MS)) continue
+    if (!structural.has(section)) structural.set(section, { reason: 'section' })
   }
   for (const buildup of analysis.buildups) {
-    if (!structural.has(buildup.endMs)) structural.set(buildup.endMs, 'buildup-end')
+    if (!structural.has(buildup.endMs)) structural.set(buildup.endMs, { reason: 'buildup-end' })
   }
 
   const cuts: PlannedCut[] = []
   const seen = new Set<number>()
 
-  const push = (ms: number, reason: CutReason, label?: string): void => {
+  // `beatMs`: the beat it belongs to, where that is not the moment itself.
+  const push = (ms: number, reason: CutReason, label?: string, beatMs = ms): void => {
     const rounded = Math.round(ms)
     if (rounded < 0 || rounded > analysis.durationMs) return
     // Two cuts a few frames apart read as a glitch, not an edit.
@@ -209,13 +273,18 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
       ms: rounded,
       frame: secondsToFrames(rounded / 1000, fps),
       reason,
-      energyTier: tierAt(analysis, rounded),
+      energyTier: tierAt(analysis, Math.round(beatMs)),
       transitionTier: null,
       ...(label ? { label } : {})
     })
   }
 
-  for (const [ms, reason] of structural) {
+  for (const [ms, { reason, hitMs }] of structural) {
+    // Where the sound of a drop comes in is the drop: a cut a tenth of a second before it is seen to be early.
+    if (hitMs !== undefined) {
+      push(hitMs, reason, undefined, ms)
+      continue
+    }
     // Snap structural moments onto the grid so they stay musical.
     const snapped = nearest(grid, ms)
     push(snapped !== null && Math.abs(snapped - ms) < 200 ? snapped : ms, reason)
@@ -240,17 +309,23 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
   let index = 0
   while (index < grid.length) {
     const ms = grid[index]
-    push(ms, 'grid')
+    // A bar line right beside a drop or a section is no cut of its own: the picture between them was gone in half a second.
+    if (!cuts.some((c) => isStructural(c.reason) && Math.abs(c.ms - ms) < GRID_KEEPS_MS)) push(ms, 'grid')
 
     const tier = tierAt(analysis, ms)
     // Denser through peaks, sparser when quiet — every source endorses varying
     // pace with energy rather than holding one rate throughout.
-    const scale = tier >= 3 ? 0.5 : tier <= 0 ? 2 : 1
+    // The very first picture is not held double for the quiet: it is what is seen first.
+    const scale = tier >= 3 ? 0.5 : tier <= 0 && !(attacks && index === 0) ? 2 : 1
     const beats = Math.max(1, Math.round(baseBeats * scale))
     index += Math.max(1, Math.round(beats / beatsPerGridStep))
   }
 
   cuts.sort((a, b) => a.ms - b.ms)
+  if (attacks) {
+    for (const ms of openingCuts(cuts, attacks, target * 1000)) push(ms, 'opening')
+    cuts.sort((a, b) => a.ms - b.ms)
+  }
 
   /* Transitions are rare and earned — unless the caller says otherwise. */
   /*
@@ -264,7 +339,7 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
   const eligible =
     (options.transitionsOn ?? 'structural') === 'all'
       ? cuts.filter((c) => c.reason !== 'lyric')
-      : cuts.filter((c) => c.reason !== 'grid' && c.reason !== 'lyric')
+      : cuts.filter((c) => isStructural(c.reason))
   // A floor of one keeps a short piece from getting none at all — but never
   // when the caller has explicitly asked for zero.
   const budget =
@@ -274,7 +349,7 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
 
   // Structural cuts first — a drop outranks a section change.
   const ranked = eligible
-    .filter((c) => c.reason !== 'grid' && c.reason !== 'lyric')
+    .filter((c) => isStructural(c.reason))
     .sort((a, b) => {
       const weight = (cut: PlannedCut): number =>
         cut.reason === 'drop' ? 3 : cut.reason === 'buildup-end' ? 2 : 1

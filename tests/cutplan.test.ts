@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  atSpeed,
   chooseBeatsPerCut,
   planCuts,
   shotLengths,
@@ -158,6 +159,142 @@ describe('planCuts structure', () => {
     for (let i = 1; i < cuts.length; i++) {
       expect(cuts[i].ms - cuts[i - 1].ms).toBeGreaterThanOrEqual(120)
     }
+  })
+})
+
+describe('a drop is where its sound comes in', () => {
+  /** The drop's beat is 14.0 s, and the bass is heard 160 ms before it. */
+  const drop = { ms: 14_000, score: 0.9, hitMs: 13_840 }
+
+  it('is cut there, and not moved to the bar line', () => {
+    const cuts = planCuts(analysis(120, 30, { drops: [drop] }), { fps: 30 })
+    expect(cuts.filter((c) => c.reason === 'drop').map((c) => c.ms)).toEqual([13_840])
+    // One that says nothing of its sound goes to the bar line as before.
+    const old = planCuts(analysis(120, 30, { drops: [{ ms: 13_900, score: 0.9 }] }), { fps: 30 })
+    expect(old.filter((c) => c.reason === 'drop').map((c) => c.ms)).toEqual([14_000])
+  })
+
+  it('has the energy of its beat, not of the quiet before it', () => {
+    const music = analysis(120, 30, { drops: [drop] })
+    music.tiers = music.beats.map((ms) => (ms < 14_000 ? 0 : 3))
+    expect(planCuts(music, { fps: 30 }).find((c) => c.reason === 'drop')?.energyTier).toBe(3)
+  })
+
+  it('is one cut with the build-up and the section that end on it', () => {
+    const cuts = planCuts(analysis(120, 30, { drops: [drop], sections: [14_000], buildups: [{ startMs: 8000, endMs: 14_000, towardsMs: 14_000 }] }), { fps: 30 })
+    expect(cuts.filter((c) => Math.abs(c.ms - 14_000) < 1000).map((c) => [c.ms, c.reason])).toEqual([[13_840, 'drop']])
+  })
+
+  it('is no second time a section that was found a beat beside it', () => {
+    const beside = { drops: [{ ms: 14_000, score: 0.9 }], sections: [14_500, 20_500] }
+    const cuts = planCuts(analysis(120, 30, { ...beside, attacks: [] }), { fps: 30 })
+    expect(cuts.filter((c) => c.reason === 'section').map((c) => c.ms)).toEqual([20_500])
+    // As it was from a reader that tells no attacks.
+    expect(planCuts(analysis(120, 30, beside), { fps: 30 }).filter((c) => c.reason === 'section').map((c) => c.ms)).toEqual([14_500, 20_500])
+  })
+})
+
+describe('the grid', () => {
+  it('has no cut right beside one the song asks for', () => {
+    // A section one beat before a bar line: a shot of half a second between them.
+    const cuts = planCuts(analysis(120, 30, { sections: [11_500], buildups: [{ startMs: 16_000, endMs: 20_500, towardsMs: 25_000 }] }), { fps: 30 })
+    const at = cuts.map((c) => c.ms)
+    expect(at).toEqual(expect.arrayContaining([10_000, 11_500, 14_000, 18_000, 20_500, 22_000]))
+    expect(at).not.toContain(12_000)
+    expect(at).not.toContain(20_000)
+    expect(Math.min(...at.slice(1).map((ms, i) => ms - at[i]))).toBeGreaterThanOrEqual(600)
+  })
+
+  it('goes by the bars of a waltz', () => {
+    const music = analysis(180, 30, { per: 3 })
+    music.downbeats = music.beats.filter((_, i) => i % 3 === 0)
+    const cuts = planCuts(music, { fps: 30, beatsPerCut: 12 })
+    // Twelve beats are four of its bars, and at 180 four seconds.
+    expect(cuts.slice(0, 5).map((c) => c.ms)).toEqual([0, 4000, 8000, 12_000, 16_000])
+  })
+})
+
+describe('before the first beat', () => {
+  /** Pads for seven and a half seconds, a sound here and there, and then the beat. */
+  const opening = (over: Partial<MusicAnalysis> = {}): MusicAnalysis => {
+    const beats = Array.from({ length: 84 }, (_, i) => 7480 + i * 625)
+    return {
+      bpm: 96, beats, downbeats: beats.filter((_, i) => i % 4 === 1),
+      tiers: beats.map((_, i) => (i < 20 ? 0 : i > 60 ? 3 : 1)),
+      drops: [], buildups: [], sections: [beats[0], beats[33]], durationMs: 60_000, ...over
+    }
+  }
+  const options = { fps: 30, transitionRate: 0.55, transitionsOn: 'all' as const }
+
+  it('the pictures change on what is heard, about as often as later', () => {
+    const attacks = [{ ms: 300, strength: 0.9 }, { ms: 2210, strength: 0.6 }, { ms: 2700, strength: 0.2 }, { ms: 4600, strength: 0.14 }, { ms: 5180, strength: 0.7 }]
+    const cuts = planCuts(opening({ attacks }), options)
+    expect(cuts.filter((c) => c.ms < 7480).map((c) => [c.ms, c.reason])).toEqual([[0, 'opening'], [2210, 'opening'], [5180, 'opening']])
+  })
+
+  it('and evenly where nothing is', () => {
+    const cuts = planCuts(opening({ attacks: [{ ms: 7480, strength: 1 }] }), options)
+    expect(cuts.filter((c) => c.ms < 7480).map((c) => c.ms)).toEqual([0, 2493, 4987])
+    // What can hardly be heard is nothing.
+    const faint = planCuts(opening({ attacks: [{ ms: 4900, strength: 0.14 }] }), options)
+    expect(faint.filter((c) => c.ms < 7480).map((c) => c.ms)).toEqual([0, 2493, 4987])
+  })
+
+  it('a word that is sung there is cut on, and what lies beside it is divided', () => {
+    const cuts = planCuts(opening({ attacks: [] }), { ...options, lyrics: [{ ms: 5000, punch: 0.9, text: 'light' }] })
+    expect(cuts.filter((c) => c.ms < 7480).map((c) => [c.ms, c.reason])).toEqual([[0, 'opening'], [2500, 'opening'], [5000, 'lyric']])
+  })
+
+  it('a beat that comes at once leaves nothing to divide', () => {
+    const cuts = planCuts({ ...analysis(120, 30), beats: analysis(120, 30).beats.map((ms) => ms + 900), downbeats: analysis(120, 30).downbeats.map((ms) => ms + 900), attacks: [] }, options)
+    expect(cuts[0]).toMatchObject({ ms: 900, reason: 'grid' })
+  })
+
+  it('no transition is spent there as on a section or a drop', () => {
+    const cuts = planCuts(opening({ attacks: [] }), { fps: 30, transitionRate: 0.6 })
+    expect(cuts.filter((c) => c.reason === 'opening' && c.transitionTier !== null)).toEqual([])
+    expect(planCuts(opening({ attacks: [] }), options).some((c) => c.reason === 'opening' && c.transitionTier !== null)).toBe(true)
+  })
+
+  it('the first picture on the beat is not held double for the quiet', () => {
+    const second = (over: Partial<MusicAnalysis>): number => planCuts({ ...analysis(120, 30, over), tiers: analysis(120, 30).beats.map(() => 0) }, options)[1].ms
+    expect(second({ attacks: [] })).toBe(2000)
+    expect(second({})).toBe(4000)
+  })
+
+  it('an answer that tells no attacks is cut as it always was, to the letter', () => {
+    // Written down from the planner as it was before it knew of attacks.
+    const was = [
+      [7480, 'section', 1], [8105, 'grid', 1], [13105, 'grid', null], [18105, 'grid', 1], [23105, 'grid', null], [25605, 'grid', 1], [28105, 'section', 1],
+      [30605, 'grid', null], [33105, 'grid', 1], [35605, 'grid', null], [38105, 'grid', 1], [40605, 'grid', null], [43105, 'grid', 1], [45605, 'grid', null],
+      [48105, 'grid', 3], [50605, 'grid', null], [53105, 'grid', 3], [55605, 'grid', null], [58105, 'grid', null]
+    ]
+    expect(planCuts(opening(), options).map((c) => [c.ms, c.reason, c.transitionTier])).toEqual(was)
+  })
+})
+
+describe('a song that is played faster', () => {
+  it('has every time of it sooner, and more beats a minute', () => {
+    const music = analysis(96, 30, {
+      drops: [{ ms: 5000, score: 0.9, hitMs: 4900 }, { ms: 10_000, score: 0.5 }], buildups: [{ startMs: 2500, endMs: 5000, towardsMs: 5000 }], sections: [2500], stopsMs: 25_000, loop: { fromMs: 5000, toMs: 20_000 },
+      hits: [{ ms: 5000, strength: 0.8, sharp: true, quietMs: 1000 }], attacks: [{ ms: 625, strength: 0.4 }], loud: { stepMs: 100, of: [0, 1] }
+    })
+    const fast = atSpeed(music, 1.25)
+    expect(fast).toMatchObject({
+      bpm: 120, durationMs: 24_000, stopsMs: 20_000, sections: [2000], loop: { fromMs: 4000, toMs: 16_000 },
+      drops: [{ ms: 4000, score: 0.9, hitMs: 3920 }, { ms: 8000, score: 0.5 }], buildups: [{ startMs: 2000, endMs: 4000, towardsMs: 4000 }],
+      hits: [{ ms: 4000, strength: 0.8, sharp: true, quietMs: 800 }], attacks: [{ ms: 500, strength: 0.4 }], loud: { stepMs: 80, of: [0, 1] }
+    })
+    expect(fast.beats.slice(0, 3)).toEqual([0, 500, 1000])
+    expect(fast.downbeats.slice(0, 3)).toEqual([0, 2000, 4000])
+    expect('hitMs' in fast.drops[1]).toBe(false)
+  })
+
+  it('and at its own speed is the very same', () => {
+    const music = analysis(120)
+    expect(atSpeed(music, 1)).toBe(music)
+    // What an answer does not say is not made up.
+    expect(Object.keys(atSpeed(music, 2)).sort()).toEqual(Object.keys(music).sort())
   })
 })
 

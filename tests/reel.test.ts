@@ -92,6 +92,13 @@ describe('planReel', () => {
     }
   })
 
+  it('shows more than one photo before the first beat, and says why it changes', () => {
+    const late = music(120, 30)
+    const from = { ...late, beats: late.beats.slice(16), downbeats: late.downbeats.slice(4), tiers: late.tiers.slice(16), attacks: [] }
+    const early = planReel(images(5), from, options).filter((s) => s.startFrame < 240)
+    expect(early.map((s) => [s.startFrame, s.assetId, s.reason])).toEqual([[0, 'img0', 'before the first beat'], [60, 'img1', 'before the first beat'], [120, 'img2', 'before the first beat'], [180, 'img3', 'before the first beat']])
+  })
+
   it('explains why each shot starts where it does', () => {
     const shots = planReel(images(4), music(120, 30, {
       drops: [{ ms: 15_000, score: 0.9 }]
