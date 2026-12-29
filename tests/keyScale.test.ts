@@ -77,7 +77,7 @@ describe('the export asks the probe', () => {
     expect(job).toContain('keyScale?: number')
     // Both ways a render starts hand the whole options — keyScale with them — to the plan, only the file it writes swapped for its temporary (Round 2 item 3).
     expect([...job.matchAll(/buildRenderPlan\(/g)]).toHaveLength(1)
-    expect(job).toContain('const plan = buildRenderPlan({ ...request, outputPath: target })')
+    expect(job).toContain('const plan = buildRenderPlan({ ...request, outputPath: to })')
     expect(job).toContain('const render = run(options as RenderRequest, onProgress)')
     expect(job).toContain('run({ ...options, steady } as RenderRequest')
   })

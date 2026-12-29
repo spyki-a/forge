@@ -289,10 +289,12 @@ describe('who writes to the log, and what', () => {
     const callers = new Set(
       files.filter((file) => /\bwriteLog\(/.test(readFileSync(file, 'utf8'))).map((file) => file.slice(root.length + 1).split('\\').join('/'))
     )
-    const allowed = new Set(['src/main/log.ts', 'src/main/index.ts', 'src/main/queue.ts', 'src/main/sidecar/service.ts'])
+    // renderJob's one line is numbers only: tests/exportInParts.test.ts reads it whole.
+    const allowed = new Set(['src/main/log.ts', 'src/main/index.ts', 'src/main/queue.ts', 'src/main/render/renderJob.ts', 'src/main/sidecar/service.ts'])
     for (const caller of callers) expect(allowed.has(caller), caller).toBe(true)
     // The renderer never writes the file: its lines arrive only through the console-message event.
     for (const caller of callers) expect(caller.startsWith('src/renderer/')).toBe(false)
+    expect(readFileSync(join(root, 'src/main/render/renderJob.ts'), 'utf8').match(/\bwriteLog\(/g)).toHaveLength(1)
   })
 
   it("writes the AI helper's start, ready, stop, giving up and a stop asked for, naming no folder", () => {

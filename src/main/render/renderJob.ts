@@ -1,14 +1,15 @@
 import { existsSync } from 'node:fs'
-import { readdir, rm, stat } from 'node:fs/promises'
+import { lstat, readdir, rm, stat } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
-import { tmpdir } from 'node:os'
+import { cpus, tmpdir, totalmem } from 'node:os'
 import { basename, join, parse, posix, win32 } from 'node:path'
 import type { Project } from '@shared/timeline'
 import type { Job, JobStatus } from '@shared/types'
 import { framesToSeconds } from '@shared/timeline'
 import { withoutMissingSounds } from '@shared/edit/propSounds'
 import { isLocalAbsolutePath } from '@shared/localPath'
-import { buildRenderPlan, type RenderRequest } from '@shared/render/plan'
+import { buildRenderPlan, encodeSpecFor, type RenderRequest } from '@shared/render/plan'
+import { exportBytes, exportParts, mayNeedParts, type Computer } from '@shared/render/parts'
 import { commandLine, withGraphFile } from '@shared/render/graphFile'
 import { CancelledError, runFfmpeg, type RunHandle } from '../ffmpeg/run'
 import { tooLongToStart } from '@shared/errorText'
@@ -16,11 +17,14 @@ import { FFMPEG_PATH } from '../ffmpeg/paths'
 import { analyseSteady } from './steady'
 import { evenSounds, removeSounds, soundsToLookAt } from './evenSound'
 import { analyseMix, hasMixToMeasure } from './mixLoudness'
+import { PARTS_FOLDER, partsFolder, renderInParts } from './exportParts'
+import { filmPixels } from './filmFacts'
 import { writeGraph } from './graphScript'
 import { copyLooks, filterFilesOf, filterNamesOf, looksToCopy } from './filterNames'
 import { needsShortPath, windowsShortPath } from './shortPath'
 import { clearPalettes, stillsOf } from './stillFacts'
 import { renameWithRetry } from '../net/fetchFile'
+import { writeLog } from '../log'
 import type { ExecutionHandle } from '../queue'
 import type { SteadyPlan } from '@shared/render/steady'
 import type { TransitionDef } from '@shared/transitions/registry'
@@ -50,6 +54,8 @@ export interface RenderOptions {
    * The system's temp folder when not given.
    */
   tempDir?: string
+  /** What the export runs on, which decides whether it is made in parts (shared/render/parts.ts). This computer when not given: a test gives another. */
+  computer?: Computer
 }
 
 /**
@@ -84,16 +90,19 @@ const TEMPORARY = /^(graph-[0-9a-f-]{36}\.txt|captions-[0-9a-f-]{36}\.ass|sound-
  * base pass there), and a file of another kind is not this sweep's to judge.
  * By age, so a launch while another instance is exporting cannot take a file
  * from under it.
+ *
+ * And a folder of parts that a quit left here (exportParts.ts), whole.
  */
 export async function sweepTemporaries(dir: string, maxAgeMs: number, now = Date.now()): Promise<string[]> {
   const names = await readdir(dir).catch(() => [] as string[])
   const removed: string[] = []
   for (const name of names) {
-    if (!TEMPORARY.test(name)) continue
+    const parts = PARTS_FOLDER.test(name)
+    if (!parts && !TEMPORARY.test(name)) continue
     const file = join(dir, name)
-    const info = await stat(file).catch(() => null)
-    if (!info?.isFile() || now - info.mtimeMs < maxAgeMs) continue
-    await rm(file, { force: true }).catch(() => undefined)
+    const info = await lstat(file).catch(() => null)
+    if (!(parts ? info?.isDirectory() : info?.isFile()) || now - info!.mtimeMs < maxAgeMs) continue
+    await rm(file, { recursive: parts, force: true }).catch(() => undefined)
     removed.push(name)
   }
   return removed
@@ -202,6 +211,8 @@ export function workingFolder(renderCwdFolder: string | undefined, named: boolea
   return renderCwdFolder ?? (named ? tempDir : undefined)
 }
 
+const gigabytes = (bytes: number): string => `${(bytes / 1e9).toFixed(1)} GB`
+
 /** Two export names that are one file: by case too on Windows and the Mac, whose disks ignore it. */
 function sameFile(a: string, b: string, platform: NodeJS.Platform): boolean {
   if (platform === 'win32') return a.replace(/\//g, '\\').toLowerCase() === b.replace(/\//g, '\\').toLowerCase()
@@ -253,7 +264,9 @@ export function startRender(
     copies: Readonly<Record<string, string>> = {},
     fontsDir: string | undefined = request.fontsDir,
     clearPalette?: RenderRequest['clearPalette'],
-    mixGain?: RenderRequest['mixGain']
+    mixGain?: RenderRequest['mixGain'],
+    // A half or a part of it is a file of its own (exportParts.ts).
+    to: string = target
   ): RunHandle => {
     /*
      * Where the render runs, and the names its filters open files by: the
@@ -270,7 +283,7 @@ export function startRender(
     const named = Object.keys(names).length > 0
     const cwd = workingFolder(steadyFolder, named, temp)
     request = { ...request, fontsDir, filterNames: named ? names : undefined, clearPalette, mixGain }
-    const plan = buildRenderPlan({ ...request, outputPath: target })
+    const plan = buildRenderPlan({ ...request, outputPath: to })
     // The plan keeps `-filter_complex <graph>`; the spawn takes the file instead.
     const script = writeGraph(plan.args, temp)
     const args = withGraphFile(plan.args, script)
@@ -278,7 +291,7 @@ export function startRender(
       args,
       complete: true,
       durationMs: Math.round(framesToSeconds(plan.durationFrames, fps) * 1000),
-      outputPath: target,
+      outputPath: to,
       cwd,
       onProgress: progress
     })
@@ -328,8 +341,11 @@ export function startRender(
   const sounds = soundsToLookAt(options.project)
   // The finished mix is heard before it is written, so that one gain puts it on the project's loudness (mixLoudness.ts).
   const measuring = hasMixToMeasure(options as RenderRequest)
+  // More clips than this computer can hold open at once are made in parts, if the films turn out as large as they may be (shared/render/parts.ts).
+  const computer = options.computer ?? { memory: totalmem(), cores: cpus().length, platform: process.platform }
+  const large = mayNeedParts(options as RenderRequest, computer)
   // Everything at once, as always, unless the mix must be measured, a look copied, the fonts folder's short path asked for, or a picture's header or a sound read first.
-  if (!steadying && !measuring && toCopy(undefined).length === 0 && !shortening && stills.length === 0 && sounds.length === 0) {
+  if (!steadying && !measuring && toCopy(undefined).length === 0 && !shortening && stills.length === 0 && sounds.length === 0 && !large) {
     const render = run(options as RenderRequest, onProgress)
     return {
       promise: render.promise.then(finish),
@@ -356,7 +372,9 @@ export function startRender(
    * running; one that lands during the copy, the question or the reading
    * starts no ffmpeg, so the chosen file is untouched and no temporary is
    * made. The reading is not waited for either: a picture on a drive that has
-   * stopped answering would hold the job, and the queue behind it.
+   * stopped answering would hold the job, and the queue behind it. The films'
+   * own pixels are asked for in the same way, when the export may be too large
+   * for one go, and then it is made in parts (exportParts.ts).
    */
   const ANALYSIS_SHARE = steadying ? 0.25 : 0
   const RENDER_FROM = ANALYSIS_SHARE + (measuring ? 0.05 : 0)
@@ -396,12 +414,37 @@ export function startRender(
       // No path in the line: the folder is the person's own (their account's name is in it). "May": letters the system's code page has still open by the full path.
       else console.warn('[forge] the fonts folder has no plain short name on this disk; burned-in captions may use a fallback face')
     }
-    const clearPalette = await new Promise<Record<string, boolean>>((resolve, reject) => {
-      current = { cancel: () => reject(new CancelledError()) }
-      clearPalettes(stills, undefined, () => cancelled).then(resolve, reject)
-    })
+    const read = <T>(reading: Promise<T>): Promise<T> =>
+      new Promise((resolve, reject) => {
+        current = { cancel: () => reject(new CancelledError()) }
+        reading.then(resolve, reject)
+      })
+    const clearPalette = await read(clearPalettes(stills, undefined, () => cancelled))
     if (cancelled) throw new CancelledError()
-    const render = run({ ...options, steady } as RenderRequest, (p, speed) => onProgress(RENDER_FROM + p * (1 - RENDER_FROM), speed), copies, fontsDir, clearPalette, mixGain)
+    const progress: typeof onProgress = (p, speed) => onProgress(RENDER_FROM + p * (1 - RENDER_FROM), speed)
+    const films = large ? await read(filmPixels(options.project, () => cancelled)) : {}
+    if (cancelled) throw new CancelledError()
+    const parts = large ? exportParts(options as RenderRequest, computer, films) : null
+    if (parts !== null) {
+      // Two numbers of the computer's and one of the edit's: nothing of the project's own words.
+      writeLog('info', 'export', `made in ${parts.length} part${parts.length === 1 ? '' : 's'}: about ${gigabytes(exportBytes(options as RenderRequest, computer, films))} of memory in one go, and the computer has ${gigabytes(computer.memory)}`)
+      const request = { ...options, steady } as RenderRequest
+      const canvas = options.canvas ?? options.project.settings
+      const inParts = renderInParts({
+        parts,
+        fps,
+        spec: encodeSpecFor(request),
+        pixels: canvas.width * canvas.height,
+        target,
+        folder: partsFolder(part, temp),
+        run: ({ only, range }, to, told) => run({ ...request, only, ...(range ? { range } : {}) }, told, copies, fontsDir, clearPalette, mixGain, to),
+        onProgress: progress
+      })
+      current = inParts
+      await inParts.promise
+      return finish()
+    }
+    const render = run({ ...options, steady } as RenderRequest, progress, copies, fontsDir, clearPalette, mixGain)
     current = render
     await render.promise
     return finish()

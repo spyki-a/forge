@@ -15,6 +15,8 @@ interface FfprobeStream extends ProbedPicture {
   tags?: Record<string, string>
   /** `-show_streams` prints it: "1/15360" for ffmpeg's own mp4s, "1/90000" for MPEG-TS, "1/1000" for webm. */
   time_base?: string
+  /** How its pictures come out of the decoder: "yuv420p", "yuv420p10le". */
+  pix_fmt?: string
 }
 
 interface FfprobeOutput {
@@ -130,6 +132,11 @@ export async function probePictures(path: string): Promise<{ width: number; heig
   const ends = long + (Number.isFinite(late) ? late : 0)
   if (!Number.isFinite(ends) || ends <= 0) return { width, height, last: null, ends: null }
   return { width, height, last: Math.max(0, ends - 1 / (parseFps(video?.avg_frame_rate) ?? 25)), ends }
+}
+
+/** The name of a film's pixel format, or undefined when the file does not say one. */
+export async function probePixelFormat(path: string): Promise<string | undefined> {
+  return (await runProbe(path)).streams?.find((s) => s.codec_type === 'video')?.pix_fmt
 }
 
 /** How many ffprobes an import runs at once (POLISH.md Round 6 item 5): a drop of 300 files started 300 together. */

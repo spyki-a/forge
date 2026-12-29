@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { buildRenderPlan, openFilm, type RenderPlan, type RenderRequest } from '@shared/render/plan'
 import { filterGraphOf, withGraphFile } from '@shared/render/graphFile'
 import { keyProbeArgs } from '@shared/render/chromaKey'
-import { ENCODERS, probeArgs } from '@shared/render/encode'
+import { DEFAULT_ENCODE, ENCODERS, probeArgs } from '@shared/render/encode'
 import { followedFootage, momentFrameArgs } from '@shared/render/momentFrames'
 import { fourShotTrack, printedMs } from './fixtures/reframe/track'
 import { SCENE_DEFAULTS, sceneArgs } from '@shared/reframe/shots'
@@ -21,6 +21,7 @@ import { graphicExitKeys } from '@shared/graphics/frame'
 import { HELPER_PYTHON, SIDECAR_DIR as SIDECAR } from './integration/venv'
 import { FFMPEG } from './integration/output'
 import { ciNotice } from './integration/helperDiag'
+import { joinArgs } from '../src/main/render/exportParts'
 
 /*
  * Nothing in a filter graph may be newer than the OLDEST bundled ffmpeg.
@@ -650,7 +651,34 @@ const heardMix = (): RenderPlan =>
     mixGain: 6
   })
 
+/**
+ * An export made in parts (main/render/exportParts.ts): a part that begins
+ * inside a film and inside a photo, whose fronts are left out, the sound by
+ * itself, and the join. `-noaccurate_seek` is 4a4de5e0f8 of 2014, trim's
+ * start_frame 2013; the concat demuxer at f22fcd4 has `auto_convert` and the
+ * list's `duration` (both 2014), and opens bare names of letters and digits.
+ */
+const IN_PARTS = {
+  part: 'one part of an export made in parts, begun inside two clips',
+  sound: 'the sound of an export made in parts',
+  join: 'the join of an export made in parts'
+}
+const half = (only: 'picture' | 'sound', range?: { start: number; end: number }): string[] =>
+  buildRenderPlan({
+    project: project({
+      tracks: [...emptyProject().tracks, { ...emptyProject().tracks[0], id: 'v9' }],
+      assets: [asset('v'), asset('m'), { ...asset('p'), path: '/tmp/p.png', name: 'p.png', kind: 'image', fps: null, hasAudio: false }],
+      clips: [clip({ id: 'a', duration: 200 }), clip({ id: 'p', assetId: 'p', trackId: 'v9', duration: 200 }), clip({ id: 'm', assetId: 'm', trackId: 'a1', duration: 200 })]
+    }),
+    outputPath: '/tmp/0002.mp4',
+    only,
+    range
+  }).args
+
 const ANALYSIS_SHAPES: { name: string; args: () => string[] }[] = [
+  { name: IN_PARTS.part, args: () => half('picture', { start: 120, end: 180 }) },
+  { name: IN_PARTS.sound, args: () => half('sound') },
+  ...ENCODERS.map((e) => ({ name: `${IN_PARTS.join}, ${e.id}`, args: () => joinArgs({ ...DEFAULT_ENCODE, encoder: e.id }, '/tmp/out.mp4.part') })),
   { name: HEARD_MIX, args: () => heardMix().measure! },
   { name: 'an export with its measured gain and its limiter', args: () => heardMix().args },
   { name: 'the chroma-key scale probe (main, at launch)', args: () => keyProbeArgs() },
@@ -1033,6 +1061,10 @@ describe('every other ffmpeg command runs on the oldest bundled ffmpeg', () => {
     // The scan above is satisfied by an empty argv; this pins what the shapes hold.
     const filterOf = (argv: string[]): string => argv[argv.indexOf('-vf') + 1] ?? ''
     const byName = new Map(ANALYSIS_SHAPES.map((s) => [s.name, s.args()]))
+    const part = byName.get(IN_PARTS.part)!.join(' ')
+    for (const words of ['-noaccurate_seek -ss 3.', 'trim=start_frame=120,', 'setpts=PTS-floor(', ':start_time=3', 'setpts=PTS+floor(3.000000/TB']) expect(part, words).toContain(words)
+    expect(byName.get(IN_PARTS.sound)!.join(' ')).toContain('[aout]')
+    expect(byName.get(`${IN_PARTS.join}, libx264`)!.join(' ')).toContain('-auto_convert 0 -f concat -i list.txt')
     expect(filterOf(byName.get('a moment’s footage pre-pass, cropped')!)).toContain('crop=')
     const pulledFollow = filterOf(byName.get('a moment’s footage pre-pass over a followed clip')!)
     expect(pulledFollow, 'the pull’s keyed crop, before its trim').toMatch(/^fps=30:start_time=0,crop=w='[^']*':h='[^']*':x='max\(0,min\([^']*gte\(t,[^']*\),in_w-out_w\)\)'/)
