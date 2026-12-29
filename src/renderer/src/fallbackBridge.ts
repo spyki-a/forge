@@ -93,6 +93,10 @@ export function installFallbackBridge(): void {
     // A talk's pauses: without its sound there are none to show.
     levels: unavailable,
     cancelLevels: async () => undefined,
+    // A reel with videos: asked by its Build, and by the Trimmer for what that found, which here is nothing.
+    findVideoCuts: async () => [],
+    cancelVideoCuts: async () => undefined,
+    onVideoCutsProgress: () => () => undefined,
     // Printed dots: asked from a photo's panel, by which time the warning is on screen.
     findCutouts: unavailable,
     findFilms: unavailable,

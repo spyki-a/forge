@@ -52,6 +52,7 @@ import { PEOPLE_MODEL_CHANNELS } from '@shared/peopleModel'
 import { SUBJECT_MODEL_CHANNELS, subjectModelRequest, type SubjectModelProgress } from '@shared/subjectModel'
 import { SPLIT_CHANNELS } from '@shared/splitModel'
 import { LEVELS_CHANNELS } from '@shared/levels'
+import { VIDEO_CUTS_CHANNELS } from '@shared/videoCuts'
 import { CUTOUT_CHANNELS } from '@shared/cutoutCalls'
 import {
   SPEECH_MODEL_BUSY,
@@ -92,6 +93,7 @@ import {
   clearCaptionFrames
 } from './captions'
 import { createLevels } from './levels'
+import { createVideoCuts, type VideoCuts } from './videoCuts'
 import { peaksFor } from './waveform'
 import { FFMPEG_PATH, FFPROBE_PATH } from './ffmpeg/paths'
 import { ensureLooks } from './looks'
@@ -246,11 +248,15 @@ let cutouts: Cutouts | null = null
 /** Reading how loud a sound is. */
 const levels = createLevels()
 
-/** For a page that closed or was loaded again: its split, its cut-outs and the sound it listens to have nobody to land in, and a split would refuse the next page's press. */
+/** Looking for a video's own cuts, once registerIpc has made it. */
+let videoCuts: VideoCuts | null = null
+
+/** For a page that closed or was loaded again: its split, its cut-outs, the sound it listens to and the video it looks through have nobody to land in, and a split would refuse the next page's press. */
 export function cancelSplit(): void {
   split?.stop()
   cutouts?.stop()
   levels.stop()
+  videoCuts?.stop()
 }
 
 /** An export or a download is queued or running, or a clip is being split (the quit's busy question, src/main/leaving.ts). */
@@ -1237,6 +1243,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   /* How loud a sound is all through it (shared/levels.ts is the contract, levels.ts the work). */
   ipcMain.handle(LEVELS_CHANNELS.read, (_e, payload: unknown) => levels.read(payload))
   ipcMain.handle(LEVELS_CHANNELS.cancel, (_e, payload: unknown) => levels.cancel(payload))
+
+  /* Where a video has cuts of its own (shared/videoCuts.ts is the contract, videoCuts.ts the work). */
+  const cutFinder = createVideoCuts({ onProgress: (update) => getWindow()?.webContents.send(VIDEO_CUTS_CHANNELS.progress, update) })
+  videoCuts = cutFinder
+  ipcMain.handle(VIDEO_CUTS_CHANNELS.find, (_e, payload: unknown) => cutFinder.find(payload))
+  ipcMain.handle(VIDEO_CUTS_CHANNELS.cancel, (_e, payload: unknown) => cutFinder.cancel(payload))
 
   /* ---------------------------------------------------------------- stems */
 
