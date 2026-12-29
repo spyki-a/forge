@@ -322,8 +322,27 @@ describe('videos of a blink', () => {
   it('and one long one among many short ones does not have the long pieces alone', () => {
     const files = readFiles([...Array.from({ length: 6 }, (_, i) => video(`v${i}`, 3)), video('A', 60)], 30)
     expect(longestPiece(files, o)).toBeCloseTo(2.6, 5)
-    // Where that would be another pace, it has.
+    // Where that would be another pace and it is the film, it has.
     expect(longestPiece(readFiles([video('b', 1.2), video('c', 1.2), video('A', 60)], 30), o)).toBeCloseTo(59.2, 1)
+    // Not where the others have a third as much to show as it, however short each of them is.
+    for (const long of [4, 15]) expect(longestPiece(readFiles([...Array.from({ length: 7 }, (_, i) => video(`v${i}`, 1.3)), video('A', long)], 30), o), `${long} s`).toBeCloseTo(1.27, 1)
+  })
+
+  it('clips as long as a Live Photo take turns at Calm, all of them, and a little longer one does not have the film', () => {
+    const sets = { 'of 1.5 to 2.9 s': [2, 2.8, 1.9, 1.8, 2, 1.8, 2.2, 1.7], 'of 2 s and one of 4': [2, 2, 4, 1.8, 2.1, 1.7, 2, 1.6], 'of 2 s and one of 15': [2, 2, 15, 1.8, 2.1, 1.7, 2, 1.6], 'six of 1.5 to 2.4 s': [1.8, 2.4, 1.8, 1.7, 1.8, 1.7] }
+    for (const [name, seconds] of Object.entries(sets)) {
+      const files = seconds.map((long, i) => video('ABCDEFGH'[i], long))
+      for (const song of [{ seconds: 48, bpm: 120 }, { seconds: 62, bpm: 132 }, { seconds: 75, bpm: 112 }, { seconds: 66, sure: 0.1 }, { seconds: 116, bpm: 175 }]) {
+        const shown = makeReel(madeSong({ ...song, seed: 4 }), readFiles(files, 30), 30, 'calm').reel.moments.map((m) => m.assetId)
+        const said = `${name}, ${song.seconds} s: ${shown.join('')}`
+        expect(new Set(shown).size, said).toBe(files.length)
+        // One that has as much to show as the seven others together has half of the film.
+        const half = name.endsWith('15')
+        expect(longestRow(shown), said).toBeLessThanOrEqual(half ? 3 : 1)
+        const most = Math.max(...files.map(({ id }) => shown.filter((file) => file === id).length))
+        expect(most / shown.length, said).toBeLessThan(half ? 0.6 : 0.45)
+      }
+    }
   })
 })
 

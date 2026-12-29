@@ -68,6 +68,8 @@ const SHORTER = 2 / 3
 
 /** So much of a pace's usual length is still that pace. */
 const NEAR_PACE = 0.8
+/** A video with so many times as much to show as all the others together is the film, and they stand between its pieces. */
+const CARRIES = 3
 
 /** So much dearer it is to show a photo once more than another moment of a video. */
 const PHOTO_AGAIN = 6
@@ -158,22 +160,28 @@ function leastOf(items: readonly Item[], { fps, pace }: FillOptions): { least: n
 
 const isShort = (item: Item, needs: number): boolean => item.kind === 'video' && item.holds < needs - 1e-6
 
+/** So much of a video can be shown, in frames, each moment once. */
+const showsOf = ({ parts }: Item, needs: number): number => parts.map(lengthOf).filter((long) => long >= needs - 1e-6).reduce((sum, long) => sum + long, 0)
+
 /**
  * The longest piece a reel of these files may ask for, in seconds: as long as
- * two of the videos can hold, for one alone would take turns with itself. The
- * longest moment of them all where it is alone with its length and the others
- * are too short for the pace. Nothing where photos carry the reel: a photo
- * holds any piece, and the pace is not given up for the videos between them.
+ * two of the videos can hold, for one alone would take turns with itself. That
+ * of the longest only where the others are too short for the pace and it is the
+ * film: seven clips of two seconds and one of four gave a reel of that one,
+ * thirty-nine times running. Nothing where photos carry the reel: a photo holds
+ * any piece, and the pace is not given up for the videos between them.
  */
 export function longestPiece(items: readonly ReelItem[], o: FillOptions): number | undefined {
   const all = items.map((item) => readItem(item, o.fps))
   const { needs } = leastOf(all, o)
-  const held = all.flatMap((item) => (item.kind === 'video' && !isShort(item, needs) ? [item.holds / o.fps] : [])).sort((a, b) => b - a)
+  const held = all.flatMap((item) => (item.kind === 'video' && !isShort(item, needs) ? [{ holds: item.holds, shows: showsOf(item, needs) }] : [])).sort((a, b) => b.holds - a.holds)
   const photos = all.filter((item) => item.kind === 'photo').length
   if (held.length === 0 || (photos >= 3 && photos > all.length - photos)) return undefined
   const { quiet, loud } = PACES[o.pace]
-  const [longest, second = 0] = held
-  return second >= NEAR_PACE * Math.sqrt(quiet * loud) ? second : longest
+  const [longest, second] = held
+  const others = held.slice(1).reduce((sum, { shows }) => sum + shows, 0)
+  const alone = !second || (second.holds < NEAR_PACE * Math.sqrt(quiet * loud) * o.fps && longest.shows >= CARRIES * others)
+  return (alone ? longest : second).holds / o.fps
 }
 
 /** The videos no piece of this pace fits into, and how long a moment of one has to be, in seconds. */
@@ -187,7 +195,7 @@ export function tooShortFor(items: readonly ReelItem[], o: FillOptions): { files
 export function secondsToShow(items: readonly ReelItem[], o: FillOptions): number {
   const all = items.map((item) => readItem(item, o.fps))
   const { needs } = leastOf(all, o)
-  return all.flatMap((item) => item.parts.map(lengthOf)).filter((long) => long >= needs - 1e-6).reduce((sum, long) => sum + long, 0) / o.fps
+  return all.reduce((sum, item) => sum + showsOf(item, needs), 0) / o.fps
 }
 
 /* ------------------------------------------------- who is in, and how often */
