@@ -82,6 +82,7 @@ import { LIVE_DRAWN_FIELDS } from '@shared/edit/recipes'
 import { catalogFamilies, useCatalog } from '../catalog'
 import { isAssetDrag, readDragPayload, type DragPayload } from '../dragPayload'
 import { dropOnCanvas } from '../dropHandlers'
+import { playersInStep } from '../playersInStep'
 import { stoppedSeeks } from '../stoppedSeeks'
 import { DROP_CHOICES, dropPlace, type DropIntent, type DropPlace } from '@shared/render/dropIntent'
 
@@ -140,8 +141,6 @@ function coverTransform(sourceW: number, sourceH: number, boxW: number, boxH: nu
   }
 }
 
-/** Re-seek a media element only when it has drifted visibly. */
-const DRIFT_TOLERANCE = 0.18
 
 /**
  * How far playing audio may drift before it is worth a glitch to correct.
@@ -395,6 +394,7 @@ export function Preview(): ReactNode {
   const mixer = useRef(new PreviewMixer())
   /** Where the players are sent while nothing plays. */
   const stopped = useRef(stoppedSeeks<HTMLVideoElement>())
+  const inStep = useRef(playersInStep<HTMLVideoElement>())
   /** The scrub throttle's state, and the timer that ends the current burst. */
   const scrubRef = useRef<ScrubState>(NO_SCRUB)
   const burstStop = useRef<number>(0)
@@ -863,6 +863,7 @@ export function Preview(): ReactNode {
     }
   }, [heldVideo, dropPooled])
 
+  // Sends the next videos that are open already back to their start, too.
   // Opens the next videos early while playing. May be removed alone if it is measured to cost frames: each then opens at its cut.
   useEffect(() => {
     if (!playing) return
@@ -873,11 +874,12 @@ export function Preview(): ReactNode {
       return asset?.kind === 'video' ? [{ clip, asset }] : []
     })
     for (const { clip, asset } of next.slice(0, PLAYERS_AHEAD_MAX)) {
-      if (pool.current.has(clip.id)) continue
-      // At its in-point already, so the cut has a picture to show.
+      // At its in-point already, so the cut has a picture to show. One that is kept from before stands where it stopped,
+      // at the end of its piece: played a second time, an edit was black after each cut until its player had gone back.
       const inPoint = framesToSeconds(frameInFile(asset, sourceFrameFor(clip, clip.start)), fps)
       for (const made of [elementFor(clip, asset), stickerMatteFor(clip, asset)]) {
-        if (made instanceof HTMLVideoElement) made.currentTime = inPoint
+        // Not one that plays: the edit may have been changed while it is on screen.
+        if (made instanceof HTMLVideoElement && made.paused && Math.abs(made.currentTime - inPoint) > 0.02) made.currentTime = inPoint
       }
     }
   }, [playing, near, fps, project, elementFor, stickerMatteFor])
@@ -1055,14 +1057,17 @@ export function Preview(): ReactNode {
         )
       }
 
-      /** Stopped, a player is led by the rules of stoppedSeeks.ts; one that is about to sound for a moment is heard from where the playhead is. */
-      const seek = (video: HTMLVideoElement, target: number, sounds: boolean): void => {
+      /**
+       * Stopped, a player is led by the rules of stoppedSeeks.ts; one that is about to sound for a moment is heard from
+       * where the playhead is. Playing, by those of playersInStep.ts. What comes back is the speed it is to have.
+       */
+      const seek = (video: HTMLVideoElement, target: number, rate: number, sounds: boolean): number => {
         if (!isPlaying) {
           stopped.current.aim(video, target, performance.now(), decision.burst && sounds)
-          return
+          return rate
         }
         stopped.current.leave(video)
-        if (Math.abs(video.currentTime - target) > DRIFT_TOLERANCE) video.currentTime = target
+        return inStep.current.lead(video, target, rate, sounds, performance.now())
       }
 
       for (const { clip, asset } of activeVideoClips(project, frame)) {
@@ -1077,7 +1082,9 @@ export function Preview(): ReactNode {
         // One that stands behind the end of its film is held on the last picture: played there, a video begins again.
         const held = clip.hold || shown < wanted
         const sounds = asset.hasAudio && playsOwnSound(clip)
-        seek(video, target, sounds)
+        // A held frame (a freeze) plays at no rate at all: it is paused on its in-point below.
+        const rate = clipRateAt(clip, frame)
+        const speed = seek(video, target, held ? 0 : rate, sounds)
 
         /*
          * The sticker's matte, driven to the same instant.
@@ -1091,9 +1098,8 @@ export function Preview(): ReactNode {
         const matte = pool.current.get(`${clip.id}#matte`)
         if (matte instanceof HTMLVideoElement) {
           activeIds.add(`${clip.id}#matte`)
-          seek(matte, target, sounds)
-          const rate = clipRateAt(clip, frame)
-          if (rate > 0 && Math.abs(matte.playbackRate - rate) > 0.001) matte.playbackRate = rate
+          const matteSpeed = seek(matte, target, held ? 0 : rate, sounds)
+          if (matteSpeed > 0 && Math.abs(matte.playbackRate - matteSpeed) > 0.001) matte.playbackRate = matteSpeed
           if (isPlaying && !held && matte.paused) void matte.play().catch(() => undefined)
           if ((!isPlaying || held) && !matte.paused) matte.pause()
         }
@@ -1106,9 +1112,7 @@ export function Preview(): ReactNode {
          * which reads as stuttering, not as slow motion. A ramp plays at the
          * rate under this frame, so between seeks it decelerates as the export does.
          */
-        // A held frame (a freeze) plays at no rate at all: it is paused on its in-point below.
-        const rate = clipRateAt(clip, frame)
-        if (rate > 0 && Math.abs(video.playbackRate - rate) > 0.001) video.playbackRate = rate
+        if (speed > 0 && Math.abs(video.playbackRate - speed) > 0.001) video.playbackRate = speed
         /*
          * A video clip's own sound, at the level the clip says.
          *
@@ -2204,7 +2208,8 @@ export function Preview(): ReactNode {
        * before stays on the canvas until there is one.
        */
       const now = performance.now()
-      if (playing || (dirty.current && !stopped.current.onTheWay(playersAt(playhead), now))) {
+      const waits = playing ? inStep.current.waits(playersAt(playhead).at(-1), now) : stopped.current.onTheWay(playersAt(playhead), now)
+      if ((playing || dirty.current) && !waits) {
         dirty.current = false
         draw()
       }

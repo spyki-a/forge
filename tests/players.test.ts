@@ -275,8 +275,8 @@ describe('the preview releases by that rule (Preview.tsx, by its source)', () =>
     expect(early).toMatch(/useEffect\(\(\) => \{\s+if \(!playing\) return\n/)
     // Filtered first, then cut to the few: a hidden track's clips must not use the places up.
     expect(early).toMatch(/track\?\.kind !== 'video' \|\| track\.hidden \|\| clip\.matteOnly \|\| clip\.adjustment \|\| clip\.hold\) return \[\][\s\S]*asset\?\.kind === 'video' \?[\s\S]*next\.slice\(0, PLAYERS_AHEAD_MAX\)/)
-    // One already made is left where it is: it may be on screen in a loop, or mid-seek.
-    expect(early).toMatch(/if \(pool\.current\.has\(clip\.id\)\) continue[\s\S]*sourceFrameFor\(clip, clip\.start\)[\s\S]*made\.currentTime = inPoint/)
+    // One already made goes back to its start, but for one that plays: it is on screen. Nor again for one on its way there, which stands there already for who asks.
+    expect(early).toMatch(/sourceFrameFor\(clip, clip\.start\)[\s\S]*made\.paused && Math\.abs\(made\.currentTime - inPoint\) > 0\.02\) made\.currentTime = inPoint/)
     // A clip sticker's cut-out is a second player, opened with its clip.
     expect(early).toContain('[elementFor(clip, asset), stickerMatteFor(clip, asset)]')
     expect([...preview.matchAll(/\bplayersAhead\(/g)]).toHaveLength(1)

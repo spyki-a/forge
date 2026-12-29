@@ -162,15 +162,15 @@ describe('the preview (Preview.tsx, by its source)', () => {
   }
 
   it('leads its videos by it while nothing plays, at once for one that a scrub makes heard; a muted one is not heard', () => {
-    expect(preview).toMatch(/if \(!isPlaying\) \{\s+stopped\.current\.aim\(video, target, performance\.now\(\), decision\.burst && sounds\)\s+return\s+\}\s+stopped\.current\.leave\(video\)\s+if \(Math\.abs\(video\.currentTime - target\) > DRIFT_TOLERANCE\) video\.currentTime = target/)
+    expect(preview).toMatch(/if \(!isPlaying\) \{\s+stopped\.current\.aim\(video, target, performance\.now\(\), decision\.burst && sounds\)\s+return rate\s+\}\s+stopped\.current\.leave\(video\)\s+return inStep\.current\.lead\(video, target, rate, sounds, performance\.now\(\)\)/)
     // The colour and the cut-out of a clip, and no place of their own beside it.
-    expect(preview).toMatch(/const sounds = asset\.hasAudio && playsOwnSound\(clip\)\s+seek\(video, target, sounds\)/)
-    once('seek(matte, target, sounds)')
-    expect([...preview.matchAll(/(?:video|matte)\.currentTime = /g)]).toHaveLength(1)
+    expect(preview).toMatch(/const sounds = asset\.hasAudio && playsOwnSound\(clip\)[\s\S]{0,200}seek\(video, target, held \? 0 : rate, sounds\)/)
+    once('seek(matte, target, held ? 0 : rate, sounds)')
+    expect([...preview.matchAll(/(?:video|matte)\.currentTime = /g)]).toHaveLength(0)
   })
 
-  it('draws first and sends on after, keeps the picture only while nothing plays, and lets a closed player go', () => {
-    const draws = once('if (playing || (dirty.current && !stopped.current.onTheWay(playersAt(playhead), now))) {')
+  it('draws first and sends on after, keeps the picture while a player is on its way, and lets a closed player go', () => {
+    const draws = once('if ((playing || dirty.current) && !waits) {')
     const goes = once('if (!playing) stopped.current.goOn(now)')
     expect(preview.slice(draws, goes)).toMatch(/\{\s+dirty\.current = false\s+draw\(\)\s+\}\s+$/)
     expect(preview).toMatch(/stopped\.current\.leave\(element\)\s+closePlayer\(element\)/)
