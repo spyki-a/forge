@@ -132,6 +132,20 @@ describe('a photo beside a video (V12)', () => {
     const at = shown.flatMap((id, i) => (id === 'p' ? [i] : []))
     expect(Math.min(...at.slice(1).map((i, k) => i - at[k]))).toBeGreaterThan(6)
   })
+
+  it('and where every photo has to come again, none does within six pieces, nor the last one just before the end', () => {
+    const photos = (n: number, from = 0): FileAsked[] => Array.from({ length: n }, (_, i) => photo(`p${from + i}`))
+    const sets = [[...photos(7), video('A', 3)], [video('A', 5), ...photos(8), video('B', 5)], [...photos(4), video('A', 6), ...photos(3, 4)], [...photos(12), video('A', 4), video('B', 4)]]
+    for (const [s, files] of sets.entries()) {
+      for (const pace of ['normal', 'fast'] as const) {
+        for (const seconds of [30, 60, 90]) {
+          const shown = names(files, pace, seconds)
+          const apart = shown.flatMap((id, i) => (id.startsWith('p') && shown.lastIndexOf(id, i - 1) >= 0 && i > 0 ? [i - shown.lastIndexOf(id, i - 1)] : []))
+          expect(Math.min(...apart, 99), `${s} ${pace} ${seconds}: ${shown.join(' ')}`).toBeGreaterThanOrEqual(6)
+        }
+      }
+    }
+  })
 })
 
 describe('more files than pieces (V13)', () => {
@@ -235,6 +249,12 @@ describe('a song that gives one way only', () => {
     const { moments, tooShort } = fillPieces(files, plan, { fps: 30, pace: 'normal' })
     expect(moments.map((m) => [m.from, m.frames])).toEqual([[0, 100], [100, 100]])
     expect(tooShort).toEqual(['B'])
+  })
+
+  it('and with no place in it where it could be, in its middle', () => {
+    const plan: SongPlan = { pieces: [{ from: 0, frames: 200, on: 'start', loud: 0.5 }], places: [], feel: 'hits' }
+    const { moments } = fillPieces([{ assetId: 'A', kind: 'video', frames: 126, cuts: [] }], plan, { fps: 30, pace: 'normal' })
+    expect(moments.map((m) => [m.from, m.frames])).toEqual([[0, 100], [100, 100]])
   })
 
   it('with nothing to show there is no film', () => {

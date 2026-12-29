@@ -231,7 +231,7 @@ function shares(items: readonly Item[], who: readonly number[], lengths: readonl
   for (let left = pieces - who.length; left > 0; left--) {
     const more = fresh()
     // No video has more than half of the film while another has something new.
-    const free = more.filter((i) => share.get(i)! < Math.ceil(pieces / 2) || more.length === 1)
+    const free = more.filter((i) => share.get(i)! < Math.ceil(pieces / 2))
     const price = (i: number): number => {
       const shown = share.get(i)!
       if (items[i].kind === 'photo') return free.length > 0 ? shown * PHOTO_AGAIN : shown
@@ -484,6 +484,8 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
       if (!isNew.get(i) && waits.some((w) => w !== last && from.includes(w))) cost += WISH.newFirst
       // The last piece is the last one's: not the piece before it with the same picture, nor its only turn before that.
       if (i === last && who.length > 1 && ((left === 2 && (photo || takes([long, rest[0]], item.step) > item.holds)) || (own === 1 && left > 1))) cost += WISH.last
+      // And a photo that closes the film was not on just before.
+      if (i === last && photo && seen && who.length > 2 && left > 1 && left <= PHOTO_APART) cost += WISH.photoSoon
       // With half of what is left it has to go now, or it comes twice in a row at the end.
       if ((own - times) * 2 > left + 1 && i !== before) cost -= WISH.runsLate
       return cost
