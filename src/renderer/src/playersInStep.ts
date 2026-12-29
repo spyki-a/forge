@@ -10,6 +10,11 @@
  * films of 1920x1080 too. So a player that is under way is left alone, is sent to
  * where the clock will be when it arrives, and makes up for a little by its speed.
  *
+ * That is for a player that is late while the clock runs on. Where the clock
+ * itself went to another place (a click, a drag, a loop that begins again, Play
+ * after a while) the player goes there with it, however near it is: made slower,
+ * the film played on from where it was for up to three seconds.
+ *
  * Clock and players are handed in, so all of it can be tested without a page.
  */
 
@@ -19,6 +24,8 @@ export interface PlayedPlayer {
   readonly seeking: boolean
   readonly readyState: number
   readonly error: unknown
+  /** In seconds; not a number until the file is open. */
+  readonly duration: number
 }
 
 /** Nearer than this, in seconds, nobody sees that a picture is not the clock's. */
@@ -31,10 +38,16 @@ const FASTER = 1.3
 const SLOWER = 0.7
 /** What a browser plays at the most. */
 const MOST_SPEED = 16
-/** In ms. A jump that takes longer is not waited for, nor is a picture: black says then that nothing comes. */
+/** In ms. A picture is not waited for any longer: black says then that nothing comes. */
 export const LONGEST_WAIT = 1000
-/** In ms. While an edit plays the same is asked at every picture of the window. */
-const ASKED_AGAIN = 250
+/** In ms. One that is under way for so long is sent again. Far more than any film needs, or one that needs a little more would never arrive. */
+export const LONGEST_JUMP = 5000
+/** In ms. While an edit plays the same is asked at every picture of the window, on a slow computer too. */
+const ASKED_AGAIN = 500
+/** In seconds of the film. The clock goes in whole pictures, so its places are never even; further off than this it was moved. */
+const MOVED = 0.1
+/** In seconds. A player that is sent to the end of its film has nothing to show there, and begins it again. */
+const BEFORE_END = 0.1
 
 export interface PlayersInStep<T extends PlayedPlayer> {
   /** Called at each picture of the window, for a player whose clip is on. The speed it is to play at; `heard`: it is not made faster. */
@@ -48,29 +61,47 @@ export function playersInStep<T extends PlayedPlayer>(): PlayersInStep<T> {
   const setOut = new WeakMap<T, number>()
   const took = new WeakMap<T, number>()
   const making = new WeakSet<T>()
+  /** What each was asked last. `slip`: how far the clock went beside its own way since it was moved. */
+  const asked = new WeakMap<T, { seconds: number; now: number; speed: number; slip: number }>()
+  /** Those whose clock was moved, until they are there. */
+  const moved = new WeakSet<T>()
   const without = new WeakMap<T, { since: number; asked: number }>()
 
   return {
     lead(player, seconds, speed, heard, now) {
+      const before = asked.get(player)
+      const passed = before ? now - before.now : Infinity
+      const last = { seconds, now, speed, slip: before ? before.slip + seconds - before.seconds - (passed / 1000) * before.speed : Infinity }
+      asked.set(player, last)
+      if (Math.abs(last.slip) > MOVED * Math.max(1, speed)) {
+        last.slip = 0
+        moved.add(player)
+        making.delete(player)
+      }
+      // Stopped meanwhile, or its clip was over: nobody saw it arrive, and it may be on its way to another place.
+      if (passed > ASKED_AGAIN) setOut.delete(player)
       const since = setOut.get(player)
       if (since !== undefined) {
-        if (player.seeking && now - since < LONGEST_WAIT) return speed
+        if (player.seeking && now - since < LONGEST_JUMP) return speed
         if (!player.seeking) took.set(player, now - since)
         setOut.delete(player)
       }
       const behind = seconds - player.currentTime
       const off = Math.abs(behind)
       if (off <= (making.has(player) ? CAUGHT_UP : IN_STEP)) {
+        moved.delete(player)
         making.delete(player)
         return speed
       }
       // One that is heard is not made faster: that is heard too. A little slower for a moment is less than a jump back.
-      if (off <= BY_SPEED && speed > 0 && (behind < 0 || !heard)) {
+      if (off <= BY_SPEED && speed > 0 && (behind < 0 || !heard) && !moved.has(player)) {
         making.add(player)
         return Math.min(MOST_SPEED, speed * (behind > 0 ? FASTER : SLOWER))
       }
+      moved.delete(player)
       making.delete(player)
-      player.currentTime = seconds + (Math.min(took.get(player) ?? 0, LONGEST_WAIT) / 1000) * speed
+      const [there, end] = [seconds + ((took.get(player) ?? 0) / 1000) * speed, player.duration - BEFORE_END]
+      player.currentTime = there > end ? Math.max(seconds, end) : there
       setOut.set(player, now)
       return speed
     },

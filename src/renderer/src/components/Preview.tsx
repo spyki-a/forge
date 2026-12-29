@@ -867,7 +867,8 @@ export function Preview(): ReactNode {
   // Opens the next videos early while playing. May be removed alone if it is measured to cost frames: each then opens at its cut.
   useEffect(() => {
     if (!playing) return
-    const next = playersAhead(project.clips, near, fps).flatMap((clip) => {
+    // From the playhead itself: `near` is up to half a second before it, and a clip that began in between is on screen.
+    const next = playersAhead(project.clips, useEditor.getState().playhead, fps).flatMap((clip) => {
       const track = project.tracks.find((t) => t.id === clip.trackId)
       if (track?.kind !== 'video' || track.hidden || clip.matteOnly || clip.adjustment || clip.hold) return []
       const asset = project.assets.find((a) => a.id === clip.assetId)
@@ -1092,8 +1093,9 @@ export function Preview(): ReactNode {
          * Not left to play on its own: two video elements started separately
          * drift, and a matte a few frames off its colour is a cut-out sliding
          * around its subject — which reads as a broken key rather than as a
-         * sync problem. Held to the SAME target as the colour, so any drift
-         * correction applies to both.
+         * sync problem. Led to the SAME place as the colour, by the same rules;
+         * each jumps and catches up by itself, so where one of the two films
+         * takes far longer to jump they are apart until both are in step.
          */
         const matte = pool.current.get(`${clip.id}#matte`)
         if (matte instanceof HTMLVideoElement) {
