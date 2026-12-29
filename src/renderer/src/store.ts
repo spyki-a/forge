@@ -6271,17 +6271,20 @@ export const useEditor = create<EditorState>((set, get) => ({
           const plan = planPieces(read, { ...o, frames: musicClip.duration, speed, longest: longestPiece(items, o) })
           return { plan, filled: fillPieces(items, plan, o) }
         }
-        // Of more videos than the song has room for, no more than that.
-        let some = withRoom(files, get().videoCuts, musicClip.duration, o)
-        for (const id of await lookThrough(some, fps, stop.signal, left)) unread.add(id)
-        if (get().reelCancelled || left()) return
-        let made = cut(still(some))
+        const room = (): MediaAsset[] => withRoom(still(files), get().videoCuts, musicClip.duration, o)
+        // Of more videos than the song has room for, no more than that. One that is all cuts turns out to be too short: another takes its place, and is looked through too.
+        let some = room()
+        for (let ahead = some; ahead.length > 0; ahead = toLookThrough(some, get().videoCuts).filter((file) => !unread.has(file.id))) {
+          for (const id of await lookThrough(ahead, fps, stop.signal, left)) unread.add(id)
+          if (get().reelCancelled || left()) return
+          some = room()
+        }
+        let made = cut(some)
         // They had less to show than it seemed, and there are others.
         if (some.length < files.length && (made.filled.again > 0 || made.filled.moments.length === 0)) {
-          some = files
-          for (const id of await lookThrough(some, fps, stop.signal, left)) unread.add(id)
+          for (const id of await lookThrough(files, fps, stop.signal, left)) unread.add(id)
           if (get().reelCancelled || left()) return
-          made = cut(still(some))
+          made = cut(still(files))
         }
         const song = songStill(musicClip, fps)
         if (!song) {

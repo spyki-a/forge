@@ -165,6 +165,23 @@ describe('main', () => {
     expect(await again).toEqual(found(7000))
   })
 
+  it('a stop while the end of its picture is asked, which takes no stop, is one all the same', async () => {
+    let say: (ends: number | null) => void = () => undefined
+    cuts = createVideoCuts({ onProgress: () => undefined, look, ends: () => (probed.push('asked'), new Promise((resolve) => (say = resolve))) })
+    const answer = ask('one.mp4')
+    const stopped = expect(answer).rejects.toThrow('Cancelled')
+    await begun(1)
+    ends[0].done([2000])
+    for (let i = 0; i < 400 && probed.length === 0; i++) await new Promise((r) => setTimeout(r, 5))
+    cuts.cancel({ id: 'one.mp4' })
+    say(8800)
+    await stopped
+    // Nor is it known the next time.
+    void ask('one.mp4').catch(() => undefined)
+    await begun(2)
+    cuts.stop()
+  })
+
   it('a second ask under one id ends the first', async () => {
     const first = ask('one.mp4')
     await begun(1)

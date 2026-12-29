@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { ON_THE_BIGGEST_HIT, REEL_RULE, planReel } from '@shared/automation/reel'
-import { reelFiles } from '@shared/automation/reelItems'
+import { reelFiles, withRoom } from '@shared/automation/reelItems'
+import { linesBefore } from '@shared/automation/reelLines'
 import type { MusicAnalysis } from '@shared/automation/cutPlan'
 import { TRANSITIONS } from '@shared/transitions/registry'
 import type { VideoCutsProgress, VideoCutsRequest, VideoLook } from '@shared/videoCuts'
@@ -181,6 +182,76 @@ describe('Build', () => {
     await state().buildReel()
     expect(new Set(pieces().map((c) => c.assetId)).size).toBe(pieces().length)
     for (const c of pieces()) expect(Number(c.assetId.slice(1)) % 2).toBe(1)
+  })
+
+  /** Cut every second, but these, which are whole takes: no piece of a calm reel fits into the others. */
+  const edited = (count: number, whole: readonly number[]): void => {
+    useEditor.setState({ project: projectOf(Array.from({ length: count }, (_, i) => video(`v${i}`, 12)), { duration: 450 }) })
+    main.look = async ({ path }) => (whole.includes(Number(/v(\d+)/.exec(path)![1])) ? [] : Array.from({ length: 11 }, (_, i) => 1000 * (i + 1)))
+    state().setReelPace('calm')
+  }
+  const says = (): string[] => linesBefore(reelFiles(state().project), { known: state().videoCuts, fps: 30, pace: 'calm', song: 450 })
+
+  it('a video that is all cuts gives its place to one that was not looked at yet, and that one is looked through too', async () => {
+    // The song has room for seven of the ten: 0, 2, 3, 5, 6, 8 and 9 are looked at first.
+    for (const whole of [[1, 4, 7], [1, 4, 7, 9]]) {
+      edited(10, whole)
+      useEditor.setState({ videoCuts: {} })
+      await state().buildReel()
+      expect(new Set(pieces().map((c) => c.assetId)), String(whole)).toEqual(new Set(whole.map((i) => `v${i}`)))
+      expect(Math.min(...pieces().map((c) => c.duration))).toBeGreaterThanOrEqual(45)
+      // What the tile then says is true of the reel: those that cannot be used are not in it.
+      expect(says()[0]).toBe(`${10 - whole.length} videos cannot be used: nowhere in them are 1.6 seconds without a cut.`)
+      expect(state().reelTold!.lines).toEqual([])
+    }
+  })
+
+  it('and where every one is all cuts they are the film, the same one at each press', async () => {
+    edited(20, [])
+    await state().buildReel()
+    const first = pieces().map((c) => [c.assetId, c.inPoint])
+    expect(first.length).toBeGreaterThan(10)
+    expect(says().filter((line) => line.includes('cannot be used'))).toEqual([])
+    const looked = main.looked.length
+    await state().buildReel()
+    expect(pieces().map((c) => [c.assetId, c.inPoint])).toEqual(first)
+    expect(main.looked).toHaveLength(looked)
+  })
+
+  it('those that make no film by themselves are not the end of it: the others are looked through', async () => {
+    // Fast: 0.6 s is long enough for a piece beside longer ones, and too short for a film of nothing else.
+    const files = Array.from({ length: 25 }, (_, i) => video(`v${i}`, 12))
+    useEditor.setState({ project: projectOf(files, { duration: 450 }) })
+    state().setReelPace('fast')
+    const first = withRoom(files, {}, 450, { fps: 30, pace: 'fast' }).map((file) => file.id)
+    expect(first).toHaveLength(20)
+    main.look = async ({ path }) => (first.includes(/v\d+/.exec(path)![0]) ? Array.from({ length: 19 }, (_, i) => 620 * (i + 1)) : [])
+    await state().buildReel()
+    expect(main.looked).toHaveLength(25)
+    expect(pieces().length).toBeGreaterThan(10)
+    expect(told().at(-1)).toMatch(/^Built /)
+  })
+
+  it('where the first ones would have to come again the others are looked through too, and nothing comes twice', async () => {
+    const files = Array.from({ length: 30 }, (_, i) => video(`v${i}`, 12))
+    useEditor.setState({ project: projectOf(files) })
+    state().setReelPace('calm')
+    const first = withRoom(files, {}, 720, { fps: 30, pace: 'calm' }).map((file) => file.id)
+    expect(first).toHaveLength(10)
+    // Each has one shot of 1.7 s, and the rest of it is too short for a piece.
+    main.look = async ({ path }) => (first.includes(/v\d+/.exec(path)![0]) ? Array.from({ length: 17 }, (_, i) => 1700 + 600 * i) : [])
+    await state().buildReel()
+    expect(main.looked).toHaveLength(30)
+    expect(new Set(pieces().map((c) => c.assetId)).size).toBe(pieces().length)
+  })
+
+  it('one that cannot be looked through is asked once in a build, and the others do not wait for it', async () => {
+    edited(10, [1, 4, 7])
+    const look = main.look
+    main.look = async (request) => { if (request.path.includes('v4')) throw new Error('no'); return look(request) }
+    await state().buildReel()
+    expect(main.looked.filter((r) => r.path.includes('v4'))).toHaveLength(1)
+    expect(new Set(pieces().map((c) => c.assetId))).toEqual(new Set(['v1', 'v4', 'v7']))
   })
 
   it('a second build asks for no video again, takes the same track and no more', async () => {
