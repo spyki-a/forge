@@ -275,6 +275,25 @@ describe('the words of the tile', () => {
     expect(heardUnder(twice).map((c) => c.id)).toEqual(['its picture', 'sound'])
   })
 
+  it('a talk whose sound was split is heard as its Vocals and its Music; the halves of the song are the song', () => {
+    const half = (of: string, part: 'vocals' | 'music'): MediaAsset => ({ ...song, id: `${of} ${part}`, path: `/split/${of}-${part}.wav`, half: { of, part, fromMs: 0 } })
+    const lanes = ['a1', 'a2', 'a3', 'a4', 'a5'].map((id): Track => ({ ...emptyProject().tracks.find((t) => t.kind === 'audio')!, id }))
+    const split = (of: string, [vocals, music]: [string, string], more: Partial<Clip> = {}): Clip[] => [{ ...clip(`${of} vocals`, vocals), ...more }, { ...clip(`${of} music`, music), ...more }]
+    const assets = [video('talk'), video('film'), half('talk', 'vocals'), half('talk', 'music'), half('film', 'vocals'), half('film', 'music'), half('song', 'vocals'), half('song', 'music')]
+    const p = project(assets, { tracks: [...emptyProject().tracks.filter((t) => t.kind === 'video'), ...lanes] })
+    const talk = [{ ...clip('talk', 'v1'), audioDetached: true, duration: 300 }, ...split('talk', ['a2', 'a3'], { duration: 300 })]
+    const under = { ...p, clips: [clip('song', 'a1'), ...talk] }
+    expect(heardUnder(under).map((c) => c.assetId)).toEqual(['talk vocals', 'talk music'])
+    const muted = withUnderMuted(under)
+    expect(muted.clips.filter((c) => c.muted).map((c) => c.assetId)).toEqual(['talk vocals', 'talk music'])
+    expect(heardUnder(muted)).toEqual([])
+    // The song was split, a sound file or a video's own sound: its two halves are what the reel is cut to.
+    for (const of of ['song', 'film']) {
+      const sung = { ...p, clips: [{ ...clip(of, 'a1'), muted: true }, ...split(of, ['a4', 'a5']), ...talk] }
+      expect(heardUnder(sung).map((c) => c.assetId), of).toEqual(['talk vocals', 'talk music'])
+    }
+  })
+
   it('a video too short carries the true number of the pace (V24), and one that long is not too short', () => {
     const with60 = (seconds: number, pace: ReelPace): string | undefined => before([video('a', 60), video('b', seconds)], pace)[0]
     expect(with60(1, 'calm')).toBe('1 video is too short to use: it needs at least 1.6 seconds.')

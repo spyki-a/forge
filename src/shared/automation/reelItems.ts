@@ -117,16 +117,20 @@ export function withChoiceOf(restored: Project, now: Project): Project {
 /**
  * The clips of videos that are heard while the song plays: a reel is laid over
  * them, and their sound goes on under it. One whose sound stands on a track of
- * its own is heard there, and that is the clip. Not the reel's own pieces: who
- * turned one on wants to hear it. Nor the song, though it is a video's.
+ * its own is heard there, and that is the clip, or both where it was split into
+ * Vocals and Music. Not the reel's own pieces: who turned one on wants to hear
+ * it. Nor the song, though it is a video's.
  */
 export function heardUnder(project: Project): Clip[] {
   const song = songClip(songsWhole(project))
   if (!song) return []
   const videos = new Set(project.assets.flatMap((asset) => (asset.kind === 'video' ? [asset.id] : [])))
+  // Vocals and Music are files of their own, and still the sound of the one that was split.
+  const halves = new Map(project.assets.flatMap((asset) => (asset.half ? [[asset.id, asset.half.of] as const] : [])))
+  const soundOf = (clip: Clip): string => halves.get(clip.assetId) ?? clip.assetId
   const sounds = new Set(project.tracks.flatMap((track) => (track.kind === 'audio' ? [track.id] : [])))
-  const isSong = (clip: Clip): boolean => clip.assetId === song.assetId && sounds.has(clip.trackId)
-  return clipsHeard(project).filter((clip) => videos.has(clip.assetId) && clip.generatedBy?.rule !== REEL_RULE && !isSong(clip) && clip.start < clipEnd(song) && clipEnd(clip) > song.start)
+  const isSong = (clip: Clip): boolean => soundOf(clip) === soundOf(song) && sounds.has(clip.trackId)
+  return clipsHeard(project).filter((clip) => videos.has(soundOf(clip)) && clip.generatedBy?.rule !== REEL_RULE && !isSong(clip) && clip.start < clipEnd(song) && clipEnd(clip) > song.start)
 }
 
 /** Those, and nothing else, are muted: the Mute of each of them in the Trimmer brings it back. */
