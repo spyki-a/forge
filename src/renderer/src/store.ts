@@ -201,7 +201,7 @@ import {
   reelClips,
   reelPhotos
 } from '@shared/automation/reel'
-import { pickTransition, type MusicAnalysis } from '@shared/automation/cutPlan'
+import { atSpeed, pickTransition, type MusicAnalysis } from '@shared/automation/cutPlan'
 import { accentsFrom } from '@shared/automation/lyrics'
 import { sandwich, unsandwich } from '@shared/automation/sandwich'
 import {
@@ -1637,6 +1637,19 @@ async function readBeats(path: string, range: { startMs: number; endMs: number }
       console.warn('The beats could not be read', err)
       return null
     })
+}
+
+/** The part of its file a song plays, in ms: made faster, it is through more of it in the same time. */
+function playedOf(song: Clip, fps: number): { startMs: number; endMs: number; speed: number } {
+  const at = (frame: number): number => framesToSeconds(frame, fps) * 1000
+  return { startMs: at(song.inPoint), endMs: at(song.inPoint + sourceFramesFor(song)), speed: clipSpeed(song) }
+}
+
+/** A reel's first picture is there when its song begins, not at the song's first beat: until then the screen was black. */
+function openWithSong(first: { startFrame: number; durationFrames: number }, song: Clip): void {
+  if (first.startFrame <= song.start) return
+  first.durationFrames += first.startFrame - song.start
+  first.startFrame = song.start
 }
 
 /** Direct's note when its graphics pass failed: the spine stands (docs/CLIPS.md §6.6, "Where it runs"; not the plan's words). */
@@ -6125,14 +6138,14 @@ export const useEditor = create<EditorState>((set, get) => ({
        * reach. The timeline already says which part is wanted; this just asks
        * the right question.
        */
-      const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
-      const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-      const analysis = await untilStopped(readBeats(musicAsset.path, { startMs, endMs }), stop.signal)
+      const { startMs, endMs, speed } = playedOf(musicClip, fps)
+      const read = await untilStopped(readBeats(musicAsset.path, { startMs, endMs }), stop.signal)
       if (get().reelCancelled || left()) return
-      if (!analysis) {
+      if (!read) {
         notify(reelBeatsLine(get().helperStatus))
         return
       }
+      const analysis = atSpeed(read, speed)
 
       /*
        * The vocal, when the user asked for it.
@@ -6174,7 +6187,7 @@ export const useEditor = create<EditorState>((set, get) => ({
            */
           const inWindow = heard.words
             .filter((w) => w.startMs >= startMs && w.startMs < endMs)
-            .map((w) => ({ ...w, startMs: w.startMs - startMs, endMs: w.endMs - startMs }))
+            .map((w) => ({ ...w, startMs: (w.startMs - startMs) / speed, endMs: (w.endMs - startMs) / speed }))
 
           lyrics = accentsFrom(inWindow, { syllables: true }).map((a) => ({
             ms: a.ms,
@@ -6262,6 +6275,7 @@ export const useEditor = create<EditorState>((set, get) => ({
         ...shot,
         startFrame: shot.startFrame + offset
       }))
+      openWithSong(placedShots[0], musicClip)
 
       /*
        * Hold the last shot to the end of the music clip.
@@ -6312,7 +6326,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       const withDepth = placedShots.filter((s) => s.motion?.kind === 'parallax').length
       const used = new Set(placedShots.map((s) => s.assetId)).size
 
-      const seconds = ((endMs - startMs) / 1000).toFixed(1)
+      const seconds = framesToSeconds(musicClip.duration, fps).toFixed(1)
       // Say whether depth actually happened. Without this the only way to know
       // was to squint at the preview and guess. "No photo had enough depth"
       // only when every photo used really came back flat (Round 7, item 9).
@@ -6405,15 +6419,15 @@ export const useEditor = create<EditorState>((set, get) => ({
     let built = false
     try {
       const fps = project.settings.fps
-      const startMs = framesToSeconds(musicClip.inPoint, fps) * 1000
-      const endMs = framesToSeconds(musicClip.inPoint + musicClip.duration, fps) * 1000
-      const analysis = await untilStopped(readBeats(musicAsset.path, { startMs, endMs }), stop.signal)
+      const { startMs, endMs, speed } = playedOf(musicClip, fps)
+      const read = await untilStopped(readBeats(musicAsset.path, { startMs, endMs }), stop.signal)
       // Stop is read here, not only after the subject is found: no depth bake starts after a Stop.
       if (get().reelCancelled || left()) return
-      if (!analysis) {
+      if (!read) {
         notify(reelBeatsLine(get().helperStatus))
         return
       }
+      const analysis = atSpeed(read, speed)
 
       /*
        * The bake is not optional here the way it is for a multi-photo reel.
@@ -6485,6 +6499,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // sits on the timeline.
       const offset = musicClip.start
       const placed = shots.map((shot) => ({ ...shot, startFrame: shot.startFrame + offset }))
+      openWithSong(placed[0], musicClip)
 
       // The timeline is the authority on how long the reel runs — decoded audio
       // can come back shorter than the clip and leave the tail over black.

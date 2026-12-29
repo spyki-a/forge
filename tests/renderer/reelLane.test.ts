@@ -738,6 +738,70 @@ describe('the depth count (item 16)', () => {
   })
 })
 
+/* ------------------------------------------------------------------ beat sync with videos, the photo reels */
+
+describe('a reel begins with its song, not at its first beat', () => {
+  const MAKERS = [
+    ['Beat sync', REEL_RULE, () => state().buildReel()],
+    ['One photo', ONE_PHOTO_RULE, () => state().buildOnePhotoReel('a')]
+  ] as const
+
+  /** The same steady song, with its first beat at `from`. */
+  const beginningAt = (from: number, over: Partial<MusicAnalysis> = {}): MusicAnalysis => {
+    const song = fakeBeats((SONG_FRAMES / 30) * 1000)
+    const beats = song.beats.map((ms) => ms + from).filter((ms) => ms < song.durationMs)
+    return { ...song, beats, downbeats: beats.filter((_, i) => i % 4 === 0), tiers: beats.map(() => 2), drops: [], sections: [], ...over }
+  }
+  const inOrder = (rule: string): Clip[] => made(rule).sort((a, b) => a.start - b.start)
+
+  it.each(MAKERS)('%s: the first picture is there from the song’s first frame, and the others are on their beats', async (_, rule, build) => {
+    forge().analyseBeats = async () => beginningAt(570)
+    await build()
+    const shots = inOrder(rule)
+    // Beats at 570 ms, 2570 ms: the screen was black for the first 17 frames.
+    expect(shots.slice(0, 3).map((c) => c.start)).toEqual([SONG_START, SONG_START + 77, SONG_START + 137])
+    // It goes on under the transition into the second.
+    expect(shots[0].duration).toBeGreaterThanOrEqual(77)
+    expect(shots.at(-1)!.start + shots.at(-1)!.duration).toBe(SONG_START + SONG_FRAMES)
+  })
+
+  it.each(MAKERS)('%s: an opening of seven seconds without a beat is no single picture', async (_, rule, build) => {
+    forge().analyseBeats = async () => beginningAt(7000, { attacks: [{ ms: 2500, strength: 0.8 }] })
+    await build()
+    expect(inOrder(rule).slice(0, 4).map((c) => c.start - SONG_START)).toEqual([0, 75, 140, 210])
+  })
+
+  it.each(MAKERS)('%s: a song that is played faster is read as far as it plays, and cut where it is heard', async (_, rule, build) => {
+    const asked: unknown[] = []
+    forge().analyseBeats = async (path: string, range: { startMs: number; endMs: number }) => {
+      asked.push([path, range])
+      return { ...fakeBeats(range.endMs - range.startMs), drops: [], sections: [], tiers: [] }
+    }
+    const project = projectWith([])
+    useEditor.setState({ project: { ...project, clips: project.clips.map((c) => ({ ...c, inPoint: 30, duration: 480, speed: 1.25 })) } })
+    await build()
+    // Sixteen seconds on the timeline are twenty of the file.
+    expect(asked).toEqual([['/m/song.wav', { startMs: 1000, endMs: 21_000 }]])
+    const shots = inOrder(rule)
+    // 120 beats a minute are 150 now: a bar is 48 frames.
+    expect(shots.map((c) => c.start - SONG_START)).toEqual(Array.from({ length: 10 }, (_, i) => i * 48))
+    expect(shots.at(-1)!.start + shots.at(-1)!.duration).toBe(SONG_START + 480)
+    expect(noticeTexts().some((t) => t.includes(', 150 BPM'))).toBe(true)
+  })
+
+  it('and a word is cut on where it is sung then', async () => {
+    useEditor.setState({ reelLyrics: true })
+    forge().splitStems = async () => ({ voice: '/m/voice.wav' })
+    forge().transcribe = async () => ({ words: [{ text: 'back', startMs: 11_500, endMs: 11_900 }] })
+    const project = projectWith([])
+    useEditor.setState({ project: { ...project, clips: project.clips.map((c) => ({ ...c, inPoint: 30, duration: 480, speed: 1.25 })) } })
+    await state().buildReel()
+    // 10.5 s into the part that is played, at 1.25 times its speed.
+    expect(inOrder(REEL_RULE).find((c) => c.generatedBy?.reason.includes('back'))?.start).toBe(SONG_START + 252)
+    expect(noticeTexts().some((t) => / over 16\.0s,/.test(t))).toBe(true)
+  })
+})
+
 /* ------------------------------------------------------------------ item 10 */
 
 describe('Cut to the words (item 10)', () => {
