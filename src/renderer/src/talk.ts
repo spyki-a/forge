@@ -227,7 +227,14 @@ export function pausesCut(count: number, seconds: number, stayed: number, playsO
   const went = `${count === 1 ? '1 long pause' : `${count} long pauses`} cut. Your video is ${secondsSaid(seconds)} shorter.${playsOn ? ' A sound on a locked track plays on after it.' : ''}`
   return stayed === 0 ? went : `${went} ${stayed === 1 ? '1 thing you added stayed where it was. Have a look at it.' : `${stayed} things you added stayed where they were. Have a look at them.`}`
 }
-export const secondsSaid = (seconds: number): string => (seconds < 0.75 ? 'half a second' : seconds < 1.5 ? '1 second' : `${Math.round(seconds)} seconds`)
+/** A length as people say it: from a minute and a half on in minutes. */
+export function secondsSaid(seconds: number): string {
+  const some = (n: number, what: string): string => `${n} ${what}${n === 1 ? '' : 's'}`
+  if (seconds < 0.75) return 'half a second'
+  const all = Math.round(seconds)
+  if (all < 90) return some(Math.max(1, all), 'second')
+  return [some(Math.floor(all / 60), 'minute'), ...(all % 60 > 0 ? [some(all % 60, 'second')] : [])].join(' ')
+}
 
 const NONE: readonly never[] = []
 const NO_PAUSES: TalkPausesSeen = { at: 'none' }
@@ -603,6 +610,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
 
   /** How loud each file of the talk is, and what lies beside it, by its path: read once, however the talk is cut. Null: it could not be read. */
   const levels = new Map<string, Uint8Array | null>()
+  /** Another number whenever something was heard, or forgotten. */
+  let told = 0
   let listening: { id: string; path: string } | null = null
   const pathOf = (project: Project, id: string): string | undefined => project.assets.find((a) => a.id === id && !a.offline)?.path
 
@@ -619,6 +628,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     if (listening !== job) return
     listening = null
     levels.set(path, got)
+    told++
     news()
     void listen()
   }
@@ -626,6 +636,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     if (listening) void window.forge.cancelLevels(listening.id).catch(() => undefined)
     listening = null
     levels.clear()
+    told++
   }
 
   let paused: { by: readonly unknown[]; heard: ReadonlyMap<string, Uint8Array>; is: TalkPauses; seen: TalkPausesSeen } | null = null
@@ -633,7 +644,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   function pausesNow(): NonNullable<typeof paused> {
     const { project } = get()
     const { fps } = project.settings
-    const by = [project.clips, project.tracks, project.assets, project.transcripts, project.talk?.pauses, filesOf(project.talk), fps, levels.size]
+    const by = [project.clips, project.tracks, project.assets, project.transcripts, project.talk?.pauses, filesOf(project.talk), fps, told]
     if (paused && (store.held() || by.every((one, i) => one === paused!.by[i]))) return paused
     const { talk, beside } = filesToHear(project)
     const files = new Map([...talk, ...beside].map((id) => {
@@ -1196,6 +1207,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
       // A file that could not be read may be there again, and so may what cuts people out.
       pictures.retry()
       pictures.forget(LACKS, 'videos')
+      for (const [path, got] of levels) if (got === null) levels.delete(path)
+      told++
     }
     soon()
   }

@@ -147,6 +147,24 @@ describe('what the page is told', () => {
     expect(s().talkPauses().at).toBe('none')
   })
 
+  it('of a file that could not be read once, all when the page is opened again and it is there', async () => {
+    main.gone.add('film')
+    open()
+    await rest()
+    expect(s().talkPauses().at).toBe('none')
+    main.gone.clear()
+    // Not at every edit, or a drive that is unplugged is asked again and again.
+    s().update((p) => ({ ...p, clips: p.clips.map((c) => ({ ...c, volume: 0.8 })) }))
+    await rest()
+    expect([s().talkPauses().at, main.listened.length]).toEqual(['none', 1])
+    s().refreshTalk(true)
+    await rest()
+    expect(found().count).toBe(8)
+    s().refreshTalk(true)
+    await rest()
+    expect(main.listened).toEqual([PATH, PATH])
+  })
+
   it('nothing yet while a sound beside the talk is not known, for it may be the same talk once more', async () => {
     let go = (): void => undefined
     const gate = new Promise<void>((resolve) => (go = resolve))
@@ -333,7 +351,8 @@ describe('the press', () => {
 })
 
 it('a time is said as people say it', () => {
-  expect([0.4, 0.8, 1.4, 1.6, 23.4].map(secondsSaid)).toEqual(['half a second', '1 second', '1 second', '2 seconds', '23 seconds'])
+  expect([0.4, 0.8, 1.4, 1.6, 23.4, 89.4].map(secondsSaid)).toEqual(['half a second', '1 second', '1 second', '2 seconds', '23 seconds', '89 seconds'])
+  expect([89.6, 119.6, 121, 652].map(secondsSaid)).toEqual(['1 minute 30 seconds', '2 minutes', '2 minutes 1 second', '10 minutes 52 seconds'])
   expect(pausesCut(22, 22.1, 0, true)).toBe('22 long pauses cut. Your video is 22 seconds shorter. A sound on a locked track plays on after it.')
   expect(pausesCut(1, 0.9, 0)).toBe('1 long pause cut. Your video is 1 second shorter.')
   expect(pausesCut(3, 4, 2)).toBe('3 long pauses cut. Your video is 4 seconds shorter. 2 things you added stayed where they were. Have a look at them.')
