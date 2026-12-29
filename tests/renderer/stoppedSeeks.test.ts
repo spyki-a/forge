@@ -171,7 +171,7 @@ describe('the preview (Preview.tsx, by its source)', () => {
 
   it('draws first and sends on after, keeps the picture while a player is on its way, and lets a closed player go', () => {
     const draws = once('if ((playing || dirty.current) && !waits) {')
-    const goes = once('if (!playing) stopped.current.goOn(now)')
+    const goes = once('if (!playing) stopped.current.goOn(asked)')
     expect(preview.slice(draws, goes)).toMatch(/\{\s+dirty\.current = false\s+draw\(\)\s+\}\s+$/)
     expect(preview).toMatch(/stopped\.current\.leave\(element\)\s+closePlayer\(element\)/)
     expect(preview.slice(once('const playersAt = '), draws)).toContain('pool.current.get(`${clip.id}#matte`)')

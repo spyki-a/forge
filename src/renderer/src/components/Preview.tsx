@@ -2220,16 +2220,19 @@ export function Preview(): ReactNode {
        * Stopped, a player on its way to another place has no picture: the one
        * before stays on the canvas until there is one.
        */
-      const now = performance.now()
+      const asked = performance.now()
       // Every one is asked: for each it is counted by itself how long it has had none.
-      const waits = playing ? playersSeen(playhead).filter((player) => inStep.current.waits(player, now)).length > 0 : stopped.current.onTheWay(playersAt(playhead), now)
+      const waits = playing ? playersSeen(playhead).filter((player) => inStep.current.waits(player, asked)).length > 0 : stopped.current.onTheWay(playersAt(playhead), asked)
       if ((playing || dirty.current) && !waits) {
         dirty.current = false
         draw()
       }
-      if (!playing) stopped.current.goOn(now)
+      if (!playing) stopped.current.goOn(asked)
 
       if (playing) {
+        // Read when the drawing is over, which can take a third of a second. The players are asked right after this what time it
+        // is: to them a clock from before the drawing was one that somebody had moved back, and they jumped to and fro.
+        const now = performance.now()
         /*
          * The ducker, advanced once per frame.
          *

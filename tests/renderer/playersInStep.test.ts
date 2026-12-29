@@ -370,7 +370,16 @@ describe('the preview (Preview.tsx, by its source)', () => {
     expect([...preview.matchAll(/inStep\.current\.lead\(/g)]).toHaveLength(1)
     expect(preview).toMatch(/const speed = seek\(video, target, held \? 0 : rate, sounds\)[\s\S]{0,900}const matteSpeed = seek\(matte, target, held \? 0 : rate, sounds\)[\s\S]{0,1400}video\.playbackRate = speed/)
     expect(preview).toMatch(/if \(matteSpeed > 0 && Math\.abs\(matte\.playbackRate - matteSpeed\) > 0\.001\) matte\.playbackRate = matteSpeed\n/)
-    expect(preview).toMatch(/const waits = playing \? playersSeen\(playhead\)\.filter\(\(player\) => inStep\.current\.waits\(player, now\)\)\.length > 0 : stopped\.current\.onTheWay\(playersAt\(playhead\), now\)\s+if \(\(playing \|\| dirty\.current\) && !waits\) \{\s+dirty\.current = false\s+draw\(\)/)
+    expect(preview).toMatch(/const waits = playing \? playersSeen\(playhead\)\.filter\(\(player\) => inStep\.current\.waits\(player, asked\)\)\.length > 0 : stopped\.current\.onTheWay\(playersAt\(playhead\), asked\)\s+if \(\(playing \|\| dirty\.current\) && !waits\) \{\s+dirty\.current = false\s+draw\(\)/)
+  })
+
+  it('reads the clock when the drawing is over, as the players do', () => {
+    // From before the drawing it was behind by as long as that took. `lead` asks for the time itself: to it such a clock had
+    // been moved back, and a film with one drawing of a quarter of a second jumped back and, at the next picture, forward.
+    const tick = preview.slice(preview.indexOf('const tick = (): void => {'), preview.indexOf('raf = requestAnimationFrame(tick)'))
+    expect(tick.match(/performance\.now\(\)/g)).toHaveLength(2)
+    expect(tick).toMatch(/draw\(\)\s+\}\s+if \(!playing\) stopped\.current\.goOn\(asked\)\s+if \(playing\) \{\s+(?:\/\/.*\s+)*const now = performance\.now\(\)\n[\s\S]*clockStep\(\s+clockRef\.current\.anchor,\s+now,[\s\S]*syncMedia\(step\.frame, true\)/)
+    expect(preview).toContain('return inStep.current.lead(video, target, rate, sounds, performance.now())')
   })
 
   it('waits for the films the frame is black without (filmsSeen), and takes a still for one that hides them once it is there', () => {
