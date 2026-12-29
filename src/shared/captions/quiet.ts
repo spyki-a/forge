@@ -1,4 +1,4 @@
-import { clipEnd, clipsOnTrack, splitClip, type Clip, type Frames, type Project } from '../timeline'
+import { clipEnd, splitClip, spokenOnTrack, type Clip, type Frames, type Project } from '../timeline'
 import type { Said, TalkPick } from '../posters/types'
 import type { Transcript, Word } from '../transcript'
 import { captionFrameAt, captionPlayedWindowMs } from './placement'
@@ -133,7 +133,7 @@ export function captionClips(project: Project, trackId: string): readonly Clip[]
 const rested = new WeakMap<readonly Clip[], { by: readonly unknown[]; clips: readonly Clip[] }>()
 
 function restedClips(project: Project, trackId: string): Clip[] {
-  const onTrack = clipsOnTrack(project, trackId)
+  const onTrack = spokenOnTrack(project, trackId)
   const shown = wordsRest(project, onTrack)
   if (shown.length === 0) return onTrack
   const { fps } = project.settings

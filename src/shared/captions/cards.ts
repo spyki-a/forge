@@ -3,7 +3,7 @@ import type { TalkPick } from '../posters/types'
 import { wordsOf } from '../posters/words'
 import { spokenRoom } from '../render/textLayout'
 import { textInkReach, textStyleById } from '../render/textStyle'
-import { clipsOnTrack, framesToSeconds, type Clip, type Frames, type Project, type Track } from '../timeline'
+import { framesToSeconds, spokenOnTrack, type Clip, type Frames, type Project, type Track } from '../timeline'
 import { endsSentence, type Transcript, type Word } from '../transcript'
 import { CAPTION_MARGIN, REFERENCE_HEIGHT, type AssOptions } from './ass'
 import { captionLookStyles, familyWidth } from './looks'
@@ -174,7 +174,7 @@ function wordsTold(project: Project, track: Track, onTrack: readonly Clip[], end
   const { fps } = project.settings
   const on = heardOn(project, onTrack, endsOf(onTrack))
   const heard = asTyped(project, on, () => {
-    const whole = clipsOnTrack(project, track.id)
+    const whole = spokenOnTrack(project, track.id)
     return heardOn(project, whole, endsOf(whole)).heard
   })
   const words = heard.flatMap((w, i): Told[] => {

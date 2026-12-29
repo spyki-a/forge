@@ -31,6 +31,9 @@ export interface PlannedProp {
  */
 const isReadForProps = (track: Track): boolean => track.kind === 'video' && !track.hidden
 
+/** A clip on one whose words are heard: a muted one says none, as a reel's videos under their song. */
+const isReadClip = (project: Project, clip: Clip): boolean => !clip.muted && Boolean(project.transcripts[clip.assetId])
+
 /** Remove a rule's previous output, so re-running replaces rather than stacks. A prop's sound goes with its prop. */
 export function clearGenerated(project: Project, rule: string): Project {
   return withoutLostSounds({ ...project, clips: project.clips.filter((c) => c.generatedBy?.rule !== rule) })
@@ -57,7 +60,7 @@ export function propLength(startFrame: number, durationFrames: number, end: numb
 
 /**
  * Every word a prop may be placed on, at its frame of the timeline, in time
- * order: the words of each shown video clip that one of the props answers to
+ * order: the words of each shown video clip that is not muted, that one of the props answers to
  * and that the clip really plays.
  */
 function propMatches(project: Project, triggers: PropTrigger[]): { hit: TriggerHit; startFrame: number }[] {
@@ -69,7 +72,7 @@ function propMatches(project: Project, triggers: PropTrigger[]): { hit: TriggerH
   for (const track of project.tracks) {
     if (!isReadForProps(track)) continue
     for (const clip of clipsOnTrack(project, track.id)) {
-      const transcript = project.transcripts[clip.assetId]
+      const transcript = isReadClip(project, clip) && project.transcripts[clip.assetId]
       if (!transcript) continue
       const hits = hitsOf.get(clip.assetId) ?? matchTriggers(transcript, triggers)
       hitsOf.set(clip.assetId, hits)
@@ -157,14 +160,14 @@ export function planPropClips(
 }
 
 /**
- * Whether a clip on a shown video track has its asset transcribed: exactly the clips
+ * Whether a clip on a shown video track is heard and has its asset transcribed: exactly the clips
  * `planPropClips` reads, so 3D props have spoken words to fire on (Round 7,
  * item 21). A transcript of a file that is not on the timeline, or that sits
  * only on an audio track, gives props nothing.
  */
 export function hasTranscribedClip(project: Project): boolean {
   return project.tracks.some(
-    (track) => isReadForProps(track) && clipsOnTrack(project, track.id).some((clip) => Boolean(project.transcripts[clip.assetId]))
+    (track) => isReadForProps(track) && clipsOnTrack(project, track.id).some((clip) => isReadClip(project, clip))
   )
 }
 

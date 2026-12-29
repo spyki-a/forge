@@ -1,5 +1,5 @@
 import type { Clip, Project, Track } from '../timeline'
-import { clipsOnTrack, framesToSeconds } from '../timeline'
+import { framesToSeconds, isSilentPiece, spokenOnTrack } from '../timeline'
 import type { CaptionStyle } from './style'
 import { buildAss, toAssTime, type AssOptions } from './ass'
 import { captionFrameAt, captionPlayedWindowMs, captionRetimed, libassLineFrame, type ThirdLookup } from './placement'
@@ -44,7 +44,7 @@ export function captionTrack(project: Project): Track | null {
    * which would be two people talking over each other.
    */
   const transcribed = visible.find((track) =>
-    project.clips.some((c) => c.trackId === track.id && project.transcripts[c.assetId])
+    project.clips.some((c) => c.trackId === track.id && project.transcripts[c.assetId] && !isSilentPiece(c))
   )
   return transcribed ?? visible[0]
 }
@@ -86,7 +86,7 @@ export function captionedPart(clip: Clip, end: number): Clip {
 export function captionSourceClip(project: Project, frame: number): Clip | null {
   const track = captionTrack(project)
   if (!track) return null
-  const onTrack = clipsOnTrack(project, track.id)
+  const onTrack = spokenOnTrack(project, track.id)
   const ends = captionEnds(onTrack)
   return onTrack.find((c, i) => frame >= c.start && frame < ends[i]) ?? null
 }
@@ -127,7 +127,7 @@ export function captionEndOf(project: Project, clip: Clip): number {
   const own = clip.start + clip.duration
   const track = captionTrack(project)
   if (!track) return own
-  const onTrack = clipsOnTrack(project, track.id)
+  const onTrack = spokenOnTrack(project, track.id)
   const i = onTrack.findIndex((c) => c.id === clip.id)
   return i < 0 ? own : captionEnds(onTrack)[i]
 }

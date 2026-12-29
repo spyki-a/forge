@@ -2,7 +2,7 @@ import { captionThirds, thirdAt } from '../reframe/freeSpace'
 import { subjectTrackOf } from '../reframe/frameMap'
 import { reframeHelperFrom } from '../reframe/job'
 import type { HelperStatusLike } from '../sidecar/helperCan'
-import { assetById, clipsOnTrack, type Project } from '../timeline'
+import { assetById, spokenOnTrack, type Project } from '../timeline'
 import type { ThirdLookup } from './placement'
 import type { CaptionStyle } from './style'
 import { captionTrack } from './timeline'
@@ -54,7 +54,7 @@ export function smartPlacement(
 export function captionsHaveSubjects(project: Project): boolean {
   const track = captionTrack(project)
   if (!track) return false
-  return clipsOnTrack(project, track.id).some((clip) => {
+  return spokenOnTrack(project, track.id).some((clip) => {
     const asset = assetById(project, clip.assetId)
     return asset !== null && subjectTrackOf(project, clip, asset) !== null
   })

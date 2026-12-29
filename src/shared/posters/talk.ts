@@ -4,7 +4,7 @@ import { inStepWith } from '../edit/song'
 import { correctWord } from '../edit/splitVocals'
 import { clipsHeard, playsOwnSound } from '../render/audibility'
 import { MAX_SPEED, MIN_SPEED, clipRamp, clipRateAt, clipSpeed, rampRate, rampSourceAt } from '../render/speed'
-import { clipEnd, type Clip, type Frames, type Project, type Track } from '../timeline'
+import { clipEnd, isSilentPiece, type Clip, type Frames, type Project, type Track } from '../timeline'
 import { early } from './arrange'
 import type { Clock } from './clock'
 import { bigSaid, getsOf, LEAST_LABEL, LEAST_POSTER, LENDS, letBack, mayShow, surelySaid, type TalkSpan } from './gets'
@@ -21,21 +21,21 @@ import { wordsOf } from './words'
  * sound are the person's: nothing here moves, cuts or mutes them.
  */
 
-/** The videos with a sound of their own, on one of the video tracks. A picture of the app's own is none. */
+/** The videos with a sound of their own, on one of the video tracks. A picture of the app's own is none, nor a piece of a reel that plays under its song. */
 const speaking = (project: Project): Clip[] => {
   const speaks = new Set(project.assets.flatMap((a) => (a.kind === 'video' && a.hasAudio && !a.cutout ? [a.id] : [])))
   const video = new Set(project.tracks.flatMap((t) => (t.kind === 'video' ? [t.id] : [])))
-  return project.clips.filter((c) => !c.poster && speaks.has(c.assetId) && video.has(c.trackId))
+  return project.clips.filter((c) => !c.poster && !isSilentPiece(c) && speaks.has(c.assetId) && video.has(c.trackId))
 }
 
 /** The track the talk is on: the one its lines are said on, hidden or not; before there are any the one whose words are burned in as captions, or before anything was heard the lowest one that is seen, and heard where one is. */
 export function talkTrack(project: Project): Track | null {
   const track = captionTrack(project)
   const said = new Set(project.talk?.lines.map((pick) => pick.said.asset))
-  const on = new Set(project.clips.flatMap((c) => (!c.poster && said.has(c.assetId) ? [c.trackId] : [])))
+  const on = new Set(project.clips.flatMap((c) => (!c.poster && !isSilentPiece(c) && said.has(c.assetId) ? [c.trackId] : [])))
   const own = project.tracks.filter((t) => t.kind === 'video' && on.has(t.id))
   if (own.length > 0) return own.find((t) => t.id === track?.id) ?? own[0]
-  if (track && project.clips.some((c) => c.trackId === track.id && project.transcripts[c.assetId])) return track
+  if (track && project.clips.some((c) => c.trackId === track.id && !isSilentPiece(c) && project.transcripts[c.assetId])) return track
   const all = speaking(project)
   const first = (test: (t: Track, c: Clip) => boolean): Track | undefined => project.tracks.find((t) => all.some((c) => c.trackId === t.id && test(t, c)))
   // Hidden for a moment it is the talk still: its posters would go with the next Build.

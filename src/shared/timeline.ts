@@ -1296,6 +1296,16 @@ export function clipCoversFrame(clip: Clip, frame: Frames): boolean {
 /** The rule of every clip Beat sync places. Here, for who only asks whether a clip is one of them. */
 export const REEL_RULE = 'reel.beatsync'
 
+/**
+ * A video in such a reel plays under its song without its own sound: nobody is
+ * heard to say its words, so it is no talk and has no captions. Switched on
+ * again it is footage like any other.
+ */
+export const isSilentPiece = (clip: Pick<Clip, 'generatedBy' | 'muted'>): boolean => clip.muted === true && clip.generatedBy?.rule === REEL_RULE
+
+/** The clips of a track whose words may be said on the screen, first to last. */
+export const spokenOnTrack = (project: Project, trackId: string): Clip[] => clipsOnTrack(project, trackId).filter((clip) => !isSilentPiece(clip))
+
 /** The rule of the sound one of the app's own props brings (edit/propSounds.ts). */
 export const PROP_SOUND_RULE = 'prop.sound'
 

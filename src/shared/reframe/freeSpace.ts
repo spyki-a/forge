@@ -3,7 +3,7 @@ import { facesOnFrame, nearestSample, shotSpans, sourceMsAt, subjectTrackOf, typ
 import type { SubjectTrack, UnitRect } from './types'
 import { captionEnds, captionTrack } from '../captions/timeline'
 import type { CaptionStyle } from '../captions/style'
-import { assetById, clipsOnTrack, type Clip, type MediaAsset, type Project } from '../timeline'
+import { assetById, spokenOnTrack, type Clip, type MediaAsset, type Project } from '../timeline'
 
 /**
  * Which third of the frame the captions take (docs/CLIPS.md §5.2): the
@@ -267,7 +267,7 @@ export function captionThirds(project: Project, style: Pick<CaptionStyle, 'posit
   const track = captionTrack(project)
   if (!track) return []
   const out: CaptionThird[] = []
-  const onTrack = clipsOnTrack(project, track.id)
+  const onTrack = spokenOnTrack(project, track.id)
   const ends = captionEnds(onTrack)
   for (const [i, clip] of onTrack.entries()) {
     if (!(clip.duration > 0)) continue
