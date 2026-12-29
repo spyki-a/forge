@@ -299,16 +299,20 @@ const REASONS: Record<PieceOn, string> = {
 /** A song's strongest hit that is weaker than this by itself is not called the biggest: a ballad has none. */
 const CLEAR_HIT = 0.45
 
-/** How far a picture is moved aside where it cannot come closer, in shares of its crop: less is not seen as another picture. */
-const ASIDE_MOST = 0.5
+/**
+ * How far a picture is moved aside where it cannot come closer, in shares of
+ * its crop. Whoever is filmed stands in the middle as a rule: half the crop
+ * aside cut them in two. Less than the least is not seen as another picture.
+ */
+const ASIDE_MOST = 0.2
 const ASIDE_LEAST = 0.15
 
 /**
  * The part of a video that is shown: all of it, or what fills the frame, from
  * the middle. One that would look like the picture before it, or that was shown
  * already, comes closer, so that the cut can be seen. Where that would make it
- * soft it is moved to one side of what the frame leaves out, and then to the
- * other (`turn`).
+ * soft it is moved a little to one side, into what the frame leaves out, and
+ * then to the other (`turn`).
  */
 export function pieceCrop(asset: Pick<MediaAsset, 'width' | 'height'>, canvas: Size, { whole, reframed, turn = 0 }: { whole: boolean; reframed: boolean; turn?: number }): CropRect | undefined {
   const source = { width: asset.width ?? 0, height: asset.height ?? 0 }

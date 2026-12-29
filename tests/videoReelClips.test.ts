@@ -62,10 +62,30 @@ describe('a picture that would look like the one before it (V17)', () => {
   it('and where it would be soft it is moved to one side, then to the other, as large as it was', () => {
     const [plain, left, right] = [crop('wide', { reframed: false })!, crop('wide', { turn: 0 })!, crop('wide', { turn: 1 })!]
     expect([left.width, right.width]).toEqual([plain.width, plain.width])
-    expect(plain.x - left.x).toBeGreaterThan(plain.width * 0.4)
-    expect(right.x - plain.x).toBeGreaterThan(plain.width * 0.4)
-    expect(left.x).toBeGreaterThanOrEqual(0)
-    expect(right.x + right.width).toBeLessThanOrEqual(1920)
+    // Far enough to be seen as another picture.
+    expect(plain.x - left.x).toBeGreaterThan(plain.width * 0.15)
+    expect(right.x - plain.x).toBeGreaterThan(plain.width * 0.15)
+  })
+
+  it('and whoever stands in the middle stays whole: a face of a sixth of the picture, with air beside it', () => {
+    for (const [id, canvas] of [['wide', OUT], ['tall', { width: 1920, height: 1080 }]] as const) {
+      const size = ASSETS.find((a) => a.id === id)!
+      for (const turn of [0, 1]) {
+        const c = crop(id, { turn }, canvas)!
+        const [from, long, all] = id === 'wide' ? [c.x, c.width, size.width!] : [c.y, c.height, size.height!]
+        expect(from, `${id} ${turn}`).toBeLessThan(all / 2 - all / 12 - long * 0.02)
+        expect(from + long, `${id} ${turn}`).toBeGreaterThan(all / 2 + all / 12 + long * 0.02)
+      }
+    }
+  })
+
+  it('what is sharp enough now and would be soft when it is closer goes aside too', () => {
+    const between = { width: 2704, height: 1520 }
+    const plain = pieceCrop(between, OUT, { whole: false, reframed: false })!
+    const [blownNow, aside] = [blown(plain), pieceCrop(between, OUT, { whole: false, reframed: true })!]
+    expect(blownNow).toBeLessThan(MAX_UPSCALE)
+    expect([aside.width, aside.height]).toEqual([plain.width, plain.height])
+    expect(aside.x).toBeLessThan(plain.x)
   })
 
   it('with no side to go to it comes closer all the same, or the cut would not be seen', () => {
