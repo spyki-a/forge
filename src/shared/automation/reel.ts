@@ -1,7 +1,11 @@
-import type { Clip, MediaAsset, Motion, MotionMove, Project } from '../timeline'
+import type { Clip, CropRect, MediaAsset, Motion, MotionMove, Project } from '../timeline'
 import { REEL_RULE, findFreeSlot, secondsToFrames } from '../timeline'
+import { safeCrop, solveCrop, type Size } from '../render/crop'
+import type { PieceOn } from './beatCuts'
 import type { MusicAnalysis, PlannedCut, TransitionTier } from './cutPlan'
-import { planCuts, type CutPlanOptions } from './cutPlan'
+import { planCuts, transitionTierFor, type CutPlanOptions } from './cutPlan'
+import { MAX_UPSCALE, MIN_CUT_SCALE_RATIO } from './framing'
+import type { ReelMoment } from './reelMoments'
 
 /**
  * Build a beat-synced reel from stills.
@@ -126,6 +130,40 @@ export function chooseMove(
   return pool[index % pool.length]
 }
 
+/** The camera's move over one photo. `hit`: it comes in on the drop, or on a great hit. */
+function photoMove(
+  { index, tier, hit, previous, hasDepth }: { index: number; tier: number; hit: boolean; previous: MotionMove | null; hasDepth: boolean },
+  amount: number
+): Motion | null {
+  if (!(amount > 0)) return null
+  if (hit) {
+    /*
+     * The one place a held shot beats a moving one: let the music hit.
+     *
+     * With depth planes the subject is held and the scene takes the hit,
+     * which reads as force applied to the world rather than a camera
+     * wobble. Unlike parallax this cannot expose the baked fill — a subject
+     * that does not move keeps covering exactly the same pixels.
+     */
+    return {
+      kind: 'shake',
+      amount: amount * (hasDepth ? 1.1 : 0.6),
+      hz: SHAKE_HZ,
+      ...(hasDepth ? { anchor: 'subject' as const } : {})
+    }
+  }
+  // Peaks want more travel than a verse does.
+  const scale = tier >= 3 ? 1.45 : tier <= 1 ? 0.8 : 1
+  return {
+    kind: hasDepth ? 'parallax' : 'kenburns',
+    direction: chooseMove(index, tier, previous, hasDepth),
+    // No reduction for depth: planeAmount already caps the spread at what
+    // the baked fill band can cover, and scaling down on top of that was
+    // what made the first parallax build look like an uneven Ken Burns.
+    amount: amount * scale
+  }
+}
+
 /**
  * Assign images to the shots a cut plan defines.
  *
@@ -173,38 +211,9 @@ export function planReel(
     const assetId = images[shots.length % images.length].id
     const hasDepth = options.parallaxAssets?.has(assetId) ?? false
 
-    let motion: Motion | null = null
-    if (amount > 0) {
-      if (cut.reason === 'drop') {
-        /*
-         * The one place a held shot beats a moving one: let the music hit.
-         *
-         * With depth planes the subject is held and the scene takes the hit,
-         * which reads as force applied to the world rather than a camera
-         * wobble. Unlike parallax this cannot expose the baked fill — a subject
-         * that does not move keeps covering exactly the same pixels.
-         */
-        motion = {
-          kind: 'shake',
-          amount: amount * (hasDepth ? 1.1 : 0.6),
-          hz: SHAKE_HZ,
-          ...(hasDepth ? { anchor: 'subject' as const } : {})
-        }
-      } else {
-        const move = chooseMove(shots.length, cut.energyTier, previous, hasDepth)
-        previous = move
-        // Peaks want more travel than a verse does.
-        const scale = cut.energyTier >= 3 ? 1.45 : cut.energyTier <= 1 ? 0.8 : 1
-        motion = {
-          kind: hasDepth ? 'parallax' : 'kenburns',
-          direction: move,
-          // No reduction for depth: planeAmount already caps the spread at what
-          // the baked fill band can cover, and scaling down on top of that was
-          // what made the first parallax build look like an uneven Ken Burns.
-          amount: amount * scale
-        }
-      }
-    }
+    const motion = photoMove({ index: shots.length, tier: cut.energyTier, hit: cut.reason === 'drop', previous, hasDepth }, amount)
+    // A shake goes nowhere: the shot after it follows the last move there was.
+    if (motion && motion.kind !== 'shake') previous = motion.direction
 
     shots.push({
       assetId,
@@ -271,4 +280,106 @@ export function reelClips(project: Project, shots: ReelShot[], trackId: string):
     placed = { ...placed, clips: [...placed.clips, clip] }
     return clip
   })
+}
+
+/* ------------------------------------------------- a reel with videos in it */
+
+/** Why a piece begins where it does, as its clip says it. The tile finds the piece on the biggest hit by the first. */
+export const ON_THE_BIGGEST_HIT = 'on the biggest hit'
+const REASONS: Record<PieceOn, string> = {
+  biggest: ON_THE_BIGGEST_HIT,
+  great: 'on a big hit',
+  hit: 'on a hit',
+  bar: 'on beat 1',
+  beat: 'on the beat',
+  attack: 'on an attack',
+  start: 'the song begins',
+  even: 'between'
+}
+/** A song's strongest hit that is weaker than this by itself is not called the biggest: a ballad has none. */
+const CLEAR_HIT = 0.45
+
+/** How far a picture is moved aside where it cannot come closer, in shares of its crop: less is not seen as another picture. */
+const ASIDE_MOST = 0.5
+const ASIDE_LEAST = 0.15
+
+/**
+ * The part of a video that is shown: all of it, or what fills the frame, from
+ * the middle. One that would look like the picture before it, or that was shown
+ * already, comes closer, so that the cut can be seen. Where that would make it
+ * soft it is moved to one side of what the frame leaves out, and then to the
+ * other (`turn`).
+ */
+export function pieceCrop(asset: Pick<MediaAsset, 'width' | 'height'>, canvas: Size, { whole, reframed, turn = 0 }: { whole: boolean; reframed: boolean; turn?: number }): CropRect | undefined {
+  const source = { width: asset.width ?? 0, height: asset.height ?? 0 }
+  const plain = whole ? undefined : solveCrop(asset, canvas)
+  if (!reframed || source.width <= 0 || source.height <= 0) return plain
+  const from = plain ?? { x: 0, y: 0, ...source }
+  const blown = (whole ? Math.min : Math.max)(canvas.width / from.width, canvas.height / from.height)
+  const inside = (crop: CropRect): CropRect | undefined => safeCrop(crop, source) ?? undefined
+  if (blown * MIN_CUT_SCALE_RATIO > MAX_UPSCALE) {
+    const side = (all: number, own: number): number => {
+      const by = Math.min((all - own) / 2, own * ASIDE_MOST)
+      return by < own * ASIDE_LEAST ? 0 : turn % 2 === 0 ? -by : by
+    }
+    const [x, y] = [side(source.width, from.width), side(source.height, from.height)]
+    if (x !== 0 || y !== 0) return inside({ ...from, x: from.x + x, y: from.y + y })
+  }
+  const [width, height] = [from.width / MIN_CUT_SCALE_RATIO, from.height / MIN_CUT_SCALE_RATIO]
+  return inside({ x: from.x + (from.width - width) / 2, y: from.y + (from.height - height) / 2, width, height })
+}
+
+/** How loud a song is under a piece, in the four steps a photo's move goes by. */
+const tierOf = (loud: number): number => (loud < 0.25 ? 0 : loud < 0.5 ? 1 : loud < 0.75 ? 2 : 3)
+
+const isGreat = ({ on }: ReelMoment): boolean => on === 'biggest' || on === 'great'
+
+export interface VideoReelOptions {
+  /** The song clip's first frame on the timeline. */
+  offset: number
+  /** The whole picture, with black beside it. */
+  whole: boolean
+  motionAmount: number
+  transitionRate: number
+}
+
+/** The clips of a reel with videos in it, on a track with nothing under the song, and which of them a transition leads into. */
+export function videoReelClips(project: Project, moments: readonly ReelMoment[], trackId: string, o: VideoReelOptions): { clips: Clip[]; tiers: (TransitionTier | null)[] } {
+  const assets = new Map(project.assets.map((asset) => [asset.id, asset]))
+  const canvas = { width: project.settings.width, height: project.settings.height }
+  const isStill = (m: ReelMoment | undefined): boolean => m !== undefined && assets.get(m.assetId)?.kind === 'image'
+  const stamp = Date.now().toString(36)
+  let previous: MotionMove | null = null
+  let [photos, turns] = [0, 0]
+
+  const clips = moments.map((m, index): Clip => {
+    const asset = assets.get(m.assetId)!
+    const still = isStill(m)
+    const motion = still ? photoMove({ index: photos++, tier: tierOf(m.loud), hit: isGreat(m), previous, hasDepth: false }, o.motionAmount) : null
+    if (motion && motion.kind !== 'shake') previous = motion.direction
+    const crop = pieceCrop(asset, canvas, { whole: o.whole, reframed: m.reframed, turn: m.reframed ? turns++ : 0 })
+    return {
+      id: `reel-${index}-${stamp}-${Math.random().toString(36).slice(2, 6)}`,
+      assetId: m.assetId,
+      trackId,
+      start: o.offset + m.from,
+      duration: m.frames,
+      inPoint: m.inPoint,
+      volume: 1,
+      // Only the song is heard. The flag and not the volume: Mute in the Trimmer brings one piece back as loud as it was.
+      ...(still ? {} : { muted: true }),
+      // The crop is in whole even pixels: `cover` leaves no black line where it is one short.
+      transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, ...(o.whole ? {} : { fit: 'cover' as const }) },
+      color: { brightness: 0, contrast: 1, saturation: 1 },
+      generatedBy: { rule: REEL_RULE, reason: m.on === 'biggest' && (m.strength ?? 0) < CLEAR_HIT ? REASONS.great : REASONS[m.on] },
+      ...(crop ? { crop } : {}),
+      ...(motion ? { motion } : {})
+    }
+  })
+
+  // Between two photos as many transitions as ever, evenly. A cut into a video or out of one is plain: it has no picture to spare behind its end.
+  const between = moments.flatMap((m, i) => (i > 0 && isStill(m) && isStill(moments[i - 1]) ? [i] : []))
+  const count = o.transitionRate > 0 && between.length > 0 ? Math.max(1, Math.round(between.length * o.transitionRate)) : 0
+  const led = new Set(Array.from({ length: count }, (_, k) => between[Math.floor((k * between.length) / count)]))
+  return { clips, tiers: moments.map((m, i) => (led.has(i) ? transitionTierFor(isGreat(m) ? 'drop' : 'grid', tierOf(m.loud)) : null)) }
 }
