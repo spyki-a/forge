@@ -74,6 +74,8 @@ export const PLAIN_FILE_LOCKED = 'A file this needs could not be opened. It may 
 /** ffprobe's and ffmpeg's words for an input they cannot read: a damaged file, or one in a format they do not open. */
 export const PLAIN_FILE_UNREADABLE = 'That file could not be read as a video, picture or sound. It may be damaged, or in a format the app does not open.'
 export const PLAIN_DISK_FULL = 'There is not enough room on the disk. Free some space, then try again.'
+/** ffmpeg's and Node's words when the system had no memory left to give. */
+export const PLAIN_OUT_OF_MEMORY = 'The computer ran out of memory. Close some other apps, then try again.'
 /** A name that did not resolve, a network that is down: only these are surely the internet. */
 export const PLAIN_NO_NETWORK = 'The internet could not be reached. Check the connection, then try again.'
 /**
@@ -147,6 +149,7 @@ export const PLAIN_ERROR_SENTENCES = [
   PLAIN_FILE_NOT_LOCAL,
   PLAIN_FILE_UNREADABLE,
   PLAIN_DISK_FULL,
+  PLAIN_OUT_OF_MEMORY,
   PLAIN_NO_NETWORK,
   PLAIN_NO_ANSWER,
   PLAIN_KEY_REFUSED,
@@ -240,6 +243,11 @@ export function withoutFolders(text: string): string {
 
 /** Node's and the network's error codes, and the words their messages carry. */
 const DISK_FULL = /\bENOSPC\b|no space left|disk (?:is )?full|not enough (?:free )?(?:disk )?space/i
+/**
+ * The system's own refusal of memory (ENOMEM), as Node and ffmpeg's `av_err2str` write it, and x264's. Not "out of
+ * memory": a model that does not fit says that of itself.
+ */
+const NO_MEMORY = /\bENOMEM\b|cannot allocate memory|\bmalloc of size \d+ failed\b/i
 /**
  * Surely the network: a name that did not resolve, a network down or unreachable. Python's and Windows' words for a
  * lost network too, as yt-dlp prints them mid-download ("<urlopen error [Errno 51] Network is unreachable>", "No route
@@ -374,6 +382,7 @@ export function plainError(err: unknown): string {
   // The machine's and the network's own failures, read with the folders gone (a folder called "timeout" is not one).
   const named = withoutFolders(raw).trim()
   if (DISK_FULL.test(named)) return PLAIN_DISK_FULL
+  if (NO_MEMORY.test(named)) return PLAIN_OUT_OF_MEMORY
   // ffmpeg and ffprobe come with the app; anything else spawned (yt-dlp, fetched on first use) is not "reinstall".
   if (/\bspawn\b.*\b(?:ffmpeg|ffprobe)(?:\.exe)?\b.*\bENOENT\b/.test(named)) return PLAIN_APP_PART_MISSING
   if (/\bspawn\b.*\bENOENT\b/.test(named)) return SOMETHING_WENT_WRONG
@@ -415,6 +424,7 @@ const EXPORT_CAUSES: readonly string[] = [
   PLAIN_FILE_NOT_LOCAL,
   PLAIN_FILE_UNREADABLE,
   PLAIN_DISK_FULL,
+  PLAIN_OUT_OF_MEMORY,
   PLAIN_APP_PART_MISSING,
   PLAIN_TOO_MANY_PIECES
 ]
@@ -432,7 +442,7 @@ export function tooLongToStart(err: unknown): boolean {
  *
  * A cancel comes back as it is. So does a failure whose plain sentence names
  * a real cause (a file gone, locked, not on this computer, unreadable, a full
- * disk, a part of the app missing, too many pieces), so the person knows what
+ * disk, no memory left, a part of the app missing, too many pieces), so the person knows what
  * to do. A command line the system would not start becomes
  * PLAIN_TOO_MANY_PIECES. Everything else (ffmpeg's exit, the engine's general
  * sentence, a raw line such as "Option loop not found.") becomes

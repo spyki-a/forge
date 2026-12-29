@@ -28,6 +28,7 @@ import {
   PLAIN_MODEL_UNREADABLE,
   PLAIN_NO_ANSWER,
   PLAIN_NO_NETWORK,
+  PLAIN_OUT_OF_MEMORY,
   PLAIN_TOO_SLOW,
   SOMETHING_WENT_WRONG,
   caughtError,
@@ -232,6 +233,9 @@ describe('plainError: the sentence the person needs', () => {
     expect(plainError("EACCES: permission denied, open 'C:\\Users\\someone\\a.mov'")).toBe(PLAIN_FILE_LOCKED)
     expect(plainError('EPERM: operation not permitted, rename')).toBe(PLAIN_FILE_LOCKED)
     expect(plainError('ENOSPC: no space left on device, write')).toBe(PLAIN_DISK_FULL)
+    for (const raw of ['ENOMEM: not enough memory, read', 'spawn ENOMEM', 'x264 [error]: malloc of size 12441600 failed', 'Final.mp4: Cannot allocate memory']) expect(plainError(raw), raw).toBe(PLAIN_OUT_OF_MEMORY)
+    // Of a model that does not fit, and of a folder by that name, it says nothing.
+    for (const raw of ['Ollama returned 500: llama runner: out of memory', '/Users/me/cannot allocate memory/a.mov: No such file or directory']) expect(plainError(raw), raw).not.toBe(PLAIN_OUT_OF_MEMORY)
     expect(plainError('getaddrinfo ENOTFOUND huggingface.co')).toBe(PLAIN_NO_NETWORK)
     expect(plainError('net::ERR_INTERNET_DISCONNECTED')).toBe(PLAIN_NO_NETWORK)
     // yt-dlp offline (humanError's line): the name did not resolve, so the internet, not the link.

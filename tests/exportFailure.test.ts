@@ -12,6 +12,7 @@ import {
   PLAIN_FILE_LOCKED,
   PLAIN_FILE_NOT_LOCAL,
   PLAIN_FILE_UNREADABLE,
+  PLAIN_OUT_OF_MEMORY,
   PLAIN_TOO_MANY_PIECES,
   SOMETHING_WENT_WRONG
 } from '@shared/errorText'
@@ -84,6 +85,9 @@ describe('exportFailure', () => {
       ['/Users/me/Final.mp4: Permission denied', PLAIN_FILE_LOCKED],
       ['moov atom not found', PLAIN_FILE_UNREADABLE],
       ['ENOSPC: no space left on device, write', PLAIN_DISK_FULL],
+      // ffmpeg with no memory left, as it said so (tests/integration/exportParts.int.test.ts), among the lines around it.
+      ['Error while filtering: Cannot allocate memory\nFailed to inject frame into filter network: Cannot allocate memory\nError while processing the decoded data for stream #1:0', PLAIN_OUT_OF_MEMORY],
+      ['/Users/me/a.mp4: Cannot allocate memory', PLAIN_OUT_OF_MEMORY],
       [PLAIN_FILE_NOT_LOCAL, PLAIN_FILE_NOT_LOCAL],
       [PLAIN_TOO_MANY_PIECES, PLAIN_TOO_MANY_PIECES]
     ]
