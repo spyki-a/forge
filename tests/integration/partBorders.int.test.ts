@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { layPosters } from '@shared/posters/lay'
-import { CONCAT_RATE } from '@shared/captions/bake'
+import { CONCAT_RATE, concatPath } from '@shared/captions/bake'
 import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import { bakeForExport, type Bakers } from '@shared/render/exportBake'
 import type { FrameRange } from '@shared/render/exportShape'
@@ -102,7 +102,9 @@ beforeAll(async () => {
   // The caption pictures' list, as main/captions.ts writes it: a picture, and how many ticks it is held.
   const held = [7, 1, 1, 1, 30, 2, 2, 40, 40]
   for (let i = 0; i < held.length; i++) await svg(`bake/${i}.png`, W, 40, `<rect x="${i * 9}" y="6" width="26" height="26" fill="#fd0" fill-opacity="${0.4 + i / 20}"/>`)
-  await writeFile(at('bake/captions.txt'), ['ffconcat version 1.0', ...held.flatMap((ticks, i) => [`file '${i}.png'`, `duration ${(ticks / CONCAT_RATE).toFixed(6)}`]), `file '${held.length - 1}.png'`, ''].join('\n'))
+  // Whole paths, as the app writes them: beside a list named by a Windows path the demuxer finds no bare name.
+  const picture = (i: number): string => `file ${concatPath(at(`bake/${i}.png`))}`
+  await writeFile(at('bake/captions.txt'), ['ffconcat version 1.0', ...held.flatMap((ticks, i) => [picture(i), `duration ${(ticks / CONCAT_RATE).toFixed(6)}`]), picture(held.length - 1), ''].join('\n'))
 })
 
 /**

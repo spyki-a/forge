@@ -155,7 +155,8 @@ describe('scripts/publish-downloads.mjs --dry-run', () => {
     })
   }
 
-  it('takes an installer of exactly the size wrangler puts at once', async () => {
+  // Once more if it took too long: 300 MB of a file is slow to come by on CI's Windows disk on some days.
+  it('takes an installer of exactly the size wrangler puts at once', { retry: 1 }, async () => {
     const r = await publish(folderWith({ [DMG]: 'x', [EXE]: 314_572_800 }), ['--dry-run'])
     expect(r.code, r.err).toBe(0)
   })

@@ -344,7 +344,7 @@ describe('the disk an export in parts needs', () => {
 describe('the parts’ folder and list', () => {
   it('stands beside the film, or in the temporaries where a name would be too long or the film has no temporary', () => {
     expect(partsFolder('/Users/me/Final.mp4.ab12cd34.part', '/tmp/x', 'darwin')).toBe('/Users/me/Final.mp4.ab12cd34.parts')
-    const inTemp = (made: string): boolean => dirname(made) === '/tmp/x' && PARTS_FOLDER.test(basename(made))
+    const inTemp = (made: string): boolean => dirname(made) === join('/tmp/x') && PARTS_FOLDER.test(basename(made))
     expect(inTemp(partsFolder(null, '/tmp/x'))).toBe(true)
     const name = (n: number): string => `${'a'.repeat(n - '.part'.length)}.part`
     expect(partsFolder(`/m/${name(254)}`, '/tmp/x', 'darwin')).toBe(`/m/${name(254)}s`)

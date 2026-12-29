@@ -2849,6 +2849,10 @@
 > in it, .7 s once. On the page of the app's own checks 1,978 buttons and labels, all there, and at three window sizes
 > nothing over anything else.
 >
+> CI on `2bf5cd0` (run 52588078131): green on `macos-15`; three tests red on Windows, each the test's own
+> fault and none the app's (bare names in a caption list, a `/` in a compared path, and 300 MB of a file that
+> took CI's disk two minutes). Every export in parts was right on the 2018 build.
+>
 > `docs/EFFECTS.md` §90, `docs/SECURITY.md` §36, `docs/WINDOW.md` §8.10, `docs/WHERE-THINGS-ARE.md` (Beat sync, the Trimmer),
 > `docs/PRODUCT.md` 4.8, `docs/CHECKLIST.md` rows 15zzk to 15zzo and 35d.
 
