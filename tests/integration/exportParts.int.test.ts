@@ -135,7 +135,11 @@ async function compared(name: string, project: Project, more: Partial<RenderOpti
   const range = more.range ?? { start: 0, end: Infinity }
   expect(b.numbers, 'every picture is the one it should be').toEqual(wanted(project).slice(range.start, range.end))
   expect(b.numbers).toEqual(a.numbers)
-  expect(b.times, 'and stands at its own time, to the tick').toEqual(a.times)
+  // A Mac's own encoder writes some pictures a tick (1/15360 s) beside their time, in one go as well, and not the same ones each time.
+  const ownEncoder = ENCODERS.some((known) => known.id === more.encode?.encoder && known.hardware)
+  const besides = b.times.map((time, i) => Math.abs(time - a.times[i]))
+  expect(b.times.length).toBe(a.times.length)
+  expect(Math.max(...besides), 'and stands at its own time, to the tick').toBeLessThanOrEqual(ownEncoder ? 2 : 0)
   expect(b.times[0]).toBe(0)
   expect(b.samples.length).toBeGreaterThan(48_000 * 4)
   expect(b.samples.equals(a.samples), 'the sound is the same, sample by sample').toBe(true)
