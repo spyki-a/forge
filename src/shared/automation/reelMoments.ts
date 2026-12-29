@@ -76,7 +76,7 @@ const SELDOM = 0.25
 const GOLDEN = 0.618034
 
 /** What each wish weighs beside the place a picture is due at, which is counted in pieces. */
-const WISH = { sameAgain: 1e4, ends: 3e3, order: 500, seenBefore: 400, overShare: 300, newFirst: 250, photoSoon: 200, last: 1e3, runsLate: 50, sameSeen: 4, sameFile: 3 }
+const WISH = { sameAgain: 1e4, ends: 3e3, order: 500, seenBefore: 400, overShare: 300, newFirst: 250, photoSoon: 200, last: 1e3, runsLate: 50, sameSeen: 13, sameFile: 12 }
 
 interface Part {
   from: Frames

@@ -169,6 +169,22 @@ describe('the person’s order', () => {
   })
 })
 
+describe('side by side', () => {
+  it('no file opens the film twice while others wait, and where there are seven of them hardly ever one follows itself', () => {
+    const files = [video('A', 6, 14), photo('p'), video('B', 9), photo('q'), photo('r'), video('C', 12), video('D', 4)]
+    let [pieces, pairs] = [0, 0]
+    for (const [s, song] of SONGS.entries()) {
+      for (const pace of PACE_NAMES) {
+        const shown = makeReel(madeSong({ ...song, seed: s + 7 }), readFiles(files, 30, s), 30, pace).reel.moments.map((m) => m.assetId)
+        expect(shown[1], `${song.seconds} ${pace}`).not.toBe(shown[0])
+        pieces += shown.length
+        pairs += shown.filter((id, i) => id === shown[i - 1]).length
+      }
+    }
+    expect(pairs / pieces).toBeLessThan(0.05)
+  })
+})
+
 describe('the moments of a video', () => {
   it('no piece holds a cut of the video’s own, nor stands within two frames of one', () => {
     const files: ReelItem[] = [{ assetId: 'A', kind: 'video', frames: 600, cuts: [180, 405] }]
