@@ -239,6 +239,21 @@ describe('others are shown between a video and itself', () => {
     expect(names([video('A', 20), video('B', 30), video('C', 15)], 30, 'normal').slice(0, 9).join('')).toBe('ABCABCABC')
     expect(names([video('A', 40), video('B', 40)], 30, 'normal').slice(0, 6).join('')).toBe('ABABAB')
   })
+
+  it('and where the short ones are soon shown the two long ones take turns, not each of them twice running', () => {
+    /** So many times in a row a file stands twice: AABBAABB is four. */
+    const pairs = (shown: readonly string[]): number => Math.max(0, ...[...shown.join('').matchAll(/(?:(\w)\1)+/g)].map(([row]) => row.length / 2))
+    expect([pairs([...'AABBAABB']), pairs([...'ABAABBAB']), pairs([...'ABABAB'])]).toEqual([4, 2, 0])
+    for (const seconds of [[23, 25, 5], [29, 27, 11], [30, 5, 24, 6]]) {
+      const files = readFiles(seconds.map((long, i) => video('ABCD'[i], long)), 30)
+      for (const pace of ['normal', 'fast'] as const) {
+        for (const song of [{ seconds: 45, bpm: 100 }, { seconds: 60, bpm: 128 }, { seconds: 45, bpm: 132 }]) {
+          const shown = makeReel(madeSong({ ...song, seed: 3 }), files, 30, pace).reel.moments.map((m) => m.assetId)
+          expect(pairs(shown), `${seconds} s, ${pace}, ${song.seconds}: ${shown.join('')}`).toBeLessThan(3)
+        }
+      }
+    }
+  })
 })
 
 describe('a video that is much longer than the others', () => {

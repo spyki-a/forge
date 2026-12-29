@@ -566,7 +566,8 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
       // What has to come again comes in its turn.
       if (!isNew.get(i) && (times >= own || (!photo && own <= moments.get(i)!))) cost += WISH.seenBefore
       if (lately >= 0) cost += WISH.photoSoon + 10 * lately
-      if (!photo && i !== before) cost += WISH.videoSoon * Math.max(0, between + 1 - (j - (lastAt.get(i) ?? -Infinity)))
+      // The one on screen pays it as well: spared it, one that had its turn stood there for a second piece, and so did the next (AABBAABB).
+      if (!photo) cost += WISH.videoSoon * Math.max(0, between + 1 - (j - (lastAt.get(i) ?? -Infinity)))
       if (!seen && waits.some((w) => w < i && from.includes(w))) cost += WISH.order
       if (!isNew.get(i) && waits.some((w) => w !== last && from.includes(w))) cost += WISH.newFirst
       // The last piece is the last one's: not the piece before it with the same picture, nor its only turn before that.
