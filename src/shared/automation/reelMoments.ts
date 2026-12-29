@@ -227,11 +227,9 @@ function shares(items: readonly Item[], who: readonly number[], lengths: readonl
   const moments = new Map(who.map((i) => [i, Math.max(1, items[i].parts.reduce((sum, part) => sum + Math.floor(lengthOf(part) / mean), 0))]))
   const share = new Map(who.map((i) => [i, 1]))
   const videos = who.filter((i) => items[i].kind === 'video')
-  const fresh = (): number[] => videos.filter((i) => share.get(i)! < moments.get(i)!)
   for (let left = pieces - who.length; left > 0; left--) {
-    const more = fresh()
-    // No video has more than half of the film while another has something new.
-    const free = more.filter((i) => share.get(i)! < Math.ceil(pieces / 2))
+    // Round by round: no video has more of the film than another that still has something new.
+    const free = videos.filter((i) => share.get(i)! < moments.get(i)!)
     const price = (i: number): number => {
       const shown = share.get(i)!
       if (items[i].kind === 'photo') return free.length > 0 ? shown * PHOTO_AGAIN : shown
