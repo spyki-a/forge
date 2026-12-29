@@ -353,10 +353,10 @@ const READ_AFTER = 1.5
 /** The sheet has come to rest by then: a big word that began while it still slid lay over the live face beside it. */
 const SOONEST = 6 / 30
 
-/** Where each line stands: from a moment before its first word until the next line's, and never before the talk's own first frame. A label too: the captions rest for all of its line (captions/quiet.ts), and what is said before its big word stood nowhere for up to two seconds. `room`: where something else begins after the talk. */
-export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number, person: ReadonlySet<string> = new Set(), room: Frames = Infinity): PosterSpan[] {
+/** Where each line stands: from a moment before its first word until the next line's, and never before the talk's own first frame. A label too: the captions rest for all of its line (captions/quiet.ts), and what is said before its big word stood nowhere for up to two seconds. `room`: where something else begins after the talk. `opens`: before this a line's poster has no picture. */
+export function talkTimes({ words, lines }: TalkHeard, ends: Frames, fps: number, person: ReadonlySet<string> = new Set(), room: Frames = Infinity, opens?: ReadonlyMap<string, Frames>): PosterSpan[] {
   const frames = (seconds: number): Frames => Math.round(seconds * fps)
-  const begins = lines.map((l) => Math.max(0, opensAt(words[l.from], fps) - frames(BEFORE_SECONDS)))
+  const begins = lines.map((l) => Math.max(opens?.get(l.pick.id) ?? 0, opensAt(words[l.from], fps) - frames(BEFORE_SECONDS)))
   const shows = (i: number): boolean => (lines[i]?.pick.gets ?? 'nothing') !== 'nothing'
   const spans = lines.map((line, i): PosterSpan => {
     const spoken = words[line.to].to

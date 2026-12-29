@@ -4,6 +4,7 @@ import { behindNote, cutPictures, linesBehind, picturesFollow, talkBehind, talkF
 import { laidFrom } from '@shared/posters/build'
 import { bigSaid } from '@shared/posters/gets'
 import { readInputs } from '@shared/posters/inputs'
+import { goneBefore, pausesOf, withoutPauses } from '@shared/posters/pauses'
 import { hearLines, talkEnds } from '@shared/posters/talk'
 import { spansOf } from '@shared/posters/talkFill'
 import { settlePropSounds, withPropSounds } from '@shared/edit/propSounds'
@@ -12,7 +13,7 @@ import { addTrack, clipEnd, isPropSound, MAX_TRACKS, trackCount, type Clip, type
 import type { TalkPick } from '@shared/posters/types'
 import { wordsOf } from '@shared/posters/words'
 import { frozen, newId } from './fixtures/posters/laid'
-import { laidOnEachOther } from './fixtures/posters/pauses'
+import { filmedWithPauses, laidOnEachOther } from './fixtures/posters/pauses'
 import { builtTalk, filmed, lipsOff, SAID, takeOut } from './fixtures/posters/talk'
 import { TALKS } from './fixtures/talks'
 
@@ -111,6 +112,25 @@ describe('where they stand after it', () => {
     // With nothing behind it, it is as long as it was made.
     const free = { ...long, clips: long.clips.filter((c) => c.id !== 'photo') }
     expect(Math.max(...own(edited(free, without(free))).map(clipEnd))).toBe(end + 40)
+  })
+  it('one whose first word the transcript let last into a pause waits for its print when that pause is cut', () => {
+    // "We" is said before the pause and stood behind it, and its poster was printed from there.
+    // "Buy" has one on either side of it, and its middle between them.
+    for (const [script, line] of [['I shot a wedding in Goa last year. We |1.4 lost 1100 photos that night. So here is what I do now. Buy a second card today.', 1], ['I shot a wedding |1 in Goa last year. |1.4 Buy |1.5 a second card today.', 1]] as const) {
+      const { p, levels } = filmedWithPauses({ script })
+      const built = frozen(builtTalk(p))
+      const { id } = built.talk!.lines[line]
+      const [was] = pictures(built).filter((c) => c.poster!.line === id)
+      const is = pausesOf(built, levels)
+      const got = edited(built, withoutPauses(built, is).project)
+      const [now] = pictures(got).filter((c) => c.poster!.line === id)
+      expect(now.start, script).toBe(goneBefore(is.goes, was.start))
+      expect([lipsOff(got), talkBehind(got)]).toEqual([[], 0])
+      // And at the next edit it stands there still.
+      const next = edited(got, takeOut(got, 12, 18))
+      expect(pictures(next).find((c) => c.poster!.line === id)!.start).toBe(now.start - 6)
+      expect([lipsOff(next), talkBehind(next)]).toEqual([[], 0])
+    }
   })
   it('one that a hand has moved keeps its time in a saved project when it comes to the first frame', () => {
     // A third of a second has no end to its decimals, whatever frame it begins at.

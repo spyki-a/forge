@@ -34,7 +34,7 @@ export function personIn(project: Project, lines: readonly TalkLine[]): Readonly
     return shows.some((p) => 'asset' in p && files.has(p.asset)) ? [pick.id] : []
   }))
 }
-export const spansOf = (project: Project, heard: TalkHeard): PosterSpan[] => talkTimes(heard, talkEnds(project), project.settings.fps, personIn(project, heard.lines), afterTalk(project))
+export const spansOf = (project: Project, heard: TalkHeard, opens?: ReadonlyMap<string, Frames>): PosterSpan[] => talkTimes(heard, talkEnds(project), project.settings.fps, personIn(project, heard.lines), afterTalk(project), opens)
 
 /** A label's own picture: the thing its words name, and none that is only a feeling. */
 export const labelPicture = (text: string, pick: TalkPick, unsure?: ReadonlySet<number>): PosterPicture[] => {

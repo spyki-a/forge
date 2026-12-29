@@ -1,3 +1,4 @@
+import { captionFrameAt, captionPlayedWindowMs } from '../captions/placement'
 import { withSoundOf } from '../edit/propSounds'
 import { MAX_SPEED, MIN_SPEED } from '../render/speed'
 import { clipEnd, isPropSound, type Clip, type Frames, type Project } from '../timeline'
@@ -8,7 +9,7 @@ import { typedNow, type HeardWord } from './heard'
 import { alikeBut, inputsOf, readInputs } from './inputs'
 import { layPosters, withoutEmpty } from './lay'
 import { designOf } from './layouts'
-import { fromTalkView, goesWith, hearLines, nearEnough, ONE_PICTURE, secondsOfFilm, talkClips, talkClock, talkFiles, talkFilm, talkView, type TalkHeard, type TalkLine } from './talk'
+import { fromTalkView, goesWith, hearLines, nearEnough, ONE_PICTURE, secondsOfFilm, secondsShown, talkClips, talkClock, talkFiles, talkFilm, talkView, type TalkHeard, type TalkLine } from './talk'
 import { personIn, spansOf } from './talkFill'
 import type { PosterSpan } from './times'
 import type { TalkPick } from './types'
@@ -26,6 +27,32 @@ import { bigNow } from './words'
 const heardBy = (c: Clip): string => JSON.stringify([c.assetId, c.start, c.inPoint, c.duration, c.speed, c.ramp, c.hold])
 const sameTalk = (a: readonly Clip[], b: readonly Clip[]): boolean => a.length === b.length && a.every((c, i) => c === b[i] || heardBy(c) === heardBy(b[i]))
 
+/**
+ * Where the pictures begin whose line opens with a word that lasted into a
+ * pause of the press: that word is heard before the cut now, and stood behind
+ * the pause when they were printed. In 6 of 13 slow talks a poster showed
+ * other lips there for half a second, until the next Build.
+ */
+function printsOpen(project: Project, { words, lines }: TalkHeard): ReadonlyMap<string, Frames> {
+  const { fps } = project.settings
+  const opens = new Map<string, Frames>()
+  const pauses = project.talk?.pauses
+  if (!pauses) return opens
+  const [talk, all] = [talkClips(project), pictures(project).sort((a, b) => a.start - b.start)]
+  for (const { pick, from, to } of lines) {
+    const [first, last] = [words[from], words[to]]
+    if (!pauses.some((p) => p.asset === first.asset && p.from < first.toMs && p.to > first.fromMs)) continue
+    const shown = all.find((c) => c.poster!.line === pick.id)
+    const print = shown && project.assets.find((a) => a.id === shown.assetId)!.cutout!
+    if (!shown || print?.of !== first.asset) continue
+    const ms = secondsShown(shown, print.film!)[0] * 1000
+    const under = talk.find((t) => t.assetId === print.of && clipEnd(t) > first.at && captionPlayedWindowMs(t, fps).endMs > ms)
+    const at = under && captionFrameAt(under, ms, fps)
+    if (at && at < last.at) opens.set(pick.id, at)
+  }
+  return opens
+}
+
 interface Places {
   heard: TalkHeard
   at: Map<string, { line: TalkLine; span: PosterSpan }>
@@ -33,7 +60,7 @@ interface Places {
 function placesOf(project: Project, picks: readonly TalkPick[]): Places {
   let n = 0
   const heard = hearLines(project, picks, () => `new-${n++}`)
-  const spans = spansOf(project, heard)
+  const spans = spansOf(project, heard, printsOpen(project, heard))
   return { heard, at: new Map(heard.lines.map((line, i) => [line.pick.id, { line, span: spans[i] }])) }
 }
 
