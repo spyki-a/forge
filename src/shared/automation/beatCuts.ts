@@ -13,6 +13,8 @@ export interface SongPiece {
   on: PieceOn
   /** How loud the song is under it, 0 to 1. */
   loud: number
+  /** Of one that begins on a hit: how strong that is by itself, 0 to 1, and not beside the rest of its song. */
+  strength?: number
 }
 
 export interface SongPlan {
@@ -144,8 +146,9 @@ interface Limits extends Lengths {
 interface Heard {
   /** The frame a cut at this moment is on. */
   frameOf: (at: number) => Frames
+  /** Where the last piece ends: with the clip, or where its song is over long before that. */
   end: number
-  /** Where the sound is over. Past it the last picture may stand. */
+  /** Where the sound is over. */
   over: number
   hits: Hit[]
   great: Hit[]
@@ -166,24 +169,34 @@ interface Way {
 export function planPieces(song: MusicAnalysis, o: PlanPiecesOptions): SongPlan {
   const { fps, frames } = o
   const played = atSpeed(song, o.speed)
-  const end = framesToSeconds(frames, fps)
+  const whole = framesToSeconds(frames, fps)
   // Only where the helper says that the song is over: one that fades is still heard.
-  const over = Math.min(end, (played.stopsMs ?? Infinity) / 1000)
+  const over = Math.min(whole, (played.stopsMs ?? Infinity) / 1000)
+  const limits = limitsOf(o)
+  // A silence that is long enough for a picture is not left to the last one: the song is cut to where it stops, and what follows evenly.
+  const quiet = whole - over >= limits.quiet
+  const end = quiet ? over : whole
   const beats = hasBeat(played) ? played.beats.map((ms) => ms / 1000) : []
   const hits = hitsIn(played, beats)
-  const frameOf = (at: number): Frames => (at >= end ? frames : Math.floor(at * fps + EARLY))
-  const heard: Heard = { frameOf, end, over, hits, great: greatOf(hits, end), loud: loudness(played), limits: limitsOf(o) }
+  const frameOf = (at: number): Frames => (at >= whole ? frames : Math.floor(at * fps + EARLY))
+  const heard: Heard = { frameOf, end, over, hits, great: greatOf(hits, end), loud: loudness(played), limits }
 
   const places = placesIn(played, beats, heard)
   // Pictures so short that they hold one or two beats may be of one length for long, and now and then one ends beside
   // the beat: that costs more than any beat, and less than to play past a great hit.
-  const chosen = cheapest(places, heard, true) ?? cheapest(placesIn(played, beats, heard, true), heard, false) ?? evenly(heard)
+  const sung = cheapest(places, heard, true) ?? cheapest(placesIn(played, beats, heard, true), heard, false) ?? evenly(0, end, limits)
+  const chosen = !quiet ? sung : end < limits.least ? evenly(0, whole, limits) : [...sung, ...evenly(end, whole, limits)]
 
   const pieces = chosen.map((place, i): SongPiece => {
-    const to = chosen[i + 1]?.at ?? end
-    const great = heard.great.findIndex((hit) => hit.at === place.at)
+    const to = chosen[i + 1]?.at ?? whole
+    const hit = hits.find((h) => h.at === place.at)
+    const great = heard.great.findIndex((h) => h === hit)
     const on = i === 0 ? 'start' : great === 0 ? 'biggest' : great > 0 ? 'great' : place.on
-    return { from: frameOf(place.at), frames: frameOf(to) - frameOf(place.at), on, loud: heard.loud(place.at, Math.min(to, over)) }
+    return {
+      from: frameOf(place.at), frames: frameOf(to) - frameOf(place.at), on,
+      loud: place.at < over ? heard.loud(place.at, Math.min(to, over)) : 0,
+      ...(hit && i > 0 ? { strength: hit.strength } : {})
+    }
   })
   const begins = new Set(places.filter((p) => p.on !== 'even').map((p) => frameOf(p.at)))
   return { pieces, places: [...begins].filter((f) => f > 0 && f < frames).sort((a, b) => a - b), feel: beats.length > 0 ? 'beat' : 'hits' }
@@ -295,19 +308,19 @@ function cheapest(places: readonly Place[], { frameOf, end, over, hits, great, l
   ]
   const last = stops.length - 1
   const isGreat = stops.map((stop) => great.some((hit) => hit.at === stop.at))
-  const tail = end - over
+  const silence = end - over
   const on = stops.map((stop) => frameOf(stop.at))
 
   /** What a piece from here to there costs. Null: there is no such piece. */
   const priceOf = (i: number, j: number): number | null => {
     const [from, to] = [stops[i].at, stops[j].at]
     const long = to - from
-    const longest = (i === 0 ? first : isGreat[j] ? breath : most) + (j === last ? tail : 0)
+    const longest = i === 0 ? first : isGreat[j] ? breath : most
     if (long < (isGreat[i] ? stays : least) || long > longest) return null
     const level = loud(from, Math.min(to, over))
     const wanted = limits.quiet ** (1 - level) * limits.loud ** level * (isGreat[j] && i > 0 ? BREATH : 1)
     // Of the last piece what stands after the song counts for nothing.
-    const counts = j === last ? Math.max(long - tail, 0.1) : long
+    const counts = j === last ? Math.max(long - silence, 0.1) : long
     const passed = hits.filter((hit) => hit.at > from + ONE_PLACE && hit.at < to - ONE_PLACE)
     return OFF_LENGTH * Math.log(counts / wanted) ** 2 + stops[j].cost + passed.reduce((sum, hit) => sum + (great.includes(hit) ? GREAT_PASSED : hit.share ** 2), 0)
   }
@@ -316,7 +329,7 @@ function cheapest(places: readonly Place[], { frameOf, end, over, hits, great, l
   for (let j = 1; j <= last; j++) {
     for (let i = j - 1; i >= 0; i--) {
       const long = stops[j].at - stops[i].at
-      if (long > breath + tail || on[j] - on[i] > room) break
+      if (long > breath || on[j] - on[i] > room) break
       const price = priceOf(i, j)
       if (price === null) continue
       if (i === 0) {
@@ -346,7 +359,7 @@ function cheapest(places: readonly Place[], { frameOf, end, over, hits, great, l
 }
 
 /** Nothing in the song tells where: as few pieces as there may be, all of one length. */
-function evenly({ end, limits }: Heard): Place[] {
-  const count = Math.max(1, Math.ceil(end / Math.min(limits.most, limits.held) - 1e-9))
-  return Array.from({ length: count }, (_, i) => ({ at: (i * end) / count, cost: 0, on: 'even' }))
+function evenly(from: number, to: number, { most, held }: Limits): Place[] {
+  const count = Math.max(1, Math.ceil((to - from) / Math.min(most, held) - 1e-9))
+  return Array.from({ length: count }, (_, i) => ({ at: from + (i * (to - from)) / count, cost: 0, on: 'even' }))
 }

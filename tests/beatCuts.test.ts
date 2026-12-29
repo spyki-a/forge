@@ -220,6 +220,14 @@ describe('hits', () => {
     expect(on(plan(song({ hits: [...hits.slice(0, 2), { ms: 30_000, strength: 0.46 }] })), 30)).not.toBe('great')
   })
 
+  it('says how strong a hit is by itself, which is not how it stands beside the others', () => {
+    // A soft song: its strongest is its biggest all the same.
+    const p = plan(song({ hits: [{ ms: 20_000, strength: 0.4 }, { ms: 40_000, strength: 0.3 }] }))
+    expect(p.pieces.find((x) => x.on === 'biggest')?.strength).toBe(0.4)
+    expect(p.pieces.filter((x) => x.strength !== undefined).length).toBeGreaterThan(0)
+    expect(p.pieces.every((x) => (x.strength !== undefined) === ['biggest', 'great', 'hit'].includes(x.on))).toBe(true)
+  })
+
   it('of two great ones near each other takes the stronger, though it comes second', () => {
     const p = plan(song({ hits: [{ ms: 14_000, strength: 0.8 }, { ms: 20_000, strength: 1 }, { ms: 40_000, strength: 0.85 }] }))
     expect(on(p, 20)).toBe('biggest')
@@ -273,11 +281,39 @@ describe('the end of a song', () => {
     expect(lengths(p).at(-1)!).toBeLessThan(PACES.normal.most + FRAME)
   })
 
-  it('may be over before its clip is, and then the last picture stands', () => {
-    const p = plan(song({ stopsMs: 50_000 }))
+  it('may be over long before its clip is: it is cut to where it stops, and what is left is divided evenly', () => {
+    for (const pace of ALL) {
+      const { quiet, most } = PACES[pace]
+      const p = plan(song({ stopsMs: 50_000 }), { pace })
+      tiles(p, 1800)
+      const after = p.pieces.filter((x) => x.from >= 50 * FPS)
+      expect(after[0].from).toBe(50 * FPS)
+      for (const long of lengths({ ...p, pieces: after })) {
+        expect(long).toBeGreaterThan(quiet - FRAME)
+        expect(long).toBeLessThan(most + FRAME)
+      }
+      expect(Math.max(...after.map((x) => x.frames)) - Math.min(...after.map((x) => x.frames))).toBeLessThanOrEqual(1)
+      // Nothing is heard there, and nothing is said to be.
+      expect(after.every((x) => x.on === 'even' && x.loud === 0)).toBe(true)
+    }
+  })
+
+  it('and a moment of silence behind it is the last picture’s, which is no longer for that than any other may be', () => {
+    for (const pace of ALL) {
+      for (const stopsMs of [59_500, 59_000, 58_300]) {
+        const p = plan(song({ stopsMs }), { pace })
+        tiles(p, 1800)
+        expect(Math.max(...lengths(p))).toBeLessThan(PACES[pace].most * 1.35 + FRAME)
+        expect(lengths(p).at(-1)!).toBeLessThan(PACES[pace].most + FRAME)
+        expect(p.pieces.at(-1)!.from).toBeLessThan((stopsMs / 1000) * FPS)
+      }
+    }
+  })
+
+  it('that is over as soon as it begins is all of that silence', () => {
+    const p = plan(song({ stopsMs: 200 }))
     tiles(p, 1800)
-    expect(lengths(p).at(-1)!).toBeGreaterThan(10)
-    expect(lengths(p).at(-1)!).toBeLessThan(10 + PACES.normal.most + FRAME)
+    expect(Math.min(...lengths(p))).toBeGreaterThan(PACES.normal.quiet - FRAME)
   })
 })
 
