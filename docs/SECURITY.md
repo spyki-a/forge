@@ -2997,3 +2997,21 @@ the project, the page and the app.
 
 One new project field, `Project.talk.pauses`: stretches of a file that the press cut out, each an asset
 and two times within a day, at most 5,000 (`savedTalk`); one that is wrong is left out.
+
+## 36. Beat sync with videos, and an export in parts (2026-12-29)
+
+Three new channels, `videoCuts:find`, `videoCuts:cancel` and `videoCuts:progress` (`src/main/videoCuts.ts`); no
+new host. The bundled ffmpeg goes once through each video of a reel, with `windowsHide`, for cuts of its own,
+and the bundled ffprobe is asked where its picture ends. The path goes through `isLocalAbsolutePath`; an id is
+at most 100 letters; a length and a rate are numbers above nothing; no refusal repeats what was sent, and a
+failure says only that the file could not be read, for ffmpeg's own words hold its name. What is found is kept
+while the app is open and nowhere on the disk. Stopped with the project, the page and the app.
+
+An export too large for one go writes its parts into a folder beside the film (`<film>.<token>.parts`), or in the
+temporaries where that name would be too long, and takes it away however the export ends; after a crash the one
+in the temporaries is swept at a launch, and the one beside the film stays, as its `.part` file does. **One new
+line in the log**, `export`: how many parts, how much memory was reckoned and how much there is. No name
+(`tests/logIpc.test.ts`). Before such an export ffprobe is asked for the pixel format of the films in it.
+
+One new project field, `Project.beatReel`: three lists of asset ids, a pace out of three, and whether the whole
+picture is shown (`savedReelChoice` in `sanitize.ts`); what is wrong is left out.

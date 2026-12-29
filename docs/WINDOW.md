@@ -3045,6 +3045,30 @@ the pauses are on the timeline is `pausesOf`, the project without them `withoutP
 - A poster somebody made longer by hand makes room for what comes nearer behind it, at every edit of
   the talk (`leavesRoom`); the random walks found it.
 
+### 8.10 Beat sync with videos (2026-12-29, `5e5fae5..21a6b91`)
+
+The owner: videos cut to the music as photos are. Two films of 45 s by the new rules came first ("i liked that
+build perfect"), then the truer beat (`docs/EFFECTS.md` §89), then this. Where it is: the Beat sync tile
+(`BeatSync.tsx`, `ReelItems.tsx`), the **Moment** bar in the Trimmer (`MomentStrip.tsx`), `docs/WHERE-THINGS-ARE.md`
+for both. What it asks of the export and the preview: `docs/EFFECTS.md` §90. For whoever changes it:
+
+- **Three steps, each a pure file of its own.** `planPieces` (`beatCuts.ts`) divides the song and knows no file;
+  `fillPieces` (`reelMoments.ts`) gives each piece a file and a moment and knows no clip; `videoReelClips`
+  (`reel.ts`) makes the clips. A reel of photos only goes the old road (`planCuts`), and must stay what it was.
+- **`Project.beatReel` is a choice and no edit**: written by `chooseForReel` without a step of undo, and an undo
+  of something else leaves it (`withChoiceOf`). Only a press on its own tile puts a talk in (`pressed`).
+- **What is asked of a video's file** (its own cuts, where its picture ends) is kept by `cutsKey` in the
+  store's `videoCuts` while the app is open. Everybody reads it there; main is asked once.
+- **The song can change while the videos are looked through**: it is read again after the wait (`songStill`). Only
+  moved, the reel goes where it is now; anything else, and nothing is laid.
+- **A silent piece is nobody's talk** (`isSilentPiece`): captions, My video and the props pass it by. Whoever reads
+  the words of a track asks `spokenOnTrack`.
+- **Mute them** mutes the clips the line counts and no other (`heardUnder`, `withUnderMuted`), one step of undo.
+- A clip comes back after three others where there are so many (every file pays for coming too soon, the one on
+  screen too: spared it, two long videos stood in pairs, AABBAABB); the last file closes the film; no reel is made of
+  less than .7 s of video. The numbers were chosen on thousands of made-up reels: change one, count again.
+- The eleven states are on the page of the app's own checks as `reel-*` (`reelStates.ts`).
+
 ## 9. UI Round 2 (2026-12-25/26): the record
 
 Settings and the Notepad, from the owner's two sketches (`docs/SHEETS.md` 32 and

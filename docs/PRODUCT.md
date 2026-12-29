@@ -57,7 +57,7 @@ Marks: **solid** · **works, with limits** · **thin** · **confusing** · **not
 | Transcript | works, with limits | jump, trim, correct; needs helper |
 | Director | works, with limits | always builds; quality never rated |
 | Depth / Parallax | thin | a switch, cannot bake alone (tile hidden from 0.1.0-beta.2) |
-| Beat sync / Cut to words | works, with limits | photos only; needs the helper |
+| Beat sync / Cut to words | works, with limits | photos only (videos too from 0.1.0-beta.2); needs the helper |
 | Transitions | works, with limits | 8 built in; same as Library's drawer |
 | One photo | works, with limits | needs helper; length = song clip |
 | Grid split | works, with limits | render-checked; a few seconds only |
@@ -317,6 +317,10 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 **What it needs**: the AI helper; without it nothing is built and it says so. Cut to the words also needs a speech model.
 
 *(2026-12-29, for 0.1.0-beta.2, built and not released: the beats are found by a reader of 3dit's own. Until then a song at 120 could be read as 117, with the cuts up to 77 ms late, and one track was read at two thirds of its speed. On a track whose beats are known exactly, 568 of 568 are now within 2 ms. The first photo is there when the song begins, a drop is cut where it is heard, and a song without a steady beat, a film score, is cut on what comes in. One photo, Grid split, the Director, the posters and Best clips use the same beats.)*
+
+*(2026-12-29, for 0.1.0-beta.2, built and not released: **videos too**. Every photo and video in Upload is a small numbered tile; a press takes one out or puts it last. Choose a pace (Calm, Normal, Fast), press once, and the reel is cut on the song's hits and beats: each video a moment further on each time it comes back, none with a cut of its own inside a piece, the frame filled, only the song heard. In the Trimmer the **Moment** bar shows another moment in the same place. With a video in it, Depth parallax and Cut to the words are not shown. It does not know what is in a video: it does not look for the best moment, and a tall reel shows the middle of a wide video. **Reframe to 9:16** over the picture then follows the person in every piece; **Fill the frame** off shows all of it. An export too large for the computer's memory is made in parts by itself, of any edit.)*
+
+*(For the website on that day, which needs the owner's word: "Drop in your videos, your photos and a song, and 3dit cuts them to the music: a cut on every big hit, a new moment each time, in the order you choose.")*
 
 **Where it stands**: works, with limits. The cutting rules have careful unit tests; in 0.1.0-beta.1 beat finding is measured only on synthetic click tracks (a 120 BPM click comes back as 112 to 128 BPM). Never run in an installed app. Photos only (one video clip and a song is refused). **Cut to the words cannot cut on Telugu or Hindi lyrics**: the spelling test keeps only the letters a to z (src/shared/automation/lyrics.ts:77), so those words never become cuts, and the build says nothing about it.
 

@@ -13734,3 +13734,94 @@ so a pace is the same film at 70 beats a minute and at 174.
 **Not read well**: clicks alone, 11 to 20 ms early; a part of a few seconds of a slow song in six; a sound
 under two seconds has no beats at all. Tests: `tests/integration/beats.int.test.ts` makes its own songs
 (`madeSongs.ts`) and skips itself where `sidecar/.venv` is not there: in a clone link it, and count 40.
+
+## 90. A reel of videos: what its pieces ask of the export and of the preview (2026-12-29)
+
+`src/shared/automation/reelMoments.ts` puts the files into the song's pieces, `reel.ts` makes the clips,
+`src/shared/render/parts.ts` and `src/main/render/exportParts.ts` export an edit that is too large for one go,
+`src/renderer/src/playersInStep.ts` keeps the players with the clock. Measured on an M1 Pro with 16 GB and the
+bundled ffmpeg, on made-up films whose every frame carries its number.
+
+**Every clip of an edit is open from the first frame to the last.** ffmpeg opens all inputs at the start and
+its decoders hold pictures of each to the end, whatever is on screen:
+
+| one piece in a tall 1080x1920 export | memory |
+|---|---|
+| 1080p, H.264 | 95 MB |
+| 4K, H.264 / HEVC | 281 / 313 MB |
+| a photo of 12 million pixels, JPEG / PNG | 65 to 72 / 830 to 1,030 MB |
+| the run and the encoder: x264 / x265 / ProRes | 649 / 534 / 143 MB (at 4K 2,339 / 1,790 / 468) |
+
+A film of ten bits a colour (a phone's HDR) takes twice that, and more cores take more: a decoder holds two
+pictures for each of its threads and five. So a reel of 30 pieces of 4K asked for about 10 GB, and of 60 for 19.
+
+**In parts.** Past a third of the computer's memory in all and a sixth for the clips, or 200 open files, or
+30,000 characters of a Windows command line, the export is made as a row of marked ranges with the picture
+only, the sound once and whole, and all of it joined without another encode. One go against parts, every frame
+the right one: 40 pieces of 1080p 4,477 MB against 1,565, ten of 4K 3,753 against 1,555, and the same work for
+the processor (75 s against 74). What it took to make the file the same:
+
+- `concat` takes a part to be as long as its file says, rounded up to a thousandth: at eight parts the last
+  picture was 3.6 ms late. Each part's `duration` stands in the list, counted from the edit's start.
+- The list and the parts are bare names in the folder ffmpeg runs in: by a whole path `concat` looks for the
+  parts where the path's last `/` is, which a path of Windows' has none of.
+- `-auto_convert 0` for libx264, or its headers stand in front of every key frame as well. Not for a
+  computer's own encoder, which is not known to write the same ones for each part.
+- The Mac's own encoders (VideoToolbox, H.264 and HEVC) join as well as libx264 does. They write some pictures a
+  tick of 1/15360 s beside their time, in one go too, so a test that compares times to the tick is red there.
+- Join and AAC in one step put the picture 21 ms late. The sound is a file of its own first.
+- A part that begins inside a clip draws it from the clip's own first frame, as every marked range does. Of a
+  clip that only plays the front is left out in whole seconds, and the input is told so by `-itsoffset`, not
+  by `setpts`: that one, in the 2018 build, leaves the end of the stream where it was, and `fps` then drops the
+  last one or two pictures.
+- A `.ts` or `.mpg` film used from its first frame begins for ffmpeg where the first stream begins that is read,
+  so a half that reads the sound alone had it up to .4 s early. `-itsoffset 0.000001` in front of it, in a half
+  only, keeps the file's own beginning.
+- A part ends where a clip begins or ends, at the cheapest such place, so not inside a dissolve where a plain cut
+  is near. Where one has to, it is right all the same: `tests/integration/partBorders.int.test.ts` lays parts
+  over one go for every kind of clip. **A new kind of clip or effect goes in there.**
+
+**A film's sound is often longer than its picture**, and `durationFrames` is the longest of the two. The last
+moment of a short clip then showed one to eight black frames right before the cut, in the file only: the
+window holds the last picture. Main now says where a video's picture ends (`videoCuts:find`), and no piece goes
+past it.
+
+**`adelay` in samples counts at the rate the link has.** One song at another speed, alone in an export, goes
+straight into the limiter at 192 kHz; ffmpeg put the resampler in front of the delay, and a song due at 3 s was
+heard at .75. The project's rate is said once more behind the delay, for clips with a changed speed only. An
+older fault, met here.
+
+**A wide film in a tall frame** keeps the middle third. Where the same moment comes again it is framed another
+way: closer, or, where that would be soft, a fifth of the frame aside. Half a frame aside, as it was first,
+cut whoever stands in the middle in two.
+
+**The preview was black after cuts**, in every edit of many videos: older than this work too. A player was put
+right by a jump whenever it was more than .18 s from the clock; a jump has no picture until it is over, and in
+a big film it takes longer than .18 s, so the player was behind again before it arrived. And a kept player
+stood at the end of its piece when the edit was played again. 40 pieces of 1.5 s, frames of the window with
+nothing on the canvas:
+
+| | before, first / second play of 3,599 | now |
+|---|---|---|
+| 1080p | 264 / 1,719 | 0 / 0 |
+| 4K H.264 | 226 / 297 | 0 / 0 |
+| 4K HEVC | not measured | 0 / 0 |
+| 4K, .8 s a piece (1,919 frames) | not measured | 0 / 0 |
+
+A player on its way is left alone, is sent to where the clock will be when it arrives, and makes up for up to a
+second by its speed while it is silent; the canvas keeps the picture before it for up to a second; the next
+players go back to the start of their piece before their cut. That is for a player that is late while the clock
+runs on. Where the clock itself was moved (a click, a loop that begins again, Play after a while: more than .1 s
+beside its own way) the player jumps with it, however near it is: made slower instead, a talk went on from where
+it was for three seconds. So the preview's clock is read AFTER the drawing: read before one that took a third of a
+second, it looked like a clock somebody had moved, and a talk jumped back and said things twice. The canvas waits only for a film it would be black without (`filmsSeen`,
+`players.ts`): waiting for the top one, it stood still for a small sticker and for a film behind a photo. Opening films earlier (six of them, five seconds)
+made it worse. An open film of 4K counts as four of the 48 places kept, so forty pieces hold 12 open: .7 to
+.9 GB for the whole app; with the Beat sync tile open beside it and forty 4K videos in that 1.3 GB, and once
+42 pictures of the window black in the first play. **Still so: 4K comes at about twelve pictures a second here.** Only smaller copies
+for playing would change that.
+**Left**: an ordinary clip whose sound outlasts its picture still exports up to eight black frames before the
+next clip; the reel's own pieces and the Moment bar stop at the picture's end. And `tpad=stop_mode=clone` on a
+stream with no picture at all ends ffmpeg itself (`trim=start=10,tpad=stop_mode=clone:stop=1` of a second of
+colour: SIGSEGV): a slowed clip that lies wholly behind its film's last picture ends the export. So the cure for
+the first is not that filter on every clip.

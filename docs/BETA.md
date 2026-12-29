@@ -2814,7 +2814,43 @@
 > on the frames that were planned. The census and the three window sizes were not run: no part of the
 > window changed.
 >
+> CI on `23c257d` (run 52505408947): green on Windows and on `macos-15`.
+>
 > `docs/EFFECTS.md` §89, `docs/SIDECAR.md`, `docs/WHERE-THINGS-ARE.md` (Beat sync), `docs/CHECKLIST.md` row 15zzj.
+>
+> **2026-12-29, later: Beat sync with videos** (built for `0.1.0-beta.2`, not released).
+>
+> - **What you can do**: every photo and video in Upload is a numbered tile. Press them in the order you want,
+>   choose Calm, Normal or Fast, press once. The cuts are on the song's hits and beats, each video shows another
+>   moment every time it comes back, and only the song is heard.
+> - **To change one piece**: select it and drag the Moment bar in the Trimmer. The cut stays on its beat.
+> - **A big export is made in parts by itself**, of any edit: a reel of 30 pieces of 4K needed 10 GB in one go.
+> - **The preview is not black after a cut any more**, of any edit with many videos: in a reel of 40 pieces the
+>   second play was black for half of the time.
+> - **Mute them**: clips already on the timeline are heard under the reel; the tile says so, and one press ends it.
+> - **An older fault mended on the way**: a song at another speed, alone in an export, was heard too early.
+> - **An older fault found and left, the next small piece**: an ordinary clip whose sound is a little longer than its
+>   picture (many phone clips) can show one to eight black frames right before the next clip, in the exported
+>   file. The reel's own pieces stop at the picture's end and have none. With it: a slowed clip that lies wholly
+>   behind its film's last picture ends the export (`docs/EFFECTS.md` §90).
+>
+> **Not there**: it does not know what is in a video, so it picks no best moment. A tall reel shows
+> the middle of a wide video: press **Reframe to 9:16** over the picture after the build and it follows the
+> person in every piece (a Rebuild takes that back). 4K plays at about twelve pictures a second in the window here (the
+> file is right); smaller copies for playing would be a piece of their own.
+>
+> **Not tried**: Windows by hand, real phone videos, Reframe to 9:16 on a reel with a real person in it.
+>
+> Checked: 15,309 tests, none failed, 84 skip themselves; both typechecks; the build. Attacked three times
+> by others than its writers and mended after each. In the built app by real presses: six made-up videos and two photos
+> on 42 s of one of your songs, upright, Normal and Fast, built, undone, redone, a moment dragged, exported: every cut
+> on its own frame, every piece the right moment of the right file, no black frame. The preview over forty pieces, twice
+> each: no black picture in 1080p, 4K and 4K HEVC, at 1.5 s and at .8 s a piece; with the tile open and forty 4K videos
+> in it, .7 s once. On the page of the app's own checks 1,978 buttons and labels, all there, and at three window sizes
+> nothing over anything else.
+>
+> `docs/EFFECTS.md` §90, `docs/SECURITY.md` §36, `docs/WINDOW.md` §8.10, `docs/WHERE-THINGS-ARE.md` (Beat sync, the Trimmer),
+> `docs/PRODUCT.md` 4.8, `docs/CHECKLIST.md` rows 15zzk to 15zzo and 35d.
 
 ## 0. What "beta" means
 

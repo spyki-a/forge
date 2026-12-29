@@ -337,7 +337,8 @@ read from the project by the same rule its build applies.
 
 | tool | Uses: |
 |---|---|
-| Beat sync, Film strip | all N photos in Upload |
+| Beat sync | all N photos in Upload; from 0.1.0-beta.2 the videos too, or "… in the order of their numbers" |
+| Film strip | all N photos in Upload |
 | Card ring | the first 12 of the N photos in Upload (all of them, when 12 or fewer) |
 | One photo, Grid split | *name* — the selected photo, or the first one; or *name* — chosen below |
 | Strip flashes (hidden for 0.1) | *name* — the shot under the playhead (or the longest shot, when none is) |
@@ -1679,6 +1680,24 @@ that stopped) nothing is built and the toast says so: install the AI helper in
 Settings when it is not installed, otherwise try another song or see the AI
 helper in Settings.
 
+**With videos** (2026-12-29, for 0.1.0-beta.2). Under the source block, **In your reel**: a small tile for every
+photo and video in Upload with its number in the film (`tools/ReelItems.tsx`). A press takes one out, a second
+press puts it back as the last; **Take all out**, then pressing them one after the other, makes a whole order;
+**Put all in** brings the rest back. A video somebody talks in starts out, and the video whose sound is the song is
+not offered. Once a video is in, the tile shows **Pace** (Calm, Normal, Fast: about 3, 2 and 1 second a piece) and
+**Fill the frame**, and leaves out Depth parallax and Cut to the words, which videos do not have; Motion and
+Transitions are there while a photo is in and count for the photos. Over the build button it says what had
+better be known first: which videos are too short, that pictures will come again, how long the first look through
+the videos takes, and that clips already on the timeline are heard under the reel, with **Mute them**. **Analyse &
+build** reads the song, looks through each video once for cuts of its own, and lays the pieces: each on a hit or
+a beat, a clip further on each time it comes back, no piece with a cut inside. Only the song is heard. After it,
+**The biggest hit is at 0:22** goes there and selects the piece.
+
+To show another moment of a video, select its piece: the Trimmer has the **Moment** bar over the waveform
+(see there). Rebuild starts again, and Undo brings back what was moved. A tall reel
+shows the middle of a wide video; **Reframe to 9:16** in the bar over the picture follows the person in every piece,
+as it does for any clip. A reel of photos only is what it was.
+
 ### One photo
 
 One picture, one song, one caption (`tools/OnePhoto.tsx`). The source block
@@ -1860,7 +1879,14 @@ closes it by letting go of both the selection and the audition. From
 dock's scroller reads "<count> clips selected. Changes here apply to
 <name> only.", the clip named in the header (`TrimmerDock.tsx`).
 
-Under the header, the **waveform** with its in and out handles
+For a video, first the **Moment** bar (`MomentStrip.tsx`, from 0.1.0-beta.2): the whole video, with a bright
+window as wide as the clip. Drag the window, or press Tab to it and use the arrow keys (a frame, with Shift a
+second), and the clip shows another moment; its place on the timeline and its length stay, and the picture
+follows while you drag. The fine lines on it are the video's own cuts, once a reel's build has looked for them.
+A clip that shows its whole video says so. It is not there for a frozen clip, for one whose sound was taken off,
+for a printed film, or for the talk of My video. It takes its height from the waveform's.
+
+Under it, the **waveform** with its in and out handles
 (`Waveform.tsx`). For a clip it shows the whole source file, the clip's part of
 it between the handles and its source timecodes above; dragging a handle trims
 in SOURCE time — the clip keeps its place on the timeline and only the part of
