@@ -132,7 +132,7 @@ export function dislikes({ files, plan, reel, fps, pace }: MadeReel): string[] {
   const usable = files.filter((f) => !short.has(f.assetId))
   const songEnds = plan.pieces.reduce((sum, p) => sum + p.frames, 0)
 
-  if (moments.length === 0) return ['no film']
+  if (moments.length === 0) return usable.length > 0 ? ['no film'] : []
   let at = 0
   for (const [j, m] of moments.entries()) {
     if (m.from !== at) say('a gap', j)
@@ -168,6 +168,17 @@ export function dislikes({ files, plan, reel, fps, pace }: MadeReel): string[] {
     if (over > 0 && before.reframed === m.reframed) say('the same moment twice running', j)
     if (over > 0.5 * m.frames && usable.length > 1 && f.frames - f.cuts.length * 4 < 2 * m.frames) say('the same short video twice running', j)
     if (over < 0 && over > -fps * 0.9 && before.reframed === m.reframed && !f.cuts.some((c) => c >= Math.min(before.inPoint, m.inPoint) && c <= Math.max(before.inPoint, m.inPoint))) say('one take that jumps', j)
+  }
+
+  // One file in a row for longer than it has to be, where another could stand between: a photo not before six pieces are over.
+  const before = (id: string): number => moments.findIndex((m) => m.assetId === id)
+  for (let j = 0, long = 0; j < moments.length; j++) {
+    const { assetId: id, frames } = moments[j]
+    const others = usable.filter((f) => f.assetId !== id && holds(f, frames, fps))
+    long = others.length === 0 ? 0 : moments[j - 1]?.assetId === id ? long + 1 : 1
+    const own = moments.filter((m) => m.assetId === id).length
+    const most = Math.ceil(own / Math.max(1, moments.length - before(id) - own + (moments[moments.length - 1].assetId === id ? 1 : 0))) + 1
+    if (long > Math.max(most, others.every((f) => f.kind === 'photo') ? 6 : 0)) say('one file again and again', j)
   }
 
   // Shown again though there was something new.

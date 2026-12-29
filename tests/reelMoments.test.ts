@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PACES, planPieces, type SongPiece, type SongPlan } from '@shared/automation/beatCuts'
 import { fillPieces, longestPiece, ownStep, secondsToShow, tooShortFor, type ReelItem } from '@shared/automation/reelMoments'
 import type { ReelPace } from '@shared/timeline'
-import { SETS, anyFiles, dislikes, madeSong, makeReel, outOfOrder, photo, readFiles, video, type FileAsked } from './madeReels'
+import { SETS, anyFiles, chance, dislikes, madeSong, makeReel, outOfOrder, photo, readFiles, video, type FileAsked } from './madeReels'
 
 /*
  * Which file and which moment each piece of a reel shows. Most of this is not
@@ -22,11 +22,12 @@ const SONGS = [
 ]
 const RATES = [30, 24, 25, 29.97, 50, 60]
 
-/** What cannot be helped, and is no fault: a file due last whose only picture has just been on, and a clip no place of the song leaves a piece short enough for. */
+/** What cannot be helped, and is no fault: a file due last whose only picture has just been on, one of two videos that holds no more of the longer pieces, and a clip no place of the song leaves a piece short enough for. */
 const MAY_BE: Record<string, RegExp> = {
   'one photo and one video of 10 s': /^another file last/,
   'three videos, 14 s together': /^another file last/,
   'ten videos': /^another file last/,
+  'two videos': /^one video in more than half/,
   'one long take among clips of 1.5 s': /^(a video that is not in the film|files left out)/
 }
 
@@ -78,7 +79,7 @@ describe('there is a film as long as one file can be used (V11)', () => {
     'clips of 3 s': SETS['twenty clips of 3 s'],
     'clips of 1.3 s': SETS['ten clips of 1.3 s'],
     'an edited film of short shots': SETS['an edited film of shots of 1 to 2.4 s'],
-    'one clip of 0.4 s': [video('A', 0.4)]
+    'one clip of 0.8 s': [video('A', 0.8)]
   }
   for (const [name, files] of Object.entries(only)) {
     it(`only ${name}`, () => {
@@ -125,6 +126,17 @@ describe('a photo beside a video (V12)', () => {
     const shown = names(SETS['one photo and one video of 10 s'], 'normal', 60)
     expect(shown.some((id, i) => id === 'p' && shown[i - 1] === 'p')).toBe(false)
     expect(shown.filter((id) => id === 'p').length).toBeGreaterThan(shown.length / 7)
+  })
+
+  it('and its turns are about as far apart at the end as at the start', () => {
+    for (const pace of ['normal', 'fast'] as const) {
+      for (const seconds of [30, 48, 60]) {
+        const shown = names([photo('p'), video('A', 10)], pace, seconds)
+        const at = shown.flatMap((id, i) => (id === 'p' ? [i] : []))
+        const apart = at.slice(1).map((i, k) => i - at[k])
+        expect(Math.max(...apart) - Math.min(...apart), `${pace} ${seconds}: ${shown.join('')}`).toBeLessThanOrEqual(3)
+      }
+    }
   })
 
   it('a photo waits for its next turn while there is another picture', () => {
@@ -199,6 +211,122 @@ describe('side by side', () => {
   })
 })
 
+/** The longest row of one file, in the whole film or in its last pieces. */
+const longestRow = (shown: readonly string[]): number => {
+  let [row, longest] = [0, 0]
+  for (const [i, id] of shown.entries()) longest = Math.max(longest, (row = id === shown[i - 1] ? row + 1 : 1))
+  return longest
+}
+
+describe('a video that is much longer than the others', () => {
+  const others = [video('B', 12), video('C', 15), video('D', 11)]
+  const orders: Record<string, FileAsked[]> = { first: [video('A', 58), ...others], last: [...others, video('A', 58)], 'in the middle': [others[0], video('A', 58), ...others.slice(1)] }
+  for (const [where, files] of Object.entries(orders)) {
+    it(`${where}: it stands evenly among them, and is not all there is at the end`, () => {
+      for (const pace of PACE_NAMES) {
+        for (const [s, song] of SONGS.entries()) {
+          if (song.seconds < 30) continue
+          const shown = makeReel(madeSong({ ...song, seed: s + 1 }), readFiles(files, 30, s), 30, pace).reel.moments.map((m) => m.assetId)
+          const said = `${pace} ${song.seconds}: ${shown.join('')}`
+          expect(longestRow(shown.slice(-8)), said).toBeLessThanOrEqual(2)
+          expect(longestRow(shown), said).toBeLessThanOrEqual(2)
+          expect([shown[0], shown.at(-1)], said).toEqual([files[0].id, files[3].id])
+        }
+      }
+    })
+  }
+
+  it('with two others beside it that are soon shown it stands in rows as long as each other', () => {
+    const shown = names([video('B', 12), video('A', 58), video('D', 11)], 'normal', 60)
+    const rows = shown.join('').split(/[BD]/).filter((row) => row !== '').map((row) => row.length)
+    expect(rows.length).toBeGreaterThan(6)
+    expect(Math.max(...rows) - Math.min(...rows), shown.join('')).toBeLessThanOrEqual(1)
+  })
+
+  it('one that has more than half of the film does not stand twice running where the film opens', () => {
+    for (const files of [[video('A', 58), video('B', 12), video('C', 15), video('D', 11)], [video('A', 40), video('B', 14), video('C', 14)]]) {
+      for (const pace of ['normal', 'fast'] as const) {
+        const shown = names(files, pace, 60)
+        expect(longestRow(shown.slice(0, 6)), `${pace}: ${shown.join('')}`).toBe(1)
+      }
+    }
+  })
+
+  it('whatever clips there are, hardly a film ends on one of them twice running, and none opens so', () => {
+    const kinds: ((next: () => number) => FileAsked[])[] = [
+      (next) => Array.from({ length: 3 + Math.floor(next() * 4) }, (_, i) => video(`v${i}`, 8 + 40 * next() ** 1.5)),
+      (next) => Array.from({ length: 6 + Math.floor(next() * 7) }, (_, i) => video(`v${i}`, 5 + 20 * next() ** 1.5)),
+      (next) => Array.from({ length: 5 + Math.floor(next() * 10) }, (_, i) => (next() < 0.4 ? photo(`p${i}`) : video(`v${i}`, 5 + 20 * next() ** 1.5)))
+    ]
+    const songs = [...SONGS.filter((song) => song.seconds >= 30), { seconds: 120, bpm: 120 }, { seconds: 200, bpm: 132 }, { seconds: 150, bpm: 174 }]
+    let [films, opens, ends] = [0, 0, 0]
+    for (const make of kinds) {
+      for (const pace of ['normal', 'fast'] as const) {
+        for (let seed = 1; seed <= 24; seed++) {
+          const shown = makeReel(madeSong({ ...songs[seed % songs.length], seed }), readFiles(make(chance(seed * 31)), 30, seed), 30, pace).reel.moments.map((m) => m.assetId)
+          films++
+          if (longestRow(shown.slice(0, 6)) > 1) opens++
+          if (longestRow(shown.slice(-8)) > 1) ends++
+        }
+      }
+    }
+    expect(opens).toBeLessThanOrEqual(1)
+    // It was more than one film in three.
+    expect(ends / films).toBeLessThan(0.05)
+  })
+
+  it('eight ordinary clips: none twice running at the end, nor at the start', () => {
+    const files = [9, 14, 7, 22, 6, 11, 18, 25].map((seconds, i) => video('ABCDEFGH'[i], seconds))
+    let twice = 0
+    for (const pace of PACE_NAMES) {
+      for (const [s, song] of SONGS.entries()) {
+        const shown = makeReel(madeSong({ ...song, seed: s + 20 }), readFiles(files, 30, s), 30, pace).reel.moments.map((m) => m.assetId)
+        expect(longestRow(shown.slice(0, 6)), `${pace} ${song.seconds}: ${shown.join('')}`).toBe(1)
+        twice += longestRow(shown.slice(-8)) - 1
+      }
+    }
+    expect(twice).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('videos of a blink', () => {
+  const o = { fps: 30, pace: 'normal' as const }
+  it('alone they are no film: two pieces in one would be more than three pictures a second', () => {
+    for (const seconds of [0.1, 0.3, 0.6]) {
+      for (const pace of PACE_NAMES) {
+        expect(reelOf([video('A', seconds)], pace).reel).toMatchObject({ moments: [], tooShort: ['A'] })
+        expect(tooShortFor(readFiles([video('A', seconds)], 30), { fps: 30, pace }).least).toBeCloseTo(0.7, 5)
+      }
+    }
+  })
+
+  it('beside a photo they are left out, and the film keeps its pace', () => {
+    for (const pace of PACE_NAMES) {
+      for (const photos of [[photo('p')], [photo('p'), photo('q')]]) {
+        const { reel } = reelOf([...photos, video('A', 0.5)], pace)
+        expect(reel.tooShort).toEqual(['A'])
+        expect(Math.min(...reel.moments.map((m) => m.frames)) / 30, pace).toBeGreaterThanOrEqual(PACES[pace].least - 1 / 30)
+      }
+    }
+    // A second of video is too little beside a photo in a calm film, and enough in the others.
+    expect((['calm', 'normal', 'fast'] as const).map((pace) => reelOf([photo('p'), video('A', 1)], pace).reel.tooShort)).toEqual([['A'], [], []])
+    expect(reelOf([video('A', 1)], 'calm').reel.tooShort).toEqual([])
+  })
+
+  it('a few short ones do not make the pieces of two long ones short', () => {
+    expect(longestPiece(readFiles([video('A', 40), video('b', 1.5), video('C', 30), video('d', 1.5), video('e', 1.5)], 30), { ...o, pace: 'fast' })).toBeCloseTo(29.2, 1)
+    const usual = reelOf([video('A', 40), video('C', 30)], 'fast', 60).plan.pieces.length
+    expect(reelOf([video('A', 40), video('b', 1.5), video('C', 30), video('d', 1.5), video('e', 1.5)], 'fast', 60).plan.pieces.length).toBeLessThan(usual * 1.1)
+  })
+
+  it('and one long one among many short ones does not have the long pieces alone', () => {
+    const files = readFiles([...Array.from({ length: 6 }, (_, i) => video(`v${i}`, 3)), video('A', 60)], 30)
+    expect(longestPiece(files, o)).toBeCloseTo(2.6, 5)
+    // Where that would be another pace, it has.
+    expect(longestPiece(readFiles([video('b', 1.2), video('c', 1.2), video('A', 60)], 30), o)).toBeCloseTo(59.2, 1)
+  })
+})
+
 describe('the moments of a video', () => {
   it('no piece holds a cut of the video’s own, nor stands within two frames of one', () => {
     const files: ReelItem[] = [{ assetId: 'A', kind: 'video', frames: 600, cuts: [180, 405] }]
@@ -222,6 +350,31 @@ describe('the moments of a video', () => {
     const { reel } = reelOf([video('A', 5)], 'normal', 48)
     expect(reel.again).toBeGreaterThan(5)
     for (const [i, m] of reel.moments.entries()) if (i > 0) expect(m.reframed !== reel.moments[i - 1].reframed || Math.abs(m.inPoint - reel.moments[i - 1].inPoint) >= m.frames, String(i)).toBe(true)
+  })
+})
+
+describe('where a moment lies', () => {
+  it('in the middle of its share of a stretch, not at the very start of each', () => {
+    // Three stretches of 8 s, one piece in each: as much is left out before it as behind it.
+    const file: ReelItem = { assetId: 'A', kind: 'video', frames: 720, cuts: [240, 480] }
+    const plan: SongPlan = { pieces: [0, 1, 2].map((k): SongPiece => ({ from: k * 60, frames: 60, on: 'even', loud: 0.5 })), places: [], feel: 'beat' }
+    const { moments } = fillPieces([file], plan, { fps: 30, pace: 'normal' })
+    for (const [k, m] of moments.entries()) {
+      const [before, behind] = [m.inPoint - k * 240, (k + 1) * 240 - m.inPoint - m.frames]
+      expect(Math.abs(before - behind), String(k)).toBeLessThanOrEqual(12)
+    }
+  })
+
+  it('one that comes again beside itself is not the one that is on screen', () => {
+    for (const seconds of [9, 12]) {
+      const { moments } = reelOf([video('A', seconds)], 'fast', 60).reel
+      for (const [j, m] of moments.entries()) {
+        const before = moments[j - 1]
+        if (!before || !m.again) continue
+        const over = Math.min(before.inPoint + before.frames, m.inPoint + m.frames) - Math.max(before.inPoint, m.inPoint)
+        expect(over, `${seconds} s, piece ${j}`).toBeLessThanOrEqual(0)
+      }
+    }
   })
 })
 

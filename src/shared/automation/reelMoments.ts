@@ -57,6 +57,15 @@ const ONE_TAKE = PACES.fast.least
 /** The longest moment there is holds two of the shortest pieces, and a little. */
 const HALVES = 2.1
 
+/**
+ * No reel is made of moments shorter than this, in seconds: two pieces in the
+ * longest of them would be more than three pictures a second, and that is a
+ * flicker. And where a photo can be shown instead, a moment is not so much
+ * shorter than the shortest piece of the pace.
+ */
+const FLICKER = 0.7
+const SHORTER = 2 / 3
+
 /** So much of a pace's usual length is still that pace. */
 const NEAR_PACE = 0.8
 
@@ -76,7 +85,7 @@ const SELDOM = 0.25
 const GOLDEN = 0.618034
 
 /** What each wish weighs beside the place a picture is due at, which is counted in pieces. */
-const WISH = { sameAgain: 1e4, ends: 3e3, order: 500, seenBefore: 400, overShare: 300, newFirst: 250, photoSoon: 200, last: 1e3, runsLate: 50, sameSeen: 13, sameFile: 12 }
+const WISH = { sameAgain: 1e4, ends: 3e3, order: 500, seenBefore: 400, overShare: 300, newFirst: 250, photoSoon: 200, last: 1e3, sameSeen: 191, sameFile: 190, runsLate: 150 }
 
 interface Part {
   from: Frames
@@ -137,43 +146,48 @@ const readItem = (item: ReelItem, fps: number): Item => {
 
 const longestOf = (items: readonly Item[]): number => Math.max(0, ...items.flatMap((item) => (item.kind === 'video' ? [item.holds] : [])))
 
-/** The shortest piece there may be, in frames: the pace's own, or shorter where every video is. */
-const leastOf = (items: readonly Item[], { fps, pace }: FillOptions): number => {
+/** In frames, the shortest piece there may be: the pace's own, or shorter where every video is. And how long a video's longest moment has to be to be in the reel at all. */
+function leastOf(items: readonly Item[], { fps, pace }: FillOptions): { least: number; needs: number } {
   const longest = longestOf(items)
-  return longest > 0 ? Math.min(PACES[pace].least * fps, longest / HALVES) : PACES[pace].least * fps
+  const own = PACES[pace].least * fps
+  const carries = Math.max(FLICKER * fps, items.some((item) => item.kind === 'photo') ? own * SHORTER : 0)
+  if (longest < carries - 1e-6) return { least: own, needs: carries }
+  const least = Math.min(own, longest / HALVES)
+  return { least, needs: least }
 }
 
-const isShort = (item: Item, least: number): boolean => item.kind === 'video' && (item.holds <= 0 || item.holds < least - 1e-6)
+const isShort = (item: Item, needs: number): boolean => item.kind === 'video' && item.holds < needs - 1e-6
 
 /**
- * The longest piece a reel of these files may ask for, in seconds. No longer
- * than half of the videos can hold, where that is still near the pace: or the
- * few long ones would take turns with themselves. Else as long as the longest
- * moment of them all. Nothing where photos carry the reel: a photo holds any
- * piece, and the pace is not given up for the videos between them.
+ * The longest piece a reel of these files may ask for, in seconds: as long as
+ * two of the videos can hold, for one alone would take turns with itself. The
+ * longest moment of them all where it is alone with its length and the others
+ * are too short for the pace. Nothing where photos carry the reel: a photo
+ * holds any piece, and the pace is not given up for the videos between them.
  */
 export function longestPiece(items: readonly ReelItem[], o: FillOptions): number | undefined {
   const all = items.map((item) => readItem(item, o.fps))
-  const held = all.flatMap((item) => (item.kind === 'video' && item.holds > 0 ? [item.holds / o.fps] : [])).sort((a, b) => b - a)
+  const { needs } = leastOf(all, o)
+  const held = all.flatMap((item) => (item.kind === 'video' && !isShort(item, needs) ? [item.holds / o.fps] : [])).sort((a, b) => b - a)
   const photos = all.filter((item) => item.kind === 'photo').length
   if (held.length === 0 || (photos >= 3 && photos > all.length - photos)) return undefined
   const { quiet, loud } = PACES[o.pace]
-  const half = held[held.length >> 1]
-  return half >= NEAR_PACE * Math.sqrt(quiet * loud) ? half : held[0]
+  const [longest, second = 0] = held
+  return second >= NEAR_PACE * Math.sqrt(quiet * loud) ? second : longest
 }
 
 /** The videos no piece of this pace fits into, and how long a moment of one has to be, in seconds. */
 export function tooShortFor(items: readonly ReelItem[], o: FillOptions): { files: string[]; least: number } {
   const all = items.map((item) => readItem(item, o.fps))
-  const least = leastOf(all, o)
-  return { files: all.filter((item) => isShort(item, least)).map((item) => item.assetId), least: least / o.fps }
+  const { needs } = leastOf(all, o)
+  return { files: all.filter((item) => isShort(item, needs)).map((item) => item.assetId), least: needs / o.fps }
 }
 
 /** How much of the videos can be shown, in seconds, each moment once. */
 export function secondsToShow(items: readonly ReelItem[], o: FillOptions): number {
   const all = items.map((item) => readItem(item, o.fps))
-  const least = leastOf(all, o)
-  return all.flatMap((item) => item.parts.map(lengthOf)).filter((long) => long >= least - 1e-6).reduce((sum, long) => sum + long, 0) / o.fps
+  const { needs } = leastOf(all, o)
+  return all.flatMap((item) => item.parts.map(lengthOf)).filter((long) => long >= needs - 1e-6).reduce((sum, long) => sum + long, 0) / o.fps
 }
 
 /* ------------------------------------------------- who is in, and how often */
@@ -246,7 +260,7 @@ function shares(items: readonly Item[], who: readonly number[], lengths: readonl
 /** Where in the film a file is due, each time it is shown: around its place in the person's order, or all through it where it has to be shown again. */
 function dueAt(kind: Item['kind'], place: number, share: number, moments: number, pieces: number): number[] {
   const middle = place * pieces
-  if (kind === 'photo') return Array.from({ length: share }, (_, k) => (middle + k * Math.max(PHOTO_APART, pieces / share)) % pieces).sort((a, b) => a - b)
+  if (kind === 'photo') return Array.from({ length: share }, (_, k) => (middle + (k * pieces) / share) % pieces).sort((a, b) => a - b)
   const step = Math.min(Math.max(1, (pieces - 1) / share), share > moments ? Infinity : COMES_BACK)
   const span = (share - 1) * step
   const first = Math.min(Math.max(0, middle - span / 2), Math.max(0, pieces - 1 - span))
@@ -368,9 +382,9 @@ function shortEnough(pieces: readonly SongPiece[], places: readonly Frames[], mo
 /** The song's pieces with the person's files in them. There is a film as long as one file has anything to show. */
 export function fillPieces(files: readonly ReelItem[], plan: SongPlan, o: FillOptions): FilledReel {
   const items = files.map((file) => readItem(file, o.fps))
-  const least = leastOf(items, o)
-  const short = items.filter((item) => isShort(item, least)).map((item) => item.assetId)
-  let able = items.flatMap((item, i) => (isShort(item, least) ? [] : [i]))
+  const { least, needs } = leastOf(items, o)
+  const short = items.filter((item) => isShort(item, needs)).map((item) => item.assetId)
+  let able = items.flatMap((item, i) => (isShort(item, needs) ? [] : [i]))
   if (able.length === 0) return { moments: [], again: 0, used: [], tooShort: short }
 
   let pieces = shortEnough(plan.pieces, plan.places, Math.max(...able.map((i) => items[i].holds)), least)
@@ -401,7 +415,7 @@ export function fillPieces(files: readonly ReelItem[], plan: SongPlan, o: FillOp
     who = thinned(items, able, pieces.length)
   }
 
-  const order = row ?? inOrder(items, who, pieces.map((p) => p.frames))
+  const order = row ?? inTurns(items, who, pieces.map((p) => p.frames))
   const moments = momentsOf(items, order, pieces, o.fps)
   const seen = new Set(order.map(({ item }) => item))
   return { moments, again: moments.filter((m) => m.again).length, used: files.filter((_, i) => seen.has(i)).map((file) => file.assetId), tooShort: short }
@@ -411,6 +425,11 @@ interface Turn {
   item: number
   again: boolean
 }
+
+/** So many pieces are how a film opens. */
+const OPENING = 6
+/** So often at the most the turns are given out anew. */
+const ROUNDS = 5
 
 /** No row at all may cost this: a piece that was meant for a video would show a photo. */
 const VIDEO_LOST = 1e6
@@ -442,17 +461,50 @@ function oneEach(items: readonly Item[], able: readonly number[], who: readonly 
   return row
 }
 
-/** Whose turn it is at each piece. Every file of `who` gets one. */
-function inOrder(items: readonly Item[], who: readonly number[], lengths: readonly number[]): Turn[] {
+/**
+ * Whose turn it is at each piece. How often each file is shown is a guess
+ * before it is known which piece it gets: what did not fit one of them another
+ * one took, and that one then stood in a row at the end. So it is done again
+ * with what came of it, and the one with the fewest pictures shown again or
+ * twice running is taken, two in a row rather than three.
+ */
+function inTurns(items: readonly Item[], who: readonly number[], lengths: readonly number[]): Turn[] {
+  let { share, moments } = shares(items, who, lengths)
+  let best: Turn[] = []
+  let least = Infinity
+  for (let round = 0; round < ROUNDS; round++) {
+    const turns = inOrder(items, who, lengths, share, moments)
+    const came = new Map(who.map((i) => [i, turns.filter((turn) => turn.item === i).length]))
+    const unseen = (i: number): number => moments.get(i)! - came.get(i)!
+    let [cost, row] = [0, 0]
+    for (const [j, { item, again }] of turns.entries()) {
+      row = item === turns[j - 1]?.item ? row + 1 : 0
+      cost += (again ? 1 : 0) + Math.max(0, 2 * row - 1)
+      // It was to be new, and there was no room for it: a turn for one that has more to show.
+      const richest = who.reduce((a, b) => (unseen(b) > unseen(a) ? b : a))
+      if (again && share.get(item)! <= moments.get(item)! && unseen(richest) > 0 && came.get(item)! > 1) came.set(item, came.get(item)! - 1).set(richest, came.get(richest)! + 1)
+    }
+    if (cost < least) [best, least] = [turns, cost]
+    if (who.every((i) => came.get(i) === share.get(i))) break
+    share = came
+  }
+  return best
+}
+
+/** One such row, where each has so many turns. Every file of `who` gets one. */
+function inOrder(items: readonly Item[], who: readonly number[], lengths: readonly number[], share: ReadonlyMap<number, number>, moments: ReadonlyMap<number, number>): Turn[] {
   const count = lengths.length
-  const { share, moments } = shares(items, who, lengths)
-  const due = new Map(who.map((i, r) => [i, dueAt(items[i].kind, (r + 0.5) / who.length, share.get(i)!, moments.get(i)!, count)]))
+  const dues = new Map(who.map((i, r) => [i, dueAt(items[i].kind, (r + 0.5) / who.length, share.get(i)!, moments.get(i)!, count)]))
+  /** Between a photo and itself so many others: where it has to come every four pieces it does, and not after six and then every second one. */
+  const apart = (i: number): number => Math.min(PHOTO_APART, Math.max(1, Math.floor(count / share.get(i)!) - 1))
   const [first, last] = [who[0], who[who.length - 1]]
   const closes = who.length > 1 && items[last].holds >= lengths[count - 1] && crowdedInside(items, who, lengths) === null
   /** The new moments each of them has given, and how often it was shown. */
   const given = new Map(who.map((i) => [i, [] as number[]]))
   const shown = new Map(who.map((i) => [i, 0]))
   const turns: Turn[] = []
+  /** How many pieces in a row the file on screen has, and how many it is to have. */
+  let [row, rows] = [0, 0]
 
   for (const [j, long] of lengths.entries()) {
     const [left, before] = [count - j, turns.at(-1)?.item]
@@ -465,13 +517,26 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
     const may = able.filter((i) => crowded(items, ones.filter((w) => w !== i), room) === null)
     const from = may.length > 0 ? may : able
     const isNew = new Map(from.map((i) => [i, items[i].kind === 'photo' ? shown.get(i) === 0 : fits([...given.get(i)!, long], items[i])]))
+    /*
+     * Who has to go now, or it stands twice in a row at the end: one with half
+     * of what is left, the last piece being the last one's. Those that wait
+     * ahead of it go first, so they have to be out of its way by then.
+     */
+    const due = new Set<number>()
+    /** Twice running it would be the same picture. */
+    const alone = (i: number): boolean => items[i].kind === 'photo' || takes([long, long], items[i].step) > items[i].holds
+    for (const i of who) {
+      const ahead = shown.get(i) === 0 ? waits.filter((w) => w < i) : []
+      const turnsLeft = share.get(i)! - shown.get(i)!
+      if (i === before ? row < rows && !alone(i) : turnsLeft * 2 > left - ahead.length - (kept && i !== last ? 1 : 0)) due.add(ahead[0] ?? i)
+    }
 
     const price = (i: number): number => {
       const [item, times, own] = [items[i], shown.get(i)!, share.get(i)!]
       const [photo, seen] = [item.kind === 'photo', times > 0]
-      const lately = photo ? turns.slice(-PHOTO_APART).map((t) => t.item).lastIndexOf(i) : -1
-      let cost = due.get(i)![Math.min(times, own - 1)]
-      if (i === before) cost += isNew.get(i) ? WISH.sameFile : photo || takes([long, long], item.step) > item.holds ? WISH.sameAgain : WISH.sameSeen
+      const lately = photo ? turns.slice(-apart(i)).map((t) => t.item).lastIndexOf(i) : -1
+      let cost = dues.get(i)![Math.min(times, own - 1)]
+      if (i === before && !due.has(i)) cost += isNew.get(i) ? WISH.sameFile : alone(i) ? WISH.sameAgain : WISH.sameSeen
       if (j === 0 && i !== first) cost += WISH.ends
       if (j === count - 1 && i !== last) cost += WISH.ends
       if (times >= own) cost += WISH.overShare + times
@@ -483,14 +548,21 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
       // The last piece is the last one's: not the piece before it with the same picture, nor its only turn before that.
       if (i === last && who.length > 1 && ((left === 2 && (photo || takes([long, rest[0]], item.step) > item.holds)) || (own === 1 && left > 1))) cost += WISH.last
       // And a photo that closes the film was not on just before.
-      if (i === last && photo && seen && who.length > 2 && left > 1 && left <= PHOTO_APART) cost += WISH.photoSoon
-      // With half of what is left it has to go now, or it comes twice in a row at the end.
-      if ((own - times) * 2 > left + 1 && i !== before) cost -= WISH.runsLate
+      if (i === last && photo && seen && who.length > 2 && left > 1 && left <= apart(i)) cost += WISH.photoSoon
+      if (due.has(i)) cost -= WISH.runsLate
       return cost
     }
     const prices = new Map(from.map((i) => [i, price(i)]))
     const item = from.reduce((best, i) => (prices.get(i)! < prices.get(best)! ? i : best))
     const again = !isNew.get(item)
+    // One that has more than half of the film stands in rows, all as long as each other.
+    if (item !== before) {
+      const own = share.get(item)! - shown.get(item)!
+      const each = own / Math.max(1, left - own + (kept && item !== last ? 0 : 1))
+      // The longer ones not where the film opens.
+      ;[row, rows] = [0, j < OPENING ? Math.floor(each) : Math.ceil(each)]
+    }
+    row++
     if (!again) given.get(item)!.push(long)
     shown.set(item, shown.get(item)! + 1)
     turns.push({ item, again })
