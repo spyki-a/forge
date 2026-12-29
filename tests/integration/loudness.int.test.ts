@@ -323,22 +323,22 @@ describe('the limiter', () => {
   })
 })
 
-describe('a sound that begins half a second after its picture', () => {
-  /** Where each flash and each beep of a finished file begins, in seconds, by its own clocks. */
-  const begins = async (file: string): Promise<{ flashes: number[]; beeps: number[] }> => {
-    const picture = await run(FFMPEG, ['-v', 'error', '-i', file, '-an', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', '16x16', '-'], { encoding: 'buffer', maxBuffer: 1 << 26 })
-    // Read without `first_pts`, a stream that begins late comes out from its first sample, and nothing here could be seen.
-    const sound = await run(FFMPEG, ['-v', 'error', '-i', file, '-vn', '-af', 'aresample=async=1:min_hard_comp=0.001:first_pts=0,aformat=sample_fmts=flt:sample_rates=48000:channel_layouts=stereo', '-f', 'f32le', '-'], { encoding: 'buffer', maxBuffer: 1 << 26 })
-    const frames = picture.stdout as unknown as Buffer
-    const bytes = sound.stdout as unknown as Buffer
-    const samples = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length - (bytes.length % 8)))
-    const flashes: number[] = []
-    for (let i = 0; i * 256 < frames.length; i++) if (frames[i * 256] > 128) flashes.push(i / FPS)
-    const beeps: number[] = []
-    for (let i = 0; i * 2 < samples.length; i++) if (Math.abs(samples[i * 2]) > 0.15 && i / 48000 > (beeps.at(-1) ?? -1) + 0.5) beeps.push(i / 48000)
-    return { flashes, beeps }
-  }
+/** Where each flash and each beep of a finished file begins, in seconds, by its own clocks. */
+const begins = async (file: string): Promise<{ flashes: number[]; beeps: number[] }> => {
+  const picture = await run(FFMPEG, ['-v', 'error', '-i', file, '-an', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', '16x16', '-'], { encoding: 'buffer', maxBuffer: 1 << 26 })
+  // Read without `first_pts`, a stream that begins late comes out from its first sample, and nothing here could be seen.
+  const sound = await run(FFMPEG, ['-v', 'error', '-i', file, '-vn', '-af', 'aresample=async=1:min_hard_comp=0.001:first_pts=0,aformat=sample_fmts=flt:sample_rates=48000:channel_layouts=stereo', '-f', 'f32le', '-'], { encoding: 'buffer', maxBuffer: 1 << 26 })
+  const frames = picture.stdout as unknown as Buffer
+  const bytes = sound.stdout as unknown as Buffer
+  const samples = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length - (bytes.length % 8)))
+  const flashes: number[] = []
+  for (let i = 0; i * 256 < frames.length; i++) if (frames[i * 256] > 128) flashes.push(i / FPS)
+  const beeps: number[] = []
+  for (let i = 0; i * 2 < samples.length; i++) if (Math.abs(samples[i * 2]) > 0.15 && i / 48000 > (beeps.at(-1) ?? -1) + 0.5) beeps.push(i / 48000)
+  return { flashes, beeps }
+}
 
+describe('a sound that begins half a second after its picture', () => {
   it('is on its picture in the file, to the millisecond, as it is with loudness off', async () => {
     // A white frame and the start of a beep together at 1, 3 and 5 s; the sound's own stream starts at 0.5.
     const beeps = drawSound('beeps.wav', 5.5, (t) => ((t + 1.5) % 2 < 0.05 ? 0.4 * Math.sin(2 * Math.PI * 1000 * ((t + 1.5) % 2)) : 0))
@@ -361,6 +361,25 @@ describe('a sound that begins half a second after its picture', () => {
     for (const [i, at] of on.beeps.entries()) {
       expect(Math.abs(at - off.beeps[i]), `beep ${i} against loudness off`).toBeLessThan(0.002)
       expect(Math.abs(at - on.flashes[i]), `beep ${i} against its flash`).toBeLessThan(0.01)
+    }
+  }, 300_000)
+})
+
+describe('a song that plays faster or slower, the only sound there is', () => {
+  it('begins where its clip does, with loudness on as with it off, measured or not', async () => {
+    // One beep, a second into the clip as the file plays; the clip begins at 3 s.
+    const song = drawSound('beep.wav', SECONDS, (t) => (t >= 2 && t < 2.2 ? 0.4 * Math.sin(2 * Math.PI * 1000 * t) : 0))
+    for (const speed of [1, 1.25, 2, 0.5]) {
+      for (const [how, loudness, deaf] of [['off', undefined, false], ['on', TARGET, false], ['not measured', TARGET, true]] as const) {
+        const p = project(song, loudness)
+        reader.deaf = deaf
+        const out = join(dir, `fast-${speed}-${how}.mp4`)
+        await startRender({ project: { ...p, clips: [p.clips[0], { ...p.clips[1], start: 3 * FPS, duration: 3 * FPS, inPoint: FPS, speed }] }, outputPath: out, preset: 'ultrafast', tempDir: join(dir, 'tmp') }, () => undefined).promise
+        const { beeps } = await begins(out)
+        expect(beeps, `${speed} times, loudness ${how}`).toHaveLength(1)
+        // A few hundredths early or late is what a change of tempo does to a sharp sound.
+        expect(Math.abs(beeps[0] - (3 + 1 / speed)), `${speed} times, loudness ${how}: heard at ${beeps[0]}`).toBeLessThan(0.05)
+      }
     }
   }, 300_000)
 })

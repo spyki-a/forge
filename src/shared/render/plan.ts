@@ -2805,7 +2805,15 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * at −24dB. Eight repeats cover 5.1 and are harmless on stereo, where the
        * extras are ignored.
        */
-      delaySamples > 0 ? `adelay=${Array(8).fill(`${delaySamples}S`).join('|')}` : null
+      delaySamples > 0 ? `adelay=${Array(8).fill(`${delaySamples}S`).join('|')}` : null,
+      /*
+       * And its samples are the project's, said again behind a change of
+       * tempo. One sped-up song alone in the export goes straight into the
+       * limiter, which works at 192 kHz, and ffmpeg put the change of rate
+       * ahead of the delay: that was counted in samples a quarter as long, and
+       * a song due at 3 s was heard at 0.75.
+       */
+      delaySamples > 0 && clipSpeed(clip) !== 1 ? `aformat=sample_rates=${sampleRate}` : null
     ]
       .filter((x): x is string => x !== null)
       .join(',')
