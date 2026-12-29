@@ -124,7 +124,9 @@ export const PLAIN_APP_PART_MISSING = 'A part of the app is missing. Reinstall t
  * An export whose command line is longer than the system takes (Windows caps
  * it at 32,767 characters; spawn refuses with ENAMETOOLONG, the Mac's E2BIG):
  * every piece is an input on that line (docs/EFFECTS.md §47). A range export
- * keeps only the pieces it overlaps, so the marks are the way out.
+ * keeps only the pieces it overlaps, so the marks are the way out. The app
+ * takes that way by itself (render/parts.ts), so this is for what it cannot
+ * part: the sound, which is made whole.
  */
 export const PLAIN_TOO_MANY_PIECES = 'This edit has too many pieces for Windows to export in one go. Export it in parts, using Mark in and Mark out.'
 /** An export that failed for no cause the app can name (`exportFailure`): not the engine's general sentence, which tells the person to check files. */
@@ -442,8 +444,8 @@ export function tooLongToStart(err: unknown): boolean {
  *
  * A cancel comes back as it is. So does a failure whose plain sentence names
  * a real cause (a file gone, locked, not on this computer, unreadable, a full
- * disk, no memory left, a part of the app missing, too many pieces), so the person knows what
- * to do. A command line the system would not start becomes
+ * disk, no memory left, a part of the app missing, too many pieces), so the
+ * person knows what to do. A command line the system would not start becomes
  * PLAIN_TOO_MANY_PIECES. Everything else (ffmpeg's exit, the engine's general
  * sentence, a raw line such as "Option loop not found.") becomes
  * PLAIN_EXPORT_FAILED, with the original as its cause and ffmpeg's last lines

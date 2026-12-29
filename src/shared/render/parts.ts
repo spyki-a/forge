@@ -77,6 +77,9 @@ const stillHeld = (cores: number, pixels: number, size: number, most: number): n
 /** Bytes a pixel of a PNG on the disk, where the project does not know its size: 3dit drew it. A photograph in it does not pack, and words do. */
 const PACKED = { photo: 1.5, flat: 0.1 } as const
 
+/** Pixels of a film read again in a ms of the processor: a frame of 4K is 46 ms and one of 1080p 16, with its place in the picture. */
+const FILM_PIXELS_A_MS = 1.8e5
+
 /** What one file of an export takes: memory in bytes, a frame of it made again in ms of the processor, and its name's length. */
 interface Taken {
   bytes: number
@@ -102,8 +105,8 @@ function filesOf(project: Project, clip: Clip, asset: MediaAsset, cores: number,
   const size = flat ? width * height * PACKED.flat : drawsItself(clip) ? 0 : asset.size
   if (asset.frames) files.push({ ...still(asset.frames.pattern, width, height, size, asset.frames.count), again: 0 })
   else if (asset.kind === 'image') files.push(still(asset.path, width, height, size))
-  else files.push({ path: asset.path, bytes: width * height * film * held, again: (width * height) / 1e5 })
-  if (asset.matte) files.push({ path: asset.matte, bytes: width * height * PLAIN_FILM * held, again: (width * height) / 1e5 })
+  else files.push({ path: asset.path, bytes: width * height * film * held, again: (width * height) / FILM_PIXELS_A_MS })
+  if (asset.matte) files.push({ path: asset.matte, bytes: width * height * PLAIN_FILM * held, again: (width * height) / FILM_PIXELS_A_MS })
   // A wipe's own picture, from one of the packs: its size is not known here.
   if (clip.transitionIn && !transitionById(clip.transitionIn.id)) files.push(still(' '.repeat(120), 1920, 1080))
   return files

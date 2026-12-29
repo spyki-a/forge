@@ -159,6 +159,14 @@ describe('a border between two clips', () => {
     await same('dissolve', { project: p }, [33, 38, 45, 46])
   })
 
+  it('far into a slow one, whose clip is only read from later on once it has come', async () => {
+    for (const id of ['dissolve', 'slide-left', 'zoom-in']) {
+      const p = project([clip('r30', 0, 70), clip('r25', 10, 120, { transitionIn: { id, durationFrames: 60 } })])
+      expect([57, 118].map((border) => leftOut(p.clips[1], assetById(p, 'r25')!, border, FPS)), id).toEqual([0, 30])
+      await same(`a slow ${id}`, { project: p }, [57, 118])
+    }
+  })
+
   it('in a slide, a zoom and a wipe', async () => {
     for (const id of ['slide-left', 'zoom-in', 'wipe']) {
       const p = project([clip('r30', 0, 40), clip('r60', 28, 40, { transitionIn: { id, durationFrames: 12 } })])
@@ -209,7 +217,7 @@ describe('a border inside a clip', () => {
   it('that stands still, a photo with words over it', async () => {
     const p = project([long('photo', { transitionIn: { id: 'dissolve', durationFrames: 10 } }), clip('r30', 90, 60, { trackId: 'v2', transform: small }), word(200)])
     expect(leftOut(p.clips[0], assetById(p, 'photo')!, 100, FPS)).toBe(60)
-    await same('photo', { project: p }, [22, 100, 141, 215])
+    await same('photo', { project: p }, [22, 100, 141, 215, 285])
   })
 
   it('that changes its speed, its place, its size or its picture as it goes', async () => {

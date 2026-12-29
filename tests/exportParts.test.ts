@@ -138,6 +138,7 @@ describe('whether an export is made in parts', () => {
     const request = asked(project(row('hd', 6), {}, { width: 2160, height: 3840 }))
     expect(exportBytes(request, small)).toBeGreaterThan(small.memory / 3)
     expect(exportParts(request, small)).toBeNull()
+    expect(mayNeedParts(request, small), 'nor is a film asked').toBe(false)
   })
 
   it('not where the pieces are all up at once: a part of it would hold as many', () => {
@@ -245,7 +246,7 @@ describe('what ffmpeg can be told, and can open', () => {
 })
 
 describe('a half of an export', () => {
-  const p = project([clip('hd', 0, 90), clip('uhd', 90, 60, { volume: 0.5 }), clip('hd', 0, 150, { trackId: 'a1' })])
+  const p = project([clip('noisy', 0, 150, { trackId: 'v2' }), clip('hd', 0, 90), clip('uhd', 90, 60, { volume: 0.5 }), clip('hd', 0, 150, { trackId: 'a1' }), clip('small', 100, 50, { trackId: 'v3', muted: true })])
   const args = (more: Partial<RenderRequest> = {}): string[] => buildRenderPlan({ ...asked(p), ...more }).args
   const inputs = (list: string[]): string[] => list.filter((_, i) => list[i - 1] === '-i')
 
@@ -257,7 +258,8 @@ describe('a half of an export', () => {
 
   it('the picture has no sound in it: no file for it, no chain, no encoder', () => {
     const picture = args({ only: 'picture', range: { start: 90, end: 150 } })
-    expect(inputs(picture)).toHaveLength(1)
+    expect(inputs(args())).toHaveLength(5)
+    expect(inputs(picture).map((path) => path.split('/').at(-1)).sort()).toEqual(['noisy.png', 'small.mp4', 'uhd.mov'])
     expect(picture.filter((a) => a === '-map')).toHaveLength(1)
     expect(picture.join(' ')).not.toMatch(/aout|\[\d+:a\]|-c:a|faststart/)
     expect(picture.join(' ')).toContain('-c:v libx264')
@@ -267,7 +269,7 @@ describe('a half of an export', () => {
   it('the sound is all of it, with no picture opened', () => {
     const sound = args({ only: 'sound' })
     const graph = sound[sound.indexOf('-filter_complex') + 1]
-    expect(inputs(sound)).toHaveLength(3)
+    expect(inputs(sound).map((path) => path.split('/').at(-1)).sort()).toEqual(['hd.mp4', 'hd.mp4', 'uhd.mov'])
     expect(graph).not.toMatch(/\[\d+:v\]|vout|overlay|color=/)
     // Counted from nought, each one opened, and every chain the one that one go has.
     expect([...graph.matchAll(/\[(\d+):a\]/g)].map((m) => Number(m[1]))).toEqual([0, 1, 2])

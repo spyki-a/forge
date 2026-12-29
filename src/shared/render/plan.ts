@@ -559,18 +559,20 @@ const ticks = (at: number): string => `floor(${at.toFixed(6)}/TB+0.500001)`
  * need not make (`RenderRequest.only`).
  *
  * A marked range draws a clip it begins inside from the clip's own first
- * frame, and throws away what lies before it. For one range that is little. A
- * talk of ten minutes under forty posters is begun again by every part, and
- * each read it from its start: more work than the export itself in 4K.
+ * frame, and throws away what lies before it: a third of an exported frame's
+ * work for each of 4K, an eighth for 1080p. For one range that is little. A
+ * talk under posters is begun again by every part, and twenty parts read a 4K
+ * one for longer than the export itself takes.
  *
  * So of a clip that only plays, a film as it was shot or a picture that stands
  * still, the front is left out, and the clock goes on as if it had not been.
  * Whole seconds: a second is a whole number of frames and of a file's own
  * ticks, so each picture keeps the time it had, to the tick, and falls on the
- * frame it fell on. Never inside its transition, and with half a second to
- * spare. Whatever counts from the clip's first frame, or draws each frame out
- * of the one before, is made whole as it always was: a move, keys, a path, a
- * ramp, another speed, Steady, a followed crop, a shape of another clip's.
+ * frame it fell on. Never inside its transition, which is made whole, and with
+ * half a second to spare. Whatever counts from the clip's first frame, or
+ * draws each frame out of the one before, is made whole as it always was: a
+ * move, keys, a path, a ramp, another speed, Steady, a followed crop, a shape
+ * of another clip's.
  */
 export function leftOut(clip: Clip, asset: MediaAsset, from: number, fps: number): number {
   if (!Number.isInteger(fps)) return 0
