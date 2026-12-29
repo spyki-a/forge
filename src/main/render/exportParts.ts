@@ -117,14 +117,13 @@ export function partsList(names: readonly string[], parts: readonly FrameRange[]
  * encoder is not known to, and keeps them.
  */
 export function joinArgs(spec: EncodeSpec, target: string): string[] {
-  const { family, hardware } = encoderInfo(spec.encoder)
+  const { hardware } = encoderInfo(spec.encoder)
   const ext = containerFor(spec.encoder, spec.container)
   return [
     ...GLOBALS,
     ...(hardware ? [] : ['-auto_convert', '0']), '-f', 'concat', '-i', LIST,
     '-i', `${SOUND}.${ext}`,
     '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy',
-    ...(family === 'hevc' ? ['-tag:v', 'hvc1'] : []),
     ...INDEX_FIRST,
     '-f', ext,
     target

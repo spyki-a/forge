@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { DEFAULT_ENCODE, type EncodeSpec } from '@shared/render/encode'
 import type { Computer } from '@shared/render/parts'
-import { exportFailure, plainError, PLAIN_DISK_FULL, PLAIN_FILE_UNREADABLE } from '@shared/errorText'
+import { exportFailure, plainError, PLAIN_DISK_FULL, PLAIN_FILE_UNREADABLE, PLAIN_TOO_MANY_PIECES } from '@shared/errorText'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { joinArgs, leastBytes, PARTS_FOLDER, partsFolder, partsList, renderInParts } from '../src/main/render/exportParts'
 import { filmPixels } from '../src/main/render/filmFacts'
@@ -29,10 +29,13 @@ const ffmpeg = vi.hoisted(() => ({
   at: (_run: number): 'wait' | Error | undefined => undefined,
   /** What stood in the parts' folder at each run. */
   stood: [] as string[][],
-  logged: [] as string[]
+  logged: [] as string[],
+  /** What the films say their pixels are. */
+  format: 'yuv420p'
 }))
 
 vi.mock('../src/main/log', async (original) => ({ ...(await original<typeof import('../src/main/log')>()), writeLog: (level: string, scope: string, text: string) => ffmpeg.logged.push(`${level} ${scope} ${text}`) }))
+vi.mock('../src/main/ffmpeg/probe', async (original) => ({ ...(await original<typeof import('../src/main/ffmpeg/probe')>()), probePixelFormat: () => Promise.resolve(ffmpeg.format) }))
 vi.mock('../src/main/ffmpeg/run', async (original) => {
   const real = await original<typeof import('../src/main/ffmpeg/run')>()
   const { existsSync: there, readdirSync: list, rmSync: remove, writeFileSync: write } = await import('node:fs')
@@ -72,6 +75,7 @@ beforeEach(() => {
   ffmpeg.stood.length = 0
   ffmpeg.logged.length = 0
   ffmpeg.at = () => undefined
+  ffmpeg.format = 'yuv420p'
 })
 const folder = (name: string): string => mkdtempSync(join(temp, `${name}-`))
 
@@ -148,6 +152,15 @@ describe('an export made in parts', () => {
     expect(ffmpeg.logged).toEqual([])
   })
 
+  it('asks the films first where that decides it: a phone’s HDR takes twice an ordinary film’s room', async () => {
+    const between = { ...SMALL, memory: 10e9 }
+    await start(folder('plain'), { computer: between }).promise
+    expect(ffmpeg.calls).toHaveLength(1)
+    ffmpeg.format = 'yuv420p10le'
+    await start(folder('deep'), { computer: between }).promise
+    expect(ffmpeg.calls.length).toBeGreaterThan(4)
+  })
+
   it('makes only what is between the marks, each part of it', async () => {
     await start(folder('marks'), { range: { start: 30, end: 451 } }).promise
     const seconds = ffmpeg.calls.slice(1, -1).map(({ args }) => Number(value(args, '-t')))
@@ -213,6 +226,17 @@ describe('an export made in parts', () => {
       expect(left(dir), `stage ${stage}`).toEqual(['Final.mp4'])
       expect(readFileSync(join(dir, 'Final.mp4'), 'utf8')).toBe('OLD')
     }
+  })
+})
+
+describe('what even parts cannot do', () => {
+  it('is said in a moment: the sound, whose every file stands on one line, is made first', async () => {
+    const dir = folder('long')
+    ffmpeg.at = () => Object.assign(new Error('Could not start ffmpeg: spawn ENAMETOOLONG'), { cause: { code: 'ENAMETOOLONG' } })
+    const failed = await start(dir).promise.then(() => null, (err: unknown) => err)
+    expect(plainError(exportFailure(failed))).toBe(PLAIN_TOO_MANY_PIECES)
+    expect(ffmpeg.calls.map((c) => basename(c.outputPath!))).toEqual(['sound.mp4'])
+    expect(left(dir)).toEqual([])
   })
 })
 
@@ -295,10 +319,9 @@ describe('the parts’ folder and list', () => {
     expect(said.reduce((a, b) => a + b, 0)).toBeCloseTo(350 / 30, 6)
   })
 
-  it('is joined with nothing encoded again, by bare names, an H.265 under the name players know', () => {
+  it('is joined with nothing encoded again, by bare names', () => {
     const args = joinArgs({ ...DEFAULT_ENCODE, encoder: 'libx265' }, '/out/Final.part')
-    expect(args.slice(args.indexOf('-f'))).toEqual(['-f', 'concat', '-i', 'list.txt', '-i', 'sound.mp4', '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-tag:v', 'hvc1', '-movflags', '+faststart', '-f', 'mp4', '/out/Final.part'])
-    expect(joinArgs(DEFAULT_ENCODE, 'x')).not.toContain('-tag:v')
+    expect(args.slice(args.indexOf('-f'))).toEqual(['-f', 'concat', '-i', 'list.txt', '-i', 'sound.mp4', '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-movflags', '+faststart', '-f', 'mp4', '/out/Final.part'])
     // A computer's own encoder may write its headers anew in each part.
     expect(joinArgs(DEFAULT_ENCODE, 'x').join(' ')).toContain('-auto_convert 0 -f concat')
     expect(joinArgs({ ...DEFAULT_ENCODE, encoder: 'h264_videotoolbox' }, 'x')).not.toContain('-auto_convert')
