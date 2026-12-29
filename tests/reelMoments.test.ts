@@ -256,6 +256,43 @@ describe('others are shown between a video and itself', () => {
   })
 })
 
+describe('the end of the film', () => {
+  it('is something new of the last video, while there is anything new: its last turn is kept for it', () => {
+    const files = readFiles([24.8, 16, 14.4, 9.1].map((long, i) => video('ABCD'[i], long)), 30)
+    for (const song of [{ seconds: 45, bpm: 120 }, { seconds: 50, bpm: 100 }]) {
+      const { moments } = makeReel(madeSong({ ...song, seed: 3 }), files, 30, 'calm').reel
+      expect([moments.at(-1)!.assetId, moments.at(-1)!.again], moments.map((m) => m.assetId).join('')).toEqual(['D', false])
+    }
+    // Four or five videos with a little more in them than the film is long.
+    let [films, old] = [0, 0]
+    for (const count of [4, 5]) {
+      for (const pace of PACE_NAMES) {
+        for (let seed = 1; seed <= 40; seed++) {
+          const next = chance(seed * 97 + count)
+          const some = readFiles(Array.from({ length: count }, (_, i) => video(`v${i}`, 3 + 27 * next())), 30)
+          const song = [{ seconds: 30, bpm: 120 }, { seconds: 45, bpm: 100 }, { seconds: 60, bpm: 132 }][seed % 3]
+          if (secondsToShow(some, { fps: 30, pace }) < 1.15 * song.seconds) continue
+          films++
+          if (makeReel(madeSong({ ...song, seed }), some, 30, pace).reel.moments.at(-1)!.again) old++
+        }
+      }
+    }
+    expect(films).toBeGreaterThan(150)
+    // It was eleven of them.
+    expect(old).toBeLessThanOrEqual(3)
+  })
+
+  it('and where the last piece is too long for the last video nothing of it is kept back', () => {
+    const lengths = [...new Array<number>(10).fill(30), 120]
+    const pieces = lengths.map((frames, k): SongPiece => ({ from: k * 30, frames, on: 'even', loud: 0.5 }))
+    const file = (assetId: string, frames: number): ReelItem => ({ assetId, kind: 'video', frames, cuts: [] })
+    const { moments, again } = fillPieces([file('A', 150), file('B', 150), file('C', 75)], { pieces, places: [], feel: 'beat' }, { fps: 30, pace: 'fast' })
+    // C has two new moments, and both are shown.
+    expect(moments.map((m) => m.assetId).join('')).toBe('ABCABCABABA')
+    expect(again).toBe(1)
+  })
+})
+
 describe('a video that is much longer than the others', () => {
   const others = [video('B', 12), video('C', 15), video('D', 11)]
   const orders: Record<string, FileAsked[]> = { first: [video('A', 58), ...others], last: [...others, video('A', 58)], 'in the middle': [others[0], video('A', 58), ...others.slice(1)] }

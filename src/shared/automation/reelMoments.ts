@@ -570,8 +570,11 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
       if (!photo) cost += WISH.videoSoon * Math.max(0, between + 1 - (j - (lastAt.get(i) ?? -Infinity)))
       if (!seen && waits.some((w) => w < i && from.includes(w))) cost += WISH.order
       if (!isNew.get(i) && waits.some((w) => w !== last && from.includes(w))) cost += WISH.newFirst
-      // The last piece is the last one's: not the piece before it with the same picture, nor its only turn before that.
-      if (i === last && who.length > 1 && ((left === 2 && (photo || takes([long, rest[0]], item.step) > item.holds)) || (own === 1 && left > 1))) cost += WISH.last
+      // The last piece is the last one's: not the piece before it with the same picture, nor its only turn before that, nor, where it can hold it, the last new thing it has.
+      if (i === last && who.length > 1 && left > 1) {
+        const spent = own === 1 || (closes && !photo && times === own - 1 && isNew.get(i) && !fits([...given.get(i)!, long, lengths[count - 1]], item))
+        if (spent || (left === 2 && (photo || takes([long, rest[0]], item.step) > item.holds))) cost += WISH.last
+      }
       // And a photo that closes the film was not on just before.
       if (i === last && photo && seen && who.length > 2 && left > 1 && left <= apart(i)) cost += WISH.photoSoon
       if (due.has(i)) cost -= WISH.runsLate
