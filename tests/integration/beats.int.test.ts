@@ -848,6 +848,36 @@ describeWithVenv('audio.beats', () => {
     expect(hits.every((h) => h.strength > 0 && h.strength <= 1)).toBe(true)
   }, 300_000)
 
+  /* What comes in is looked for a third of a second ahead, so a blow after a silence is seen from the silence too. */
+  it('names no hit where nothing is heard, before a blow or between drums that stand alone', async () => {
+    const blows = [{ at: 6.31, quiet: 0.7 }, { at: 13.02, quiet: 1.1 }, { at: 20.44, quiet: 1.6 }]
+    const { hits } = await listen(trailer(118, 24, blows).write(join(dir, 'stops.wav')))
+    for (const { at, quiet } of blows) {
+      const near = hits.map((h) => h.ms - at * 1000).filter((late) => late > 50 - quiet * 1000 && late < 50)
+      expect(near, `${at}`).toHaveLength(1)
+      expect(Math.abs(near[0]), `${at}`).toBeLessThanOrEqual(17)
+    }
+    const alone = new Made(26)
+    const drums = Array.from({ length: 11 }, (_, i) => 1.2 + 2 * i + 0.17 * (i % 3))
+    drums.forEach((at) => alone.kick(at))
+    // Nor before a short note that is no hit itself, but the one that comes after it.
+    alone.kick(24.05, 0.6)
+    alone.kick(24.34)
+    const heard = (await listen(alone.write(join(dir, 'alone.wav')))).hits.map((h) => h.ms)
+    expect(heard).toHaveLength(12)
+    expect(beside(heard, [...drums, 24.34]).most).toBeLessThan(10)
+    // A softer blow a third of a second before a loud one comes in by itself, and is one.
+    const two = new Made(24)
+    for (let at = 0; at < 24; at += 2) two.chord(at, 110, 2, 1, 0.02)
+    const pairs = [6, 13, 19].map((at) => [at - 0.33, at])
+    for (const [soft, loud] of pairs) {
+      two.boom(soft, 0.5)
+      two.boom(loud, 2)
+    }
+    const both = (await listen(two.write(join(dir, 'two-blows.wav')))).hits.map((h) => h.ms)
+    for (const at of pairs.flat()) expect(both.filter((ms) => Math.abs(ms - at * 1000) < 10), `${at}`).toHaveLength(1)
+  }, 300_000)
+
   /* A song stops for a second, plays one short note half a beat early, and then comes in: the note is the greater rise of the two. */
   it('takes a hit that does not stay for what it is, and names the one that comes after it', async () => {
     const beats = evenBeats(150, 28, 0.3)

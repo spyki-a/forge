@@ -385,6 +385,8 @@ class Levels:
 
 LEAST_HIT = 5.0
 HITS_APART = 0.28
+COMES_SECONDS = 0.35
+"""What comes in is looked for so far ahead: that long it has to stay."""
 START_SECONDS = 0.1
 """What comes in sooner than this is how a song begins."""
 
@@ -394,14 +396,14 @@ BACK_DB = 2
 """What comes after it and is less than this under it was."""
 
 
-def _comes_in(ear: Ear, levels: Levels) -> np.ndarray:
-    """For each 5 ms: how much comes in there and stays a third of a second, how loud it is then, and how sharply it begins."""
-    long, now = 0.35, ear.times
+def _comes_in(ear: Ear, levels: Levels, steps: np.ndarray, end: np.ndarray) -> np.ndarray:
+    """At these steps of 5 ms: how much comes in there until `end`, how loud it is then, and how sharply it begins."""
+    now = ear.times[steps]
     came = np.zeros(now.size)
     for part, weight in enumerate(Levels.WEIGHTS):
-        after = levels(part, now, now + long)
-        came += weight * np.clip(after - levels(part, now - long, now - 0.01), 0, 20) * np.clip(1 + after / 15, 0, 1.2)
-    return came * (0.4 + 0.6 * np.clip(ear.curve / 12, 0, 1))
+        after = levels(part, now, end)
+        came += weight * np.clip(after - levels(part, now - COMES_SECONDS, now - 0.01), 0, 20) * np.clip(1 + after / 15, 0, 1.2)
+    return came * (0.4 + 0.6 * np.clip(ear.curve[steps] / 12, 0, 1))
 
 
 def _moment(ear: Ear, levels: Levels, about: float) -> tuple[float, bool]:
@@ -458,18 +460,27 @@ def _quiet_before(levels: Levels, at: float) -> float:
 
 
 def _hits(ear: Ear, levels: Levels) -> list[dict[str, Any]]:
-    came = _comes_in(ear, levels)
+    steps = np.arange(ear.times.size)
+    came = _comes_in(ear, levels, steps, ear.times + COMES_SECONDS)
     apart = int(HITS_APART / STEP)
     free = np.ones(came.size, bool)
     found: list[dict[str, Any]] = []
+    # Where something was heard to begin: the hits, and the short notes before them.
+    seen: list[float] = []
     for step in np.argsort(-came):
         if came[step] < LEAST_HIT:
             break
         if not free[step]:
             continue
+        # A blow is seen from the silence before it too. That is no hit: without the blow nothing comes in there.
+        now = float(ear.times[step])
+        next_ = min((at - 0.01 for at in seen if at - 0.01 > now), default=math.inf)
+        if next_ < now + COMES_SECONDS and _comes_in(ear, levels, steps[step : step + 1], np.array([next_]))[0] < LEAST_HIT:
+            continue
         free[max(0, step - apart) : step + apart + 1] = False
-        first, sharp = _moment(ear, levels, float(ear.times[step]))
+        first, sharp = _moment(ear, levels, now)
         at = _stays(ear, first)
+        seen += [first, at]
         # The strongest comes first, so what is beside one that is there already is its own echo.
         if any(abs(at - hit["at"]) < 0.2 for hit in found):
             continue
