@@ -306,6 +306,16 @@ describe('a half of an export', () => {
     expect(sound.join(' ')).not.toMatch(/-c:v|libx264|faststart/)
   })
 
+  it('gives a film with no index its own beginning, where the whole export reads both its streams from the first frame', () => {
+    const told = (path: string, more: Partial<Clip> = {}, made: 'picture' | 'sound' | 'one go' = 'picture'): boolean => {
+      const one = project([clip('hd', 0, 90, { inPoint: 0, ...more })], { assets: [{ ...ASSETS.find((a) => a.id === 'hd')!, path }] })
+      return buildRenderPlan({ ...asked(one), ...(made === 'one go' ? {} : { only: made }) }).args.join(' ').includes('-itsoffset 0.000001 ')
+    }
+    for (const path of ['/films/a.ts', '/films/a.mpg', '/films/A.MPEG']) expect([told(path), told(path, {}, 'sound'), told(path, {}, 'one go')], path).toEqual([true, true, false])
+    // From inside it the seek decides, and of a clip that is not heard the whole reads one stream too.
+    expect([told('/films/a.ts', { inPoint: 1 }), told('/films/a.ts', { muted: true }), told('/films/a.ts', { volume: 0 }), told('/films/a.mp4'), told('/films/a.mp4', {}, 'sound')]).toEqual([false, false, false, false, false])
+  })
+
   it('leaves out the front of a clip that only plays, and of no other', () => {
     const late = (more: Partial<Clip>, asset = 'hd'): boolean => {
       const web = ['webm', 'mkv', 'ts'].map((ext) => ({ ...ASSETS[0], id: ext, path: `/films/a.${ext}` }))

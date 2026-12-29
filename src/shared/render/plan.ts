@@ -26,7 +26,7 @@ import { atempoChain, clipRamp, clipSpeed, frameInFile, rampRate, rampVideoFilte
 import { audioFadeFilters, fadesWithNeighbours, jumpFadeFilters } from './audioFade'
 import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
-import { audioRole, clampGain, isAudible, onlyPropsHeard, playsOwnSound, type AudioRole } from './audibility'
+import { audioRole, clampGain, clipsHeard, isAudible, onlyPropsHeard, playsOwnSound, type AudioRole } from './audibility'
 import { isLoudnessTarget, loudnessFilters, MIX_METER } from './loudness'
 import { filterNumber } from './filterNumber'
 import { castLeaves, fades, shadowFilters, shadowOf } from './shadow'
@@ -550,6 +550,18 @@ export function openFilm(
     runUp
   }
 }
+
+/**
+ * For a half of an export (`RenderRequest.only`): a film with no index, used
+ * from its first frame, that the export in one go reads both streams of. Of
+ * such a file ffmpeg takes the beginning to be where the first stream begins
+ * that is read, so a half that reads one of them had another beginning: with a
+ * sound that comes in 0.4 s late, every beep was heard 0.4 s early. Told any
+ * other place on the clock it leaves the file's own beginning, and a millionth
+ * of a second is less than a tick.
+ */
+const ownBeginning = (path: string, input: readonly string[]): string[] =>
+  NO_KEY_FRAME_INDEX.has(extOf(path)) && !input.includes('-ss') ? ['-itsoffset', '0.000001'] : []
 
 /** A time in whole ticks of the stream's own clock. The millionth more is for a half: ffmpeg rounds one up, and 2.3 s in an AVI's 25ths came out here as 57.49999999999999. */
 const ticks = (at: number): string => `floor(${at.toFixed(6)}/TB+0.500001)`
@@ -1499,6 +1511,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const planeInputs = new Map<string, number[]>()
   /** The first frames a part does not make, of the clips it begins inside of (`leftOut`). */
   const lateBy = new Map<string, number>()
+  /** The clips a half of this export reads one stream of, and the whole of it two. */
+  const inHalves = new Set(request.only ? clipsHeard(project).map((clip) => clip.id) : [])
   /** Where a part's picture begins: nothing before it is drawn. */
   const drawnFrom = request.only === 'picture' && range ? range.start : 0
 
@@ -1558,6 +1572,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       // A printed film that was pulled longer holds its last picture. With an outline the two are held together, further down.
       const missing = asset.cutout?.film && !asset.matte ? Math.ceil(clip.inPoint + sourceFramesFor(clip)) - asset.durationFrames : 0
       if (missing > 0) film.picture.push(`tpad=stop_mode=clone:stop=${missing}`)
+      if (inHalves.has(clip.id)) film.input.unshift(...ownBeginning(asset.path, film.input))
       args.push(...film.input)
     }
     videoInputs.push({ clip, index: inputIndex, film })

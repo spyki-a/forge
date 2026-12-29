@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
-import { readdir, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ffprobeInstaller from '@ffprobe-installer/ffprobe'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -169,6 +170,38 @@ describe('an export in parts is the export in one go', () => {
     ['prores', { encoder: 'prores_ks', quality: { mode: 'crf', crf: 20 }, audioKbps: 192, container: 'mov' }]
   ] as [string, EncodeSpec][])('written as %s', async (name, encode) => {
     await compared(name, reel(), { encode }, encode.container)
+  })
+
+  it('of a film with no index whose sound and picture do not begin together, used from its first frame', async () => {
+    // Not beside the other films: the typecheck reads what is there, and takes a film's .ts for a program's.
+    const apart = await mkdtemp(join(tmpdir(), 'forge begins '))
+    // ffmpeg takes such a file to begin where the first stream begins that is read of it, and a half of an export reads only one.
+    const kinds = { 'sound late.ts': [0, 0.4], 'picture late.ts': [0.4, 0], 'sound late.mpg': [0, 0.4], 'picture late.mpeg': [0.4, 0] }
+    for (const [name, [seen, heard]] of Object.entries(kinds)) {
+      const codec = name.endsWith('.ts') ? ['-c:v', 'libx264', '-crf', '10', '-c:a', 'aac'] : ['-c:v', 'mpeg2video', '-q:v', '2', '-c:a', 'mp2']
+      await run(FFMPEG, [
+        '-v', 'error', '-y', '-itsoffset', String(seen), '-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=30:d=5,geq=lum='if(mod(floor(N/pow(2,floor(X/${W / BARS}))),2),235,16)':cb=128:cr=128`,
+        '-itsoffset', String(heard), '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*(300+200*t)*t)':s=48000:d=5", '-pix_fmt', 'yuv420p', ...codec, join(apart, name)
+      ])
+    }
+    const base = reel()
+    let start = 0
+    const lay = (id: string, assetId: string, more: Partial<Clip> = {}): Clip => {
+      const clip = { ...base.clips[0], id, assetId, start, duration: 45, inPoint: 0, ...more }
+      start += clip.duration
+      return clip
+    }
+    // Heard, and beside it muted: then the whole reads one stream of it too. And from inside, where the seek decides.
+    const clips = Object.keys(kinds).flatMap((name, i) => [lay(`a${i}`, name), lay(`b${i}`, name, { muted: true }), lay(`c${i}`, name, { inPoint: 12 }), lay(`d${i}`, i % 2 ? 'one' : 'two', { duration: 20, inPoint: 60 })])
+    const project: Project = { ...base, clips, assets: [...base.assets, ...Object.keys(kinds).map((name) => ({ ...film(name, 30), path: join(apart, name), durationFrames: 5 * FPS }))] }
+    const small = { ...SMALL, memory: 250e6 }
+    expect(exportParts({ project, outputPath: 'x' }, small)?.length).toBeGreaterThan(1)
+    const [a, b] = [await read((await exported('begins-one.mp4', project, ROOMY)).file), await read((await exported('begins-parts.mp4', project, small)).file)]
+    await rm(apart, { recursive: true, force: true })
+    for (const clip of clips) expect(b.numbers.slice(clip.start, clipEnd(clip)), `the picture of ${clip.assetId}, ${clip.id}`).toEqual(a.numbers.slice(clip.start, clipEnd(clip)))
+    expect(b.numbers).toHaveLength(start)
+    expect(b.samples.length).toBe(a.samples.length)
+    expect(b.samples.equals(a.samples), 'the sound is the same, sample by sample').toBe(true)
   })
 
   it('by every encoder of this computer’s own that works here', async () => {
