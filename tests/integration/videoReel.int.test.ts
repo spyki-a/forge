@@ -23,7 +23,7 @@ import { FFMPEG, outputDir, run, saveFrame } from './output'
 const FPS = 30
 const SECONDS = 14
 const FILMS = [
-  { id: 'wide30', fps: '30', seconds: 8, size: [160, 90], cuts: [3000] },
+  { id: 'wide30', fps: '30', seconds: 8, size: [160, 90], cuts: [2000, 4100, 6000] },
   { id: 'tall24', fps: '24', seconds: 8, size: [90, 160], cuts: [] },
   { id: 'wide25', fps: '25', seconds: 8, size: [160, 90], cuts: [] },
   { id: 'wide50', fps: '50', seconds: 5, size: [192, 80], cuts: [] },
@@ -168,9 +168,10 @@ for (const [name, width, height] of [['tall', 180, 320], ['wide', 320, 180]] as 
       expect(read).toBeGreaterThan(SECONDS * FPS * 0.6)
     })
 
-    it('no piece holds the cut that the first video has', () => {
-      const cut = 90
-      for (const clip of pieces.filter((c) => c.assetId === 'wide30')) expect(cut <= clip.inPoint || cut >= clip.inPoint + clip.duration, String(clip.inPoint)).toBe(true)
+    it('no piece holds one of the cuts that the first video has', () => {
+      const own = pieces.filter((c) => c.assetId === 'wide30')
+      expect(own.length).toBeGreaterThan(1)
+      for (const clip of own) for (const cut of [60, 123, 180]) expect(cut <= clip.inPoint || cut >= clip.inPoint + clip.duration, String(clip.inPoint)).toBe(true)
     })
 
     it('nothing is black, nor another picture at the sides', () => {
