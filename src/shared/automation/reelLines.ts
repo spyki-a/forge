@@ -35,7 +35,7 @@ export function reelUses({ all, on, talks, missing, sings }: ReelFiles): string 
   // The numbers say nothing more while they go as the files lie in Upload.
   if (on.length < all.length || on.some((file, i) => file !== all[i])) return on.length === 1 ? counted(on) : `${counted(on)}, in the order of their numbers`
   if (all.length === 1) return `the one ${all[0].kind === 'video' ? 'video' : 'photo'} in Upload`
-  if (all.length === 2 && all[0].kind !== all[1].kind) return 'the photo and the video in Upload'
+  if (all.length === 2) return all[0].kind === all[1].kind ? `both ${all[0].kind === 'video' ? 'videos' : 'photos'} in Upload` : 'the photo and the video in Upload'
   const said = counted(all)
   return `${said.startsWith('1 ') ? '' : 'all '}${said} in Upload`
 }

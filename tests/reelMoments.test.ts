@@ -218,6 +218,29 @@ const longestRow = (shown: readonly string[]): number => {
   return longest
 }
 
+describe('others are shown between a video and itself', () => {
+  const names = (files: FileAsked[], seconds: number, pace: ReelPace): string[] =>
+    makeReel(madeSong({ seconds, bpm: 132, seed: 3 }), readFiles(files, 30), 30, pace).reel.moments.map((m) => m.assetId)
+  /** How often a file is on again after one other. */
+  const toAndFro = (shown: readonly string[]): number => shown.filter((name, i) => i > 1 && shown[i - 2] === name && shown[i - 1] !== name).length
+
+  it('six videos and two photos: no two of them take turns while the others wait', () => {
+    const files = [video('A', 9), video('B', 12), video('C', 7), video('D', 14), video('E', 6), video('F', 8), photo('G'), photo('H')]
+    for (const pace of ['normal', 'fast'] as const) {
+      const shown = names(files, 42, pace)
+      expect(new Set(shown.slice(0, 4)).size, shown.join('')).toBe(4)
+      expect(toAndFro(shown.slice(0, -5)), shown.join('')).toBe(0)
+      // The story still goes on in the person's order.
+      expect([...new Set(shown)].join(''), shown.join('')).toBe('ABCDEFGH')
+    }
+  })
+
+  it('three videos come one after the other, and two take turns', () => {
+    expect(names([video('A', 20), video('B', 30), video('C', 15)], 30, 'normal').slice(0, 9).join('')).toBe('ABCABCABC')
+    expect(names([video('A', 40), video('B', 40)], 30, 'normal').slice(0, 6).join('')).toBe('ABABAB')
+  })
+})
+
 describe('a video that is much longer than the others', () => {
   const others = [video('B', 12), video('C', 15), video('D', 11)]
   const orders: Record<string, FileAsked[]> = { first: [video('A', 58), ...others], last: [...others, video('A', 58)], 'in the middle': [others[0], video('A', 58), ...others.slice(1)] }

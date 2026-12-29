@@ -77,6 +77,8 @@ const PHOTO_AGAIN = 6
 const PHOTO_APART = 6
 /** A video comes back after so many pieces: near enough to be known again. */
 const COMES_BACK = 2.4
+/** But so many others are shown between, where there are so many: a film of eight files showed the first two by turns for eleven seconds. */
+const VIDEO_APART = 3
 /** Of more files than pieces the videos come first, for up to so much of the film. */
 const VIDEOS_FIRST = 2 / 3
 /** Two moments of one take nearer than this look like one that jumped. In seconds. */
@@ -87,7 +89,7 @@ const SELDOM = 0.25
 const GOLDEN = 0.618034
 
 /** What each wish weighs beside the place a picture is due at, which is counted in pieces. */
-const WISH = { sameAgain: 1e4, ends: 3e3, order: 500, seenBefore: 400, overShare: 300, newFirst: 250, photoSoon: 200, last: 1e3, sameSeen: 191, sameFile: 190, runsLate: 150 }
+const WISH = { sameAgain: 1e4, ends: 3e3, order: 500, seenBefore: 400, overShare: 300, newFirst: 250, photoSoon: 200, last: 1e3, sameSeen: 191, sameFile: 190, runsLate: 150, videoSoon: 30 }
 
 interface Part {
   from: Frames
@@ -514,11 +516,15 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
   const dues = new Map(who.map((i, r) => [i, dueAt(items[i].kind, (r + 0.5) / who.length, share.get(i)!, moments.get(i)!, count)]))
   /** Between a photo and itself so many others: where it has to come every four pieces it does, and not after six and then every second one. */
   const apart = (i: number): number => Math.min(PHOTO_APART, Math.max(1, Math.floor(count / share.get(i)!) - 1))
+  /** And between a video and itself. Where one has more than half of the film the others are what stands between: they come when they can. */
+  const between = who.some((i) => share.get(i)! * 2 > count) ? 0 : VIDEO_APART
   const [first, last] = [who[0], who[who.length - 1]]
   const closes = who.length > 1 && items[last].holds >= lengths[count - 1] && crowdedInside(items, who, lengths) === null
   /** The new moments each of them has given, and how often it was shown. */
   const given = new Map(who.map((i) => [i, [] as number[]]))
   const shown = new Map(who.map((i) => [i, 0]))
+  /** Where each video was on last. */
+  const lastAt = new Map<number, number>()
   const turns: Turn[] = []
   /** How many pieces in a row the file on screen has, and how many it is to have. */
   let [row, rows] = [0, 0]
@@ -560,6 +566,7 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
       // What has to come again comes in its turn.
       if (!isNew.get(i) && (times >= own || (!photo && own <= moments.get(i)!))) cost += WISH.seenBefore
       if (lately >= 0) cost += WISH.photoSoon + 10 * lately
+      if (!photo && i !== before) cost += WISH.videoSoon * Math.max(0, between + 1 - (j - (lastAt.get(i) ?? -Infinity)))
       if (!seen && waits.some((w) => w < i && from.includes(w))) cost += WISH.order
       if (!isNew.get(i) && waits.some((w) => w !== last && from.includes(w))) cost += WISH.newFirst
       // The last piece is the last one's: not the piece before it with the same picture, nor its only turn before that.
@@ -582,6 +589,7 @@ function inOrder(items: readonly Item[], who: readonly number[], lengths: readon
     row++
     if (!again) given.get(item)!.push(long)
     shown.set(item, shown.get(item)! + 1)
+    if (items[item].kind === 'video') lastAt.set(item, j)
     turns.push({ item, again })
   }
   return turns

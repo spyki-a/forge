@@ -107,7 +107,7 @@ export function BeatSync(): ReactNode {
 
   return (
     <section className="space-y-2 border-b border-ink-800 p-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span className="flex items-center gap-1.5 text-[11.5px] text-ink-200">
           <Music size={12} className="text-accent-400" />
           Beat-synced reel
@@ -396,8 +396,8 @@ export function BeatSync(): ReactNode {
       )}
       {videoPlaced && (
         <p data-reel-hint="" className="text-[10.5px] leading-snug text-ink-600">
-          To show another moment, select a piece and drag its film in the Trimmer. Rebuild
-          starts again: moments you moved are lost. Undo brings them back.
+          To show another moment, select a piece and drag the Moment bar in the Trimmer.
+          Rebuild starts again: moments you moved are lost. Undo brings them back.
         </p>
       )}
     </section>

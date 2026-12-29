@@ -280,7 +280,7 @@ describe('what it says', () => {
     const m = open([video('A', 90)], { clips: [song, ...reel.map((c, i) => (i === 1 ? { ...c, start: 690 } : c))] }, { reelTold: told })
     expect(lines(m, 'data-reel-told')).toEqual(told.lines)
     expect(text(m)).toContain('3 shots placed. Every one is an ordinary clip.')
-    expect(lines(m, 'data-reel-hint')[0]).toMatch(/^To show another moment, select a piece and drag its film in the Trimmer\. Rebuild starts again/)
+    expect(lines(m, 'data-reel-hint')[0]).toMatch(/^To show another moment, select a piece and drag the Moment bar in the Trimmer\. Rebuild starts again/)
     const link = m.all().find((el) => 'data-reel-biggest' in el.props)!
     expect(wordsOf(link)).toBe('The biggest hit is at 0:23')
     fire(m, link, 'onClick', { detail: 1 })
