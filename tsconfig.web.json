@@ -4,7 +4,8 @@
     "src/shared/**/*",
     "src/preload/*.d.ts",
     "tests/renderer/**/*",
-    "tests/fixtures/posters/**/*"
+    "tests/fixtures/posters/**/*",
+    "tests/madeReels.ts"
   ],
   "compilerOptions": {
     "composite": true,

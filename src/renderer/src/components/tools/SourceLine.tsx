@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Check, Loader2, Upload } from 'lucide-react'
 import type { Clip, MediaAsset, Project } from '@shared/timeline'
+import { reelFiles } from '@shared/automation/reelItems'
+import { reelUses } from '@shared/automation/reelLines'
 import { isPhoto } from '@shared/edit/photos'
 import { drawsItself } from '@shared/edit/recipes'
 import { songMuted } from '@shared/edit/song'
@@ -32,11 +34,12 @@ import { musicOf } from './shared'
  *   passed to its build, so nothing else in the app changes under it.
  *
  * Phase 2, and deliberately not here (WINDOW.md §7, answer 7): placing a
- * chosen song, several chosen photos for the reel and the film strip (an
- * `assetIds` the store does not take yet), and choosing from a selection made
- * in the Upload tile itself. Until then every other tool states its rule and
- * takes no choice — and the types below keep it that way: only the two
- * choosing tools can be given `choose`, and they must be.
+ * chosen song, several chosen photos for the film strip (an `assetIds` the
+ * store does not take yet), and choosing from a selection made in the Upload
+ * tile itself. Until then every other tool states its rule and takes no choice
+ * — and the types below keep it that way: only the two choosing tools can be
+ * given `choose`, and they must be. The reel's files and their order are chosen
+ * in tiles of their own under this block (ReelItems.tsx).
  */
 
 /** The two tools whose store action already takes the photo to build from. */
@@ -75,11 +78,10 @@ export const MUSIC_TITLE = 'The first song on an audio track — the one this to
 export const USED_TITLE = 'The photo it builds from'
 
 /**
- * The photos the reel, the film strip, One photo and the grid draw on, and
+ * The photos the film strip, One photo and the grid draw on, and
  * what Choose from media offers: the user's own photos, not the text cards,
  * clippings and rings the editor drew (shared/edit/photos.ts isPhoto — the
- * filter store.ts buildReel, buildFilmstrip, buildOnePhotoReel and buildGrid
- * apply).
+ * filter store.ts buildFilmstrip, buildOnePhotoReel and buildGrid apply).
  */
 export const photosOf = (project: Project): MediaAsset[] => project.assets.filter(isPhoto)
 
@@ -141,6 +143,7 @@ export function usesOf(
 ): string {
   switch (tool) {
     case 'beat-sync':
+      return reelUses(reelFiles(project))
     case 'film-strip':
       return everyPhoto(photosOf(project).length)
     case 'card-ring': {

@@ -358,14 +358,17 @@ describe('the line shows what the store’s rule says, for the panel’s own cho
   it('the panels count photos by the builds’ rule: a drawn still is not one', () => {
     // Membership: each panel that counts photos counts them with isPhoto
     // (shared/edit/photos.ts), the filter the store's builds apply — so a
-    // "+ Text" does not make Beat sync say "4 photos" or enable a build that
+    // "+ Text" does not make Film strip say "4 photos" or enable a build that
     // then says "Import some photos first".
-    for (const { path, component } of PANELS.filter((p) => ['beat-sync', 'one-photo', 'grid-split', 'film-strip'].includes(p.tool))) {
+    for (const { path, component } of PANELS.filter((p) => ['one-photo', 'grid-split', 'film-strip'].includes(p.tool))) {
       const tsx = parse(path)
       const counts = declarations(fn(tsx, component)).filter((d) => d.name === 'images').map((d) => d.init?.getText(tsx))
       expect(counts, component).toEqual(['project.assets.filter(isPhoto).length'])
       expect([...source(path).matchAll(/^import \{ isPhoto \} from '@shared\/edit\/photos'$/gm)], path).toHaveLength(1)
     }
+    // Beat sync takes videos too: its panel, its line and its build read one list (automation/reelItems.ts), whose photos are those.
+    for (const path of [`${COMPONENTS}/tools/BeatSync.tsx`, SOURCE_LINE, 'src/renderer/src/store.ts']) expect(source(path), path).toMatch(/reelFiles\(project\)/)
+    expect(source('src/shared/automation/reelItems.ts')).toMatch(/filter\(\(asset\) => isPhoto\(asset\) \|\|/)
   })
 })
 
