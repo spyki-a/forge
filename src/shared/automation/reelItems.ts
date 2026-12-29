@@ -3,7 +3,7 @@ import { songClip } from '../edit/song'
 import { songsWhole } from '../posters/songWhole'
 import { clipsHeard } from '../render/audibility'
 import { REEL_RULE, clipEnd, framesToSeconds, type BeatReelChoice, type Clip, type Frames, type MediaAsset, type Project } from '../timeline'
-import { VIDEO_CUTS_LONGEST_SECONDS, type VideoLook } from '../videoCuts'
+import { VIDEO_CUTS_LONGEST_SECONDS, picturedFrames, type VideoLook } from '../videoCuts'
 import { couldShow, ownStep, type FillOptions, type ReelItem } from './reelMoments'
 
 /** Which files a beat-synced reel is made of, and in which order: the person's choice, or as they lie in Upload. */
@@ -174,7 +174,7 @@ export const reelItems = (files: readonly MediaAsset[], known: KnownCuts, fps: n
       assetId: asset.id,
       kind: asset.kind === 'video' ? 'video' : 'photo',
       // Its sound often runs on behind its picture, and there is nothing to see there.
-      frames: ends === null ? asset.durationFrames : Math.min(asset.durationFrames, Math.floor((ends / 1000) * fps + 1e-6)),
+      frames: picturedFrames(asset, ends, fps),
       cuts: cuts.map((ms) => (ms / 1000) * fps),
       step: ownStep(asset.fps, fps)
     }

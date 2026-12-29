@@ -3,7 +3,8 @@ import { cutsKey } from '@shared/automation/reelItems'
 import { canSlide, latestMoment } from '@shared/edit/slide'
 import { clock } from '@shared/phoneWords'
 import { sourceFramesFor } from '@shared/render/speed'
-import { clipEnd, type Clip, type MediaAsset } from '@shared/timeline'
+import { clipEnd, type Clip } from '@shared/timeline'
+import { picturedFrames } from '@shared/videoCuts'
 import { followPointer } from '../drag'
 import { heldNudge, releaseFocusedField } from '../shortcutKeys'
 import { inOneStep, useEditor } from '../store'
@@ -29,15 +30,17 @@ export function MomentStrip(): ReactNode {
   // Asked once for each project: the playhead moves sixty times a second.
   const clip = useMemo(() => project.clips.find((c) => c.id === selectedClipId && canSlide(project, c)), [project, selectedClipId])
   const asset = clip && project.assets.find((a) => a.id === clip.assetId)
-  return clip && asset ? <Strip key={clip.id} clip={clip} asset={asset} last={latestMoment(project, clip)} fps={project.settings.fps} /> : null
+  /** The video's own cuts and where its picture ends, once a reel's Build has found them (store.ts `videoCuts`). Nothing is started for them here. */
+  const look = useEditor((s) => asset && s.videoCuts[cutsKey(asset)])
+  const { fps } = project.settings
+  return clip && asset ? <Strip key={clip.id} clip={clip} long={picturedFrames(asset, look?.ends, fps)} cuts={look?.cuts} last={latestMoment(project, clip, look?.ends)} fps={fps} /> : null
 }
 
-function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last: number; fps: number }): ReactNode {
+function Strip({ clip, long, cuts, last, fps }: { clip: Clip; long: number; cuts?: readonly number[]; last: number; fps: number }): ReactNode {
   const bar = useRef<HTMLDivElement | null>(null)
-  /** The video's own cuts, in ms, once a reel's Build has found them (store.ts `videoCuts`). Nothing is started for them here. */
-  const cuts = useEditor((s) => s.videoCuts[cutsKey(asset)]?.cuts)
+  const handle = useRef<HTMLDivElement | null>(null)
 
-  const total = Math.max(1, asset.durationFrames)
+  const total = Math.max(1, long)
   const piece = Math.min(total, sourceFramesFor(clip))
 
   /** The big picture shows the moment: stopped, on the first frame of the clip that is seen whole. Under a transition that is the one after it. */
@@ -60,6 +63,8 @@ function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last
     event.preventDefault()
     // And the window does not get the keys by a drag: the arrows are the playhead's, and moved the film after it.
     releaseFocusedField()
+    // Nor does it keep them, where somebody was at it with the keys before.
+    handle.current?.blur()
     const frames = total / box.width
     const at = (clientX: number): number => (clientX - box.left) * frames
     const wide = Math.max(LEAST_WIDE * frames, piece)
@@ -110,6 +115,7 @@ function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last
           className="relative h-3.5 cursor-pointer touch-none overflow-hidden rounded-sm bg-ink-700"
         >
           <div
+            ref={handle}
             role="slider"
             tabIndex={0}
             aria-label="Moment"

@@ -8967,7 +8967,11 @@ export const useEditor = create<EditorState>((set, get) => ({
     })
   },
 
-  slideMoment: (clipId, inPoint) => get().update((p) => slideMoment(p, clipId, inPoint)),
+  slideMoment: (clipId, inPoint) =>
+    get().update((p) => {
+      const asset = p.assets.find((a) => a.id === p.clips.find((c) => c.id === clipId)?.assetId)
+      return slideMoment(p, clipId, inPoint, asset && get().videoCuts[cutsKey(asset)]?.ends)
+    }),
 
   setTransition: (clipId, transitionId, durationFrames) => {
     // Mask wipes come from the asset library and are not in the built-in table,

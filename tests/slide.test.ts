@@ -71,6 +71,13 @@ describe('it stops where the film does', () => {
     expect(of('b', slideMoment(joined, 'a', 9999))).toBe(of('b', joined))
   })
 
+  it('where its picture ends, once that is known: its sound goes on for a little behind it, and an export is black there', () => {
+    // 13.8 s of picture in a file of 14: 414 frames, and a frame begun is not one that is there.
+    expect([latestMoment(project, of('a'), 13_800), latestMoment(project, of('a'), 13_799), latestMoment(project, of('a'), 99_000), latestMoment(project, of('a'), null)]).toEqual([354, 353, FILM - 60, FILM - 60])
+    expect(of('a', slideMoment(project, 'a', 9999, 13_800)).inPoint).toBe(354)
+    expect(of('a', slideMoment(project, 'a', 100, 13_800)).inPoint).toBe(100)
+  })
+
   it('of a film no longer than the clip there is one moment, and one that stood past the end comes back into it', () => {
     project = { ...project, clips: [clip('a', 'film', 0, FILM), clip('b', 'other', 500, 60, { inPoint: 400 })] }
     expect(latestMoment(project, of('a'))).toBe(0)

@@ -30,6 +30,10 @@ export interface VideoLook {
   ends: number | null
 }
 
+/** So many frames of a video there is a picture for, by what is known of it: all of them where nothing is. */
+export const picturedFrames = ({ durationFrames }: { durationFrames: number }, ends: number | null | undefined, fps: number): number =>
+  ends === null || ends === undefined ? durationFrames : Math.min(durationFrames, Math.floor((ends / 1000) * fps + 1e-6))
+
 export interface VideoCutsRequest {
   id: string
   path: string

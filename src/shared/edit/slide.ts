@@ -1,6 +1,7 @@
 import { talkClips } from '../posters/talk'
 import { sourceFramesFor } from '../render/speed'
 import type { Clip, Frames, Project } from '../timeline'
+import { picturedFrames } from '../videoCuts'
 
 /**
  * Another moment of a video in the same place (the Trimmer's Moment strip): the
@@ -26,17 +27,19 @@ export function canSlide(project: Project, clip: Clip): boolean {
 /**
  * The last frame of its file the clip can begin on. What it plays on under a
  * transition into the next clip is part of its length (`Clip.transitionIn`), so
- * that much is kept for it too.
+ * that much is kept for it too. `ends`: where the file's picture ends, in ms,
+ * where a reel's Build has found it: its sound often goes on for a little, and
+ * a clip that is moved there is black at its end in the export.
  */
-export function latestMoment(project: Pick<Project, 'assets'>, clip: Clip): Frames {
+export function latestMoment(project: Pick<Project, 'assets' | 'settings'>, clip: Clip, ends?: number | null): Frames {
   const asset = project.assets.find((a) => a.id === clip.assetId)
-  return asset ? Math.max(0, asset.durationFrames - sourceFramesFor(clip)) : clip.inPoint
+  return asset ? Math.max(0, picturedFrames(asset, ends, project.settings.fps) - sourceFramesFor(clip)) : clip.inPoint
 }
 
 /** The clip with its first frame at `inPoint` of its file, or as near to it as the file allows. Nothing else changes. */
-export function slideMoment(project: Project, clipId: string, inPoint: number): Project {
+export function slideMoment(project: Project, clipId: string, inPoint: number, ends?: number | null): Project {
   const clip = project.clips.find((c) => c.id === clipId)
   if (!clip || !Number.isFinite(inPoint) || !canSlide(project, clip)) return project
-  const to = Math.max(0, Math.min(Math.round(inPoint), latestMoment(project, clip)))
+  const to = Math.max(0, Math.min(Math.round(inPoint), latestMoment(project, clip, ends)))
   return to === clip.inPoint ? project : { ...project, clips: project.clips.map((c) => (c === clip ? { ...c, inPoint: to } : c)) }
 }

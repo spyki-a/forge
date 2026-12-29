@@ -31,14 +31,15 @@ const clip = (id: string, start: number, more: Partial<Clip> = {}): Clip => ({
 let page: EventTarget
 let m: Mounted
 let focused = 0
+let blurred = 0
 /** The bar 100 px in from the window's edge. */
 const bar = { getBoundingClientRect: () => ({ left: 100, top: 0, width: 210, height: 14 }), focus: () => void focused++ }
 function open(clips: Clip[] = [clip('a', 30), clip('b', 300)], asset: Partial<MediaAsset> = {}): void {
   m?.unmount()
   const base = emptyProject('moments')
   useEditor.setState({ ...useEditor.getInitialState(), project: { ...base, settings: { ...base.settings, fps: 30 }, assets: [{ ...film, ...asset }], clips }, selectedClipId: 'a', selectedClipIds: ['a'], playhead: 7, playing: true, past: [], future: [] })
-  focused = 0
-  m = mountTree(createElement(MomentStrip), (el) => (el.props.role === 'slider' ? { focus: () => void focused++ } : 'onPointerDown' in el.props ? bar : null))
+  ;[focused, blurred] = [0, 0]
+  m = mountTree(createElement(MomentStrip), (el) => (el.props.role === 'slider' ? { focus: () => void focused++, blur: () => void blurred++ } : 'onPointerDown' in el.props ? bar : null))
 }
 const find = (test: (el: El) => boolean): El => {
   const found = m.all().filter(test)
@@ -86,6 +87,21 @@ describe('what it shows', () => {
     // Twice as fast it is twice as wide.
     open([clip('a', 0, { speed: 2 })])
     expect(slider().props.style).toMatchObject({ width: `${(120 / 420) * 100}%` })
+  })
+
+  it('only as much of the video as there is a picture for, once a Build has found where that ends: nobody can drag into what is behind it', () => {
+    open()
+    useEditor.setState({ videoCuts: { [cutsKey(film)]: { cuts: [], ends: 13_600 }, [cutsKey({ ...film, size: 11 })]: { cuts: [], ends: 3000 } } })
+    m.render()
+    expect(slider().props).toMatchObject({ 'aria-valuemax': 348, 'aria-valuetext': '0:06.2 to 0:08.2 of 0:13.6' })
+    expect(slider().props.style).toMatchObject({ width: `${(60 / 408) * 100}%` })
+    down(100)
+    pointer('pointermove', 900)
+    expect([at(), says()]).toEqual([348, ['Moment', '0:11.6 to 0:13.6 of 0:13.6']])
+    pointer('pointerup', 900)
+    // By the keys too.
+    key('ArrowRight')
+    expect(at()).toBe(348)
   })
 
   it('that there is nothing to choose where the clip is the whole video, and no bar', () => {
@@ -242,7 +258,8 @@ describe('by the keys', () => {
     down(100)
     pointer('pointermove', 80)
     pointer('pointerup', 80)
-    expect(focused).toBe(0)
+    // One that Tab had reached gives them back: the press is cancelled, so the focus would stay where it was.
+    expect([focused, blurred]).toEqual([0, 1])
   })
 
   it('held down it is one undo step, and the next press another', () => {
