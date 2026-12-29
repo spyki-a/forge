@@ -139,6 +139,7 @@ describe('the words of the tile', () => {
     expect(reelUses(files(project([photo('a'), video('b')])))).toBe('the photo and the video in Upload')
     const all = project([...twelve, video('a'), video('b'), video('c')])
     expect(reelUses(files(all))).toBe('all 12 photos and 3 videos in Upload')
+    expect(reelUses(files(project([photo('a'), video('b'), video('c')])))).toBe('1 photo and 2 videos in Upload')
     expect(reelCount(files(all))).toBe('12 photos, 3 videos')
     expect(reelCount(files(project([])))).toBe('0 photos')
     expect(reelUses(files(withPressed(all, 'p0')))).toBe('11 photos and 3 videos, in the order of their numbers')

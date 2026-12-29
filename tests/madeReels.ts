@@ -147,7 +147,9 @@ export function dislikes({ files, plan, reel, fps, pace }: MadeReel): string[] {
     const end = m.inPoint + m.frames
     if (m.inPoint < 0 || end > f.frames - 1) say('past the end of the file', j)
     if (m.inPoint % (f.step ?? 1) !== 0) say('between two frames of the file', j)
-    const shots = f.cuts.length === 0 || f.frames / (f.cuts.length + 1) > 0.45 * fps ? f.cuts : []
+    // Where no shot has 0.45 s clear of its cuts the video counts as one take: a flicker is not kept apart.
+    const edges = [0, ...f.cuts, f.frames]
+    const shots = edges.slice(1).some((to, k) => to - edges[k] - 5 > 0.45 * fps) ? f.cuts : []
     if (shots.some((cut) => cut > m.inPoint - 1.99 && cut < end + 1.99)) say('a cut inside a piece', j)
   }
   if (at !== songEnds) say('not as long as the song', at)
