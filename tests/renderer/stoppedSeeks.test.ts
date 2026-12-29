@@ -107,6 +107,24 @@ describe('a stopped player', () => {
     expect(player.sent).toEqual([1, 2])
   })
 
+  it('that is about to be heard goes there at once, and the canvas waits for that place', () => {
+    const player = new Player(200)
+    seeks.aim(player, 1, now)
+    now += 100
+    seeks.aim(player, 2, now)
+    now += 100
+    seeks.aim(player, 3, now, true)
+    expect(player.sent).toEqual([1, 3])
+    now += 150
+    expect(seeks.onTheWay([player], now)).toBe(true)
+    seeks.goOn(now)
+    now += 60
+    player.arrive()
+    seeks.goOn(now)
+    // The place it was asked to before is not gone back to.
+    expect(player.sent).toEqual([1, 3])
+  })
+
   it('that somebody else has sent away is not waited for: the canvas is as it always was', () => {
     const player = new Player(200)
     player.currentTime = 5
@@ -143,11 +161,11 @@ describe('the preview (Preview.tsx, by its source)', () => {
     return preview.indexOf(text)
   }
 
-  it('leads its videos by it while nothing plays, but for the moment a scrub is heard', () => {
-    expect(preview).toMatch(/if \(!isPlaying && !decision\.burst\) \{\s+stopped\.current\.aim\(video, target, performance\.now\(\)\)\s+return\s+\}\s+stopped\.current\.leave\(video\)\s+if \(Math\.abs\(video\.currentTime - target\) > \(isPlaying \? DRIFT_TOLERANCE : 0\.02\)\) video\.currentTime = target/)
+  it('leads its videos by it while nothing plays, at once for one that a scrub makes heard; a muted one is not heard', () => {
+    expect(preview).toMatch(/if \(!isPlaying\) \{\s+stopped\.current\.aim\(video, target, performance\.now\(\), decision\.burst && heard\)\s+return\s+\}\s+stopped\.current\.leave\(video\)\s+if \(Math\.abs\(video\.currentTime - target\) > DRIFT_TOLERANCE\) video\.currentTime = target/)
     // The colour and the cut-out of a clip, and no place of their own beside it.
-    once('seek(video, target)')
-    once('seek(matte, target)')
+    expect(preview).toMatch(/const heard = asset\.hasAudio && playsOwnSound\(clip\)\s+seek\(video, target, heard\)/)
+    once('seek(matte, target, heard)')
     expect([...preview.matchAll(/(?:video|matte)\.currentTime = /g)]).toHaveLength(1)
   })
 

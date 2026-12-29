@@ -25,8 +25,8 @@ const THERE = 0.02
 export const LONGEST_SEEK = 1000
 
 export interface StoppedSeeks<T extends SoughtPlayer> {
-  /** Where a player is to stand now. */
-  aim(player: T, seconds: number, now: number): void
+  /** Where a player is to stand now. `atOnce`: it is about to be heard from there, so it goes though it is under way. */
+  aim(player: T, seconds: number, now: number, atOnce?: boolean): void
   /** It is led by another hand from here: it plays. */
   leave(player: T): void
   /** For the loop, once it has drawn: whoever has arrived goes on to where it was asked to since. */
@@ -47,9 +47,9 @@ export function stoppedSeeks<T extends SoughtPlayer>(): StoppedSeeks<T> {
     setOut.set(player, now)
   }
   return {
-    aim(player, seconds, now) {
+    aim(player, seconds, now, atOnce = false) {
       // One that has arrived but was not drawn yet still has its next place waiting.
-      if (underWay(player, now) || next.has(player)) next.set(player, seconds)
+      if (!atOnce && (underWay(player, now) || next.has(player))) next.set(player, seconds)
       else go(player, seconds, now)
     },
     leave: (player) => void next.delete(player),

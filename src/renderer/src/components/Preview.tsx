@@ -1055,14 +1055,14 @@ export function Preview(): ReactNode {
         )
       }
 
-      /** Stopped, a player is led by the rules of stoppedSeeks.ts, but for a moment that is about to sound: that one is heard where the playhead is. */
-      const seek = (video: HTMLVideoElement, target: number): void => {
-        if (!isPlaying && !decision.burst) {
-          stopped.current.aim(video, target, performance.now())
+      /** Stopped, a player is led by the rules of stoppedSeeks.ts; one that is about to sound for a moment is heard from where the playhead is. */
+      const seek = (video: HTMLVideoElement, target: number, heard: boolean): void => {
+        if (!isPlaying) {
+          stopped.current.aim(video, target, performance.now(), decision.burst && heard)
           return
         }
         stopped.current.leave(video)
-        if (Math.abs(video.currentTime - target) > (isPlaying ? DRIFT_TOLERANCE : 0.02)) video.currentTime = target
+        if (Math.abs(video.currentTime - target) > DRIFT_TOLERANCE) video.currentTime = target
       }
 
       for (const { clip, asset } of activeVideoClips(project, frame)) {
@@ -1076,7 +1076,8 @@ export function Preview(): ReactNode {
         const target = framesToSeconds(shown, fps)
         // One that stands behind the end of its film is held on the last picture: played there, a video begins again.
         const held = clip.hold || shown < wanted
-        seek(video, target)
+        const heard = asset.hasAudio && playsOwnSound(clip)
+        seek(video, target, heard)
 
         /*
          * The sticker's matte, driven to the same instant.
@@ -1090,7 +1091,7 @@ export function Preview(): ReactNode {
         const matte = pool.current.get(`${clip.id}#matte`)
         if (matte instanceof HTMLVideoElement) {
           activeIds.add(`${clip.id}#matte`)
-          seek(matte, target)
+          seek(matte, target, heard)
           const rate = clipRateAt(clip, frame)
           if (rate > 0 && Math.abs(matte.playbackRate - rate) > 0.001) matte.playbackRate = rate
           if (isPlaying && !held && matte.paused) void matte.play().catch(() => undefined)
