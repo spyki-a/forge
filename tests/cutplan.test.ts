@@ -293,6 +293,19 @@ describe('a song that is played faster', () => {
     expect('hitMs' in fast.drops[1]).toBe(false)
   })
 
+  it('has its cuts with the energy of the beats they are on, not of those before them', () => {
+    const music = analysis(120, 40, { drops: [{ ms: 21_000, score: 0.9 }], sections: [9500] })
+    // Each beat another than the one before it.
+    music.tiers = music.beats.map((_, i) => i % 4)
+    for (const speed of [0.9, 1, 1.1, 1.25]) {
+      const played = atSpeed(music, speed)
+      for (const cut of planCuts(played, { fps: 30, beatsPerCut: 4 })) {
+        const beat = played.beats.findIndex((ms) => Math.abs(ms - cut.ms) < 1)
+        expect(cut.energyTier, `${speed}: ${cut.ms} ${cut.reason}`).toBe(played.tiers[beat])
+      }
+    }
+  })
+
   it('and at its own speed is the very same', () => {
     const music = analysis(120)
     expect(atSpeed(music, 1)).toBe(music)

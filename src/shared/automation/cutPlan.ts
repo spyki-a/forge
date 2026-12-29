@@ -273,7 +273,8 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
       ms: rounded,
       frame: secondsToFrames(rounded / 1000, fps),
       reason,
-      energyTier: tierAt(analysis, Math.round(beatMs)),
+      // Not rounded: in a song that plays faster or slower a beat is a fraction, and what is a hair before it has the energy of the one before.
+      energyTier: tierAt(analysis, beatMs),
       transitionTier: null,
       ...(label ? { label } : {})
     })
