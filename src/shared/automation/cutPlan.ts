@@ -30,6 +30,30 @@ export interface MusicAnalysis {
   stopsMs?: number
   /** From where to where it can be played over and over, on the bar and with both ends alike. */
   loop?: { fromMs: number; toMs: number }
+  /**
+   * Whether there is a beat to cut on: one speed, more than one, or none, as in
+   * a film score. `beats` are given even then, for whoever wants a pulse.
+   */
+  beatIs?: 'steady' | 'changes' | 'none'
+  /** How clearly the beat is heard, 0 to 1. It is no promise that the beat is right. */
+  sure?: number
+  /** Beats in a bar. */
+  per?: 3 | 4
+  /** How clearly beat 1 stands out, 0 and up. No promise either. */
+  barSure?: number
+  /** Where something big comes in. `strength` 0 to 1; `quietMs`: how long it was quiet before. */
+  hits?: SongHit[]
+  /** Every place where a sound starts, 0 to 1. */
+  attacks?: { ms: number; strength: number }[]
+  /** How loud the song is, a value each `stepMs`: 0 its own quiet, 1 its own loud. */
+  loud?: { stepMs: number; of: number[] }
+}
+
+export interface SongHit {
+  ms: number
+  strength: number
+  sharp: boolean
+  quietMs: number
 }
 
 export type CutReason = 'grid' | 'section' | 'drop' | 'buildup-end' | 'lyric'
