@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { freshId } from '@shared/edit/recipes'
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { cutsKey } from '@shared/automation/reelItems'
 import { canSlide, latestMoment } from '@shared/edit/slide'
 import { clock } from '@shared/phoneWords'
 import { sourceFramesFor } from '@shared/render/speed'
@@ -35,22 +35,10 @@ export function MomentStrip(): ReactNode {
 function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last: number; fps: number }): ReactNode {
   const bar = useRef<HTMLDivElement | null>(null)
   const thumb = useRef<HTMLDivElement | null>(null)
-  /** The video's own cuts, in ms. A reel's Build found them; nothing is started for them here. */
-  const [cuts, setCuts] = useState<readonly number[]>([])
-  const { path, durationFrames } = asset
-  useEffect(() => {
-    let gone = false
-    window.forge
-      .findVideoCuts({ id: freshId('cuts'), path, durationMs: (durationFrames / fps) * 1000, fps: asset.fps ?? fps, known: true })
-      .then((found) => !gone && setCuts(found))
-      // They are marks to go by: without them the bar is what it is.
-      .catch(() => undefined)
-    return () => {
-      gone = true
-    }
-  }, [path, durationFrames, fps, asset.fps])
+  /** The video's own cuts, in ms, once a reel's Build has found them (store.ts `videoCuts`). Nothing is started for them here. */
+  const cuts = useEditor((s) => s.videoCuts[cutsKey(asset)])
 
-  const total = Math.max(1, durationFrames)
+  const total = Math.max(1, asset.durationFrames)
   const piece = Math.min(total, sourceFramesFor(clip))
 
   /** The big picture shows the moment: stopped, on the first frame of the clip that is seen whole. Under a transition that is the one after it. */
@@ -136,7 +124,7 @@ function Strip({ clip, asset, last, fps }: { clip: Clip; asset: MediaAsset; last
             className="absolute inset-y-0 cursor-grab rounded-sm border border-accent-500 bg-ink-950 focus:border-2 focus:outline-none active:cursor-grabbing"
             style={{ left: `min(${share(clip.inPoint)}, 100% - ${LEAST_WIDE}px)`, width: share(piece), minWidth: LEAST_WIDE }}
           />
-          {cuts.map((ms) => (
+          {cuts?.map((ms) => (
             <span key={ms} data-video-cut="" className="pointer-events-none absolute inset-y-0 w-px bg-ink-300" style={{ left: share((ms / 1000) * fps) }} />
           ))}
         </div>

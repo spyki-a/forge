@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { cutsKey } from '@shared/automation/reelItems'
 import { emptyProject, type Clip, type MediaAsset } from '@shared/timeline'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
 
@@ -26,11 +27,9 @@ const clip = (id: string, start: number, more: Partial<Clip> = {}): Clip => ({
   id, assetId: 'film', trackId: 'v1', start, duration: 60, inPoint: 186, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...more
 })
 
-let page: EventTarget & { forge?: unknown }
+/** The window, with no bridge on it: the strip asks main for nothing. */
+let page: EventTarget
 let m: Mounted
-/** What the strip asked main for, and what that answers. */
-let asked: Record<string, unknown>[] = []
-let known: number[] = []
 let focused = 0
 /** The bar 100 px in from the window's edge. */
 const bar = { getBoundingClientRect: () => ({ left: 100, top: 0, width: 210, height: 14 }) }
@@ -38,7 +37,7 @@ function open(clips: Clip[] = [clip('a', 30), clip('b', 300)], asset: Partial<Me
   m?.unmount()
   const base = emptyProject('moments')
   useEditor.setState({ ...useEditor.getInitialState(), project: { ...base, settings: { ...base.settings, fps: 30 }, assets: [{ ...film, ...asset }], clips }, selectedClipId: 'a', selectedClipIds: ['a'], playhead: 7, playing: true, past: [], future: [] })
-  ;[asked, focused] = [[], 0]
+  focused = 0
   m = mountTree(createElement(MomentStrip), (el) => (el.props.role === 'slider' ? { focus: () => void focused++ } : 'onPointerDown' in el.props ? bar : null))
 }
 const find = (test: (el: El) => boolean): El => {
@@ -67,8 +66,6 @@ beforeEach(() => {
   const remove = page.removeEventListener.bind(page)
   // Node reads `true` here as no capture, and leaves the listener where it is.
   page.removeEventListener = (type, listener, options) => remove(type, listener, typeof options === 'boolean' ? { capture: options } : options)
-  known = []
-  page.forge = { findVideoCuts: (request: Record<string, unknown>) => (asked.push(request), Promise.resolve(known)) }
   vi.stubGlobal('window', page)
 })
 afterEach(() => {
@@ -105,18 +102,18 @@ describe('what it shows', () => {
     expect(m.all()).toEqual([])
   })
 
-  it('a mark at each of the video’s own cuts that were found, and asks for no more than those', async () => {
-    known = [3500, 10_000]
+  it('a mark at each of the video’s own cuts, as soon as a Build has found them; none of another file’s', () => {
     open()
-    expect(asked).toEqual([{ id: expect.any(String), path: '/films/film.mov', durationMs: 14_000, fps: 25, known: true }])
-    await Promise.resolve()
+    const marks = (): string[] => m.all().filter((el) => 'data-video-cut' in el.props).map((el) => (el.props.style as { left: string }).left)
+    expect(marks()).toEqual([])
+    useEditor.setState({ videoCuts: { [cutsKey(film)]: [3500, 10_000], [cutsKey({ ...film, size: 11 })]: [7000] } })
     m.render()
-    expect(m.all().filter((el) => 'data-video-cut' in el.props).map((el) => (el.props.style as { left: string }).left)).toEqual(['25%', `${(300 / 420) * 100}%`])
-    // Not again at each step of a drag.
+    expect(marks()).toEqual(['25%', `${(300 / 420) * 100}%`])
+    // They are the video's: they stay where they are while its moment is moved.
     down(100)
     pointer('pointermove', 60)
+    expect(marks()).toEqual(['25%', `${(300 / 420) * 100}%`])
     pointer('pointerup', 60)
-    expect(asked).toHaveLength(1)
   })
 })
 

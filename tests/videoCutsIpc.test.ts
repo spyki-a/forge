@@ -97,7 +97,7 @@ it('a file that cannot be read is told, and written down, without its name; so i
 
 it('the page asks through its own two calls', async () => {
   await import('../src/preload/index')
-  await electron.exposed!.findVideoCuts({ ...ask, known: true })
+  await electron.exposed!.findVideoCuts(ask)
   await electron.exposed!.cancelVideoCuts('a')
-  expect(electron.invoked).toEqual([{ channel: VIDEO_CUTS_CHANNELS.find, args: [{ ...ask, known: true }] }, { channel: VIDEO_CUTS_CHANNELS.cancel, args: [{ id: 'a' }] }])
+  expect(electron.invoked).toEqual([{ channel: VIDEO_CUTS_CHANNELS.find, args: [ask] }, { channel: VIDEO_CUTS_CHANNELS.cancel, args: [{ id: 'a' }] }])
 })

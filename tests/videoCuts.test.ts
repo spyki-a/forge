@@ -49,8 +49,6 @@ describe('what crosses into main', () => {
 
   it('is an id, a file on this computer, its length and its rate', () => {
     expect(videoCutsRequest({ ...good, more: 1 })).toEqual(good)
-    expect(videoCutsRequest({ ...good, known: true })).toEqual({ ...good, known: true })
-    expect(videoCutsRequest({ ...good, known: 'yes' })).toEqual(good)
     for (const bad of [undefined, {}, { ...good, id: '' }, { ...good, id: 'x'.repeat(101) }, { ...good, path: 7 }, { ...good, durationMs: 0 }, { ...good, durationMs: Number.NaN }, { ...good, fps: null }]) {
       expect(() => videoCutsRequest(bad)).toThrow(/expects/)
     }
@@ -133,16 +131,6 @@ describe('main', () => {
     expect(looks).toHaveLength(3)
   })
 
-  it('asked only for what is known starts nothing', async () => {
-    expect(await ask('one.mp4', { known: true })).toEqual([])
-    const answer = ask('one.mp4')
-    await begun(1)
-    ends[0].done([2000])
-    await answer
-    expect(await ask('one.mp4', { known: true })).toEqual([2000])
-    expect(looks).toHaveLength(1)
-  })
-
   it('a video longer than the limit is one take, and nothing is started', async () => {
     expect(await ask('one.mp4', { durationMs: VIDEO_CUTS_LONGEST_SECONDS * 1000 + 1000 })).toEqual([])
     expect(looks).toHaveLength(0)
@@ -163,7 +151,10 @@ describe('main', () => {
     cuts.cancel({ id: 'one.mp4' })
     await expect(early).rejects.toThrow('Cancelled')
     expect(looks).toHaveLength(2)
-    expect(await ask('one.mp4', { known: true })).toEqual([])
+    const again = ask('one.mp4')
+    await begun(3)
+    ends[2].done([7000])
+    expect(await again).toEqual([7000])
   })
 
   it('a second ask under one id ends the first', async () => {
@@ -183,6 +174,9 @@ describe('main', () => {
     ends[0].failed(new Error(`${at('Bride and Groom.mp4')}: Invalid data found when processing input`))
     await refused
     // Nor is that an answer to keep.
-    expect(await ask('Bride and Groom.mp4', { known: true })).toEqual([])
+    const again = ask('Bride and Groom.mp4')
+    await begun(2)
+    ends[1].done([7000])
+    expect(await again).toEqual([7000])
   })
 })

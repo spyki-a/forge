@@ -22,8 +22,6 @@ export interface VideoCutsRequest {
   path: string
   durationMs: number
   fps: number
-  /** Only what was found since the app was opened: nothing is started, and a video nobody looked through has none. */
-  known?: true
 }
 
 export interface VideoCutsProgress {
@@ -37,12 +35,12 @@ const isAbove = (value: unknown): value is number => typeof value === 'number' &
 
 /** Checked where it crosses into main. No refusal repeats what was sent: it would put a person's file name in the log. */
 export function videoCutsRequest(payload: unknown): VideoCutsRequest {
-  const { id, path, durationMs, fps, known } = (payload ?? {}) as Record<string, unknown>
+  const { id, path, durationMs, fps } = (payload ?? {}) as Record<string, unknown>
   if (!isId(id)) throw new Error('Looking through a video expects an id')
   if (typeof path !== 'string') throw new Error('Looking through a video expects a file')
   if (!isLocalAbsolutePath(path)) throw new Error(NOT_A_LOCAL_FILE)
   if (!isAbove(durationMs) || !isAbove(fps)) throw new Error('Looking through a video expects its length and its rate')
-  return { id, path, durationMs, fps, ...(known === true ? { known } : {}) }
+  return { id, path, durationMs, fps }
 }
 
 export function videoCutsCancelRequest(payload: unknown): string {

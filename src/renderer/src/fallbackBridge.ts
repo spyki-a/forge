@@ -93,7 +93,7 @@ export function installFallbackBridge(): void {
     // A talk's pauses: without its sound there are none to show.
     levels: unavailable,
     cancelLevels: async () => undefined,
-    // A reel with videos: asked by its Build, and by the Trimmer for what that found, which here is nothing.
+    // A reel with videos: asked by its Build, which has no beats to begin with here.
     findVideoCuts: async () => [],
     cancelVideoCuts: async () => undefined,
     onVideoCutsProgress: () => () => undefined,

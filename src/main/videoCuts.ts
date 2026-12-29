@@ -29,7 +29,7 @@ export function createVideoCuts({ onProgress, look = findShots }: { onProgress: 
 
   return {
     async find(payload) {
-      const { id, path, durationMs, fps, known } = videoCutsRequest(payload)
+      const { id, path, durationMs, fps } = videoCutsRequest(payload)
       if (durationMs > VIDEO_CUTS_LONGEST_SECONDS * 1000) return []
       end(id)
       const job = new AbortController()
@@ -38,7 +38,7 @@ export function createVideoCuts({ onProgress, look = findShots }: { onProgress: 
         const key = `${await fileKey(path)} ${path}`
         if (job.signal.aborted) throw new CancelledError()
         const had = found.get(key)
-        if (had || known) return had ?? []
+        if (had) return had
         const { cuts } = await look({ path, durationMs, fps, signal: job.signal, onProgress: (done) => onProgress({ id, done }) })
         const is = cutsAmong(cuts.map((cut) => cut.ms))
         found.set(key, is)
