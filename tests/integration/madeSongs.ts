@@ -24,7 +24,7 @@ export function dice(seed: number): () => number {
 const sound = (seconds: number, at: (t: number) => number): Float64Array => Float64Array.from({ length: Math.floor(seconds * RATE) }, (_, i) => at(i / RATE))
 
 /** The four chords every song goes through, their lowest notes. */
-const ROOTS = [110, 87.3, 130.8, 98]
+export const ROOTS = [110, 87.3, 130.8, 98]
 
 export class Made {
   readonly x: Float64Array

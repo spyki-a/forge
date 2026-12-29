@@ -143,6 +143,10 @@ def _hit_ms(samples: "Any", at: float, beat: float) -> int | None:
     return int(round((first + int(places[best]) * step) / ANALYSIS_RATE * 1000))
 
 
+DROP_HIT_MS = 150
+"""A hit so near to where a drop is heard is the drop. Told as two moments, a photo changed at the one and a film at the other."""
+
+
 NOTE_BINS = 36
 """How finely chroma_cqt divides an octave, unless it is told another number."""
 
@@ -152,8 +156,9 @@ def _analyse_structure(
     beat_times: list[float],
     downbeat_indices: list[int],
     beats_per_bar: int,
+    hits: list[int],
 ) -> dict[str, Any]:
-    """Energy tiers, drops and build-ups.
+    """Energy tiers, drops and build-ups. `hits`: when something big comes in, in ms.
 
     Built directly on librosa because the turnkey options are unavailable on
     this interpreter: allin1 and BeatNet both depend on madmom, and msaf is
@@ -261,6 +266,8 @@ def _analyse_structure(
     # picture changed 350 to 640 ms beside the sound in two real songs.
     for drop in drops:
         hit = _hit_ms(samples, drop["ms"] / 1000, bar_seconds / beats_per_bar)
+        heard = drop["ms"] if hit is None else hit
+        hit = min((ms for ms in hits if abs(ms - heard) <= DROP_HIT_MS), key=lambda ms: abs(ms - heard), default=hit)
         if hit is not None:
             index = int(np.argmin(np.abs(np.asarray(beat_times) - hit / 1000)))
             drop.update(hitMs=hit, beatIndex=index, ms=int(round(beat_times[index] * 1000)))
@@ -398,10 +405,11 @@ def register(server: Server) -> None:
 
         context.raise_if_cancelled()
         context.progress(0.8, "reading structure")
-        structure = _analyse_structure(samples, beats, ones, song["per"])
 
         def ms(seconds: float) -> int:
             return int(round(seconds * 1000))
+
+        structure = _analyse_structure(samples, beats, ones, song["per"], [ms(h["at"]) for h in song["hits"]])
 
         context.progress(1.0, "done")
         return {

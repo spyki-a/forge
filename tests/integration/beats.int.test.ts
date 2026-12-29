@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg'
 import { SidecarClient } from '../../src/main/sidecar/client'
 import { attachHelperLog, reportFileToCi, withDeadline, type HelperLog } from './helperDiag'
-import { band, dholInSix, evenBeats, Made, noBeat, threeThreeTwo, trailer, type Band } from './madeSongs'
+import { band, dholInSix, evenBeats, Made, noBeat, RATE, ROOTS, threeThreeTwo, trailer, type Band } from './madeSongs'
 import { PACK_UNDER_TEST, SIDECAR_DIR, VENV_PYTHON, describeWithVenv, launchFor } from './venv'
 
 const FFMPEG = ffmpegInstaller.path
@@ -913,6 +913,58 @@ describeWithVenv('audio.beats', () => {
     // Four bars before it: twelve beats of half a second, not sixteen.
     const [towards] = buildups.filter((b) => Math.abs(b.towardsMs - comesIn * 1000) < 30)
     expect(Math.abs(towards.startMs - (comesIn - 6) * 1000)).toBeLessThan(30)
+  }, 300_000)
+
+  it('has one moment for a drop and for the hit that is heard there', async () => {
+    const comesIn = 22
+    // A quiet of eleven seconds, a snare, and the bang an eighth of a second after it: the level jumps the most at the bang.
+    const stops = new Made(32)
+    // And a bass that comes in under a band as loud as before: the level says nothing.
+    const under = new Made(32)
+    evenBeats(120, 32, 0).forEach((at, i) => {
+      if (at < 11) {
+        if (i % 2 === 0) stops.kick(at)
+        else stops.snare(at, 0.6)
+        stops.bass(at, 55, 0.45, 0.5)
+      }
+      if (at < 11 || at >= comesIn) stops.hat(at, 0.4)
+      if (i % 4 === 0) stops.chord(at < comesIn ? at : at + 0.12, ROOTS[(i / 4) % 4] / (at < comesIn ? 1 : 2), 1.9, at < 11 ? 0.8 : at < comesIn ? 0.15 : 2, 0.02)
+      under.snare(at, i % 2 === 1 ? 0.8 : 0.4)
+      under.hat(at, 0.4)
+      if (i % 4 === 0) under.chord(at, 2 * ROOTS[(i / 4) % 4], 1.95, 2, 0.02)
+      if (at >= comesIn) under.bass(at, 55, 0.45, 1.5)
+    })
+    stops.snare(comesIn, 0.5)
+    stops.boom(comesIn + 0.12, 1.5)
+    under.kick(comesIn)
+    for (const [name, song] of [['stops-first', stops], ['under', under]] as const) {
+      const { drops, hits } = await listen(song.write(join(dir, `${name}.wav`)))
+      const near = hits.filter((h) => Math.abs(h.ms - comesIn * 1000) < 200)
+      expect(near, name).toHaveLength(1)
+      expect(Math.abs(near[0].ms - comesIn * 1000), name).toBeLessThanOrEqual(17)
+      expect(drops.filter((d) => Math.abs(d.ms - comesIn * 1000) < 200).map((d) => d.hitMs), name).toEqual([near[0].ms])
+    }
+  }, 300_000)
+
+  it('ends a build-up on the drop it leads to, though that comes in a beat before the bar', async () => {
+    const comesIn = 21.5
+    const song = new Made(34)
+    evenBeats(120, 34, 0).forEach((at, i) => {
+      const drops = at >= comesIn
+      const grows = at < 11 || drops ? 0 : (at - 11) / 11
+      if (at < 11 || drops) {
+        if (i % 2 === 0) song.kick(at, i % 4 === 0 ? 1 : 0.8)
+        else song.snare(at, 0.6)
+        song.bass(at, 55, 0.45, drops ? 1.5 : 0.4)
+      }
+      song.hat(at, grows ? 0.1 + 0.5 * grows : 0.5)
+      if (i % 4 === 0) song.chord(at, ROOTS[(i / 4) % 4], 1.95, grows ? 0.2 + 0.7 * grows : 1)
+    })
+    const { downbeats, drops, buildups } = await listen(song.write(join(dir, 'beat-before.wav')))
+    const [drop] = drops.filter((d) => Math.abs(d.ms - comesIn * 1000) < 30)
+    expect(downbeats).not.toContain(drop.ms)
+    expect(buildups.map((b) => [b.endMs, b.towardsMs])).toContainEqual([drop.ms, drop.ms])
+    expect(buildups).toHaveLength(1)
   }, 300_000)
 
   it('says how loud a song is against itself, and where each sound begins', async () => {
