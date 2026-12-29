@@ -121,12 +121,13 @@ interface Piece {
   files: number
   /** Characters on the command line. */
   line: number
-  /** Milliseconds of the processor to make its frames before `from` once more. */
+  /** Milliseconds of the processor for one of its frames, and to make those before `from` once more. */
+  again: number
   before: (from: Frames) => number
 }
 
-/** Characters an input takes beside its file's name: the seek, the length, `-i`, quotes and spaces. */
-const LINE_FOR_AN_INPUT = 50
+/** Characters an input takes beside its file's name: the seek, the length, `-i`, quotes and spaces. A GIF's reader is named too (plan.ts `stillInputArgs`). */
+const lineOf = (path: string): number => path.length + (extOf(path) === 'gif' ? 80 : 50)
 
 /** What the run itself holds, and the encoder for each pixel of the frame: measured at 720p, 1080p and 4K, and at 1080x1920 it comes to 620 MB for H.264. */
 const RUN_BYTES = 40e6
@@ -163,7 +164,7 @@ function reckon(request: RenderRequest, computer: Computer, films: FilmPixels | 
     const asset = assetById(project, clip.assetId)
     if (asset && heard.has(clip.trackId)) {
       sounds.files++
-      sounds.line += asset.path.length + LINE_FOR_AN_INPUT
+      sounds.line += lineOf(asset.path)
     }
     if (!asset || !drawn.has(clip.trackId)) continue
     const files = filesOf(project, clip, asset, computer.cores, typeof films === 'number' ? films : (films[asset.id] ?? PLAIN_FILM))
@@ -175,7 +176,8 @@ function reckon(request: RenderRequest, computer: Computer, films: FilmPixels | 
       clip,
       bytes: files.reduce((sum, file) => sum + file.bytes, 0) + shown,
       files: files.length,
-      line: files.reduce((sum, file) => sum + file.path.length + LINE_FOR_AN_INPUT, 0),
+      line: files.reduce((sum, file) => sum + lineOf(file.path), 0),
+      again,
       before: (from) => (from <= clip.start ? 0 : (from - clip.start - leftOut(clip, asset, from, fps)) * again)
     })
   }
@@ -210,6 +212,9 @@ const LONGEST_LINE = 30_000
 /** A Mac gives a program 256 open files unless somebody asks for more: ffmpeg opened 253 and failed at 260. */
 const MOST_FILES = 200
 
+/** A film read again and again by its parts for so much of the export's own work is worth larger parts: a talk of ten minutes that zooms was read ten times on a computer of 8 GB. */
+const READ_AGAIN = 0.25
+
 /** What a part costs before its first frame, in ms of the processor: ffmpeg starts, opens its files, and an encoder's threads fill. */
 const PART_COST = 1500
 
@@ -230,6 +235,13 @@ export function mayNeedParts(request: RenderRequest, computer: Computer): boolea
   return memory || inputs
 }
 
+/** One way to make it in parts: what the largest takes, and what is made more than once, in ms of the processor. */
+interface Row {
+  parts: FrameRange[]
+  largest: number
+  again: number
+}
+
 /**
  * The parts an export is made in, back to back over all of it, or null when it
  * is made in one go: it fits, or parts would not make it smaller (forty
@@ -241,7 +253,8 @@ export function mayNeedParts(request: RenderRequest, computer: Computer): boolea
  * frames once more, so a plain cut is taken wherever there is one near and a
  * dissolve or a poster is left whole. Where a part does begin inside one it is
  * still right, frame for frame (tests/integration/partBorders.int.test.ts);
- * it is only dearer.
+ * it is only dearer. Where that would cost much, a part takes as much of the
+ * memory as one go may, and there are fewer of them.
  *
  * Every part shows something: ffmpeg is not asked for a stretch with no clip
  * in it, which the plan refuses.
@@ -251,7 +264,7 @@ export function exportParts(request: RenderRequest, computer: Computer, films: F
   const wanted = tooMuch(all, computer)
   if (!wanted.memory && !wanted.inputs) return null
   const { range, base, pieces } = all
-  const room = Math.max(computer.memory * IN_A_PART.all - base, computer.memory * IN_A_PART.clips)
+  const roomOf = (share: { all: number; clips: number }): number => Math.max(computer.memory * share.all - base, computer.memory * share.clips)
   const longest = computer.platform === 'win32' ? LONGEST_LINE : Infinity
 
   const edges = [...new Set([range.start, range.end, ...pieces.flatMap(({ clip }) => [clip.start, clipEnd(clip)])])]
@@ -261,50 +274,57 @@ export function exportParts(request: RenderRequest, computer: Computer, films: F
   // A shape is opened wherever the clip it cuts is, whenever it has its own time.
   const shapes = new Map(pieces.filter(({ clip }) => clip.matteOnly).map((piece) => [piece.clip.id, piece]))
 
-  /** The cheapest way to have made everything before each edge, and the edge its last part began at. */
-  const best = edges.map(() => ({ cost: Infinity, from: -1, bytes: 0 }))
-  best[0].cost = 0
-  for (let i = 0; i < edges.length - 1; i++) {
-    if (best[i].cost === Infinity) continue
-    const from = edges[i]
-    const sum = { bytes: 0, files: 0, line: 0 }
-    const open = new Set<Piece>()
-    const add = (piece: Piece): void => {
-      if (open.has(piece)) return
-      open.add(piece)
-      sum.bytes += piece.bytes
-      sum.files += piece.files
-      sum.line += piece.line
-      const shape = piece.clip.matte && shapes.get(piece.clip.matte.clipId)
-      if (shape) add(shape)
-    }
-    let next = 0
-    let cost = best[i].cost + PART_COST
-    let shows = false
-    for (let j = i + 1; j < edges.length; j++) {
-      const before = shows ? sum.bytes : -1
-      for (; next < byStart.length && byStart[next].clip.start < edges[j]; next++) {
-        const piece = byStart[next]
-        if (clipEnd(piece.clip) <= from) continue
-        add(piece)
-        cost += piece.before(from)
-        if (!piece.clip.matteOnly) shows = true
+  const cheapest = (room: number): Row | null => {
+    /** The cheapest way to have made everything before each edge, and the edge its last part began at. */
+    const best = edges.map(() => ({ cost: Infinity, from: -1, bytes: 0 }))
+    best[0].cost = 0
+    for (let i = 0; i < edges.length - 1; i++) {
+      if (best[i].cost === Infinity) continue
+      const from = edges[i]
+      const sum = { bytes: 0, files: 0, line: 0 }
+      const open = new Set<Piece>()
+      const add = (piece: Piece): void => {
+        if (open.has(piece)) return
+        open.add(piece)
+        sum.bytes += piece.bytes
+        sum.files += piece.files
+        sum.line += piece.line
+        const shape = piece.clip.matte && shapes.get(piece.clip.matte.clipId)
+        if (shape) add(shape)
       }
-      // What is up at one moment is up in any part that shows it, so the first stretch is taken however much it asks for, and an empty one after it asks for nothing.
-      if (before >= 0 && sum.bytes > before && (sum.bytes > room || sum.files > MOST_FILES || sum.line > longest)) break
-      if (shows && cost < best[j].cost) best[j] = { cost, from: i, bytes: sum.bytes }
+      let next = 0
+      let cost = best[i].cost + PART_COST
+      let shows = false
+      for (let j = i + 1; j < edges.length; j++) {
+        const before = shows ? sum.bytes : -1
+        for (; next < byStart.length && byStart[next].clip.start < edges[j]; next++) {
+          const piece = byStart[next]
+          if (clipEnd(piece.clip) <= from) continue
+          add(piece)
+          cost += piece.before(from)
+          if (!piece.clip.matteOnly) shows = true
+        }
+        // What is up at one moment is up in any part that shows it, so the first stretch is taken however much it asks for, and an empty one after it asks for nothing.
+        if (before >= 0 && sum.bytes > before && (sum.bytes > room || sum.files > MOST_FILES || sum.line > longest)) break
+        if (shows && cost < best[j].cost) best[j] = { cost, from: i, bytes: sum.bytes }
+      }
     }
+
+    const parts: FrameRange[] = []
+    let largest = 0
+    for (let j = edges.length - 1; j > 0; j = best[j].from) {
+      if (best[j].from < 0) return null
+      parts.unshift({ start: edges[best[j].from], end: edges[j] })
+      largest = Math.max(largest, best[j].bytes)
+    }
+    return { parts, largest, again: best[edges.length - 1].cost - parts.length * PART_COST }
   }
 
-  const parts: FrameRange[] = []
-  let largest = 0
-  for (let j = edges.length - 1; j > 0; j = best[j].from) {
-    if (best[j].from < 0) return null
-    parts.unshift({ start: edges[best[j].from], end: edges[j] })
-    largest = Math.max(largest, best[j].bytes)
-  }
-  // One part is something too where the files are too many: the sound's are then opened by themselves.
-  if (wanted.inputs) return parts
-  // Nothing won where one moment of the edit holds nearly all of it.
-  return parts.length > 1 && base + largest < 0.8 * (base + total(pieces, 'bytes')) ? parts : null
+  // Nothing won where one moment of the edit holds nearly all of it. One part is something too where the files are too many: the sound's are then opened by themselves.
+  const wins = ({ parts, largest }: Row): boolean => wanted.inputs || (parts.length > 1 && base + largest < 0.8 * (base + total(pieces, 'bytes')))
+  const small = cheapest(roomOf(IN_A_PART))
+  if (!small || !wins(small)) return null
+  const work = pieces.reduce((sum, { clip, again }) => sum + clip.duration * again, 0)
+  const large = small.again > work * READ_AGAIN ? cheapest(roomOf(IN_ONE_GO)) : null
+  return (large && large.again < small.again && wins(large) ? large : small).parts
 }

@@ -63,7 +63,7 @@ describe('a still’s input', () => {
     const plan = readFileSync(resolve(__dirname, '..', 'src/shared/render/plan.ts'), 'utf8')
     const calls = [...plan.matchAll(/\.\.\.stillInputArgs\(/g)]
     expect(calls, 'the timeline still and the transition mask').toHaveLength(2)
-    expect(plan).toContain("args.push(...stillInputArgs(localInput(asset.path), ['-loop', '1', '-t', seconds(clip.duration - left, fps)], fps))")
+    expect(plan).toContain("args.push(...stillInputArgs(localInput(asset.path), [...later(left, fps), '-loop', '1', '-t', seconds(clip.duration - left, fps)], fps))")
     expect(plan).toMatch(/\.\.\.stillInputArgs\(\s*request\.resolveAsset\(definition\.mask\),\s*\['-loop', '1', '-framerate', String\(fps\), '-t', seconds\(clip\.duration, fps\)\],\s*fps\s*\)/)
     // The one other `-loop 1` in the plan is the depth planes', which the helper writes as PNG (sidecar depth.py).
     const loops = [...plan.matchAll(/'-loop', '1'/g)]

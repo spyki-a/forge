@@ -201,6 +201,22 @@ describe('where a part ends', () => {
     expect(Math.max(...each(asked(p), MAC, made))).toBeLessThanOrEqual(MAC.memory / 5)
   })
 
+  it('later, and then less often, where every part has to make a long clip’s frames again', () => {
+    // A talk of ten minutes under sixty pieces of 4K. One that only plays is begun anywhere; one that moves from its first frame on, in each part.
+    const pieces = Array.from({ length: 60 }, (_, i) => clip('uhd', i * 300, 300, { trackId: 'v2' }))
+    const talk = (more: Partial<Clip> = {}): RenderRequest => asked(project([clip('hd', 0, 18_000, more), ...pieces]))
+    const zoom = { keyframes: { zoom: [{ frame: 0, value: 1, ease: 'linear' }, { frame: 17_000, value: 1.2, ease: 'linear' }] } } as Partial<Clip>
+    for (const memory of [8 * GB, 16 * GB]) {
+      const computer = { ...MAC, memory }
+      const [plays, moves] = [talk(), talk(zoom)].map((request) => ({ request, made: exportParts(request, computer) }))
+      whole(plays.made, 0, 18_000)
+      whole(moves.made, 0, 18_000)
+      expect(Math.max(...each(plays.request, computer, plays.made)), 'a fifth, or a tenth for its clips, as ever').toBeLessThanOrEqual(Math.max(memory / 5, 720e6 + memory / 10))
+      expect(moves.made!.length).toBeLessThan(0.7 * plays.made!.length)
+      expect(Math.max(...each(moves.request, computer, moves.made)), 'no more than one go may take').toBeLessThanOrEqual(memory / 3)
+    }
+  })
+
   it('takes the room of what is on both sides: the longest edits are looked through in a moment', () => {
     const p = project(Array.from({ length: 1500 }, (_, i) => [clip('hd', i * 20, 20), clip('card', i * 20 + 7, 9, { trackId: 'v2' })]).flat())
     const from = performance.now()
@@ -214,6 +230,13 @@ describe('what ffmpeg can be told, and can open', () => {
   const cuts = (n: number, letters: number): Project =>
     project(row('tiny', n, 10), { assets: [asset('tiny', 64, 36, 'tiny.mp4', { path: `C:\\${'x'.repeat(letters - 3)}` })] })
   const ROOMY = { ...WINDOWS, memory: 256 * GB }
+  /** The letters of a part's command line, with a quote on each side of each path. */
+  const lineOf = (request: RenderRequest, range: FrameRange): number => {
+    const { args } = buildRenderPlan({ ...request, only: 'picture', range })
+    const graph = args.indexOf('-filter_complex')
+    // The graph goes in a file (render/graphFile.ts).
+    return [...args.slice(0, graph), ...args.slice(graph + 2)].join(' ').length + 2 * args.filter((a) => a === '-i').length
+  }
 
   it('Windows’ longest command line, where the paths are long', () => {
     const p = cuts(180, 200)
@@ -221,13 +244,16 @@ describe('what ffmpeg can be told, and can open', () => {
     expect(mayNeedParts(asked(p), ROOMY)).toBe(true)
     const made = exportParts(asked(p), ROOMY)
     whole(made, 0, 1800)
-    for (const range of made!) {
-      const args = buildRenderPlan({ ...asked(p), only: 'picture', range }).args
-      const graph = args.indexOf('-filter_complex')
-      // The graph goes in a file (render/graphFile.ts).
-      expect([...args.slice(0, graph), ...args.slice(graph + 2)].join(' ').length + 2 * 180).toBeLessThan(32_767)
-    }
+    for (const range of made!) expect(lineOf(asked(p), range)).toBeLessThan(32_767)
     expect(exportParts(asked(cuts(100, 60)), ROOMY)).toBeNull()
+  })
+
+  it('and a GIF takes more of it: its reader is named each time', () => {
+    const gif = asset('tiny', 64, 36, 'tiny.gif', { path: `C:\\${'x'.repeat(93)}.gif` })
+    const p = project(row('tiny', 190, 10), { assets: [gif] })
+    const made = exportParts(asked(p), ROOMY)
+    whole(made, 0, 1900)
+    for (const range of made!) expect(lineOf(asked(p), range)).toBeLessThan(32_767)
   })
 
   it('a Mac’s 256 open files, the song’s among them', () => {
@@ -282,15 +308,18 @@ describe('a half of an export', () => {
 
   it('leaves out the front of a clip that only plays, and of no other', () => {
     const late = (more: Partial<Clip>, asset = 'hd'): boolean => {
-      const one = project([clip(asset, 0, 900, more)])
+      const web = ['webm', 'mkv', 'ts'].map((ext) => ({ ...ASSETS[0], id: ext, path: `/films/a.${ext}` }))
+      const one = project([clip(asset, 0, 900, more)], { assets: [...ASSETS, ...web] })
       return buildRenderPlan({ ...asked(one), only: 'picture', range: { start: 600, end: 900 } }).args.includes('-noaccurate_seek')
     }
     expect(late({})).toBe(true)
     // A marked range is made as it always was.
     expect(buildRenderPlan({ ...asked(project([clip('hd', 0, 900)])), range: { start: 600, end: 900 } }).args).not.toContain('-noaccurate_seek')
     for (const more of [
-      { speed: 2 }, { ramp: { from: 1, to: 2 } }, { hold: true }, { steady: true }, { motion: { kind: 'shake', amount: 0.05 } },
+      { speed: 2 }, { ramp: { from: 1, to: 2 } }, { hold: true }, { steady: true }, { follow: {} }, { motion: { kind: 'shake', amount: 0.05 } },
       { keyframes: { opacity: [{ frame: 0, value: 0, ease: 'linear' }, { frame: 50, value: 1, ease: 'linear' }] } }, { path: [{ frame: 0, x: 0, y: 0 }, { frame: 20, x: 0.2, y: 0 }] }
     ] as Partial<Clip>[]) expect(late(more), JSON.stringify(more)).toBe(false)
+    // A seek in one of these lands elsewhere, or its picture may change size on the way: each is opened with an option this opening has not.
+    for (const kind of ['webm', 'mkv', 'ts']) expect(late({}, kind), kind).toBe(false)
   })
 })

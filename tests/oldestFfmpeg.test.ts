@@ -1062,7 +1062,7 @@ describe('every other ffmpeg command runs on the oldest bundled ffmpeg', () => {
     const filterOf = (argv: string[]): string => argv[argv.indexOf('-vf') + 1] ?? ''
     const byName = new Map(ANALYSIS_SHAPES.map((s) => [s.name, s.args()]))
     const part = byName.get(IN_PARTS.part)!.join(' ')
-    for (const words of ['-noaccurate_seek -ss 3.', 'trim=start_frame=120,', 'setpts=PTS-floor(', ':start_time=3', 'setpts=PTS+floor(3.000000/TB']) expect(part, words).toContain(words)
+    for (const words of ['-itsoffset 3 -noaccurate_seek -ss 3.', '-itsoffset 3 -loop 1', 'trim=start_frame=120,', 'setpts=PTS-floor(', 'trim=start=0:end=', ':start_time=3']) expect(part, words).toContain(words)
     expect(byName.get(IN_PARTS.sound)!.join(' ')).toContain('[aout]')
     expect(byName.get(`${IN_PARTS.join}, libx264`)!.join(' ')).toContain('-auto_convert 0 -f concat -i list.txt')
     expect(filterOf(byName.get('a moment’s footage pre-pass, cropped')!)).toContain('crop=')

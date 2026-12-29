@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { DEFAULT_ENCODE, type EncodeSpec } from '@shared/render/encode'
+import { DEFAULT_KEY } from '@shared/render/chromaKey'
 import type { Computer } from '@shared/render/parts'
 import { exportFailure, plainError, PLAIN_DISK_FULL, PLAIN_FILE_UNREADABLE, PLAIN_TOO_MANY_PIECES } from '@shared/errorText'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -22,9 +23,11 @@ interface Call {
   outputPath: string | null
   cwd?: string
   durationMs?: number | null
+  /** Its filter graph, which stands in a file of its own. */
+  graph?: string
 }
 const ffmpeg = vi.hoisted(() => ({
-  calls: [] as { args: string[]; outputPath: string | null; cwd?: string; durationMs?: number | null }[],
+  calls: [] as { args: string[]; outputPath: string | null; cwd?: string; durationMs?: number | null; graph?: string }[],
   /** What the run of this number does: ends well when it says nothing. */
   at: (_run: number): 'wait' | Error | undefined => undefined,
   /** What stood in the parts' folder at each run. */
@@ -38,13 +41,16 @@ vi.mock('../src/main/log', async (original) => ({ ...(await original<typeof impo
 vi.mock('../src/main/ffmpeg/probe', async (original) => ({ ...(await original<typeof import('../src/main/ffmpeg/probe')>()), probePixelFormat: () => Promise.resolve(ffmpeg.format) }))
 vi.mock('../src/main/ffmpeg/run', async (original) => {
   const real = await original<typeof import('../src/main/ffmpeg/run')>()
-  const { existsSync: there, readdirSync: list, rmSync: remove, writeFileSync: write } = await import('node:fs')
+  const { existsSync: there, readdirSync: list, readFileSync: read, rmSync: remove, writeFileSync: write } = await import('node:fs')
   const { basename: name, dirname: folder } = await import('node:path')
   return {
     ...real,
     runFfmpeg: (o: Call & { onProgress?: (p: number, speed: string | null) => void }) => {
-      const run = ffmpeg.calls.push({ args: o.args, outputPath: o.outputPath, cwd: o.cwd, durationMs: o.durationMs }) - 1
-      const out = o.args[o.args.length - 1]
+      const script = o.args.indexOf('-filter_complex_script')
+      const run = ffmpeg.calls.push({ args: o.args, outputPath: o.outputPath, cwd: o.cwd, durationMs: o.durationMs, graph: script < 0 ? undefined : read(o.args[script + 1], 'utf8') }) - 1
+      const last = o.args[o.args.length - 1]
+      // The reading of a steady clip writes to nothing, and its filter to the file.
+      const out = last === '-' ? o.outputPath! : last
       const parts = o.cwd ?? folder(out)
       ffmpeg.stood.push(parts.endsWith('.parts') && there(parts) ? list(parts).sort() : [])
       write(out, `run ${run} ${name(out)}`)
@@ -141,6 +147,45 @@ describe('an export made in parts', () => {
     // One line of the log, of numbers and no name.
     expect(ffmpeg.logged).toHaveLength(1)
     expect(ffmpeg.logged[0]).toMatch(/^info export made in \d parts: about \d\.\d GB of memory in one go, and the computer has 7\.0 GB$/)
+  })
+
+  it('hands every part all that one go is made with: the size, Steady, a look’s copy, the key’s scale, both kinds of captions, what the pictures are', async () => {
+    const dir = folder('all')
+    // A palette PNG by its header alone, whose name says something else.
+    const palette = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('\0\0\0\rIHDR\0\0\x01\0\0\0\x01\0\x08\x03\0\0\0crc!\0\0\0\x01tRNS\0', 'latin1')])
+    writeFileSync(join(dir, 'logo.jpg'), palette)
+    writeFileSync(join(dir, 'Свадьба.cube'), 'LUT_3D_SIZE 2\n')
+    writeFileSync(join(dir, 'words.ass'), '[Script Info]\n')
+    const plain = project()
+    const logo: MediaAsset = { ...plain.assets[0], id: 'logo', path: join(dir, 'logo.jpg'), name: 'logo.jpg', kind: 'image', width: 256, height: 256, fps: null, hasAudio: false }
+    const lut = { file: join(dir, 'Свадьба.cube'), intensity: 0.5, name: 'Свадьба' } as NonNullable<Clip['color']['lut']>
+    const pieces = plain.clips.map((c): Clip => ({ ...c, steady: true, key: DEFAULT_KEY, color: { ...c.color, lut } }))
+    const over: Clip = { ...plain.clips[0], id: 'over', assetId: 'logo', trackId: 'v2', duration: 480, inPoint: 0, motion: { kind: 'kenburns', direction: 'in', amount: 0.2 } }
+    const more: Partial<RenderOptions> = {
+      project: { ...plain, assets: [...plain.assets, logo], clips: [...pieces, over] }, canvas: { width: 540, height: 960 }, keyScale: 1.25,
+      steadyDir: join(dir, 'steady'), subtitlesPath: join(dir, 'words.ass'), captionOverlay: { listPath: '/bake/captions.txt', y: 700, height: 90 }
+    }
+    const pictures = (): Call[] => ffmpeg.calls.filter(({ args }) => args.includes('[vout]'))
+    await start(dir, { ...more, computer: ROOMY }).promise
+    const [one] = pictures()
+    ffmpeg.calls.length = 0
+    await start(dir, more).promise
+    const parts = pictures()
+    expect(parts.length).toBeGreaterThan(1)
+    const KINDS = {
+      size: /color=c=black:s=\d+x\d+/g, steady: /(?:vidstabtransform|deshake)=[^,;]*/g, look: /lut3d=[^,;]*/g, key: /chromakey=[^,;]*/g, captions: /ass=[^,;[]*/g, clear: /format=rgba,(?:[^;]*,)?zoompan/g
+    }
+    const found = ({ graph }: Call, kind: RegExp): string[] => [...graph!.matchAll(kind)].map(([text]) => text)
+    expect(found(one, KINDS.size)).toEqual(['color=c=black:s=540x960'])
+    expect(found(one, KINDS.look)[0]).toMatch(/look-[0-9a-f]{32}\.cube/)
+    for (const part of parts) {
+      for (const [name, kind] of Object.entries(KINDS)) {
+        expect(found(part, kind), name).not.toEqual([])
+        expect(found(one, kind), name).toEqual(expect.arrayContaining(found(part, kind)))
+      }
+      expect(part.args).toContain('/bake/captions.txt')
+      expect(part.cwd).toBe(one.cwd)
+    }
   })
 
   it('is not made so on a computer with room for it, and then nothing of its one run is another', async () => {
@@ -304,11 +349,12 @@ describe('the parts’ folder and list', () => {
     const name = (n: number): string => `${'a'.repeat(n - '.part'.length)}.part`
     expect(partsFolder(`/m/${name(254)}`, '/tmp/x', 'darwin')).toBe(`/m/${name(254)}s`)
     expect(inTemp(partsFolder(`/m/${name(255)}`, '/tmp/x', 'darwin'))).toBe(true)
-    // The 2018 build opens no path past 259 characters, and a part's name comes after the folder's.
+    // The 2018 build opens no path past 259 characters, and a file's name comes after the folder's: the sound's is the longest.
     const path = (n: number): string => `C:\\${'d'.repeat(100)}\\${name(n - 104)}`
-    expect(partsFolder(path(249), '/tmp/x', 'win32')).toBe(`${path(249)}s`)
-    expect(inTemp(partsFolder(path(250), '/tmp/x', 'win32'))).toBe(true)
-    expect(partsFolder(path(250), '/tmp/x', 'darwin')).toBe(`${path(250)}s`)
+    expect(partsFolder(path(248), '/tmp/x', 'win32')).toBe(`${path(248)}s`)
+    expect(`${path(248)}s\\sound.mp4`).toHaveLength(259)
+    expect(inTemp(partsFolder(path(249), '/tmp/x', 'win32'))).toBe(true)
+    expect(partsFolder(path(249), '/tmp/x', 'darwin')).toBe(`${path(249)}s`)
   })
 
   it('says each part’s length in millionths that do not add up to a wrong one', () => {

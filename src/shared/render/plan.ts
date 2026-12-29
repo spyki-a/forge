@@ -592,19 +592,28 @@ export function leftOut(clip: Clip, asset: MediaAsset, from: number, fps: number
  * `-noaccurate_seek` keeps what lies between the key frame and the place asked
  * for: in a film of few frames, a recording of a still screen, the picture
  * that is up there may have come seconds before, and the chain's `fps` holds
- * it. The end is a little late, and not counted from the first picture left as
- * `openFilm`'s is: what is read past the clip is not shown.
+ * it. Not one from before the clip's own first frame: there `openFilm` shows
+ * the next one that comes. The end is a little late, and not counted from the
+ * first picture left as `openFilm`'s is: what is read past the clip is not
+ * shown.
  */
 function openLate(clip: Clip, asset: MediaAsset, fps: number, left: number): ReturnType<typeof openFilm> {
   const cut = framesToSeconds(clip.inPoint, fps)
   const runUp = Math.min(FILM_RUN_UP_SECONDS, cut)
-  const at = cut - runUp + left / fps
   return {
-    input: ['-noaccurate_seek', '-ss', at.toFixed(6), '-i', localInput(asset.path)],
-    picture: [`setpts=PTS-${ticks(cut)}+${ticks(at)}`, `trim=end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
+    input: [...later(left, fps), '-noaccurate_seek', '-ss', (cut - runUp + left / fps).toFixed(6), '-i', localInput(asset.path)],
+    picture: [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, `trim=start=0:end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
     runUp
   }
 }
+
+/**
+ * Opens a clip whose front is left out on the time it is up. Told to the input
+ * and not to `setpts`: that one, in the 2018 build, leaves the end of a stream
+ * where it was, before its last picture, and `fps` then drops the last one or
+ * two (emulated: a photo that ended inside a part went black there).
+ */
+const later = (left: number, fps: number): string[] => (left > 0 ? ['-itsoffset', String(left / fps)] : [])
 
 /**
  * What a sound's opening left on it, taken off by the file's own clock: the
@@ -1534,7 +1543,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       } else {
         // A still needs an explicit length or it produces a single frame. Speed
         // means nothing to a photograph, so it takes exactly its timeline length.
-        args.push(...stillInputArgs(localInput(asset.path), ['-loop', '1', '-t', seconds(clip.duration - left, fps)], fps))
+        args.push(...stillInputArgs(localInput(asset.path), [...later(left, fps), '-loop', '1', '-t', seconds(clip.duration - left, fps)], fps))
       }
     } else {
       /*
@@ -1911,7 +1920,6 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
         zoomKeyframeFilter(clip, streamSize, fps, { width, height }, asset.kind === 'video' || asset.frames !== undefined)
     const prepare = [
       ...(ownMatte ? [] : (videoInputs[i].film?.picture ?? [])),
-      left > 0 && asset.kind === 'image' ? `setpts=PTS+${ticks(left / fps)}` : null,
       /*
        * Steadied first, on the frames exactly as decoded — before speed, crop
        * or fit. vidstab's motion file is indexed by the frames its analysis saw,

@@ -49,8 +49,12 @@ export interface InParts {
 /** A folder of parts in the temporaries folder, for the launch sweep (renderJob.ts `sweepTemporaries`). */
 export const PARTS_FOLDER = /^parts-[0-9a-f-]{36}$/
 
-/** The longest name of a file in it, with what stands in front. */
-const LONGEST_NAME = '/0000.mov'.length
+
+/** The list's own name, and the sound's before its ending. */
+const LIST = 'list.txt'
+const SOUND = 'sound'
+/** The longest name of a file in it, with what stands in front: a part's is four figures. */
+const LONGEST_NAME = `/${SOUND}.mp4`.length
 
 /**
  * Where the parts stand: beside the export's own temporary, on the disk that
@@ -87,10 +91,6 @@ export function leastBytes(spec: EncodeSpec, pixels: number, frames: number, fps
     : bitrateForCrf(spec.quality.crf, pixels)
   return (kbps * 1000 * framesToSeconds(frames, fps)) / 8 / 8
 }
-
-/** The list's own name, and the sound's before its ending. */
-const LIST = 'list.txt'
-const SOUND = 'sound'
 
 /**
  * The list ffmpeg's `concat` joins the parts by.

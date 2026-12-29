@@ -105,8 +105,16 @@ beforeAll(async () => {
   await writeFile(at('bake/captions.txt'), ['ffconcat version 1.0', ...held.flatMap((ticks, i) => [`file '${i}.png'`, `duration ${(ticks / CONCAT_RATE).toFixed(6)}`]), `file '${held.length - 1}.png'`, ''].join('\n'))
 })
 
+/**
+ * The 2018 build's `setpts`, which leaves a stream's end where it was before it
+ * (reframe.int.test.ts has it at length): there is no frame at an end, so POS
+ * is no number there. Nor has a made-up canvas one, whose own is left alone.
+ */
+const as2018 = (graph: string): string =>
+  graph.replace(/setpts=('[^']*'|[^,;[]*)/g, (whole, e: string) => (e === 'PTS-STARTPTS' ? whole : `setpts='if(isnan(POS),PTS,${e.startsWith("'") ? e.slice(1, -1) : e})'`))
+
 /** Every frame of the plan's picture before it is encoded, as its own md5, and each at its own time. */
-async function pictures(request: Partial<RenderRequest> & { project: Project }, part?: FrameRange): Promise<string[]> {
+async function pictures(request: Partial<RenderRequest> & { project: Project }, part?: FrameRange, graphOf = (graph: string): string => graph): Promise<string[]> {
   const { args, durationFrames } = buildRenderPlan({
     outputPath: at('never.mp4'),
     resolveAsset: (name) => at(name),
@@ -115,6 +123,8 @@ async function pictures(request: Partial<RenderRequest> & { project: Project }, 
     ...(part ? { only: 'picture' as const, range: part } : {})
   })
   const length = ['-t', args[args.lastIndexOf('-t') + 1]]
+  const graph = args.indexOf('-filter_complex') + 1
+  args[graph] = graphOf(args[graph])
   const { stdout } = await run(
     FFMPEG,
     [...args.slice(0, args.indexOf('-map')), '-map', '[vout]', ...length, '-c:v', 'rawvideo', '-f', 'framemd5', 'pipe:1', ...(part ? [] : ['-map', '[aout]', ...length, '-f', 'null', '-'])],
@@ -212,6 +222,40 @@ describe('a border inside a clip', () => {
     }
     const p = project([clip('card', 0, 300), long('green', { trackId: 'v2', key: DEFAULT_KEY })])
     await same('a key', { project: p }, [101])
+  })
+
+  it('that began in a still stretch of its film, on the picture that comes next', async () => {
+    // From 2.5 s: nothing new comes until 5.4 s, and what was there before the cut is not shown.
+    const p = project([clip('odd', 0, 200, { inPoint: 75 }), word(120)])
+    expect(leftOut(p.clips[0], assetById(p, 'odd')!, 60, FPS)).toBe(30)
+    await same('a recording of a still screen', { project: p }, [60, 86])
+  })
+
+  /*
+   * `setpts` in the 2018 build moves the pictures and not the end of their
+   * stream, and a clip that ended before it did lost its last picture or two:
+   * a photo went black, words went early. On Windows this is the build's own
+   * run; here it is emulated.
+   */
+  it('that ends in the part, where an end is not re-timed (the 2018 build)', async () => {
+    const graphOf = process.platform === 'darwin' ? as2018 : undefined
+    for (const fps of [30, 60]) {
+      const ends = 6 * fps
+      const last = (assetId: string): number => (assetId === 'photo' || assetId === 'word' ? 0 : ends)
+      const plays: [string, Clip[]][] = [
+        ...['photo', 'r30', 'r24', 'r60'].map((id): [string, Clip[]] => [id, [clip(id, 0, ends, { inPoint: last(id) }), clip('r25', ends, fps)]]),
+        ['word', [clip('r25', 0, 7 * fps), clip('word', 0, ends, { trackId: 'v2', inPoint: 0 })]]
+      ]
+      for (const [name, clips] of plays) {
+        const given = project(clips)
+        const p = { ...given, settings: { ...given.settings, fps }, assets: given.assets.map((a) => (a.kind === 'video' ? { ...a, durationFrames: 12 * fps } : a)) }
+        const begins = { start: 3 * fps, end: ends + 5 }
+        const own = p.clips.find((c) => c.assetId === name)!
+        expect(leftOut(own, assetById(p, name)!, begins.start, fps), name).toBe(2 * fps)
+        expect(await pictures({ project: p }, begins, graphOf), `${name} at ${fps} fps`).toEqual((await pictures({ project: p })).slice(begins.start, begins.end))
+      }
+    }
+    notes.push('the end of a clip inside a part, with an end that is not re-timed: the same')
   })
 
   it('that stands still, a photo with words over it', async () => {
