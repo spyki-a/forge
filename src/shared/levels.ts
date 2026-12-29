@@ -82,21 +82,28 @@ export const LONG_PAUSE = 0.7
 /** What is left of it after the last word and before the next one, in seconds: the end of the one and the breath before the other are whole. */
 export const AFTER_WORD = 0.15
 export const BEFORE_WORD = 0.2
-/** Quiet is this much under the voice, in decibels, and in a room that is not quiet itself nearer to the voice than to the room by this share. */
-const UNDER_VOICE = 21
-const OVER_ROOM = 0.4
+/**
+ * Quiet is what is hardly louder than the room, in decibels, or in a room that
+ * is loud itself nearer to it than to the voice by this share. It was 21 dB
+ * under the voice, and of a talk with a second person 18 dB further off 8 s of
+ * what that one said were a pause. This near to the room a talk in a quiet one
+ * has two pauses fewer of 23, and none of those seconds is lost.
+ */
+const OVER_ROOM = 8
+const NEARER = 0.4
+/** Under this nobody hears anything beside a voice, in decibels: a file whose silence was made has a room of nothing at all. */
+const UNDER_VOICE = 30
 /** With less than this between the voice and the room nobody can tell the one from the other. */
 const APART = 9
 /** Fewer seconds than this are between two syllables. */
 const LEAST = 0.1
-/** So long, in seconds, is a click. */
+/** So long, in seconds, is a click. Whatever is longer is somebody, however quiet, and however little of it was written down. */
 const CLICK = 0.06
-/** What no word is said in and stays this much under the voice, for no longer than this, is somebody who moves or breathes. */
-const NO_VOICE = 10
-const NO_WORD_SECONDS = 1
+/** Unless there is more of it than this within half a second on either side: what is said under one's breath comes in pieces as short. */
+const CLICKS = 0.1
 /** A word that lasts longer, in seconds, is one the transcriber lets last into a silence, or begin in one: it is said at one of its ends. */
 const LONGEST_WORD = 0.8
-/** So near after a word such a sound is its own, the t it ends with, and so near before one it is the p it begins with. */
+/** So near after a word a click is its own, the t it ends with, and so near before one it is the p it begins with. */
 const AFTER_IT = 0.25
 const BEFORE_IT = 0.1
 /** Under this the transcriber doubted a word (posters/heard.ts). */
@@ -121,33 +128,32 @@ export function quietIn(levels: Uint8Array, words: readonly Pick<Word, 'startMs'
   const room = shareOf(levels, 0.05)
   if (voice === null || room === null) return []
   if (voice - room < APART) return null
-  const under = Math.max(voice - UNDER_VOICE, room + OVER_ROOM * (voice - room))
+  const under = Math.max(voice - UNDER_VOICE, room + Math.min(OVER_ROOM, NEARER * (voice - room)))
 
-  /** What is heard between two quiet stretches and ends none of them. */
-  const noVoice = (from: number, to: number): boolean => {
-    if (to - from <= CLICK * LEVELS_A_SECOND) return true
-    if (to - from > NO_WORD_SECONDS * LEVELS_A_SECOND) return false
-    for (let i = from; i < to; i++) if (said[i] === 1 || dB(levels[i]) > voice - NO_VOICE) return false
-    return true
-  }
   const out: Quiet[] = []
   /** The quiet runs that are one stretch so far. */
   let runs: { from: number; to: number }[] = []
   const settle = (): void => {
-    const short = (run: { from: number; to: number }, seconds: number): boolean => runs.length > 1 && run.to - run.from < seconds * LEVELS_A_SECOND
-    while (runs.length > 0 && runs[0].from > 0 && short(runs[0], AFTER_IT)) runs.shift()
-    while (runs.length > 0 && runs[runs.length - 1].to < levels.length && short(runs[runs.length - 1], BEFORE_IT)) runs.pop()
+    const near = (run: { from: number; to: number }, seconds: number): boolean => runs.length > 1 && run.to - run.from < seconds * LEVELS_A_SECOND
+    while (runs.length > 0 && runs[0].from > 0 && near(runs[0], AFTER_IT)) runs.shift()
+    while (runs.length > 0 && runs[runs.length - 1].to < levels.length && near(runs[runs.length - 1], BEFORE_IT)) runs.pop()
     const [from, to] = [runs[0]?.from ?? 0, runs[runs.length - 1]?.to ?? 0]
     if (to - from >= LEAST * LEVELS_A_SECOND) out.push({ from: from / LEVELS_A_SECOND, to: to / LEVELS_A_SECOND })
     runs = []
   }
-  for (let i = 0; i < levels.length; ) {
-    let to = i
-    const is = dB(levels[i]) < under
-    while (to < levels.length && dB(levels[to]) < under === is) to++
-    if (is) runs.push({ from: i, to })
-    else if (!noVoice(i, to)) settle()
-    i = to
+  const all: { from: number; to: number; quiet: boolean }[] = []
+  levels.forEach((level, i) => {
+    const [quiet, now] = [dB(level) < under, all[all.length - 1]]
+    if (now?.quiet === quiet) now.to = i + 1
+    else all.push({ from: i, to: i + 1, quiet })
+  })
+  const short = ({ from, to }: { from: number; to: number }): boolean => to - from <= CLICK * LEVELS_A_SECOND
+  /** How much of all before each hundredth is in sounds as short as a click. */
+  const clicks = new Uint32Array(levels.length + 1)
+  for (const { from, to, quiet } of all) for (let i = from; i < to; i++) clicks[i + 1] = clicks[i] + (!quiet && short({ from, to }) ? 1 : 0)
+  for (const one of all) {
+    if (one.quiet) runs.push(one)
+    else if (!short(one) || clicks[at(one.to / LEVELS_A_SECOND + 0.5)] - clicks[at(one.from / LEVELS_A_SECOND - 0.5)] > CLICKS * LEVELS_A_SECOND) settle()
   }
   settle()
   // A word that was heard clearly and lies whole in the quiet was said quietly. In what is left beside the voice it is the time that is a little out: the words round a pause are.

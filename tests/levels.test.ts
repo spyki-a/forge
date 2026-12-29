@@ -89,19 +89,36 @@ describe('where nobody speaks', () => {
   it('a click in a pause does not end it, a short word does', () => {
     const levels = (s: Sound): Uint8Array => made(10, -66, [...spoken(-38), s])
     expect(seen(quietIn(levels({ from: 4, to: 4.03, db: -30, kind: 'noise' }), WORDS))).toEqual(PAUSES)
-    expect(seen(quietIn(levels({ from: 4, to: 4.2, db: -38 }), WORDS))).toEqual([[0, 1], [3, 4], [4.2, 5], [9, 10]])
+    for (const to of [4.2, 4.09]) expect(seen(quietIn(levels({ from: 4, to, db: -38 }), WORDS))).toEqual([[0, 1], [3, 4], [Math.round(to * 10) / 10, 5], [9, 10]])
   })
 
-  it('a breath belongs to the pause it is taken in, and somebody who says something quietly does not', () => {
-    const breath: Sound = { from: 4.2, to: 4.8, db: -54, kind: 'noise' }
-    const levels = made(10, -66, [...spoken(-38), breath])
-    expect(seen(quietIn(levels, [word(0.4, 3), word(4.9, 7), word(7, 9)]))).toEqual(PAUSES)
-    // The same sound where a word is said.
-    expect(seen(quietIn(levels, [word(0.4, 3), word(4.2, 4.8), word(4.9, 7), word(7, 9)]))).toEqual([[0, 1], [3, 4.2], [9, 10]])
+  it('a breath that is hardly louder than the room belongs to the pause it is taken in', () => {
+    const levels = (db: number): Uint8Array => made(10, -66, [...spoken(-38), { from: 4.2, to: 4.8, db, kind: 'noise' }])
+    expect(seen(quietIn(levels(-61), [word(0.4, 3), word(4.9, 7), word(7, 9)]))).toEqual(PAUSES)
+    expect(seen(quietIn(levels(-54), [word(0.4, 3), word(4.9, 7), word(7, 9)]))).toEqual([[0, 1], [3, 4.2], [9, 10]])
+  })
+
+  it('nobody is cut off for being quiet: a second person further off, or a whisper, of whom no word was written down', () => {
+    // Syllables with a hair of nothing between them, for two seconds of a pause of five.
+    const said = (syllable: number, rest: number, db: number, kind: Sound['kind']): Sound[] =>
+      Array.from({ length: Math.round(2 / (syllable + rest)) }, (_, i) => ({ from: 4.5 + i * (syllable + rest), to: 4.5 + i * (syllable + rest) + syllable, db, kind }))
+    const words = [word(0.4, 3), word(8, 11)]
+    const quiet = (more: Sound[], room = -66): number[][] | null => seen(quietIn(made(12, room, [{ from: 1, to: 3, db: -38 }, { from: 8, to: 11, db: -38 }, ...more]), words))
+    expect(quiet([])).toEqual([[0, 1], [3, 8], [11, 12]])
+    for (const [db, room] of [[-48, -66], [-52, -66], [-56, -72], [-58, -76]] as const) {
+      expect(quiet(said(0.22, 0.08, db, 'voice'), room), `${db}`).toEqual([[0, 1], [3, 4.5], [6.5, 8], [11, 12]])
+      expect(quiet(said(0.15, 0.1, db, 'noise'), room), `${db}, whispered`).toEqual([[0, 1], [3, 4.5], [6.4, 8], [11, 12]])
+    }
+    // Each piece as short as a click.
+    expect(quiet(said(0.04, 0.05, -54, 'noise'))).toEqual([[0, 1], [3, 4.5], [6.4, 8], [11, 12]])
+  })
+
+  it('and a file whose silence was made has pauses though its room is nothing at all', () => {
+    expect(seen(quietIn(made(10, -120, [...spoken(-38), { from: 4, to: 4.5, db: -80, kind: 'noise' }]), WORDS))).toEqual(PAUSES)
   })
 
   it('nor does a word hold one that the transcriber lets last through all of it', () => {
-    const lips: Sound = { from: 4, to: 4.1, db: -52, kind: 'noise' }
+    const lips: Sound = { from: 4, to: 4.05, db: -52, kind: 'noise' }
     const levels = made(10, -66, [...spoken(-38), lips])
     expect(seen(quietIn(levels, [word(1, 2.7), word(2.7, 4.9), word(4.9, 9)]))).toEqual(PAUSES)
     expect(seen(quietIn(levels, [word(1, 3), word(3.1, 5.3), word(5.3, 9)]))).toEqual(PAUSES)
@@ -126,10 +143,10 @@ describe('where nobody speaks', () => {
     expect(more(word(3.05, 3.12))).toEqual(PAUSES)
   })
 
-  it('under a song of the same file is found only where the song is far under the voice', () => {
+  it('under a song of the same file is found only where the song is hardly heard', () => {
     const song = (db: number): Uint8Array => made(10, -70, [...spoken(-30), { from: 0, to: 10, db, kind: 'music' }])
-    expect(seen(quietIn(song(-60), WORDS))).toEqual(PAUSES)
+    expect(seen(quietIn(song(-68), WORDS))).toEqual(PAUSES)
     // Never a piece of somebody speaking.
-    for (const db of [-55, -50, -45, -40, -35, -30]) for (const q of quietIn(song(db), WORDS) ?? []) for (const s of SPOKEN) expect(Math.min(q.to, s.to) - Math.max(q.from, s.from)).toBeLessThan(0.1)
+    for (const db of [-60, -55, -50, -45, -40, -35, -30]) for (const q of quietIn(song(db), WORDS) ?? []) for (const s of SPOKEN) expect(Math.min(q.to, s.to) - Math.max(q.from, s.from)).toBeLessThan(0.1)
   })
 })
