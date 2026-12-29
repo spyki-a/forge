@@ -292,6 +292,15 @@ describe('before the first beat', () => {
     expect(second({})).toBe(4000)
   })
 
+  it('changes no picture right before the end, where nobody would see the last one', () => {
+    // A bar line every 2 s, and .4 s of the song after the last one.
+    const cuts = planCuts(analysis(120, 20.4, { attacks: [] }), { fps: 30, transitionRate: 0 })
+    expect(cuts.map((c) => c.ms).filter((ms) => ms > 16000)).toEqual([18000])
+    // With enough of it left there is one, and so where a word is sung.
+    expect(planCuts(analysis(120, 20.7, { attacks: [] }), { fps: 30, transitionRate: 0 }).at(-1)?.ms).toBe(20000)
+    expect(planCuts(analysis(120, 20.4, { attacks: [] }), { fps: 30, transitionRate: 0, lyrics: [{ ms: 20000, punch: 0.9, text: 'light' }] }).at(-1)).toMatchObject({ ms: 20000, reason: 'lyric' })
+  })
+
   it('an answer that tells no attacks is cut as it always was, to the letter', () => {
     // Written down from the planner as it was before it knew of attacks.
     const was = [

@@ -225,7 +225,7 @@ export function transitionTierFor(reason: CutReason, energyTier: number): Transi
 
 const isStructural = (reason: CutReason): boolean => reason === 'drop' || reason === 'section' || reason === 'buildup-end'
 
-/** A cut on the grid stands no nearer than this to one the song itself asks for. */
+/** A cut on the grid stands no nearer than this to one the song itself asks for, and none so near to the end. */
 const GRID_KEEPS_MS = 600
 /** A sound fainter than this is nothing to cut on. */
 const OPENING_FAINT = 0.15
@@ -290,6 +290,8 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
   const push = (ms: number, reason: CutReason, label?: string, beatMs = ms): void => {
     const rounded = Math.round(ms)
     if (rounded < 0 || rounded > analysis.durationMs) return
+    // Nor right before the end: the last picture was gone before it was seen.
+    if (attacks && reason !== 'lyric' && rounded > analysis.durationMs - GRID_KEEPS_MS) return
     // Two cuts a few frames apart read as a glitch, not an edit.
     if (cuts.some((c) => Math.abs(c.ms - rounded) < 120)) return
     if (seen.has(rounded)) return
