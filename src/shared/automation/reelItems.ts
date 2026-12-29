@@ -14,6 +14,8 @@ export interface ReelFiles {
   talks: MediaAsset[]
   /** So many more there would be, but their files are missing. */
   missing: number
+  /** The song is a video's own sound: that video is not among them. */
+  sings: boolean
 }
 
 /** The person's own videos that can be cut. A printed one is a picture of the app's, and the song's own film would play beside itself. */
@@ -42,7 +44,14 @@ export function reelFiles(project: Project): ReelFiles {
   const { every, row, talks } = inOrder(project)
   const there = (asset: MediaAsset): boolean => !asset.offline
   const all = every.filter(there)
-  return { all, on: row.filter((asset) => there(asset) && !talks.has(asset)), talks: row.filter((asset) => there(asset) && talks.has(asset)), missing: every.length - all.length }
+  const song = songClip(project)?.assetId
+  return {
+    all,
+    on: row.filter((asset) => there(asset) && !talks.has(asset)),
+    talks: row.filter((asset) => there(asset) && talks.has(asset)),
+    missing: every.length - all.length,
+    sings: project.assets.some((asset) => asset.id === song && isReelVideo(asset, undefined))
+  }
 }
 
 /** `pressed`: those that a press put in, a talk among them. */

@@ -26,8 +26,11 @@ function counted(files: readonly Pick<MediaAsset, 'kind'>[], between = ' and '):
 export const reelCount = ({ all }: ReelFiles): string => counted(all, ', ') || '0 photos'
 
 /** The "Uses:" line. */
-export function reelUses({ all, on, talks, missing }: ReelFiles): string {
-  if (all.length === 0) return missing > 0 ? `nothing yet — ${missing === 1 ? 'the file is' : `${missing} files are`} missing` : NO_REEL_FILES
+export function reelUses({ all, on, talks, missing, sings }: ReelFiles): string {
+  if (all.length === 0) {
+    if (missing > 0) return `nothing yet — ${missing === 1 ? 'the file is' : `${missing} files are`} missing`
+    return sings ? 'nothing yet — the one video is the song’s own' : NO_REEL_FILES
+  }
   if (on.length === 0) return talks.length === all.length ? `nothing yet — somebody talks in your ${all.length === 1 ? 'video' : 'videos'}` : 'nothing yet — every picture is taken out'
   // The numbers say nothing more while they go as the files lie in Upload.
   if (on.length < all.length || on.some((file, i) => file !== all[i])) return on.length === 1 ? counted(on) : `${counted(on)}, in the order of their numbers`

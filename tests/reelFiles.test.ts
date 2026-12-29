@@ -210,6 +210,7 @@ describe('the words of the tile', () => {
     expect(reelUses(files(project([video('a', 10, { offline: true })])))).toBe('nothing yet — the file is missing')
     expect(reelUses(files(project([video('a', 10, { offline: true }), photo('b', { offline: true })])))).toBe('nothing yet — 2 files are missing')
     expect(reelUses(files(project([video('a')], { transcripts: { a: words(3) } })))).toBe('nothing yet — somebody talks in your video')
+    expect(reelUses(files(project([video('a')], { clips: [clip('a', 'a1')] })))).toBe('nothing yet — the one video is the song’s own')
     expect(reelUses(files(project(twelve)))).toBe('all 12 photos in Upload')
     expect(reelUses(files(project([photo('a')])))).toBe('the one photo in Upload')
     expect(reelUses(files(project([video('a')])))).toBe('the one video in Upload')
