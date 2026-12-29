@@ -34,7 +34,7 @@ let known: number[] = []
 let focused = 0
 /** The bar 100 px in from the window's edge. */
 const bar = { getBoundingClientRect: () => ({ left: 100, top: 0, width: 210, height: 14 }) }
-function open(clips: Clip[] = [clip('a', 30), clip('b', 90)], asset: Partial<MediaAsset> = {}): void {
+function open(clips: Clip[] = [clip('a', 30), clip('b', 300)], asset: Partial<MediaAsset> = {}): void {
   m?.unmount()
   const base = emptyProject('moments')
   useEditor.setState({ ...useEditor.getInitialState(), project: { ...base, settings: { ...base.settings, fps: 30 }, assets: [{ ...film, ...asset }], clips }, selectedClipId: 'a', selectedClipIds: ['a'], playhead: 7, playing: true, past: [], future: [] })
