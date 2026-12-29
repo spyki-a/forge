@@ -275,6 +275,13 @@ describe('the words of the tile', () => {
     expect(heardUnder(twice).map((c) => c.id)).toEqual(['its picture', 'sound'])
   })
 
+  it('a song that posters ended is as long as it was before them: the reel is, too (V19)', () => {
+    const ended = { ...clip('song', 'a1'), duration: 300, postersEnd: { at: 10, was: 30 } }
+    const late = project([video('a')], { clips: [ended, { ...clip('a', 'v1'), start: 600, duration: 60 }] })
+    expect(heardUnder(late)).toHaveLength(1)
+    expect(heardUnder({ ...late, clips: [{ ...ended, postersEnd: undefined }, late.clips[1]] })).toEqual([])
+  })
+
   it('a talk whose sound was split is heard as its Vocals and its Music; the halves of the song are the song', () => {
     const half = (of: string, part: 'vocals' | 'music'): MediaAsset => ({ ...song, id: `${of} ${part}`, path: `/split/${of}-${part}.wav`, half: { of, part, fromMs: 0 } })
     const lanes = ['a1', 'a2', 'a3', 'a4', 'a5'].map((id): Track => ({ ...emptyProject().tracks.find((t) => t.kind === 'audio')!, id }))

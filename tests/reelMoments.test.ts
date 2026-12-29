@@ -282,11 +282,20 @@ describe('the end of the film', () => {
     expect(old).toBeLessThanOrEqual(3)
   })
 
+  /** Pieces of a second, and the last one so many frames. */
+  const filled = (files: ReelItem[], count: number, last = 30) => {
+    const pieces = Array.from({ length: count }, (_, k): SongPiece => ({ from: k * 30, frames: k === count - 1 ? last : 30, on: 'even', loud: 0.5 }))
+    return fillPieces(files, { pieces, places: [], feel: 'beat' }, { fps: 30, pace: 'fast' })
+  }
+  const file = (assetId: string, frames: number): ReelItem => ({ assetId, kind: 'video', frames, cuts: [] })
+
+  it('and a photo that is shown once is shown there, and not before it as well', () => {
+    const { moments, again } = filled([file('A', 240), file('B', 240), { assetId: 'p', kind: 'photo', frames: 150, cuts: [] }], 6)
+    expect([moments.map((m) => m.assetId).join(''), again]).toEqual(['ABABAp', 0])
+  })
+
   it('and where the last piece is too long for the last video nothing of it is kept back', () => {
-    const lengths = [...new Array<number>(10).fill(30), 120]
-    const pieces = lengths.map((frames, k): SongPiece => ({ from: k * 30, frames, on: 'even', loud: 0.5 }))
-    const file = (assetId: string, frames: number): ReelItem => ({ assetId, kind: 'video', frames, cuts: [] })
-    const { moments, again } = fillPieces([file('A', 150), file('B', 150), file('C', 75)], { pieces, places: [], feel: 'beat' }, { fps: 30, pace: 'fast' })
+    const { moments, again } = filled([file('A', 150), file('B', 150), file('C', 75)], 11, 120)
     // C has two new moments, and both are shown.
     expect(moments.map((m) => m.assetId).join('')).toBe('ABCABCABABA')
     expect(again).toBe(1)
