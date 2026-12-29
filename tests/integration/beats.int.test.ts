@@ -787,6 +787,42 @@ describeWithVenv('audio.beats', () => {
       expect(heard.loud.of).toHaveLength(100)
       expect(heard.tiers).toHaveLength(heard.beats.length)
     }
+    // Cut on a beat, and that a hair late: it begins with the beat all the same.
+    const { beats: told } = await listen(path)
+    for (const at of [told[50], told[77]]) {
+      const heard = await listen(path, { startMs: at + 6, endMs: at + 10_006 })
+      expect(heard.beats[0], `${at}`).toBeLessThan(5)
+      expect(heard.beats[1], `${at}`).toBeGreaterThan(450)
+    }
+  }, 300_000)
+
+  /*
+   * The sound of a phone's film or of a screen recording often begins after its
+   * picture, and a recorder loses pieces of it. Raw samples carry no clock: read
+   * as they come, every beat after that is early by what is missing.
+   */
+  it('tells the times of the file, though its sound begins late or has holes, whole and in a part', async () => {
+    const beats = evenBeats(109, 36, 0.3)
+    const sound = playedBy('on-time', beats, { seconds: 36 }).path
+    const film = (name: string, late: number, how: string[]): string => {
+      const path = join(dir, name)
+      execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=black:s=64x64:r=10:d=37', '-itsoffset', String(late), '-i', sound, '-map', '0:v', '-c:v', 'libx264', '-preset', 'ultrafast', ...how, path], { windowsHide: true })
+      return path
+    }
+    // Four lost pieces of 60 ms: each less than the tenth of a second that ffmpeg writes by itself.
+    const lost = [4.09, 7.93, 12.33, 15.63].map((t) => `not(between(t,${t},${t + 0.0599}))`).join('*')
+    for (const [path, late] of [
+      [film('late.mp4', 0.7, ['-map', '1:a', '-c:a', 'aac', '-b:a', '128k']), 0.7],
+      [film('holes.mkv', 0, ['-filter_complex', `[1:a]asetnsamples=n=441,aselect='${lost}'[a]`, '-map', '[a]', '-c:a', 'pcm_s16le']), 0]
+    ] as const) {
+      for (const part of [{}, { startMs: 5000, endMs: 20_000 }, { startMs: 20_000.4, endMs: 35_000 }]) {
+        const heard = await listen(path, part)
+        const said = `${path.slice(dir.length + 1)} ${JSON.stringify(part)}`
+        expect(Math.abs(heard.bpm - 109), said).toBeLessThan(0.1)
+        expect(beside(heard.beats.map((ms) => ms + (part.startMs ?? 0)), beats.map((at) => at + late)).most, said).toBeLessThan(12)
+        if (part.endMs) expect(heard.durationMs, said).toBe(Math.round(part.endMs - part.startMs))
+      }
+    }
   }, 300_000)
 
   it('finds where something big comes in, though that is beside the beat, and how long it was quiet before', async () => {

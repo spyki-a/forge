@@ -32,38 +32,37 @@ such parts had the bars of the whole song, read with this 16 of 16.
 """
 
 
-def _decode_mono(
-    path: str,
-    ffmpeg: str,
-    start_ms: float = 0.0,
-    end_ms: float | None = None,
-) -> "Any":
-    """Decode to mono float32, optionally only a window of the file.
+def decode_args(path: str, ffmpeg: str, start_ms: float = 0.0, end_ms: float | None = None) -> list[str]:
+    """The ffmpeg argv for a file's sound as mono floats, or only for a stretch of it: pure, so the floor test can scan it.
 
-    The window matters: a reel is built against the part of the song the user
-    kept, not the whole four-minute upload. Seeking before -i is the fast path
-    and is accurate enough here, because everything downstream is quantised to
-    onsets anyway. Returned times are relative to the window start.
+    The stretch matters: a reel is built against the part of the song the user
+    kept, not the whole four-minute upload. Seeking before -i is the fast path:
+    a decoder that starts in the middle of a file gets the first hundredths of a
+    second wrong, and no beat hangs on those. Never ``-ss 0``, which loses an
+    AAC's first packet.
+
+    Raw samples carry no clock. The sound of a phone's film or of a screen
+    recording often begins after its picture, and a recorder loses pieces of it:
+    what is missing is written as silence, in the export's own words
+    (``src/shared/render/plan.ts``), or every beat after it came out early.
     """
-    import numpy as np
-
-    trim: list[str] = []
-    if start_ms > 0:
-        trim += ["-ss", f"{start_ms / 1000:.3f}"]
+    seek = round(start_ms)
+    trim = ["-ss", f"{seek / 1000:.3f}"] if seek > 0 else []
     if end_ms is not None and end_ms > start_ms:
         trim += ["-t", f"{(end_ms - start_ms) / 1000:.3f}"]
+    return [
+        ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
+        *trim,
+        "-i", path, "-vn", "-af", f"aresample={ANALYSIS_RATE}:async=1:min_hard_comp=0.03:first_pts=0", "-ac", "1",
+        "-f", "f32le", "pipe:1",
+    ]
 
-    process = subprocess.run(
-        [
-            ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error",
-            *trim,
-            "-i", path, "-vn", "-ac", "1", "-ar", str(ANALYSIS_RATE),
-            "-f", "f32le", "pipe:1",
-        ],
-        capture_output=True,
-        check=False,
-        **media._NO_WINDOW,
-    )
+
+def _decode_mono(path: str, ffmpeg: str, start_ms: float = 0.0, end_ms: float | None = None) -> "Any":
+    """The samples of a file, or of a stretch of it, from the stretch's start."""
+    import numpy as np
+
+    process = subprocess.run(decode_args(path, ffmpeg, start_ms, end_ms), capture_output=True, check=False, **media._NO_WINDOW)
     if process.returncode != 0:
         message = process.stderr.decode("utf-8", "replace").strip()
         raise ValueError(message or "ffmpeg could not decode this audio")

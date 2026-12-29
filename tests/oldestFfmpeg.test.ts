@@ -580,13 +580,12 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
  * moments' footage pre-pass, a steady clip's motion analysis, the Converter's
  * presets, a voice-over's conversion — and the AI helper's decodes, which are
  * Python (sidecar/forge_sidecar/media.py `frame_args` / `decode_args`, the
- * face pass's decoder, §4.3, and `audio_args`, the voice splitter's), asked
- * for their argv through the helper's own interpreter. Each is scanned whole
- * by the same blocklist.
+ * face pass's decoder, §4.3, `audio_args`, the voice splitter's, and beats.py
+ * `decode_args`, a song's), asked for their argv through the helper's own
+ * interpreter. Each is scanned whole by the same blocklist.
  *
- * Not here, because no pure builder exists: the helper's beat decode
- * (beats.py `_decode_mono`, `-ss`/`-t`/`-ac`/`-ar` and no filter) and its
- * plane writer (depth.py `_write_rgba`, an image encode), and main's stems
+ * Not here, because no pure builder exists: the helper's plane writer
+ * (depth.py `_write_rgba`, an image encode), and main's stems
  * split, waveform, mask-tag probe (src/main/transitions/maskTags.ts:50,
  * `scale=…,format=gray`) and graphics compositor
  * (src/main/graphics/compositor.ts:60, `overlay=0:0:shortest=1,
@@ -603,6 +602,8 @@ interface HelperArgs {
   frames: string[]
   frame: string[]
   sound: string[]
+  song: string[]
+  opens: string[]
 }
 let helperOnce: HelperArgs | null = null
 function helperArgs(): HelperArgs {
@@ -610,10 +611,13 @@ function helperArgs(): HelperArgs {
   const script = [
     'import json',
     'from forge_sidecar import media',
+    'from forge_sidecar.capabilities import beats',
     'print(json.dumps({',
     '  "frames": media.frame_args("/tmp/in.mp4", "ffmpeg", 5, 640, 360, 1500, 2500),',
     '  "frame": media.decode_args("/tmp/in.mp4", "ffmpeg", 640, 360, 1500),',
     '  "sound": media.audio_args("/tmp/in.mp4", "ffmpeg", 1500, 2500),',
+    '  "song": beats.decode_args("/tmp/in.mp4", "ffmpeg", 1500, 2500),',
+    '  "opens": beats.decode_args("/tmp/in.mp4", "ffmpeg", 0.4, 2500),',
     '}))'
   ].join('\n')
   const out = execFileSync(HELPER_PYTHON, ['-c', script], {
@@ -684,6 +688,7 @@ const ANALYSIS_SHAPES: { name: string; args: () => string[] }[] = [
   { name: 'the helper’s frame stream (media.frame_args — the face pass’s decoder)', args: () => helperArgs().frames },
   { name: 'the helper’s one-frame decode (media.decode_args)', args: () => helperArgs().frame },
   { name: 'the helper’s sound decode (media.audio_args — the voice splitter’s)', args: () => helperArgs().sound },
+  { name: 'the helper’s song decode (beats.decode_args)', args: () => helperArgs().song },
   { name: 'step 1’s scene pass (sceneArgs — the shot finder)', args: () => sceneArgs('/tmp/in.mp4', { ...SCENE_DEFAULTS, startMs: 1500, endMs: 2500 }) },
   // Step 1's exit reader (docs/CLIPS.md §4.10): the source frames the export shows on chosen clip frames, then a sheet of them.
   ...[1, 2].map((speed) => ({
@@ -1048,6 +1053,11 @@ describe('every other ffmpeg command runs on the oldest bundled ffmpeg', () => {
     // Its gaps kept as silence and its ends counted in samples, by filters of 2013 and before; the seek is early by the lead.
     expect(helper.sound[helper.sound.indexOf('-af') + 1]).toBe('aresample=44100:async=1:first_pts=0,atrim=start_sample=11025:end_sample=55125')
     expect(helper.sound.slice(0, helper.sound.indexOf('-i')).join(' ')).toContain('-ss 1.250')
+    // A song's beats are laid on the same clock as the song in the export: its words.
+    expect(helper.song[helper.song.indexOf('-af') + 1]).toBe('aresample=22050:async=1:min_hard_comp=0.03:first_pts=0')
+    // And never a seek to 0, which is not the same as none (EFFECTS.md §75).
+    expect(helper.song.slice(0, helper.song.indexOf('-i')).join(' ')).toContain('-ss 1.500')
+    expect(helper.opens).not.toContain('-ss')
     // The scene pass: select's scene score, printed, on rgb24, on a branch that ends in a sink.
     const scene = filterOf(byName.get('step 1’s scene pass (sceneArgs — the shot finder)')!)
     expect(scene.split(/[,;]/), 'the scene pass').toEqual(expect.arrayContaining(['format=rgb24', 'metadata=print', 'nullsink']))
