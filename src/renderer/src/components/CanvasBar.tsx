@@ -79,7 +79,7 @@ const OFFER: Partial<Record<AspectKey, { text: string; button: string }>> = {
 }
 const OFFER_PLAIN = { text: 'Landscape video on a portrait canvas', button: 'Reframe to fit' }
 const OFFER_WHY =
-  'It sits in a band with black above and below. Reframing finds the subject in each clip and follows it — the canvas keeps its shape.'
+  'Only the middle of it is seen. Reframing finds the subject in each clip and follows it — the canvas keeps its shape.'
 
 /*
  * When the shape words give way to the chip, by the bar's own width (it is the
