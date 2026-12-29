@@ -53,7 +53,7 @@ export function beatsUnder(clip: Pick<Clip, 'start' | 'inPoint' | 'duration' | '
 
   const gaps = own.slice(1).map((ms, i) => ms - own[i])
   const middle = [...gaps].sort((a, b) => a - b)[gaps.length >> 1]
-  // Each is off by up to 23 ms, the tracker's own step, and their mean is not.
+  // Each is rounded to a millisecond, and a person plays beside the beat: their mean is the speed.
   const even = gaps.filter((gap) => Math.abs(gap - middle) <= middle / 4)
   const step = even.reduce((a, b) => a + b, 0) / even.length
   if (!(step > 100)) return null

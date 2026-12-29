@@ -243,6 +243,9 @@ describe('before the first beat', () => {
   it('a word that is sung there is cut on, and what lies beside it is divided', () => {
     const cuts = planCuts(opening({ attacks: [] }), { ...options, lyrics: [{ ms: 5000, punch: 0.9, text: 'light' }] })
     expect(cuts.filter((c) => c.ms < 7480).map((c) => [c.ms, c.reason])).toEqual([[0, 'opening'], [2500, 'opening'], [5000, 'lyric']])
+    // And what comes after it as well, up to the first beat.
+    const early = planCuts(opening({ attacks: [] }), { ...options, lyrics: [{ ms: 2480, punch: 0.9, text: 'light' }] })
+    expect(early.filter((c) => c.ms < 7480).map((c) => [c.ms, c.reason])).toEqual([[0, 'opening'], [2480, 'lyric'], [4980, 'opening']])
   })
 
   it('a beat that comes at once leaves nothing to divide', () => {

@@ -220,6 +220,13 @@ describe('hits', () => {
     expect(on(plan(song({ hits: [...hits.slice(0, 2), { ms: 30_000, strength: 0.46 }] })), 30)).not.toBe('great')
   })
 
+  it('of two great ones near each other takes the stronger, though it comes second', () => {
+    const p = plan(song({ hits: [{ ms: 14_000, strength: 0.8 }, { ms: 20_000, strength: 1 }, { ms: 40_000, strength: 0.85 }] }))
+    expect(on(p, 20)).toBe('biggest')
+    expect(on(p, 14)).not.toBe('great')
+    expect(on(p, 40)).toBe('great')
+  })
+
   it('takes a breath before a great one, and lets the picture that comes in on it stay', () => {
     const hits = [{ ms: 20_250 }]
     const with_ = plan(song({ hits, loud: () => 1 }))

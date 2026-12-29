@@ -927,16 +927,20 @@ describeWithVenv('audio.beats', () => {
   it('takes a hit that does not stay for what it is, and names the one that comes after it', async () => {
     const beats = evenBeats(150, 28, 0.3)
     const comesIn = beats[32]
-    const { song } = band(beats.filter((at) => at < comesIn - 1.1 || at >= comesIn), { seconds: 28 })
-    const stops = Math.round((comesIn - 1) * 22050)
-    song.x.fill(0, stops, Math.round((comesIn - 0.002) * 22050))
-    song.drum(comesIn - 0.2, 75, 0.025, 1.1)
-    song.boom(comesIn)
-    const { hits } = await listen(song.write(join(dir, 'early-note.wav')))
-    const near = hits.filter((h) => Math.abs(h.ms - comesIn * 1000) < 300)
-    expect(near).toHaveLength(1)
-    expect(Math.abs(near[0].ms - comesIn * 1000)).toBeLessThanOrEqual(17)
-    expect(near[0].quietMs).toBeGreaterThanOrEqual(500)
+    // The farther one is found beside what comes after it, and both are that: one hit, not two.
+    for (const early of [0.2, 0.29]) {
+      const { song } = band(beats.filter((at) => at < comesIn - 1.1 || at >= comesIn), { seconds: 28 })
+      const stops = Math.round((comesIn - 1) * 22050)
+      song.x.fill(0, stops, Math.round((comesIn - 0.002) * 22050))
+      song.drum(comesIn - early, 75, 0.025, 2)
+      song.boom(comesIn)
+      const { hits } = await listen(song.write(join(dir, `early-note-${early}.wav`)))
+      const near = hits.filter((h) => Math.abs(h.ms - comesIn * 1000) < 300)
+      expect(near, `${early}`).toHaveLength(1)
+      expect(Math.abs(near[0].ms - comesIn * 1000), `${early}`).toBeLessThanOrEqual(17)
+      // The quiet is the one before the note.
+      expect(Math.abs(near[0].quietMs - (1 - early) * 1000), `${early}: ${near[0].quietMs}`).toBeLessThan(80)
+    }
   }, 300_000)
 
   it('measures a waltz in bars of three when it looks for what leads into its drop', async () => {
@@ -1034,6 +1038,16 @@ describeWithVenv('audio.beats', () => {
       const heard = beats.filter((at) => attacks.some((a) => Math.abs(a.ms - at * 1000) <= 10 && a.strength > 0.4))
       expect(heard.length).toBeGreaterThanOrEqual(beats.length * 0.95)
     }
+  }, 300_000)
+
+  it('says how loud it is at a moment, not a little before it or after it', async () => {
+    const song = new Made(20)
+    for (let i = 0; i < song.x.length; i++) song.x[i] = Math.sin(i / 12) * (i >= 10 * RATE && i < 15 * RATE ? 1 : 0.1)
+    const { of } = (await listen(song.write(join(dir, 'steps.wav')))).loud
+    // Over .4 s with the moment in its middle: a tenth of a second of the loud in it is heard, and it is over as soon.
+    expect([98, 152].map((i) => of[i] < 0.1)).toEqual([true, true])
+    expect([99, 151].map((i) => of[i] > 0.5 && of[i] < 0.9)).toEqual([true, true])
+    expect(Math.min(...of.slice(102, 149))).toBeGreaterThan(0.95)
   }, 300_000)
 
   it('reports a missing file as an error rather than hanging', async () => {

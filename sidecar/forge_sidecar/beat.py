@@ -46,7 +46,7 @@ SHORTEST_SECONDS = 2
 """Less than this has no speed to find."""
 
 STEADY = 0.35
-"""A song whose beat is heard less clearly than this has none. On 64 made-up songs without a beat the most was .48."""
+"""A song whose beat is heard less clearly than this has none. Of 128 made-up songs without a beat two came over it, the most .48."""
 
 
 def _band_table() -> np.ndarray:
