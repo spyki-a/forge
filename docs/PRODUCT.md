@@ -316,7 +316,9 @@ The panel's tiles are listed in the order they had before 2026-12-09 (src/render
 
 **What it needs**: the AI helper; without it nothing is built and it says so. Cut to the words also needs a speech model.
 
-**Where it stands**: works, with limits. The cutting rules have careful unit tests; beat finding is measured only on synthetic click tracks (a 120 BPM click comes back as 112 to 128 BPM). Never measured on real songs against hand-marked beats; never run in an installed app. Photos only (one video clip and a song is refused). **Cut to the words cannot cut on Telugu or Hindi lyrics**: the spelling test keeps only the letters a to z (src/shared/automation/lyrics.ts:77), so those words never become cuts, and the build says nothing about it.
+*(2026-12-29, for 0.1.0-beta.2, built and not released: the beats are found by a reader of 3dit's own. Until then a song at 120 could be read as 117, with the cuts up to 77 ms late, and one track was read at two thirds of its speed. On a track whose beats are known exactly, 568 of 568 are now within 2 ms. The first photo is there when the song begins, a drop is cut where it is heard, and a song without a steady beat, a film score, is cut on what comes in. One photo, Grid split, the Director, the posters and Best clips use the same beats.)*
+
+**Where it stands**: works, with limits. The cutting rules have careful unit tests; in 0.1.0-beta.1 beat finding is measured only on synthetic click tracks (a 120 BPM click comes back as 112 to 128 BPM). Never run in an installed app. Photos only (one video clip and a song is refused). **Cut to the words cannot cut on Telugu or Hindi lyrics**: the spelling test keeps only the letters a to z (src/shared/automation/lyrics.ts:77), so those words never become cuts, and the build says nothing about it.
 
 **The website may say**: Drop in your photos and a song, and 3dit cuts them to the beat for you: a new photo about every bar, gentle camera moves, transitions chosen by how loud the moment is. Pick the part of the song with two handles. Every shot is an ordinary clip labelled with why it is there. Beat finding runs on your own computer through the free AI helper.
 

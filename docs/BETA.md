@@ -2788,6 +2788,33 @@
 >
 > `docs/EFFECTS.md` §88, `docs/SECURITY.md` §35, `docs/WINDOW.md` §8.9, `docs/WHERE-THINGS-ARE.md`
 > (Narration), `docs/CHECKLIST.md` rows 15zzg to 15zzi.
+>
+> **2026-12-29: the beat, read truly** (built for `0.1.0-beta.2`, not released). The first part of Beat sync with
+> videos, and it changes what is there today: every tool that keeps time to a song (Beat sync, One photo,
+> Grid split, the Director, the posters, Best clips) has truer beats.
+>
+> - **What was wrong**: a song at 120 beats a minute was read as 117, its cuts up to 77 ms late, and one
+>   of your songs at two thirds of its speed. Now 568 of 568 beats of it are within 2 ms.
+> - **A song without a beat** (a film score) is known as one, and is cut on what comes in.
+> - **A photo reel starts with its song.** The screen was black until the first beat, 7.5 s in one song.
+> - A reel you built before stays as it is until you press Rebuild; then its cuts move.
+>
+> You watched two films of 45 s cut by the new rules (2026-12-29): "i liked that build perfect".
+>
+> **Not tried**: Windows by hand; the installed helper. A song of four minutes takes about two seconds longer to read
+> than before, and a quarter less memory.
+>
+> Checked: the whole suite before the last small fix (no photo comes in where the song is about to end):
+> 14,912 tests passed and three ran out of their time on this Mac, which was very busy. Their files pass
+> alone on the final code (`phoneDay` 30, `reframe.int` 36, `salient.int` 9; that one at its third run: in the
+> first its folder had no `sidecar/.venv`, so it skipped itself, and in the second its setup took more than five
+> minutes). After the fix the 49 files that touch the planner, 1,156 tests, none skipped; both
+> typechecks. In the built app by real presses: eight photos on 20 s of a track whose beats are known,
+> built, one Undo, one Redo, exported; every change within 15 ms of its beat, and the file's pictures change
+> on the frames that were planned. The census and the three window sizes were not run: no part of the
+> window changed.
+>
+> `docs/EFFECTS.md` §89, `docs/SIDECAR.md`, `docs/WHERE-THINGS-ARE.md` (Beat sync), `docs/CHECKLIST.md` row 15zzj.
 
 ## 0. What "beta" means
 

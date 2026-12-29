@@ -13676,3 +13676,61 @@ is.
 talk of ten minutes with 30 posters goes from 20,061 to 28,786 characters with the press, one of
 fifteen minutes from 20,137 to 32,510; Windows takes 32,767 and the export then says that there are too
 many pieces.
+
+## 89. Where a song's beats are, and where a picture changes on them (2026-12-29)
+
+`sidecar/forge_sidecar/beat.py` reads them, `capabilities/beats.py` answers with them, and
+`src/shared/automation/cutPlan.ts` and `beatCuts.ts` cut on them. Measured on seven real songs (two trailers and
+a third with drums, a film score, a theme with singing, and two parts of one electronic track whose speed is
+known exactly) and on several hundred made-up ones, whose truth is known.
+
+**What was wrong.** `librosa.beat.beat_track` works in steps of 23 ms and in a table of speeds: 117.45 and
+129.2 beats a minute are its steps, not the songs'. A song at 120 was read as 117.45, its beats up to 77 ms
+late; the known track at 175 was read as 172.27 in one part and as 117.45, two thirds of the truth, in the
+other. "Beat 1" was chosen by the lowest band and in one trailer was the weakest of the four.
+
+**One measure for all of it.** How much louder each of 24 bands is in the 23 ms after a moment than in the
+23 ms before it, a look every 5 ms. The two halves mirror each other, so a steady sound gives nothing and the
+largest value lies ON the moment a sound begins, not half a window beside it. From that: a speed for each
+moment, the beats, whether they are a double, a half or three halves of the true ones, the fewest even
+stretches they make, and what begins a bar (of four or of three).
+
+| | before | now |
+|---|---|---|
+| the known track, first part: 340 beats | 172.27 bpm | 175.0, all within .7 ms, 85 of 85 bars |
+| the same, second part: 228 beats | 117.45 bpm | 175.0, all within 1.6 ms, 57 of 57 bars |
+| made-up songs in four, speed right | 51 of 96 | 76 of 96 (the rest mostly half or double, which still cut well) |
+| made-up 3-3-2 rhythms, speed right | 8 of 40 | 31 of 40, none at three halves |
+| photos of Beat sync within 34 ms of a beat, five songs | 56, 13, 64, 87, 38 % | 94, 96, 100, 100, 100 % |
+| memory for a song of four minutes | 973 to 1,021 MB | 763 to 770 MB |
+| time for it on a busy Mac | 3.4 to 3.8 s | 5.2 to 6.0 s |
+
+**A song without a beat says so.** `sure` is how clearly the beat is heard; under .35 there is none
+(`beatIs: 'none'`), and a film score is cut on what comes in. Of 128 made-up songs without a beat two came
+over it, the most .48. A high `sure` is no promise that the beat is right: a rhythm in 3-3-2 was read at
+three halves of its speed and very sure, until that was asked for by itself.
+
+**Hits.** Where something big comes in, with how strong it is, whether it is sharp and how long it was quiet
+before. 84 of 84 blows in made-up trailers, the middle error 1 ms, and none in the silence before a blow:
+there were 72 of those at first, the 23 ms after a moment already holding the start of the next one.
+
+**The file's own clock.** A sound that begins late in its file was read as if it began at 0, and every beat
+came 128 ms early. The decode uses the words the export uses (`aresample=…:async=1:min_hard_comp=0.03:first_pts=0`)
+and never seeks to 0.
+
+**A cut is on the frame its sound falls in**, so the picture is there first by less than a frame. In two films
+of 45 s, read back frame by frame, 57 of 57 changes were 0 to 29 ms before the beat or at most 5 ms after it.
+
+**Changed with it, in photo reels.** The first photo stands from the song's first frame (the screen was black
+for up to 7.5 s until the first beat). A long opening without a beat changes its picture on what is heard. A
+drop is cut where its sound comes in, not a beat beside it. Two cuts within .6 s of a drop are one. In a song
+in three a photo stands about as long as in any other. A song played faster or slower is cut at that speed.
+
+**The pieces for videos** (`planPieces`): every place a picture could change on has a price, by its place in
+the bar and by what is heard there; every length has one, by how far it is from what so loud a part asks for;
+the cheapest way from the first frame to the last is the plan. Calm, Normal and Fast are lengths in seconds,
+so a pace is the same film at 70 beats a minute and at 174.
+
+**Not read well**: clicks alone, 11 to 20 ms early; a part of a few seconds of a slow song in six; a sound
+under two seconds has no beats at all. Tests: `tests/integration/beats.int.test.ts` makes its own songs
+(`madeSongs.ts`) and skips itself where `sidecar/.venv` is not there: in a clone link it, and count 40.

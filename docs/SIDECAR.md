@@ -6,7 +6,8 @@ screen, "the AI helper". This is the gate for all of Phase 2 onward.
 What it can answer is `capabilities/__init__.py`'s `OPTIONAL`, one row per module, each
 degrading on its own: speech to text (`asr.transcribe`, and since 2026-10-16 `asr.model`, the
 speech model's status and its press; since 2026-11-20 both take one of three models; below),
-beats (`audio.beats`), parallax layers (`depth.layers`), the Director's photo measures
+beats (`audio.beats`; since 2026-12-29 the beats, bars and hits are the helper's own reading, `beat.py`, on
+numpy and scipy, and librosa finds the onsets and the parts only: `docs/EFFECTS.md` §89), parallax layers (`depth.layers`), the Director's photo measures
 (`vision.measure`), stems (`audio.stems`), the local voice (`voice.speak`, `voice.voices`), and
 since 2026-10-13 step 1's two: **the face finder** (`vision.faces`, `vision.facesModel`; below)
 and **the subject finder** (`vision.salient`, `vision.salientModel`; below), and since

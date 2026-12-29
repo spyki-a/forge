@@ -1672,7 +1672,9 @@ runs, and the reel goes on the first video track from the build track up that
 is free under the song, not locked, not hidden and not the Director's, with
 one added at the top when none is; the result names that track when it is not
 the build track ("Built 9 shots on V2 over 15.0s, 3 of 3 photos used, …"). While another
-maker builds, the button is greyed with "Wait for … to finish" under it. When the song's beats cannot be read (no AI helper, or one
+maker builds, the button is greyed with "Wait for … to finish" under it. Since 2026-12-29 (for 0.1.0-beta.2) the first photo
+stands from the song's first frame, not from its first beat, and the cuts before that beat are marked "before the first beat".
+When the song's beats cannot be read (no AI helper, or one
 that stopped) nothing is built and the toast says so: install the AI helper in
 Settings when it is not installed, otherwise try another song or see the AI
 helper in Settings.
