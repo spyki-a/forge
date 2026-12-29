@@ -32,6 +32,7 @@ import type {
   ParallaxBake,
   PathPoint,
   Project,
+  ReelPace,
   SolidSpec,
   TextSpec
 } from '@shared/timeline'
@@ -199,9 +200,14 @@ import {
   DEFAULT_REEL_TRANSITION_RATE,
   planReel,
   reelClips,
-  reelPhotos
+  reelPhotos,
+  videoReelClips
 } from '@shared/automation/reel'
-import { atSpeed, pickTransition, type MusicAnalysis } from '@shared/automation/cutPlan'
+import { planPieces } from '@shared/automation/beatCuts'
+import { fillPieces, longestPiece } from '@shared/automation/reelMoments'
+import { cutsKey, reelFiles, reelItems, toLookThrough, withAllIn, withChoiceOf, withNoneIn, withPressed, withReelChoice, type KnownCuts } from '@shared/automation/reelItems'
+import { linesAfter, linesBefore, reelNotice, type ReelTold } from '@shared/automation/reelLines'
+import { atSpeed, pickTransition, type MusicAnalysis, type TransitionTier } from '@shared/automation/cutPlan'
 import { accentsFrom } from '@shared/automation/lyrics'
 import { sandwich, unsandwich } from '@shared/automation/sandwich'
 import {
@@ -1653,6 +1659,64 @@ function openWithSong(first: { startFrame: number; durationFrames: number }, son
   first.startFrame = song.start
 }
 
+/** The transitions a reel's plan called for, once its clips are there: each has the one before it to blend from. */
+function withReelTransitions(project: Project, clips: readonly Clip[], tiers: readonly (TransitionTier | null)[]): Project {
+  const catalogue = useCatalog.getState().transitions
+  return tiers.reduce<Project>((next, tier, index) => {
+    const id = tier === null || index === 0 ? null : pickTransition(tier, index, catalogue)
+    if (!id) return next
+    // Short: a long dissolve between stills reads as a screensaver.
+    const frames = Math.round(project.settings.fps * (tier === 1 ? 0.32 : 0.22))
+    // Anchored, never rippled: every one of these starts on a beat, a drop
+    // or a sung word, and `addTransition` would drag them all off it.
+    return anchorTransitionOn(next, clips[index].id, id, frames)
+  }, project)
+}
+
+/** The choice of a reel's files is no edit of the film: it is written with no step of undo, and an undo leaves it (withChoiceOf). */
+function chooseForReel(change: (project: Project) => Project): void {
+  useEditor.setState((s) => {
+    const project = change(s.project)
+    return project === s.project ? s : { project, dirty: true }
+  })
+}
+
+const stopLook = (id: string): void => void window.forge.cancelVideoCuts(id).catch(() => undefined)
+
+/**
+ * Looks through a reel's videos for cuts of their own, one at a time, each file
+ * once while the app is open. How many of them could not be: those are one take
+ * each, and nothing stops for them. A Stop ends it at once (WaitStopped).
+ */
+async function lookThrough(files: readonly MediaAsset[], fps: number, signal: AbortSignal, left: () => boolean): Promise<number> {
+  const asks = toLookThrough(files, editor().videoCuts, fps)
+  let unread = 0
+  const heard = window.forge.onVideoCutsProgress(({ id, done }) => {
+    if (id === reelLook) useEditor.setState({ reelProgress: done })
+  })
+  try {
+    for (const [i, asset] of asks.entries()) {
+      useEditor.setState({ reelStage: asks.length === 1 ? 'looking through the video' : `looking through video ${i + 1} of ${asks.length}`, reelProgress: 0 })
+      const id = (reelLook = crypto.randomUUID())
+      try {
+        const found = await untilStopped(window.forge.findVideoCuts({ id, path: asset.path, durationMs: framesToSeconds(asset.durationFrames, fps) * 1000, fps: asset.fps ?? fps }), signal)
+        useEditor.setState((s) => ({ videoCuts: { ...s.videoCuts, [cutsKey(asset)]: found } }))
+      } catch (err) {
+        if (err instanceof WaitStopped) throw err
+        // Without the reason: what a program says of a file names it.
+        console.warn('A video could not be looked through')
+        unread++
+      }
+      if (left()) return unread
+    }
+    return unread
+  } finally {
+    reelLook = null
+    heard()
+    if (!left()) useEditor.setState({ reelStage: null, reelProgress: null })
+  }
+}
+
 /** Direct's note when its graphics pass failed: the spine stands (docs/CLIPS.md §6.6, "Where it runs"; not the plan's words). */
 export function graphicsSkippedNote(why: string): string {
   return `graphics were skipped — ${why}`
@@ -2535,6 +2599,16 @@ interface EditorState extends PrintingState, PostersState, PersonFinderState, Ta
    */
   reelProgress: number | null
   reelCancelled: boolean
+  /** Where the videos have cuts of their own, for as long as the app is open: Beat sync looks through each file once. */
+  videoCuts: KnownCuts
+  /** What the last build of a reel with videos found, for the tile. Session only. */
+  reelTold: ReelTold | null
+  /** The choice of the reel's files, its pace and its frame (Project.beatReel). Saved with the project, and no step of undo. */
+  pressReelFile: (assetId: string) => void
+  takeReelFilesOut: () => void
+  putReelFilesIn: () => void
+  setReelPace: (pace: ReelPace) => void
+  setReelWhole: (whole: boolean) => void
   cancelReel: () => void
   buildReel: () => Promise<void>
   clearReel: () => void
@@ -3391,6 +3465,8 @@ const reelBakes = new Set<string>()
  * (Round 7, item 10). Null outside that wait.
  */
 let reelLyricsKey: string | null = null
+/** The video Beat sync looks through now, by the id main knows it by. */
+let reelLook: string | null = null
 /**
  * The running Direct's own stop (fine-tuning Round 7, item 11): each Direct
  * makes its own controller and points this at it; its finally clears it only
@@ -4739,7 +4815,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (past.length > 0) {
       const snapshot = past[past.length - 1]
       // The name a save gave the project is not undone (Round 4 item 17); the very snapshot when the names agree.
-      const restored = withSoundLevels(snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name })
+      const restored = withSoundLevels(withChoiceOf(snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name }, project))
       historyEpoch++
       set({
         project: restored,
@@ -4764,7 +4840,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (future.length > 0) {
       const snapshot = future[0]
       // The name a save gave the project is not undone (Round 4 item 17); the very snapshot when the names agree.
-      const restored = withSoundLevels(snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name })
+      const restored = withSoundLevels(withChoiceOf(snapshot.name === project.name ? snapshot : { ...snapshot, name: project.name }, project))
       historyEpoch++
       set({
         project: restored,
@@ -5568,6 +5644,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   reelStage: null,
   reelProgress: null,
   reelCancelled: false,
+  videoCuts: {},
+  reelTold: null,
+  pressReelFile: (assetId) => chooseForReel((p) => withPressed(p, assetId)),
+  takeReelFilesOut: () => chooseForReel(withNoneIn),
+  putReelFilesIn: () => chooseForReel(withAllIn),
+  setReelPace: (pace) => chooseForReel((p) => withReelChoice(p, 'pace', pace)),
+  setReelWhole: (whole) => chooseForReel((p) => withReelChoice(p, 'whole', whole ? true : undefined)),
 
   cancelReel: () => {
     set({ reelCancelled: true })
@@ -5577,6 +5660,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     for (const assetId of reelBakes) get().cancelBake(assetId)
     // And the song's words, if that is what it waits for: the existing cancel, under the build's own key.
     if (reelLyricsKey !== null) get().cancelTranscribe(reelLyricsKey)
+    if (reelLook !== null) stopLook(reelLook)
   },
 
   clearReel: () => get().update((p) => clearGenerated(p, REEL_RULE)),
@@ -6094,7 +6178,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   buildReel: async () => {
-    const { project, notify, reelMotion, reelTransitions, reelParallax, reelLyrics } = get()
+    const { project: open, notify, reelMotion, reelTransitions, reelLyrics } = get()
     // One build at a time (Round 7, item 2).
     const waits = buildRunning(get(), 'beat-sync')
     if (waits !== null) {
@@ -6102,17 +6186,23 @@ export const useEditor = create<EditorState>((set, get) => ({
       return
     }
 
+    // A song that posters have ended is cut to where it went before them, as the Director does.
+    const project = songsWhole(open)
     const musicClip = songClip(project)
     if (!musicClip) {
       notify(songMuted(project) ? SONG_MUTED : 'Add a music track first — the reel is built from its beats', 'info')
       return
     }
 
-    const images = project.assets.filter(isPhoto)
-    if (images.length === 0) {
-      notify('Import some photos first', 'info')
+    const { all, on: files } = reelFiles(project)
+    if (files.length === 0) {
+      notify(all.length === 0 ? 'Import some photos or videos first' : 'Nothing is in your reel', 'info')
       return
     }
+    // With a video in it every cut is planned from the song's hits (beatCuts.ts); a reel of photos goes its own road (cutPlan.ts).
+    const withVideo = files.some((file) => file.kind === 'video')
+    const images = withVideo ? [] : files
+    const reelParallax = get().reelParallax && !withVideo
 
     const videoTrack = buildTrack(project, 'video')
     if (!videoTrack) {
@@ -6149,6 +6239,37 @@ export const useEditor = create<EditorState>((set, get) => ({
         return
       }
       const analysis = atSpeed(read, speed)
+
+      if (withVideo) {
+        // The song first: it takes seconds, and without it there is nothing to look through the videos for.
+        const unread = await lookThrough(files, fps, stop.signal, left)
+        if (get().reelCancelled || left()) return
+        const now = clearGenerated(songsWhole(get().project), REEL_RULE)
+        const { pace = 'normal', whole = false } = project.beatReel ?? {}
+        // One that was taken out of the project meanwhile is not in it.
+        const still = files.filter((file) => now.assets.some((asset) => asset.id === file.id))
+        const items = reelItems(still, get().videoCuts, fps)
+        const plan = planPieces(read, { fps, frames: musicClip.duration, pace, speed, longest: longestPiece(items, { fps, pace }) })
+        const filled = fillPieces(items, plan, { fps, pace })
+        if (filled.moments.length === 0) {
+          notify(linesBefore({ on: still }, { known: get().videoCuts, fps, pace, song: null })[0] ?? 'Nothing is in your reel', 'info')
+          return
+        }
+        const lane = freeVideoLane(now, musicClip.start, clipEnd(musicClip), videoTrack)
+        if (!lane) {
+          notify(REEL_NO_LANE)
+          return
+        }
+        const { clips, tiers } = videoReelClips(lane.project, filled.moments, lane.track.id, { offset: musicClip.start, whole, motionAmount: reelMotion, transitionRate: reelTransitions })
+        get().update(() => withReelTransitions({ ...lane.project, clips: [...lane.project.clips, ...clips] }, clips, tiers))
+        placed = true
+        const built = { plan, filled, files: still, pace, unread }
+        set({ reelTold: { clip: clips[0].id, lines: linesAfter(built) } })
+        const where = lane.track.id === videoTrack.id ? '' : ` on ${lane.track.name}`
+        const transitions = tiers.filter((tier) => tier !== null).length
+        notify(reelNotice(built, { where, seconds: framesToSeconds(musicClip.duration, fps), transitions, bpm: analysis.bpm }), 'info')
+        return
+      }
 
       /*
        * The vocal, when the user asked for it.
@@ -6262,7 +6383,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
       // Start from a clean slate so re-running replaces rather than stacks. Read
       // it back from the store: the bakes above wrote to the project.
-      const cleared = clearGenerated(get().project, REEL_RULE)
+      const cleared = clearGenerated(songsWhole(get().project), REEL_RULE)
       const shots = planReel(images, analysis, { ...reelOptions, parallaxAssets })
       if (shots.length === 0) {
         get().update(() => cleared)
@@ -6308,22 +6429,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       const clips = reelClips(lane.project, placedShots, lane.track.id)
 
-      // Transitions the plan called for, applied after placement so each clip
-      // has the one before it to blend from.
-      const catalogue = useCatalog.getState().transitions
-      let next: Project = { ...lane.project, clips: [...lane.project.clips, ...clips] }
-      placedShots.forEach((shot, index) => {
-        if (shot.transitionTier === null || index === 0) return
-        const id = pickTransition(shot.transitionTier, index, catalogue)
-        if (!id) return
-        // Short: a long dissolve between stills reads as a screensaver.
-        const frames = Math.round(fps * (shot.transitionTier === 1 ? 0.32 : 0.22))
-        // Anchored, never rippled: every one of these starts on a beat, a drop
-        // or a sung word, and `addTransition` would drag them all off it.
-        next = anchorTransitionOn(next, clips[index].id, id, frames)
-      })
-
-      get().update(() => next)
+      get().update(() => withReelTransitions({ ...lane.project, clips: [...lane.project.clips, ...clips] }, clips, placedShots.map((shot) => shot.transitionTier)))
       placed = true
       const withTransitions = placedShots.filter((s) => s.transitionTier !== null).length
       const withDepth = placedShots.filter((s) => s.motion?.kind === 'parallax').length

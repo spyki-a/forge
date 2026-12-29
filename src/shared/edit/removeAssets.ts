@@ -1,5 +1,6 @@
 import type { Clip, Project } from '../timeline'
 import { removeWithFollowers } from '../graphics/apply'
+import { withoutChosen } from '../automation/reelItems'
 import { removeMany } from './recipes'
 
 /**
@@ -22,7 +23,8 @@ import { removeMany } from './recipes'
  *   photo it could neither be changed nor made again.
  * - Every record the project keeps by the asset's id: its transcript
  *   (`transcripts`), its depth planes (`parallax`), what the Director's eyes
- *   saw in it (`vision`), its subject track (`subjects`).
+ *   saw in it (`vision`), its subject track (`subjects`), its place in the
+ *   beat-synced reel (`beatReel`).
  * - Every graphic proposal on a removed clip (`clipId`), or grounded in the
  *   removed file's words or anchored on it (`spec.grounding.assetId`,
  *   `spec.anchor.assetId`): a proposal is waiting for a Keep that could only
@@ -60,6 +62,7 @@ export function removeAssets(project: Project, ids: readonly string[]): Project 
     assets: cut.assets.filter((a) => !going.has(a.id)),
     transcripts: without(cut.transcripts, going)
   }
+  if (cut.beatReel) next.beatReel = withoutChosen(cut.beatReel, going)
   if (cut.parallax) next.parallax = without(cut.parallax, going)
   if (cut.vision) next.vision = without(cut.vision, going)
   if (cut.subjects) next.subjects = without(cut.subjects, going)
