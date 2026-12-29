@@ -270,6 +270,7 @@ import { linesLost } from '@shared/posters/talk'
 import { picturesFollow, talkFollows } from '@shared/posters/talkFollow'
 import { atTheirLevel } from './propLevels'
 import { isNotMade } from '@shared/edit/print'
+import { slideMoment } from '@shared/edit/slide'
 import { bakeText, bakeTextSequence } from './textCanvas'
 import { bakePaperSequence, paperDuration } from './paperCanvas'
 import { bakeCarouselSequence } from './carouselCanvas'
@@ -2758,6 +2759,8 @@ interface EditorState extends PrintingState, PostersState, PersonFinderState, Ta
 
   /** Trim in SOURCE frames — what the waveform trimmer manipulates. */
   setSourceRange: (clipId: string, inPoint: number, outPoint: number, handle?: 'in' | 'out') => void
+  /** Another moment of its video in the same place, as long and as fast: what the Trimmer's Moment strip moves (shared/edit/slide.ts). */
+  slideMoment: (clipId: string, inPoint: number) => void
   /** Size, position and opacity of a clip within the frame. */
   setTransform: (clipId: string, patch: Partial<Clip['transform']>) => void
   /** Brightness, contrast, saturation and the LUT on top of them. */
@@ -8805,6 +8808,8 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
     })
   },
+
+  slideMoment: (clipId, inPoint) => get().update((p) => slideMoment(p, clipId, inPoint)),
 
   setTransition: (clipId, transitionId, durationFrames) => {
     // Mask wipes come from the asset library and are not in the built-in table,

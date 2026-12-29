@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useEditor } from '../store'
 import { dockSubject, type DockSubject } from '../dock'
 import { Waveform } from './Waveform'
+import { MomentStrip } from './MomentStrip'
 import { Inspector } from './Inspector'
 
 /**
@@ -12,8 +13,9 @@ import { Inspector } from './Inspector'
  * A clip selected on the timeline, or a sound picked in the Library and being
  * auditioned before it is placed — `dockSubject` decides, and App.tsx draws
  * the dock's panel only while it says there is one. Under a header with the
- * thing's name and a way to close it: the waveform with its in and out
- * handles (it lived under the left tabs, always on, until step 8), then the
+ * thing's name and a way to close it: for a video which moment of it is shown
+ * (MomentStrip.tsx), the waveform with its in and out handles (it lived under
+ * the left tabs, always on, until step 8), then the
  * clip editor (Inspector.tsx, which keeps its file name — six tests read its
  * JSX there). One scroller for both, so a short dock scrolls the editor up
  * past the waveform rather than squeezing either.
@@ -76,9 +78,12 @@ export function TrimmerDock(): ReactNode {
             {`${count} clips selected. Changes here apply to ${name} only.`}
           </p>
         )}
-        {/* The waveform first, at the 112 px it had under the tabs: the thing being trimmed stays in sight above its settings. */}
-        <div className="h-28 border-b border-ink-800 bg-ink-900">
-          <Waveform />
+        {/* The waveform first, in the 112 px it had under the tabs: the thing being trimmed stays in sight above its settings. A video's moment is chosen in the same room, so that nothing below is moved. */}
+        <div className="flex h-28 flex-col border-b border-ink-800 bg-ink-900">
+          <MomentStrip />
+          <div className="min-h-0 flex-1">
+            <Waveform />
+          </div>
         </div>
         <Inspector />
       </div>
