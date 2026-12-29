@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   atSpeed,
   chooseBeatsPerCut,
+  gridStepSeconds,
   planCuts,
   shotLengths,
   cutsPerMinute,
@@ -211,6 +212,32 @@ describe('the grid', () => {
     const cuts = planCuts(music, { fps: 30, beatsPerCut: 12 })
     // Twelve beats are four of its bars, and at 180 four seconds.
     expect(cuts.slice(0, 5).map((c) => c.ms)).toEqual([0, 4000, 8000, 12_000, 16_000])
+  })
+
+  it('shows a picture of a song in three about as long as any other, whatever its speed', () => {
+    const inThree = (bpm: number, tier: number): MusicAnalysis => {
+      const music = analysis(bpm, 60, { per: 3 })
+      return { ...music, downbeats: music.beats.filter((_, i) => i % 3 === 0), tiers: music.beats.map(() => tier) }
+    }
+    const shot = (bpm: number, tier: number): number => {
+      const v = shotLengths(planCuts(inThree(bpm, tier), { fps: 30 }), 60_000).sort((a, b) => a - b)
+      return v[v.length >> 1] / 1000
+    }
+    for (let bpm = 56; bpm <= 214; bpm += 2) {
+      const bar = 180 / bpm
+      // Never as much as half again the length that was asked for, or less than two thirds of it, but where one bar is more.
+      expect(shot(bpm, 1), `${bpm}`).toBeLessThan(Math.max(2.2 * 1.5, bar + 0.01))
+      expect(shot(bpm, 1), `${bpm}`).toBeGreaterThan(2.2 / 1.5)
+      expect(shot(bpm, 0), `${bpm} quiet`).toBeGreaterThan(4.4 / 1.5)
+      expect(shot(bpm, 0), `${bpm} quiet`).toBeLessThan(4.4 * 1.5)
+      expect(shot(bpm, 3), `${bpm} at its peak`).toBeLessThanOrEqual(shot(bpm, 1))
+      // What it says of its own steps is what it does.
+      expect(gridStepSeconds(inThree(bpm, 1)), `${bpm}`).toBeCloseTo(shot(bpm, 1), 2)
+    }
+    expect([120, 140, 160].map((bpm) => Math.round(shot(bpm, 1) * 100) / 100)).toEqual([3, 2.57, 2.25])
+    // In four it is the count of beats, as it was.
+    expect(gridStepSeconds(analysis(120))).toBe(2)
+    expect(gridStepSeconds({ ...analysis(120), bpm: 0 })).toBe(2)
   })
 })
 

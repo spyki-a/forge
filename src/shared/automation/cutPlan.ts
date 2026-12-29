@@ -1,4 +1,5 @@
 import { secondsToFrames } from '../timeline'
+import { barSecondsFor } from './caption'
 
 /**
  * Plan where cuts land against a piece of music.
@@ -167,6 +168,29 @@ export function chooseBeatsPerCut(
   return best
 }
 
+const inThree = ({ per, downbeats }: MusicAnalysis): boolean => per === 3 && downbeats.length >= 2
+
+/**
+ * Bars between two cuts of a song in three, for pictures of about so many
+ * seconds. The counts above are made for bars of four, and none of them can be
+ * divided by three: rounded, a photo of a waltz stood half as long as one of a
+ * march. A slow song in twelve is often read here too, a bar of it a second.
+ *
+ * The nearest is the one that is the fewest times longer or shorter.
+ */
+function barsOfThree(bpm: number, seconds: number): number {
+  const wanted = seconds / barSecondsFor(bpm, 3)
+  const fewer = Math.max(1, Math.floor(wanted))
+  return wanted ** 2 > fewer * (fewer + 1) ? fewer + 1 : fewer
+}
+
+/** How far apart the cuts on the grid are, in seconds, where a song is neither quiet nor at its peak. */
+export function gridStepSeconds(analysis: MusicAnalysis, targetSeconds = DEFAULT_TARGET_SHOT_SECONDS): number {
+  const { bpm } = analysis
+  if (inThree(analysis)) return barsOfThree(bpm, targetSeconds) * barSecondsFor(bpm, 3)
+  return chooseBeatsPerCut(bpm, targetSeconds) * (bpm > 0 ? 60 / bpm : 0.5)
+}
+
 /** Energy tier at a moment, from the per-beat tiers. */
 export function tierAt(analysis: MusicAnalysis, ms: number): number {
   if (analysis.tiers.length === 0 || analysis.beats.length === 0) return 1
@@ -241,6 +265,7 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
   const baseBeats = options.beatsPerCut ?? chooseBeatsPerCut(analysis.bpm, target)
   const grid = analysis.downbeats.length >= 2 ? analysis.downbeats : analysis.beats
   const beatsPerGridStep = analysis.downbeats.length >= 2 ? (analysis.per ?? 4) : 1
+  const bySeconds = options.beatsPerCut === undefined && inThree(analysis)
 
   /*
    * Structural moments always get a cut: a section change outranks the grid.
@@ -319,7 +344,7 @@ export function planCuts(analysis: MusicAnalysis, options: CutPlanOptions): Plan
     // The very first picture is not held double for the quiet: it is what is seen first.
     const scale = tier >= 3 ? 0.5 : tier <= 0 && !(attacks && index === 0) ? 2 : 1
     const beats = Math.max(1, Math.round(baseBeats * scale))
-    index += Math.max(1, Math.round(beats / beatsPerGridStep))
+    index += bySeconds ? barsOfThree(analysis.bpm, target * scale) : Math.max(1, Math.round(beats / beatsPerGridStep))
   }
 
   cuts.sort((a, b) => a.ms - b.ms)

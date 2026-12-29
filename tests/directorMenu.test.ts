@@ -172,6 +172,15 @@ describe('buildCutMenu', () => {
     expect(withDrop.filter((c) => c.reason === 'drop')).toHaveLength(0)
   })
 
+  it('reaches back for its end as far as one step of a waltz', () => {
+    // At 120 its cuts are two bars apart, three seconds, where in four they are two.
+    const waltz = music(120, 60, { per: 3 })
+    waltz.downbeats = waltz.beats.filter((_, i) => i % 3 === 0)
+    const cuts = buildCutMenu(waltz, { fps, seconds: 14.4 })
+    check(cuts)
+    expect(cuts.map((c) => c.ms)).toEqual([0, 3000, 6000, 9000, 12_000])
+  })
+
   it('has the cuts before a song’s first beat as cuts like any other', () => {
     // Its first beat is at 8 s. The model is told of no drop and no section there, and an ad that ends there lands on none.
     const late = { ...music(120, 60), attacks: [] }

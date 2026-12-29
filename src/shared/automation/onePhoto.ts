@@ -159,6 +159,13 @@ export function planOnePhotoReel(options: OnePhotoOptions): OnePhotoPlan {
 }
 
 /**
+ * A bar of three shorter than this is half of a caption's. A slow song in twelve
+ * is often counted in threes, a second to the bar: a card was gone in that, and
+ * a line that fits into two seconds was torn in two.
+ */
+const SHORT_BAR_SECONDS = 1.6
+
+/**
  * Lay the caption out on bars.
  *
  * Bars, not beats: a card that changes every beat flickers past unread at any
@@ -172,11 +179,13 @@ export function planCards(
   const text = caption.trim()
   if (!text) return []
 
-  const barSeconds = barSecondsFor(analysis.bpm, analysis.per)
+  const oneBar = barSecondsFor(analysis.bpm, analysis.per)
+  const each = analysis.per === 3 && oneBar < SHORT_BAR_SECONDS ? 2 : 1
+  const barSeconds = oneBar * each
   const cards = splitCaption(text, { barSeconds })
   if (cards.length === 0) return []
 
-  const bars = barGrid(analysis, barSeconds)
+  const bars = barGrid(analysis, oneBar).filter((_, i) => i % each === 0)
   const out: OnePhotoCard[] = []
   let bar = 0
 
@@ -195,7 +204,7 @@ export function planCards(
       text: card.text,
       startFrame,
       durationFrames,
-      reason: card.bars === 1 ? 'on the bar' : `${card.bars} bars`
+      reason: card.bars * each === 1 ? 'on the bar' : `${card.bars * each} bars`
     })
     bar = endBar
   }

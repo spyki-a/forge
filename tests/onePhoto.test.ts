@@ -171,13 +171,31 @@ describe('planCards', () => {
   })
 
   it('counts the bars of a waltz in threes', () => {
-    // 120 beats a minute in three: a bar is a second and a half.
-    const waltz = analysis({ per: 3, downbeats: [] })
+    // 100 beats a minute in three: a bar is 1.8 s.
+    const beats = Array.from({ length: 50 }, (_, i) => i * 600)
+    const waltz = analysis({ bpm: 100, per: 3, beats, downbeats: [] })
     const cards = planCards('one\ntwo\nthree', waltz, FPS)
-    expect(cards.map((c) => c.startFrame)).toEqual([0, 45, 90])
+    expect(cards.map((c) => c.startFrame)).toEqual([0, 54, 108])
     // One that begins on the last bar line there is stays as long as one of these bars.
-    const short = planCards('one\ntwo', { ...waltz, beats: waltz.beats.slice(0, 4) }, FPS)
-    expect(short.map((c) => c.durationFrames)).toEqual([45, 45])
+    const short = planCards('one\ntwo', { ...waltz, beats: beats.slice(0, 4) }, FPS)
+    expect(short.map((c) => c.durationFrames)).toEqual([54, 54])
+  })
+
+  it('gives a card two bars of three where one is gone in a second, and does not tear its line', () => {
+    // A slow song in twelve, 58 beats a minute, as it is often read: three times as fast and in threes.
+    const bpm = 174
+    const beats = Array.from({ length: 87 }, (_, i) => Math.round((i * 60_000) / bpm))
+    const slow = analysis({ bpm, per: 3, beats, downbeats: beats.filter((_, i) => i % 3 === 1), sections: [], drops: [] })
+    const cards = planCards('the light was perfect\nshe said yes\nwe cried', slow, FPS)
+    expect(cards.map((c) => c.text)).toEqual(['the light was perfect', 'she said yes', 'we cried'])
+    expect(cards.map((c) => c.startFrame)).toEqual([1, 7, 13].map((i) => Math.round((beats[i] / 1000) * FPS)))
+    for (const card of cards) expect(card.durationFrames / FPS).toBeGreaterThan(1.6)
+    // The same with no bar lines, and with no beats at all.
+    for (const over of [{ downbeats: [] }, { downbeats: [], beats: [] }]) {
+      expect(planCards('one\ntwo', { ...slow, ...over }, FPS).map((c) => c.startFrame)).toEqual([0, 62])
+    }
+    // As many beats a minute in four: its bar is as it was.
+    expect(planCards('one\ntwo', { ...slow, per: 4, downbeats: [] }, FPS)[1].startFrame).toBe(41)
   })
 
   it('falls back to a tempo grid when the analyser found no downbeats', () => {

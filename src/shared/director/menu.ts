@@ -2,7 +2,7 @@ import type { MediaAsset, Project } from '../timeline'
 import { secondsToFrames } from '../timeline'
 import {
   DEFAULT_TARGET_SHOT_SECONDS,
-  chooseBeatsPerCut,
+  gridStepSeconds,
   planCuts,
   tierAt,
   type CutReason,
@@ -214,8 +214,7 @@ export function buildCutMenu(analysis: MusicAnalysis | null, options: CutMenuOpt
       .filter((c) => c.ms > 0 && c.ms <= spanMs - minMs)
       // A cut before the song's first beat is one like any other here, and no drop or section.
       .map((c) => ({ ms: c.ms, reason: c.reason === 'opening' ? 'grid' : c.reason, energy: c.energyTier }))
-    const beatMs = analysis.bpm > 0 ? 60_000 / analysis.bpm : 500
-    gridStepMs = chooseBeatsPerCut(analysis.bpm) * beatMs
+    gridStepMs = gridStepSeconds(analysis) * 1000
   } else {
     const step = DEFAULT_TARGET_SHOT_SECONDS * 1000
     raw = []
