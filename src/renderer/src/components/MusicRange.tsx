@@ -200,7 +200,8 @@ export function MusicRange({ clip, asset }: { clip: Clip; asset: MediaAsset }): 
         </span>
       </div>
 
-      <div ref={attachBox} className="relative h-12 rounded bg-ink-950/60">
+      {/* Six pixels on each side: half of a handle at either end, as in the Trimmer. */}
+      <div ref={attachBox} data-music-box="" className="relative mx-1.5 h-12 rounded bg-ink-950/60">
         <canvas ref={canvasRef} className="absolute inset-0" />
 
         {loading && (
