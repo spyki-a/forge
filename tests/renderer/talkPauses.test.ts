@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resolveStyle } from '@shared/captions/style'
 import { captionsTold } from '@shared/captions/timeline'
 import { LOCKED } from '@shared/posters/build'
-import { goneBefore, pausesOf, TALK_LOCKED, withoutPauses } from '@shared/posters/pauses'
+import { goneBefore, pausesOf, SECOND_LOCKED, TALK_LOCKED, withoutPauses } from '@shared/posters/pauses'
 import { talkEnds } from '@shared/posters/talk'
 import { talkBehind, wholePictures } from '@shared/posters/talkFollow'
 import { addTrack, clipEnd, isPropSound, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -93,6 +93,14 @@ const found = (): { count: number; seconds: number } => {
   return is
 }
 
+const tune = (id: string): MediaAsset => ({ ...photoAt(id), id, path: `/songs/${id}.wav`, name: `${id}.wav`, kind: 'audio', durationFrames: 9000, width: null, height: null, hasVideo: false, hasAudio: true })
+/** With this sound under all of the talk, on a track of its own. */
+function withSound(p: Project, asset: MediaAsset, locked = false): Project {
+  const grown = addTrack(p, 'audio')
+  const track = grown.tracks.find((t) => !p.tracks.includes(t))!.id
+  return { ...grown, tracks: grown.tracks.map((t) => (t.id === track ? { ...t, locked } : t)), assets: [...p.assets, asset], clips: [...p.clips, { ...p.clips[0], id: asset.id, assetId: asset.id, trackId: track }] }
+}
+
 describe('what the page is told', () => {
   it('nothing before the words are heard, though the sound is listened to by then, and once', async () => {
     open(undefined, false)
@@ -100,8 +108,8 @@ describe('what the page is told', () => {
     await rest()
     expect(s().talkPauses().at).toBe('none')
     await press(s().hearTalk())
-    expect(found().count).toBe(9)
-    expect(found().seconds).toBeCloseTo(7.7, 0)
+    expect(found().count).toBe(8)
+    expect(found().seconds).toBeCloseTo(6.6, 0)
     await press(s().buildTalk())
     await press(s().cutPauses())
     s().undo()
@@ -137,6 +145,20 @@ describe('what the page is told', () => {
     open()
     await rest()
     expect(s().talkPauses().at).toBe('none')
+  })
+
+  it('nothing yet while a sound beside the talk is not known, for it may be the same talk once more', async () => {
+    let go = (): void => undefined
+    const gate = new Promise<void>((resolve) => (go = resolve))
+    main.forge.levels = async ({ path }: { path: string }) => (path === PATH ? said.levels : (await gate, new Uint8Array(4000)))
+    open((p) => withSound(p, tune('song')))
+    await rest()
+    expect(s().talkPauses().at).toBe('listening')
+    s().cutPauses()
+    expect(steps()).toBe(0)
+    go()
+    await rest()
+    expect(found().count).toBe(8)
   })
 
   it('nobody listens on for a project that is closed', async () => {
@@ -239,8 +261,31 @@ describe('the press', () => {
     expect([now(), notices()]).toEqual([stands, [LOCKED]])
   })
 
+  it('a recorder that ran beside the camera is cut with it, and on a locked track it says so and does nothing', async () => {
+    main.levels.set('/songs/mic.wav', said.levels.map((v) => Math.min(120, v + 12)))
+    open((p) => withSound(p, tune('mic')))
+    await rest()
+    const before = now()
+    const track = before.clips.find((c) => c.id === 'mic')!.trackId
+    s().update((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === track ? { ...t, locked: true } : t)) }))
+    const locked = now()
+    s().cutPauses()
+    expect([now(), notices()]).toEqual([locked, [SECOND_LOCKED]])
+    useEditor.setState({ project: before, past: [], notices: [] })
+    s().cutPauses()
+    const [picture, sound] = [plays(now()), plays(now(), 'mic')]
+    expect(sound.map((c) => [c.start, c.duration, c.inPoint])).toEqual(picture.map((c) => [c.start, c.duration, c.inPoint]))
+    expect([picture.length > 5, steps(), s().talkSaid()]).toEqual([true, 1, pausesCut(8, (talkEnds(before) - talkEnds(now())) / 30, 0)])
+  })
+
+  it('a song on a locked track that is longer than the video now is told of', async () => {
+    open((p) => withSound(p, tune('song'), true))
+    await rest()
+    s().cutPauses()
+    expect(s().talkSaid()).toMatch(/shorter\. A sound on a locked track plays on after it\.$/)
+  })
+
   it('a song ends with the picture, and a sound that stood among the words is told of', async () => {
-    const tune = (id: string): MediaAsset => ({ ...photoAt(id), id, path: `/songs/${id}.wav`, name: `${id}.wav`, kind: 'audio', durationFrames: 9000, width: null, height: null, hasVideo: false, hasAudio: true })
     open((p) => {
       const grown = addTrack(addTrack(p, 'audio'), 'audio')
       const [one, two] = grown.tracks.filter((t) => t.kind === 'audio').slice(-2)
@@ -258,14 +303,14 @@ describe('the press', () => {
 
   it('leaves none in a talk that was sped up either, though a pause is a frame longer where it goes to', async () => {
     let longer = 0
-    for (let ms = 1000; ms < 1080; ms += 5) {
-      said = saidWithPauses('film', `|0.4 One. |1.93 Two. |${ms / 1000} Three. |1.5 Four.`)
+    for (let ms = 960; ms < 1040; ms += 5) {
+      said = saidWithPauses('film', `|0.4 Then |1.85 we |${ms / 1000} went |1.5 home.`)
       main.levels.set(PATH, said.levels)
       s().stopTalk()
       open((p) => ({ ...p, clips: p.clips.map((c) => ({ ...c, speed: 1.5, duration: Math.floor(c.duration / 1.5) })) }))
       await rest()
-      const { goes } = pausesOf(now(), new Map([['film', said.levels]]))
-      if (pausesOf(withoutPauses(now(), goes).project, new Map([['film', said.levels]])).goes.length > 0) longer++
+      const is = pausesOf(now(), new Map([['film', said.levels]]))
+      if (pausesOf(withoutPauses(now(), is).project, new Map([['film', said.levels]])).goes.length > 0) longer++
       s().cutPauses()
       expect([steps(), s().talkPauses().at], `${ms}`).toEqual([1, 'none'])
     }
@@ -289,6 +334,7 @@ describe('the press', () => {
 
 it('a time is said as people say it', () => {
   expect([0.4, 0.8, 1.4, 1.6, 23.4].map(secondsSaid)).toEqual(['half a second', '1 second', '1 second', '2 seconds', '23 seconds'])
+  expect(pausesCut(22, 22.1, 0, true)).toBe('22 long pauses cut. Your video is 22 seconds shorter. A sound on a locked track plays on after it.')
   expect(pausesCut(1, 0.9, 0)).toBe('1 long pause cut. Your video is 1 second shorter.')
   expect(pausesCut(3, 4, 2)).toBe('3 long pauses cut. Your video is 4 seconds shorter. 2 things you added stayed where they were. Have a look at them.')
   expect(goneBefore([{ from: 10, to: 20 }], 15)).toBe(10)

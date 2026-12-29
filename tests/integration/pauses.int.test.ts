@@ -70,8 +70,8 @@ async function filmOf({ film, fps, drops = '' }: (typeof RATES)[number], name: s
   const base = emptyProject()
   const talk: Clip = { id: 'clip', assetId: 'talk', trackId: base.tracks.find((t) => t.kind === 'video')!.id, start: 0, duration: asset.durationFrames, inPoint: 0, volume: 1, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 } }
   const p: Project = { ...base, settings: { ...base.settings, width: W, height: H, fps, sampleRate: SOUND, loudness: undefined }, assets: [asset], clips: [talk], transcripts: { talk: transcript } }
-  const { goes } = pausesOf(p, new Map([['talk', await createLevels().read({ id: 'a', path: asset.path })]]))
-  return { p, goes, after: withoutPauses(p, goes).project }
+  const is = pausesOf(p, new Map([['talk', await createLevels().read({ id: 'a', path: asset.path })]]))
+  return { p, goes: is.goes, after: withoutPauses(p, is).project }
 }
 
 /** The number of every picture of the export, and its sound. */

@@ -222,9 +222,9 @@ export const MANY_POSTERS = `${MOST_POSTERS} posters is the most. Give some line
 export const MANY_BOTH = `${MOST_BOTH} posters and labels is the most. Give some lines nothing.`
 export const WITH_YOUR_WORDS = 'The posters are with your words again.'
 
-/** After the press: how many went, how much shorter the film is, and what of the person's own stands under other words now. */
-export function pausesCut(count: number, seconds: number, stayed: number): string {
-  const went = `${count === 1 ? '1 long pause' : `${count} long pauses`} cut. Your video is ${secondsSaid(seconds)} shorter.`
+/** After the press: how many went, how much shorter the film is, what of the person's own stands under other words now, and what it could not end with the picture. */
+export function pausesCut(count: number, seconds: number, stayed: number, playsOn = false): string {
+  const went = `${count === 1 ? '1 long pause' : `${count} long pauses`} cut. Your video is ${secondsSaid(seconds)} shorter.${playsOn ? ' A sound on a locked track plays on after it.' : ''}`
   return stayed === 0 ? went : `${went} ${stayed === 1 ? '1 thing you added stayed where it was. Have a look at it.' : `${stayed} things you added stayed where they were. Have a look at them.`}`
 }
 export const secondsSaid = (seconds: number): string => (seconds < 0.75 ? 'half a second' : seconds < 1.5 ? '1 second' : `${Math.round(seconds)} seconds`)
@@ -601,7 +601,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
 
   /* ------------------------------------------------------------------ pauses */
 
-  /** How loud each file of the talk is, by its path: read once, however the talk is cut. Null: it could not be read, and nothing is said of its pauses. */
+  /** How loud each file of the talk is, and what lies beside it, by its path: read once, however the talk is cut. Null: it could not be read. */
   const levels = new Map<string, Uint8Array | null>()
   let listening: { id: string; path: string } | null = null
   const pathOf = (project: Project, id: string): string | undefined => project.assets.find((a) => a.id === id && !a.offline)?.path
@@ -610,7 +610,8 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   async function listen(): Promise<void> {
     const { project, projectGeneration } = get()
     if (listening || projectGeneration !== openIn) return
-    const path = filesToHear(project).flatMap((id) => pathOf(project, id) ?? []).find((one) => !levels.has(one))
+    const { talk, beside } = filesToHear(project)
+    const path = [...talk, ...beside].flatMap((id) => pathOf(project, id) ?? []).find((one) => !levels.has(one))
     if (path === undefined) return
     const job = (listening = { id: freshId('levels'), path })
     const got = await window.forge.levels(job).catch(() => null)
@@ -632,33 +633,36 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
   function pausesNow(): NonNullable<typeof paused> {
     const { project } = get()
     const { fps } = project.settings
-    const by = [project.clips, project.tracks, project.assets, project.transcripts, filesOf(project.talk), fps, levels.size]
+    const by = [project.clips, project.tracks, project.assets, project.transcripts, project.talk?.pauses, filesOf(project.talk), fps, levels.size]
     if (paused && (store.held() || by.every((one, i) => one === paused!.by[i]))) return paused
-    const files = new Map(filesToHear(project).map((id) => {
+    const { talk, beside } = filesToHear(project)
+    const files = new Map([...talk, ...beside].map((id) => {
       const path = pathOf(project, id)
       return [id, path === undefined ? null : levels.get(path)]
     }))
     const heard = new Map([...files].flatMap(([id, one]) => (one ? [[id, one] as const] : [])))
-    const is = heard.size < files.size ? { goes: NONE, loud: false } : pausesOf(project, heard)
+    const is = talk.some((id) => !heard.has(id)) ? { goes: NONE, loud: false } : pausesOf(project, heard)
     const seconds = is.goes.reduce((sum, { from, to }) => sum + to - from, 0) / fps
-    const seen: TalkPausesSeen = [...files.values()].includes(undefined) ? LISTENING : is.goes.length > 0 ? { at: 'found', count: is.goes.length, seconds } : is.loud ? LOUD : NO_PAUSES
+    // What lies beside the talk may take a pause away and brings none.
+    const waits = (ids: readonly string[]): boolean => ids.some((id) => files.get(id) === undefined)
+    const seen: TalkPausesSeen = waits(talk) || (is.goes.length > 0 && waits(beside)) ? LISTENING : is.goes.length > 0 ? { at: 'found', count: is.goes.length, seconds } : is.loud ? LOUD : NO_PAUSES
     paused = { by, heard, is, seen: same(seen, paused?.seen) ? paused!.seen : seen }
     return paused
   }
 
   function cutPauses(): void {
     const { project, playhead } = get()
-    const { heard, is: { goes } } = pausesNow()
-    if (run || hearing || store.held() || goes.length === 0) return
-    const why = store.waits() ?? pausesLocked(project)
+    const { heard, is, seen } = pausesNow()
+    if (run || hearing || store.held() || seen.at !== 'found') return
+    const why = store.waits() ?? pausesLocked(project) ?? is.stuck ?? null
     if (why !== null) return get().notify(why, 'info')
-    let [stayed, at] = [0, playhead]
+    let [stayed, playsOn, at] = [0, false, playhead]
     store.closeUp((p) => {
       // Sped up, a pause that was a frame too short to be long may be long where it has moved to: the line would be back.
       let [after, all] = [p, p]
-      for (let go = goes; go.length > 0; go = pausesOf(after, heard).goes) {
-        const without = withoutPauses(after, go)
-        ;[after, all, stayed, at] = [without.project, withoutPauses(all, go, true).project, Math.max(stayed, without.stayed), goneBefore(go, at)]
+      for (let now = is; now.goes.length > 0; now = pausesOf(after, heard)) {
+        const without = withoutPauses(after, now)
+        ;[after, all, stayed, playsOn, at] = [without.project, withoutPauses(all, now, true).project, Math.max(stayed, without.stayed), playsOn || without.playsOn, goneBefore(now.goes, at)]
       }
       return { after, all }
     })
@@ -666,7 +670,7 @@ export function createTalk(store: TalkStore, pictures: PosterPictures): TalkStat
     get().setPlayhead(at)
     get().select(null)
     // The video, and not the film: its last poster stays a moment after it.
-    say(pausesCut(goes.length, framesToSeconds(talkEnds(project) - talkEnds(get().project), project.settings.fps), stayed))
+    say(pausesCut(is.goes.length, framesToSeconds(talkEnds(project) - talkEnds(get().project), project.settings.fps), stayed, playsOn))
     soon()
   }
 

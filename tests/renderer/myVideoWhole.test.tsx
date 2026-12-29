@@ -6,7 +6,7 @@ import { linesBehind } from '@shared/posters/talkFollow'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { clipEnd, isPropSound, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import type { Transcript } from '@shared/transcript'
-import { saidWithPauses, type Said } from '../fixtures/posters/pauses'
+import { saidWithPauses, WITH_PAUSES, type Said } from '../fixtures/posters/pauses'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
 import type { TalkRow } from '../../src/renderer/src/talk'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
@@ -106,9 +106,9 @@ async function hear(): Promise<void> {
   click(one('data-talk-hear'))
   await rest()
 }
-/** A talk with nine long pauses in it. */
-async function hearPaused(): Promise<Said> {
-  const talk = saidWithPauses('film')
+/** A talk with eight long pauses in it that are worth a cut. */
+async function hearPaused(script?: string): Promise<Said> {
+  const talk = saidWithPauses('film', script)
   await open()
   const film = { ...video(`selfie-${nth}`), durationFrames: Math.floor(talk.seconds * 30) }
   main.forge.probe = async () => ({ assets: [film], failed: [] })
@@ -216,14 +216,14 @@ describe('My video, by its own presses', () => {
     await hearPaused()
     const line = (): string[] => all('data-talk-pauses').map(wordsOf)
     const long = (): string | undefined => m.all().map(wordsOf).find((text) => /^\d:\d\d on the timeline$/.test(text))
-    const found = ['9 long pauses. Without them your video is 8 seconds shorter.Cut them']
+    const found = ['8 long pauses. Without them your video is 6 seconds shorter.Cut them']
     expect([line(), long()]).toEqual([found, '0:39 on the timeline'])
     const steps = s().past.length
     const whole = long()
     click(one('data-talk-cut'))
     await rest()
-    const gone = '9 long pauses cut. Your video is 8 seconds shorter.'
-    expect([line(), long(), s().past.length]).toEqual([[], '0:31 on the timeline', steps + 1])
+    const gone = '8 long pauses cut. Your video is 6 seconds shorter.'
+    expect([line(), long(), s().past.length]).toEqual([[], '0:32 on the timeline', steps + 1])
     expect(foot()).toContain(gone)
     s().undo()
     await rest()
@@ -241,15 +241,18 @@ describe('My video, by its own presses', () => {
   })
 
   it('and the posters of the other page go with what is said under them, each part of them', async () => {
-    const { levels } = await hearPaused()
+    // One of its pauses is so short that all of what goes of it is over before a big word lands.
+    const { levels } = await hearPaused(WITH_PAUSES.replace('|0.9', '|0.75'))
     s().typePosterWords('The light was perfect\nTake a photo\nBest day ever\nShe said yes\nGood light is free')
     s().settlePosters(true)
     await Promise.all([s().buildPosters(), rest(12)])
-    // They are laid behind the video, and somebody takes them over it.
-    s().update((p) => ({ ...p, clips: p.clips.map((c) => (c.poster ? { ...c, start: c.start - 834 } : c)) }))
-    const before = now()
-    const { goes } = pausesOf(before, new Map([['film', levels]]))
     const typed = (p: Project): Clip[] => p.clips.filter((c) => c.poster && !c.poster.talk)
+    const pauses = (p: Project): ReturnType<typeof pausesOf>['goes'] => pausesOf(p, new Map([['film', levels]])).goes
+    // They are laid behind the video, and somebody takes them over it, the first one to where that pause goes.
+    const by_ = Math.min(...typed(now()).map((c) => c.start)) - pauses(now()).find((g) => g.to - g.from < 13)!.from
+    s().update((p) => ({ ...p, clips: p.clips.map((c) => (c.poster ? { ...c, start: c.start - by_ } : c)) }))
+    const before = now()
+    const goes = pauses(before)
     // Under some of them a part of a pause goes before their big word lands.
     const ground = (c: Clip): Clip => typed(before).find((o) => o.poster!.line === c.poster!.line && o.poster!.part === 'ground')!
     const by = ({ start }: Clip): number => start - goneBefore(goes, start)

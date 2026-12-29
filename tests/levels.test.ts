@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LONG_PAUSE, levelMeter, quietIn, type Quiet } from '../src/shared/levels'
+import { LONG_PAUSE, levelMeter, quietIn, sameMoment, type Quiet } from '../src/shared/levels'
 
 /*
  * Where nobody speaks in a sound (src/shared/levels.ts), on made-up talks: a
@@ -148,5 +148,50 @@ describe('where nobody speaks', () => {
     expect(seen(quietIn(song(-68), WORDS))).toEqual(PAUSES)
     // Never a piece of somebody speaking.
     for (const db of [-60, -55, -50, -45, -40, -35, -30]) for (const q of quietIn(song(db), WORDS) ?? []) for (const s of SPOKEN) expect(Math.min(q.to, s.to) - Math.max(q.from, s.from)).toBeLessThan(0.1)
+  })
+})
+
+describe('the same moment heard twice', () => {
+  /** Words as long and as far apart as they come, from .5 s on. */
+  function talk(seed: number, seconds: number, db = -20): Sound[] {
+    const out: Sound[] = []
+    for (let [t, i] = [0.5, seed]; t < seconds - 1; i++) {
+      const long = 0.15 + ((i * 37) % 11) / 20
+      out.push({ from: t, to: t + long, db: db - ((i * 7) % 9) })
+      t += long + ((i * 53) % 7 === 0 ? 0.9 : 0.04 + ((i * 29) % 5) / 40)
+    }
+    return out
+  }
+  const under = (sounds: Sound[], more: Sound[]): Sound[] => [...sounds, ...more]
+  const later = (sounds: Sound[], by: number, quieter: number): Sound[] => sounds.map((s) => ({ ...s, from: s.from + by, to: s.to + by, db: s.db - quieter }))
+  const song: Sound = { from: 0, to: 30, db: -26, kind: 'music' }
+  const said = talk(1, 30)
+  const camera = made(30, -62, said)
+
+  it('is known by a recorder that is quieter, in a louder room, and began earlier or later', () => {
+    for (const [by, quieter, room] of [[0.12, 9, -50], [0, 14, -52], [2.5, -6, -58]]) {
+      const recorder = made(33, room, later(said, by, quieter))
+      expect(sameMoment(camera, recorder, by)).toBeCloseTo(by, 1)
+      // Laid by hand against the talk it is a few frames off, and it is told by how much.
+      expect(sameMoment(camera, recorder, by + 0.2)).toBeCloseTo(by, 1)
+      expect(sameMoment(camera, recorder, by + 0.6)).toBeNull()
+    }
+  })
+
+  it('is no song, no other talk, no voice in a song, and not the song that both of them have', () => {
+    const others = { 'a song': made(30, -70, [song]), 'another talk': made(30, -60, talk(40, 30)), 'a voice in a song': made(30, -70, under(talk(23, 30, -22), [song])) }
+    for (const [name, other] of Object.entries(others)) expect(sameMoment(camera, other, 0), name).toBeNull()
+    // The song was playing in the room, or is in the file already.
+    expect(sameMoment(made(30, -62, under(said, [song])), others['a song'], 0)).toBeNull()
+    // As loud as the voice it is told for it, and there no pause is found in the talk: nothing is cut.
+    const loud = made(30, -62, under(said, [{ ...song, db: -20 }]))
+    expect([sameMoment(loud, others['a song'], 0), (quietIn(loud, []) ?? []).filter((q) => q.to - q.from >= LONG_PAUSE)]).toEqual([0, []])
+  })
+
+  it('is not told by a few seconds, or by nothing', () => {
+    const recorder = made(30, -50, later(said, 0, 9))
+    expect(sameMoment(camera.subarray(0, 250), recorder, 0)).toBeNull()
+    for (const none of [new Uint8Array(), new Uint8Array(3000).fill(255), new Uint8Array(3000).fill(90)]) expect([sameMoment(camera, none, 0), sameMoment(none, camera, 0)]).toEqual([null, null])
+    expect(sameMoment(camera, recorder, 100)).toBeNull()
   })
 })

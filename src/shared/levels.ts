@@ -181,3 +181,75 @@ function shareOf(levels: Uint8Array, share: number, of: (i: number) => boolean =
   }
   return 0
 }
+
+/* ------------------------------------------------- another recording of the same moment */
+
+/** Compared in steps of so many hundredths. */
+const STEP = 5
+/** Put beside the other by hand a recording is some frames off: so far, in seconds, at the most. */
+const OFF = 0.3
+/**
+ * How alike two of them rise and fall, from -1 to 1. A recorder and a camera
+ * further off, with an echo and with a room 8 dB under them, had .77 and more
+ * against the talk; songs, other people and the same person at another moment
+ * .13 and less; and a song against a talk that was filmed with that song in the
+ * room .6 where it was hardly under the voice. Short ones are alike by chance:
+ * of 3 s a song had .82 once.
+ */
+const ALIKE = 0.7
+const ALIKE_SHORT = 0.85
+/** In seconds. */
+const SHORT = 8
+export const TOO_SHORT = 3
+
+const coarse = new WeakMap<Uint8Array, Float32Array>()
+/** In decibels, a step at a time, and the room as if it were always as loud: what a second recorder hears in a pause is another room. */
+function stepsOf(levels: Uint8Array): Float32Array {
+  const had = coarse.get(levels)
+  if (had) return had
+  const [voice, room] = [shareOf(levels, 0.9) ?? 0, shareOf(levels, 0.05) ?? 0]
+  const least = room + NEARER * (voice - room)
+  const steps = Float32Array.from({ length: Math.floor(levels.length / STEP) }, (_, i) => {
+    let sum = 0
+    for (let k = i * STEP; k < (i + 1) * STEP; k++) sum += Math.max(least, dB(levels[k]))
+    return sum / STEP
+  })
+  coarse.set(levels, steps)
+  return steps
+}
+
+/** Whether two files are recordings of the same moment, when a second of the first is so many seconds later in the other: how many it is then exactly, or null. */
+export function sameMoment(one: Uint8Array, other: Uint8Array, later: number): number | null {
+  const by = Math.round((later * LEVELS_A_SECOND) / STEP)
+  const of = asked.get(one) ?? new WeakMap<Uint8Array, Map<number, number | null>>()
+  const known = of.get(other) ?? new Map<number, number | null>()
+  if (!known.has(by)) known.set(by, moment(one, other, by))
+  asked.set(one, of.set(other, known))
+  return known.get(by)!
+}
+/** Each answer is kept: with the pauses cut out an hour and its recorder are 600 pieces each, which all ask the same, and that took 4.4 s after every edit. */
+const asked = new WeakMap<Uint8Array, WeakMap<Uint8Array, Map<number, number | null>>>()
+function moment(one: Uint8Array, other: Uint8Array, by: number): number | null {
+  const [a, b] = [stepsOf(one), stepsOf(other)]
+  const second = LEVELS_A_SECOND / STEP
+  const off = Math.round(OFF * second)
+  let best = { alike: -1, by: 0 }
+  for (let at = by - off; at <= by + off; at++) {
+    const [from, to] = [Math.max(0, -at), Math.min(a.length, b.length - at)]
+    const n = to - from
+    if (n < TOO_SHORT * second) continue
+    let [sa, sb, aa, bb, ab] = [0, 0, 0, 0, 0]
+    for (let i = from; i < to; i++) {
+      const [x, y] = [a[i], b[i + at]]
+      sa += x
+      sb += y
+      aa += x * x
+      bb += y * y
+      ab += x * y
+    }
+    const [va, vb] = [aa / n - (sa / n) ** 2, bb / n - (sb / n) ** 2]
+    const alike = va > 0.01 && vb > 0.01 ? (ab / n - (sa / n) * (sb / n)) / Math.sqrt(va * vb) : 0
+    if (alike >= (n < SHORT * second ? ALIKE_SHORT : ALIKE) && alike > best.alike) best = { alike, by: at }
+  }
+  return best.alike < 0 ? null : best.by / second
+}
