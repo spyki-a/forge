@@ -104,7 +104,7 @@ class Sources(unittest.TestCase):
             self.assertIn(name, everything)
         expected = {
             "asr": {"ctranslate2", "av", "faster_whisper", "tokenizers"},
-            "beats": {"librosa", "soxr", "numba", "numba.core.typeconv._typeconv"},
+            "beats": {"librosa", "soxr", "numba", "numba.core.typeconv._typeconv", "scipy.signal"},
             "onnx": {"onnxruntime"},
             "vision": {"numpy", "scipy.ndimage", "scipy.spatial"},
             "sklearn": {"sklearn"},

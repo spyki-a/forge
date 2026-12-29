@@ -1,9 +1,10 @@
-"""Beat, downbeat and onset detection.
+"""What a song is made of: its beats and bars, its hits, its drops and its parts.
 
 docs/STACK.md selected madmom, but madmom 0.16.1 has no wheel for this
 interpreter and does not build on modern Python — it predates several numpy
-removals. librosa is the working backend; Beat This! (MIT, and from the same lab
-as madmom) remains the quality upgrade and fits behind this same capability.
+removals. The beats, the bars and the hits are read by ``beat.py`` (numpy and
+scipy); librosa's tracker did it until 2026-12-29, up to 77 ms late and one song
+at two thirds of its speed. librosa still finds the onsets and the parts.
 
 Audio is decoded by the ffmpeg the app already ships rather than by librosa's
 own loader, so there is exactly one ffmpeg version in the product and no second
@@ -22,8 +23,13 @@ from ..rpc import Context, Server, Unavailable
 ANALYSIS_RATE = 22050
 """Enough for percussive onsets; higher rates cost time and change nothing here."""
 
-ONSET_SNAP_MS = 50
-"""How far a predicted beat may move to land on a real transient."""
+WIDER_UNDER_MS = 40_000
+WIDER_MS = 20_000
+"""A part shorter than the first is read with this much more of the song on each side.
+
+Which beat begins a bar cannot be heard in ten seconds: read alone, 11 of 16
+such parts had the bars of the whole song, read with this 16 of 16.
+"""
 
 
 def _decode_mono(
@@ -138,10 +144,15 @@ def _hit_ms(samples: "Any", at: float, beat: float) -> int | None:
     return int(round((first + int(places[best]) * step) / ANALYSIS_RATE * 1000))
 
 
+NOTE_BINS = 36
+"""How finely chroma_cqt divides an octave, unless it is told another number."""
+
+
 def _analyse_structure(
     samples: "Any",
     beat_times: list[float],
     downbeat_indices: list[int],
+    beats_per_bar: int,
 ) -> dict[str, Any]:
     """Energy tiers, drops and build-ups.
 
@@ -165,6 +176,8 @@ def _analyse_structure(
     rms = librosa.feature.rms(S=spectrogram, frame_length=2048, hop_length=hop)[0]
     low_band = spectrogram[frequencies < LOW_BAND_HZ].sum(axis=0)
     centroid = librosa.feature.spectral_centroid(S=spectrogram, sr=ANALYSIS_RATE)[0]
+    tuning = again.tuning(spectrogram, ANALYSIS_RATE, NOTE_BINS)
+    del spectrogram
 
     beat_rms = _normalise(_beat_sync(rms, beat_times, hop))
     beat_low = _normalise(_beat_sync(low_band, beat_times, hop))
@@ -180,7 +193,6 @@ def _analyse_structure(
     # A drop is a downbeat where low-frequency energy jumps sharply AND the bars
     # before it are quiet. Requiring the quiet run-up is what separates a drop
     # from any loud passage — without it, every chorus scores.
-    beats_per_bar = 4
     bar_seconds = (
         (beat_times[-1] - beat_times[0]) / max(1, len(beat_times) - 1) * beats_per_bar
         if len(beat_times) > 1
@@ -246,6 +258,13 @@ def _analyse_structure(
         drops.append(candidate)
         if len(drops) >= 6:
             break
+    # It is looked for on the bars and heard where it is heard: the beat nearest to that is its own. On the bar line the
+    # picture changed 350 to 640 ms beside the sound in two real songs.
+    for drop in drops:
+        hit = _hit_ms(samples, drop["ms"] / 1000, bar_seconds / beats_per_bar)
+        if hit is not None:
+            index = int(np.argmin(np.abs(np.asarray(beat_times) - hit / 1000)))
+            drop.update(hitMs=hit, beatIndex=index, ms=int(round(beat_times[index] * 1000)))
     drops.sort(key=lambda d: d["ms"])
 
     # --- build-ups -----------------------------------------------------
@@ -278,7 +297,9 @@ def _analyse_structure(
     # --- sections ------------------------------------------------------
     sections: list[int] = []
     try:
-        chroma = librosa.feature.chroma_cqt(y=samples, sr=ANALYSIS_RATE, hop_length=hop)
+        chroma = librosa.feature.chroma_cqt(
+            y=samples, sr=ANALYSIS_RATE, hop_length=hop, tuning=tuning, bins_per_octave=NOTE_BINS
+        )
         synced = librosa.util.sync(
             chroma, [int(round(t * ANALYSIS_RATE / hop)) for t in beat_times], aggregate=np.median
         )
@@ -297,57 +318,10 @@ def _analyse_structure(
     return {
         "energy": [round(float(v), 3) for v in beat_rms],
         "tiers": [int(t) for t in tiers],
-        "drops": [
-            {"ms": d["ms"], "score": d["score"], **({} if hit is None else {"hitMs": hit})}
-            for d, hit in ((d, _hit_ms(samples, d["ms"] / 1000, bar_seconds / beats_per_bar)) for d in drops)
-        ],
+        "drops": [{key: d[key] for key in ("ms", "score", "hitMs") if key in d} for d in drops],
         "buildups": buildups,
         "sections": sorted(set(sections)),
     }
-
-
-def _downbeat_phase(samples: "Any", beats: list[float], onset_env: "Any") -> int:
-    """Pick the beat offset (0-3) that best matches where bars start.
-
-    Scores each candidate phase by the low-frequency energy at its beats. A
-    tie-break on overall onset strength keeps it stable for music with no
-    prominent kick.
-    """
-    import librosa
-    import numpy as np
-
-    if len(beats) < 8:
-        return 0
-
-    # Low-band energy over time, at the same hop as the onset envelope.
-    spectrogram = np.abs(librosa.stft(samples, n_fft=2048, hop_length=512))
-    frequencies = librosa.fft_frequencies(sr=ANALYSIS_RATE, n_fft=2048)
-    low_band = spectrogram[frequencies < LOW_BAND_HZ].sum(axis=0)
-
-    def sample(curve: "Any", seconds: float) -> float:
-        frame = int(round(seconds * ANALYSIS_RATE / 512))
-        if frame < 0 or frame >= curve.size:
-            return 0.0
-        # A small window: a snapped beat can sit a frame either side of the hit.
-        lo = max(0, frame - 1)
-        hi = min(curve.size, frame + 2)
-        return float(curve[lo:hi].max())
-
-    best_phase = 0
-    best_score = -1.0
-    for phase in range(4):
-        candidates = beats[phase::4]
-        if not candidates:
-            continue
-        low = float(np.mean([sample(low_band, t) for t in candidates]))
-        onset = float(np.mean([sample(onset_env, t) for t in candidates]))
-        # Low band dominates; onset strength only breaks ties.
-        score = low + onset * 0.1
-        if score > best_score:
-            best_score = score
-            best_phase = phase
-
-    return best_phase
 
 
 def _again(samples: "Any", beats: list[float], phase: int, drops: list[dict[str, Any]]) -> dict[str, Any]:
@@ -369,12 +343,14 @@ def register(server: Server) -> None:
     try:
         import librosa  # noqa: F401
         import numpy  # noqa: F401
+        import scipy  # noqa: F401
     except ImportError as exc:
         raise Unavailable(f"librosa is not installed: {exc}") from exc
 
     def analyse(params: dict[str, Any], context: Context) -> dict[str, Any]:
         import librosa
-        import numpy as np
+
+        from .. import beat
 
         path = params.get("path")
         if not isinstance(path, str) or not os.path.isfile(path):
@@ -390,9 +366,17 @@ def register(server: Server) -> None:
         end_ms = float(end_ms) if isinstance(end_ms, (int, float)) else None
 
         context.progress(None, "decoding")
-        samples = _decode_mono(path, ffmpeg, start_ms, end_ms)
+        ends = end_ms is not None and end_ms > start_ms
+        short = not ends or end_ms - start_ms < WIDER_UNDER_MS
+        from_ms = max(0.0, start_ms - WIDER_MS) if short else start_ms
+        heard = _decode_mono(path, ffmpeg, from_ms, end_ms + WIDER_MS if ends and short else end_ms)
+        first = int(round((start_ms - from_ms) / 1000 * ANALYSIS_RATE))
+        samples = heard[first : first + int(round((end_ms - start_ms) / 1000 * ANALYSIS_RATE)) if ends else None]
         if samples.size == 0:
-            return {"bpm": 0.0, "beats": [], "downbeats": [], "onsets": [], "durationMs": 0}
+            return {"bpm": 0.0, "beats": [], "downbeats": [], "onsets": [], "durationMs": 0, "beatIs": "none", "sure": 0.0}
+        if samples.size >= WIDER_UNDER_MS / 1000 * ANALYSIS_RATE:
+            # Asked for to the end of the file, and that is long enough by itself.
+            heard, first = samples, 0
 
         context.raise_if_cancelled()
         context.progress(0.35, "finding onsets")
@@ -405,54 +389,28 @@ def register(server: Server) -> None:
         onset_times = librosa.frames_to_time(onset_frames, sr=ANALYSIS_RATE)
 
         context.raise_if_cancelled()
-        context.progress(0.7, "tracking beats")
+        context.progress(0.5, "tracking beats")
 
-        tempo, beat_frames = librosa.beat.beat_track(
-            onset_envelope=onset_env, sr=ANALYSIS_RATE, trim=False
-        )
-        beat_times = librosa.frames_to_time(beat_frames, sr=ANALYSIS_RATE)
-
-        # The tracker gives metrical structure at frame resolution; onsets give
-        # the sample-accurate transient. Neither alone is enough, so each beat is
-        # nudged onto the nearest real onset when one is close by.
-        snapped: list[float] = []
-        tolerance = ONSET_SNAP_MS / 1000
-        for beat in beat_times:
-            if onset_times.size:
-                nearest = onset_times[np.argmin(np.abs(onset_times - beat))]
-                snapped.append(float(nearest) if abs(nearest - beat) <= tolerance else float(beat))
-            else:
-                snapped.append(float(beat))
-
-        bpm = float(np.atleast_1d(tempo)[0]) if np.size(tempo) else 0.0
-
-        context.progress(0.85, "finding the downbeat")
-
-        # Which beat is beat 1?
-        #
-        # librosa does not track metre, so downbeats have to be inferred — but
-        # taking every fourth beat from index 0 assumes the tracker happened to
-        # start on a downbeat, which it usually did not. Getting the phase wrong
-        # puts every structural cut on beat 3, and everything downstream keys
-        # off these.
-        #
-        # Kicks land on beat 1, so the phase whose beats carry the most
-        # low-frequency energy is the downbeat phase.
-        phase = _downbeat_phase(samples, snapped, onset_env)
-        downbeats = snapped[phase::4]
-        downbeat_indices = list(range(phase, len(snapped), 4))
+        # Read over what was decoded, and only what lies in the part that was asked for is told.
+        song = beat.read(heard).part(first / ANALYSIS_RATE, (first + samples.size) / ANALYSIS_RATE)
+        beats = song["beats"]
+        ones = song["ones"]
+        phase = ones[0] if ones else 0
 
         context.raise_if_cancelled()
-        context.progress(0.9, "reading structure")
-        structure = _analyse_structure(samples, snapped, downbeat_indices)
+        context.progress(0.8, "reading structure")
+        structure = _analyse_structure(samples, beats, ones, song["per"])
+
+        def ms(seconds: float) -> int:
+            return int(round(seconds * 1000))
 
         context.progress(1.0, "done")
         return {
-            "bpm": round(bpm, 2),
-            "beats": [int(round(t * 1000)) for t in snapped],
-            "downbeats": [int(round(t * 1000)) for t in downbeats],
-            "onsets": [int(round(float(t) * 1000)) for t in onset_times],
-            "durationMs": int(round(samples.size / ANALYSIS_RATE * 1000)),
+            "bpm": round(song["bpm"], 2),
+            "beats": [ms(t) for t in beats],
+            "downbeats": [ms(beats[i]) for i in ones],
+            "onsets": [ms(float(t)) for t in onset_times],
+            "durationMs": ms(samples.size / ANALYSIS_RATE),
             "backend": "librosa",
             "downbeatsInferred": True,
             "downbeatPhase": phase,
@@ -460,8 +418,20 @@ def register(server: Server) -> None:
             # caller knows where the window sits on the timeline; the analysis
             # deliberately does not.
             "windowStartMs": int(round(start_ms)),
+            # How far to trust the beats, for whoever cuts on them. Neither
+            # number promises that the beat is right, only that one is heard.
+            "beatIs": song["beatIs"],
+            "sure": round(song["sure"], 2),
+            "per": song["per"],
+            "barSure": round(song["barSure"], 2),
+            "hits": [
+                {"ms": ms(h["at"]), "strength": round(h["strength"], 3), "sharp": h["sharp"], "quietMs": ms(h["quiet"])}
+                for h in song["hits"]
+            ],
+            "attacks": [{"ms": ms(a["at"]), "strength": round(a["strength"], 2)} for a in song["attacks"]],
+            "loud": {"stepMs": ms(beat.LOUD_STEP), "of": [round(v, 2) for v in beat.loudness(samples)]},
             **structure,
-            **_again(samples, snapped, phase, structure["drops"]),
+            **_again(samples, beats, phase, structure["drops"]),
         }
 
     server.register("audio.beats", analyse)

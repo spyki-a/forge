@@ -16,8 +16,9 @@ group is ``sys.executable -E -s -B -c <source>`` in a FRESH child, one after
 another, doing the smallest real call that loads its native code:
 
 - ``asr``: ctranslate2, av, faster_whisper, tokenizers;
-- ``beats``: librosa, soxr, numba, numba's ``_typeconv``, then ``librosa.stft``
-  on one second of silence at 22,050 Hz;
+- ``beats``: librosa, soxr, numba, numba's ``_typeconv``, scipy's signal (the
+  beats' own filters, beat.py), then ``librosa.stft`` on one second of silence
+  at 22,050 Hz;
 - ``onnx``: onnxruntime, and a session on ``selftest/identity.onnx`` (80 B, one
   Identity node) run once on a 1×1 float, which is what loads
   ``onnxruntime.dll`` for certain;
@@ -88,7 +89,7 @@ FACES_SPEC = b'{"mode": "import"}\n'
 SOURCES: dict[str, str] = {
     "asr": "import ctranslate2, av, faster_whisper, tokenizers\n",
     "beats": (
-        "import numpy, librosa, soxr, numba, numba.core.typeconv._typeconv\n"
+        "import numpy, librosa, soxr, numba, numba.core.typeconv._typeconv, scipy.signal\n"
         "librosa.stft(numpy.zeros(22050, dtype=numpy.float32))\n"
     ),
     "onnx": (

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import ffmpegInstaller from '@ffmpeg-installer/ffmpeg'
 import { SidecarClient } from '../../src/main/sidecar/client'
 import { attachHelperLog, reportFileToCi, withDeadline, type HelperLog } from './helperDiag'
+import { band, dholInSix, evenBeats, Made, noBeat, threeThreeTwo, trailer, type Band } from './madeSongs'
 import { PACK_UNDER_TEST, SIDECAR_DIR, VENV_PYTHON, describeWithVenv, launchFor } from './venv'
 
 const FFMPEG = ffmpegInstaller.path
@@ -30,8 +31,13 @@ let helperLog: HelperLog | null = null
  * first call out at 240 s (run 38972858204) and passed the twelve calls after
  * it — thirty times the Mac's cold figure — so the call is now timed stage by
  * stage, from its own progress messages, and published.
+ *
+ * Since 2026-12-29 the beats are read by beat.py, which compiles nothing, and
+ * that second stage is gone: on the dev Mac's venv, while it was busy, 14.3 s
+ * cold became 10.6 and 3.7 s warm became 3.3. What numba still compiles is for
+ * the onsets, the notes and the parts.
  */
-const MAC_REFERENCE = 'the dev Mac through pack 2 (2026-10-16): first call 7.2–7.8 s cold (onsets→beats 3.1 s, beats→downbeat 3.3 s), 1.8–2.1 s warm, later calls ~0.1 s, hello 0.3–0.5 s'
+const MAC_REFERENCE = 'the dev Mac through pack 2 (2026-10-16): first call 7.2–7.8 s cold (onsets→beats 3.1 s, beats→downbeat 3.3 s, a stage that is gone since 2026-12-29), 1.8–2.1 s warm, later calls ~0.1 s, hello 0.3–0.5 s'
 const timings: string[] = []
 reportFileToCi('beats.int', () => (timings.length && PACK_UNDER_TEST ? [...timings, `for comparison, ${MAC_REFERENCE}`] : []))
 
@@ -247,7 +253,27 @@ interface BeatResult {
   sections: number[]
   stopsMs?: number
   loop?: { fromMs: number; toMs: number }
+  beatIs: 'steady' | 'changes' | 'none'
+  sure: number
+  per: 3 | 4
+  barSure: number
+  hits: { ms: number; strength: number; sharp: boolean; quietMs: number }[]
+  attacks: { ms: number; strength: number }[]
+  loud: { stepMs: number; of: number[] }
 }
+
+/**
+ * How far what was found lies from the nearest of what is true, in ms, between
+ * the first of that and the last: the tenth and the ninetieth of a hundred, and
+ * the farthest. `count`: how many there are.
+ */
+function beside(found: readonly number[], true_: readonly number[]): { from: number; to: number; most: number; count: number } {
+  const there = found.filter((ms) => ms > true_[0] * 1000 - 50 && ms < true_[true_.length - 1] * 1000 + 50)
+  const of = there.map((ms) => true_.reduce((best, t) => (Math.abs(ms - t * 1000) < Math.abs(best) ? ms - t * 1000 : best), Infinity)).sort((a, b) => a - b)
+  return { from: of[Math.floor(of.length * 0.1)], to: of[Math.ceil(of.length * 0.9) - 1], most: Math.max(...of.map(Math.abs)), count: of.length }
+}
+const middle = (values: readonly number[]): number => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
+const gapsOf = (ms: readonly number[]): number[] => ms.slice(1).map((b, i) => b - ms[i])
 
 /**
  * A song of `seconds`, 120 a minute from .5 s on: four bars of soft ticks and a
@@ -314,7 +340,7 @@ describeWithVenv('audio.beats', () => {
 
   it('finds the tempo of a known click track', async () => {
     await client.start()
-    // The first call: numba compiles librosa's beat tracker unless its cache has it (see MAC_REFERENCE).
+    // The first call: numba compiles librosa's onsets and notes unless its cache has them (see MAC_REFERENCE).
     const stages = trail()
     const result = await withDeadline(
       client.request<BeatResult>('audio.beats', { path: click, ffmpeg: FFMPEG }, { onProgress: stages.onProgress }),
@@ -323,7 +349,7 @@ describeWithVenv('audio.beats', () => {
       () => `its stages so far: ${stages.said()}. ${helperLog?.describe(40) ?? 'no helper log'}`
     )
     timings.push(`first audio.beats call ${((performance.now() - stages.began) / 1000).toFixed(2)} s: ${stages.said()}`)
-    // librosa's tempo estimate is within a few percent, not exact.
+    // How exact the speed is, is asked of longer songs below: eight seconds of ticks are few.
     expect(result.bpm).toBeGreaterThan(112)
     expect(result.bpm).toBeLessThan(128)
     expect(result.backend).toBe('librosa')
@@ -449,6 +475,8 @@ describeWithVenv('audio.beats', () => {
       const [drop] = drops.filter((d) => Math.abs(d.ms - 16_000) < 600)
       // The beat it is put on is one of the beats, and far enough from the sound to be seen.
       expect(beats).toContain(drop.ms)
+      // The nearest of them, and not the one that begins a bar: the picture would change up to two beats beside the sound.
+      expect(Math.abs(drop.ms - drop.hitMs!), `${enters}`).toBe(Math.min(...beats.map((ms) => Math.abs(ms - drop.hitMs!))))
       expect(Math.abs(drop.ms - enters * 1000)).toBeGreaterThan(100)
       expect(Math.abs(drop.hitMs! - enters * 1000), `${enters}`).toBeLessThanOrEqual(15)
     }
@@ -507,6 +535,52 @@ describeWithVenv('audio.beats', () => {
     expect(JSON.parse(out)).toEqual(Array(6).fill(5))
   }, 300_000)
 
+  /*
+   * A song of four minutes took the helper a gigabyte, most of it for what
+   * librosa asks of the whole song at once. Counted is what numpy is given, which
+   * is the same on every machine and grows as the song does: here for two minutes.
+   */
+  it('finds the tuning in pieces that librosa finds at once, and takes no more memory than it needs', () => {
+    const asked = [
+      'import json, sys, tracemalloc, wave',
+      'import librosa, numpy as np',
+      'from forge_sidecar import again',
+      'from forge_sidecar.capabilities import beats',
+      'song = np.frombuffer(wave.open(sys.argv[1]).readframes(10**9), "<i2").astype(np.float32) / 32768',
+      // Longer than a piece of it, and most of it a little higher than its beginning.
+      'higher = np.interp(np.arange(0, song.size, 1.005), np.arange(song.size), song).astype(np.float32)',
+      'both = np.concatenate([song, higher, higher])',
+      'heard = np.abs(librosa.stft(both, n_fft=2048, hop_length=512))',
+      'tuned = [again.tuning(heard, 22050, 36), float(librosa.estimate_tuning(y=both, sr=22050, bins_per_octave=36))]',
+      'kept = {}',
+      'class Server:',
+      '    def register(self, name, run): kept[name] = run',
+      'class Context:',
+      '    def progress(self, *said): pass',
+      '    def raise_if_cancelled(self): pass',
+      'beats.register(Server())',
+      'asked = {"path": sys.argv[1], "ffmpeg": "ffmpeg"}',
+      // Once without counting: numba compiles in the first call, and counted that takes half a minute.
+      'beats._decode_mono = lambda *asked: song',
+      'kept["audio.beats"](asked, Context())',
+      'long = np.tile(song, 5)',
+      'beats._decode_mono = lambda *asked: long',
+      'tracemalloc.start()',
+      'read = kept["audio.beats"](asked, Context())',
+      'print(json.dumps({"tuned": tuned, "most": tracemalloc.get_traced_memory()[1] / 1e6, "beats": len(read["beats"]), "seconds": long.size / 22050}))'
+    ].join('\n')
+    const { song } = band(evenBeats(120, 24, 0), { seconds: 24 })
+    song.chord(0, 113, 20, 2)
+    const path = song.write(join(dir, 'long.wav'))
+    const said = JSON.parse(execFileSync(VENV_PYTHON, ['-B', '-W', 'ignore', '-c', asked, path], { cwd: SIDECAR_DIR, env: { ...process.env, ...(PACK_UNDER_TEST ? { NUMBA_CACHE_DIR: dir } : {}) }, encoding: 'utf8' }))
+    expect(said.seconds).toBeCloseTo(120, 0)
+    expect(said.beats).toBeGreaterThan(230)
+    expect(said.tuned[0]).toBe(said.tuned[1])
+    expect(said.tuned[0]).not.toBe(0)
+    // 128 MB as it is, 155 with the tuning found at once, 217 in the reader before this one.
+    expect(said.most).toBeLessThan(141)
+  }, 300_000)
+
   it('says nothing of it for what is too short, or silent', async () => {
     await client.start()
     const [brief, still] = [join(dir, 'brief.wav'), join(dir, 'still.wav')]
@@ -548,6 +622,255 @@ describeWithVenv('audio.beats', () => {
     })
     expect(result.tiers).toHaveLength(result.beats.length)
     expect(Math.max(...result.tiers)).toBeGreaterThan(Math.min(...result.tiers))
+  }, 300_000)
+
+  /* From here on: songs made in the test, whose beats, bars and hits are known (madeSongs.ts). */
+
+  const listen = async (path: string, part: { startMs?: number; endMs?: number } = {}): Promise<BeatResult> => {
+    await client.start()
+    return client.request<BeatResult>('audio.beats', { path, ffmpeg: FFMPEG, ...part })
+  }
+  const playedBy = (name: string, beats: number[], made: Band): { path: string; bars: number[] } => {
+    const { song, bars } = band(beats, made)
+    return { path: song.write(join(dir, `${name}.wav`)), bars }
+  }
+
+  it('reads the speed to a tenth of a beat a minute, and puts nine beats in ten within 5 ms of the sound', async () => {
+    for (const [bpm, start, drums] of [[120, 0.37, 'rock'], [132, 0.11, 'rock'], [97.3, 0.52, 'rock'], [174, 0.2, 'breaks']] as const) {
+      const beats = evenBeats(bpm, 26, start)
+      const { path, bars } = playedBy(`steady-${bpm}`, beats, { seconds: 26, drums })
+      const heard = await listen(path)
+      expect(Math.abs(heard.bpm - bpm), `${bpm}: ${heard.bpm}`).toBeLessThan(0.1)
+      const { from, to, count } = beside(heard.beats, beats)
+      expect(from, `${bpm}`).toBeGreaterThanOrEqual(-5)
+      expect(to, `${bpm}`).toBeLessThanOrEqual(5)
+      expect(count, `${bpm}`).toBeGreaterThanOrEqual(beats.length - 2)
+      expect([heard.beatIs, heard.per], `${bpm}`).toEqual(['steady', 4])
+      expect(heard.sure, `${bpm}`).toBeGreaterThanOrEqual(0.5)
+      expect(beside(heard.downbeats, bars).most, `${bpm}`).toBeLessThan(15)
+    }
+  }, 300_000)
+
+  it('finds the beat after a silence, after a slow opening, and both speeds of a song that changes', async () => {
+    const late = evenBeats(120, 30, 4.2)
+    const pads = evenBeats(112, 36, 12.35)
+    const { song } = band(pads, { seconds: 36 })
+    for (let at = 0; at < 12; at += 2.3) song.chord(at, 110, 2.2, 1, 0.5, 0.5)
+    const slow = Array.from({ length: 40 }, (_, i) => 0.3 + (i * 60) / 104)
+    const both = [...slow, ...Array.from({ length: 50 }, (_, i) => slow[39] + 60 / 104 + (i * 60) / 138)]
+    let turns: number[] = []
+    for (const [name, path, true_, is] of [
+      ['late', playedBy('late', late, { seconds: 30 }).path, late, 'steady'],
+      ['pads', song.write(join(dir, 'pads-first.wav')), pads, 'steady'],
+      ['both', playedBy('both', both, { seconds: 46 }).path, both, 'changes']
+    ] as const) {
+      const heard = await listen(path)
+      const { from, to, count } = beside(heard.beats, true_)
+      expect(from, name).toBeGreaterThanOrEqual(-5)
+      expect(to, name).toBeLessThanOrEqual(5)
+      expect(count, name).toBeGreaterThanOrEqual(true_.length - 3)
+      expect(heard.beatIs, name).toBe(is)
+      turns = heard.beats
+    }
+    // Both its speeds: the last of the three is the one that changes.
+    const turn = slow[39] * 1000
+    expect(Math.abs(middle(gapsOf(turns.filter((ms) => ms < turn))) - 60_000 / 104)).toBeLessThanOrEqual(1.5)
+    expect(Math.abs(middle(gapsOf(turns.filter((ms) => ms > turn + 1000))) - 60_000 / 138)).toBeLessThanOrEqual(1.5)
+  }, 300_000)
+
+  it('counts a waltz in three, with beat 1 right in every bar', async () => {
+    for (const [bpm, first] of [[96, 0], [150, 1]] as const) {
+      const { path, bars } = playedBy(`waltz-${bpm}`, evenBeats(bpm, 30, 0.25), { seconds: 30, drums: 'waltz', first })
+      const heard = await listen(path)
+      expect(heard.per, `${bpm}`).toBe(3)
+      const { most, count } = beside(heard.downbeats, bars)
+      expect(most, `${bpm}`).toBeLessThan(15)
+      expect(count, `${bpm}`).toBeGreaterThanOrEqual(bars.length - 1)
+    }
+  }, 300_000)
+
+  it('does not take a loud sound between two beats for the beat', async () => {
+    const beats = evenBeats(124, 30, 0.3)
+    const heard = await listen(playedBy('between', beats, { seconds: 30, drums: 'loud between' }).path)
+    expect(Math.abs(heard.bpm - 124)).toBeLessThan(0.1)
+    expect(beside(heard.beats, beats).most).toBeLessThan(10)
+  }, 300_000)
+
+  /*
+   * These pull as hard at three halves of their speed as at their own: 88 was
+   * read as 132, and a third of the cuts fell where nothing is played. The
+   * kick, and not the louder snares beside it, is the beat.
+   */
+  it('reads a rhythm of three, three and two, and a dhol in six, at their own speed and on their own beat', async () => {
+    for (const [bpm, { song, beats }] of [[88, threeThreeTwo(88, 28)], [100, threeThreeTwo(100, 28)], [84, dholInSix(84, 28)]] as const) {
+      const heard = await listen(song.write(join(dir, `beside-${bpm}.wav`)))
+      expect(Math.abs(heard.bpm - bpm), `${bpm}: ${heard.bpm}`).toBeLessThan(0.1)
+      const { from, to } = beside(heard.beats, beats)
+      expect(from, `${bpm}`).toBeGreaterThanOrEqual(-5)
+      expect(to, `${bpm}`).toBeLessThanOrEqual(5)
+      expect(heard.per, `${bpm}`).toBe(4)
+    }
+    // Two in which the drums are the beat though the deep comes in beside them: a bass that only swells, and a kick heard once in two beats.
+    const [swells, once] = [new Made(24), new Made(28)]
+    evenBeats(90, 24, 0.4).forEach((at) => {
+      swells.snare(at, 0.8)
+      swells.hat(at, 0.6)
+      swells.chord(at + 1 / 6, 40, 0.35, 2, 0.2, 0.1)
+    })
+    evenBeats(84, 28, 0.4).forEach((at, i) => {
+      once.snare(at, 0.9)
+      once.hat(at, 0.8)
+      if (i % 2 === 1) return
+      once.kick(at + 45 / 84)
+      once.bass(at + 45 / 84, i % 4 === 0 ? 55 : 65, 0.4, 0.8)
+    })
+    swells.write(join(dir, 'swells.wav'))
+    once.write(join(dir, 'once.wav'))
+    // Asked of the module itself: begun on another drum, a half, three quarters or two thirds of a beat late, it goes back to the beat, and begun on the beat it stays.
+    const asked = [
+      'import json, sys, wave',
+      'import numpy as np',
+      'from forge_sidecar import beat',
+      'beside = []',
+      'for path, bpm, start, part in json.loads(sys.argv[1]):',
+      '    song = np.frombuffer(wave.open(path).readframes(10**9), "<i2").astype(np.float32) / 32768',
+      '    ear, gap = beat.Ear(song), 60 / bpm',
+      '    late = start + (np.arange(1, int((song.size / 22050 - start) / gap) - 1) + part) * gap',
+      '    found = beat._on_the_beat(ear, beat._deep(ear), beat._pulse(ear), late)',
+      '    beside.append(round(1000 * float(np.abs((found - start + gap / 2) % gap - gap / 2).max())))',
+      'print(json.dumps(beside))'
+    ].join('\n')
+    const from = [[join(dir, 'beside-88.wav'), 88, 0.4, 1 / 2], [join(dir, 'beside-88.wav'), 88, 0.4, 3 / 4], [join(dir, 'beside-84.wav'), 84, 0.3, 2 / 3], [join(dir, 'beside-84.wav'), 84, 0.3, 0], [join(dir, 'swells.wav'), 90, 0.4, 0], [join(dir, 'once.wav'), 84, 0.4, 0]]
+    expect(JSON.parse(execFileSync(VENV_PYTHON, ['-B', '-c', asked, JSON.stringify(from)], { cwd: SIDECAR_DIR, encoding: 'utf8' }))).toEqual([0, 0, 0, 0, 0, 0])
+  }, 300_000)
+
+  it('says when there is no beat', async () => {
+    for (const [name, song] of [
+      ['chords', noBeat(28, [], 3)],
+      ['chords and blows', noBeat(28, [3.1, 6.2, 12.9, 15.8, 22.6], 5)],
+      ['more of them', noBeat(28, [2.4, 6.8, 13, 16.9, 24.6], 12)]
+    ] as const) {
+      const heard = await listen(song.write(join(dir, `${name}.wav`)))
+      expect(heard.sure, name).toBeLessThan(0.35)
+      expect(heard.beatIs, name).toBe('none')
+    }
+  }, 300_000)
+
+  /*
+   * A person keeps ten seconds of a song. Here only a kick plays in them: which
+   * one begins a bar is heard before them and after them alone.
+   */
+  it('counts the bars of a short part as the whole song has them, and tells only what lies in it', async () => {
+    const beats = evenBeats(118, 58, 0.3)
+    const bars = beats.filter((_, i) => i % 4 === 1)
+    const song = new Made(58)
+    beats.forEach((at, i) => {
+      song.kick(at)
+      song.hat(at + 30 / 118, 0.9)
+      if (i % 4 !== 1 || (at > 22 && at < 35)) return
+      const root = [110, 87.3, 130.8, 98][((i - 1) / 4) % 4]
+      song.chord(at, root, 1.98)
+      song.bass(at, root / 2, 1.98, 0.6)
+    })
+    song.voice(1, 57)
+    const path = song.write(join(dir, 'part.wav'))
+    for (const startMs of [23_000, 24_500]) {
+      const heard = await listen(path, { startMs, endMs: startMs + 10_000 })
+      expect([heard.durationMs, heard.windowStartMs]).toEqual([10_000, startMs])
+      const inFile = heard.downbeats.map((ms) => ms + startMs)
+      expect(beside(inFile, bars), `${startMs}`).toMatchObject({ count: bars.filter((at) => at * 1000 >= startMs && at * 1000 < startMs + 10_000).length })
+      expect(beside(inFile, bars).most, `${startMs}`).toBeLessThan(30)
+      expect(beside(heard.beats.map((ms) => ms + startMs), beats).most, `${startMs}`).toBeLessThan(30)
+      const told = [heard.beats, heard.onsets, heard.hits.map((h) => h.ms), heard.attacks.map((a) => a.ms), heard.sections].flat()
+      expect(Math.min(...told), `${startMs}`).toBeGreaterThanOrEqual(0)
+      expect(Math.max(...told), `${startMs}`).toBeLessThanOrEqual(10_000)
+      expect(heard.loud.of).toHaveLength(100)
+      expect(heard.tiers).toHaveLength(heard.beats.length)
+    }
+  }, 300_000)
+
+  it('finds where something big comes in, though that is beside the beat, and how long it was quiet before', async () => {
+    const blows = [{ at: 9.13, quiet: 0.7 }, { at: 17.42, quiet: 0.8 }, { at: 26.06, quiet: 0.3 }, { at: 33.71, quiet: 1.2 }]
+    const song = trailer(132, 37, blows)
+    song.boom(0.05)
+    const { hits, beats } = await listen(song.write(join(dir, 'trailer.wav')))
+    for (const { at, quiet } of blows) {
+      const hit = hits.reduce((best, h) => (Math.abs(h.ms - at * 1000) < Math.abs(best.ms - at * 1000) ? h : best))
+      expect(Math.abs(hit.ms - at * 1000), `${at}`).toBeLessThanOrEqual(17)
+      // Else a hit that was put on the beat would pass here.
+      expect(Math.min(...beats.map((ms) => Math.abs(ms - at * 1000))), `${at}`).toBeGreaterThan(40)
+      expect(hit.sharp, `${at}`).toBe(true)
+      if (quiet >= 0.6) expect(hit.quietMs, `${at}`).toBeGreaterThanOrEqual(500)
+    }
+    const strongest = [...hits].sort((a, b) => b.strength - a.strength).slice(0, 4).map((h) => h.ms)
+    expect(strongest.every((ms) => blows.some(({ at }) => Math.abs(ms - at * 1000) <= 17))).toBe(true)
+    // What the file begins with, a blow here, has no moment before it to come in from; nor has what a part of it begins with.
+    expect(Math.min(...hits.map((h) => h.ms))).toBeGreaterThan(100)
+    const part = await listen(join(dir, 'trailer.wav'), { startMs: 9090, endMs: 19_090 })
+    expect(part.hits[0].ms).toBeGreaterThan(100)
+    expect(part.hits.some((h) => Math.abs(h.ms - (17_420 - 9090)) <= 17)).toBe(true)
+    expect(hits.every((h) => h.strength > 0 && h.strength <= 1)).toBe(true)
+  }, 300_000)
+
+  /* A song stops for a second, plays one short note half a beat early, and then comes in: the note is the greater rise of the two. */
+  it('takes a hit that does not stay for what it is, and names the one that comes after it', async () => {
+    const beats = evenBeats(150, 28, 0.3)
+    const comesIn = beats[32]
+    const { song } = band(beats.filter((at) => at < comesIn - 1.1 || at >= comesIn), { seconds: 28 })
+    const stops = Math.round((comesIn - 1) * 22050)
+    song.x.fill(0, stops, Math.round((comesIn - 0.002) * 22050))
+    song.drum(comesIn - 0.2, 75, 0.025, 1.1)
+    song.boom(comesIn)
+    const { hits } = await listen(song.write(join(dir, 'early-note.wav')))
+    const near = hits.filter((h) => Math.abs(h.ms - comesIn * 1000) < 300)
+    expect(near).toHaveLength(1)
+    expect(Math.abs(near[0].ms - comesIn * 1000)).toBeLessThanOrEqual(17)
+    expect(near[0].quietMs).toBeGreaterThanOrEqual(500)
+  }, 300_000)
+
+  it('measures a waltz in bars of three when it looks for what leads into its drop', async () => {
+    const comesIn = 21
+    const song = new Made(32)
+    evenBeats(120, 32, 0).forEach((at, i) => {
+      const drops = at >= comesIn
+      if (at < 9 || drops) {
+        if (i % 3 === 0) song.kick(at)
+        else song.snare(at, 0.35)
+        song.bass(at, 55, 0.45, drops ? 1.4 : 0.5)
+      }
+      song.hat(at, at < 9 || drops ? 0.5 : 0.1 + (at - 9) / 24)
+      if (i % 3 === 0) song.chord(at, 110 * [1, 1.189, 0.794][(i / 3) % 3], 1.45, at < 9 || drops ? 1 : 0.2 + (at - 9) / 20)
+    })
+    const { per, drops, buildups } = await listen(song.write(join(dir, 'waltz-drop.wav')))
+    expect(per).toBe(3)
+    expect(drops.some((d) => Math.abs(d.ms - comesIn * 1000) < 30)).toBe(true)
+    // Four bars before it: twelve beats of half a second, not sixteen.
+    const [towards] = buildups.filter((b) => Math.abs(b.towardsMs - comesIn * 1000) < 30)
+    expect(Math.abs(towards.startMs - (comesIn - 6) * 1000)).toBeLessThan(30)
+  }, 300_000)
+
+  it('says how loud a song is against itself, and where each sound begins', async () => {
+    const beats = evenBeats(120, 24, 0.25)
+    const make = (): Made => {
+      const { song } = band(beats, { seconds: 24 })
+      // Its first half is played softly.
+      for (let i = 0; i < 12 * 22050; i++) song.x[i] *= 0.2
+      return song
+    }
+    const [full, soft] = [await listen(make().write(join(dir, 'full.wav'))), await listen(make().write(join(dir, 'soft.wav'), 0.25))]
+    expect(full.loud.stepMs).toBe(100)
+    expect(full.loud.of).toHaveLength(240)
+    // The same song 12 dB quieter is as loud to itself.
+    expect(Math.max(...full.loud.of.map((v, i) => Math.abs(v - soft.loud.of[i])))).toBeLessThanOrEqual(0.02)
+    expect(middle(full.loud.of.slice(0, 110))).toBeLessThan(0.35)
+    expect(middle(full.loud.of.slice(130))).toBeGreaterThan(0.75)
+    for (const { attacks } of [full, soft]) {
+      expect(Math.min(...gapsOf(attacks.map((a) => a.ms)))).toBeGreaterThanOrEqual(60)
+      expect(attacks.every((a) => a.strength > 0 && a.strength <= 1)).toBe(true)
+      // Each beat has its drum: that is what tells a cut that something is heard there.
+      const heard = beats.filter((at) => attacks.some((a) => Math.abs(a.ms - at * 1000) <= 10 && a.strength > 0.4))
+      expect(heard.length).toBeGreaterThanOrEqual(beats.length * 0.95)
+    }
   }, 300_000)
 
   it('reports a missing file as an error rather than hanging', async () => {
