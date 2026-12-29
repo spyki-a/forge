@@ -1056,9 +1056,9 @@ export function Preview(): ReactNode {
       }
 
       /** Stopped, a player is led by the rules of stoppedSeeks.ts; one that is about to sound for a moment is heard from where the playhead is. */
-      const seek = (video: HTMLVideoElement, target: number, heard: boolean): void => {
+      const seek = (video: HTMLVideoElement, target: number, sounds: boolean): void => {
         if (!isPlaying) {
-          stopped.current.aim(video, target, performance.now(), decision.burst && heard)
+          stopped.current.aim(video, target, performance.now(), decision.burst && sounds)
           return
         }
         stopped.current.leave(video)
@@ -1076,8 +1076,8 @@ export function Preview(): ReactNode {
         const target = framesToSeconds(shown, fps)
         // One that stands behind the end of its film is held on the last picture: played there, a video begins again.
         const held = clip.hold || shown < wanted
-        const heard = asset.hasAudio && playsOwnSound(clip)
-        seek(video, target, heard)
+        const sounds = asset.hasAudio && playsOwnSound(clip)
+        seek(video, target, sounds)
 
         /*
          * The sticker's matte, driven to the same instant.
@@ -1091,7 +1091,7 @@ export function Preview(): ReactNode {
         const matte = pool.current.get(`${clip.id}#matte`)
         if (matte instanceof HTMLVideoElement) {
           activeIds.add(`${clip.id}#matte`)
-          seek(matte, target, heard)
+          seek(matte, target, sounds)
           const rate = clipRateAt(clip, frame)
           if (rate > 0 && Math.abs(matte.playbackRate - rate) > 0.001) matte.playbackRate = rate
           if (isPlaying && !held && matte.paused) void matte.play().catch(() => undefined)

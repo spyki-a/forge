@@ -161,8 +161,8 @@ describe('the preview asks the same rule', () => {
 
   it('both element-volume fallbacks (no graph) ask it too', () => {
     const sites = [...preview.matchAll(/playsOwnSound\(clip\)/g)]
-    // The gain, the audio pool's fallback and the video's fallback.
-    expect(sites).toHaveLength(3)
+    // The gain, the audio pool's fallback, the video's fallback, and which video a scrub sends to its place at once.
+    expect(sites).toHaveLength(4)
     expect(preview).toMatch(/element\.volume = isAudible\(track, project\.tracks\) && playsOwnSound\(clip\)/)
     expect(preview).toMatch(/video\.volume =\s*!playsOwnSound\(clip\) \|\|/)
   })

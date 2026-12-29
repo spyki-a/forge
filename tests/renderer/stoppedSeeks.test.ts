@@ -162,10 +162,10 @@ describe('the preview (Preview.tsx, by its source)', () => {
   }
 
   it('leads its videos by it while nothing plays, at once for one that a scrub makes heard; a muted one is not heard', () => {
-    expect(preview).toMatch(/if \(!isPlaying\) \{\s+stopped\.current\.aim\(video, target, performance\.now\(\), decision\.burst && heard\)\s+return\s+\}\s+stopped\.current\.leave\(video\)\s+if \(Math\.abs\(video\.currentTime - target\) > DRIFT_TOLERANCE\) video\.currentTime = target/)
+    expect(preview).toMatch(/if \(!isPlaying\) \{\s+stopped\.current\.aim\(video, target, performance\.now\(\), decision\.burst && sounds\)\s+return\s+\}\s+stopped\.current\.leave\(video\)\s+if \(Math\.abs\(video\.currentTime - target\) > DRIFT_TOLERANCE\) video\.currentTime = target/)
     // The colour and the cut-out of a clip, and no place of their own beside it.
-    expect(preview).toMatch(/const heard = asset\.hasAudio && playsOwnSound\(clip\)\s+seek\(video, target, heard\)/)
-    once('seek(matte, target, heard)')
+    expect(preview).toMatch(/const sounds = asset\.hasAudio && playsOwnSound\(clip\)\s+seek\(video, target, sounds\)/)
+    once('seek(matte, target, sounds)')
     expect([...preview.matchAll(/(?:video|matte)\.currentTime = /g)]).toHaveLength(1)
   })
 
