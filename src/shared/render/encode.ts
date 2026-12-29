@@ -206,6 +206,9 @@ export function containerFor(encoder: EncoderId, wanted: Container): Container {
   return encoderInfo(encoder).requires ?? wanted
 }
 
+/** The index in front of the pictures: what a finished file ends its arguments with. */
+export const INDEX_FIRST = ['-movflags', '+faststart'] as const
+
 function clampCrf(crf: number): number {
   const n = Number.isFinite(crf) ? Math.round(crf) : 20
   return Math.max(CRF_RANGE.min, Math.min(CRF_RANGE.max, n))
@@ -221,8 +224,14 @@ function clampKbps(kbps: number): number {
  *
  * `pixels` is the output canvas area, used only when a CRF has to become a
  * bitrate for an encoder that cannot take one.
+ *
+ * `only` is for an export made in parts (render/parts.ts), whose picture and
+ * sound are files of their own first: the same arguments for the one, none for
+ * the other, and no index moved to the front of a file nobody plays.
  */
-export function encoderArgs(spec: EncodeSpec, pixels: number): string[] {
+export function encoderArgs(spec: EncodeSpec, pixels: number, only?: 'picture' | 'sound'): string[] {
+  const audio = ['-c:a', 'aac', '-b:a', `${audioKbpsFor(spec.audioKbps)}k`]
+  if (only === 'sound') return audio
   const info = encoderInfo(spec.encoder)
   const args: string[] = ['-c:v', info.id]
 
@@ -268,13 +277,10 @@ export function encoderArgs(spec: EncodeSpec, pixels: number): string[] {
    */
   if (info.family === 'hevc') args.push('-tag:v', 'hvc1')
 
-  const audio = audioKbpsFor(spec.audioKbps)
-  args.push('-c:a', 'aac', '-b:a', `${audio}k`)
-
+  if (only === 'picture') return args
   // Both containers are QuickTime-family, and both want the index at the front
   // so the file starts playing before it has finished downloading.
-  args.push('-movflags', '+faststart')
-  return args
+  return [...args, ...audio, ...INDEX_FIRST]
 }
 
 /** What the render used before any of this existed — the default spec. */

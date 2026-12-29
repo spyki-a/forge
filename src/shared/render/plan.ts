@@ -163,6 +163,14 @@ export interface RenderRequest {
    * left as it is.
    */
   mixGain?: number | null
+  /**
+   * Half of an export that main makes in parts (render/parts.ts,
+   * main/render/exportParts.ts), and nothing the page asks for: the picture of
+   * `range` with no sound, or the whole export's sound with no picture. Each
+   * is what the export in one go has, to the pixel and to the sample; left
+   * out, nothing here is any different.
+   */
+  only?: 'picture' | 'sound'
 }
 
 /** What main read of this still, or undefined when it has no answer. */
@@ -528,8 +536,6 @@ export function openFilm(
   const cut = framesToSeconds(clip.inPoint, fps)
   const length = framesToSeconds(sourceFrames, fps)
   const runUp = NO_KEY_FRAME_INDEX.has(kind) ? 0 : Math.min(FILM_RUN_UP_SECONDS, cut)
-  // The millionth more is for a half: ffmpeg rounds one up, and 2.3 s in an AVI's 25ths came out here as 57.49999999999999.
-  const ticks = (at: number): string => `floor(${at.toFixed(6)}/TB+0.500001)`
   return {
     input: [
       ...(resizes ? ['-reinit_filter:v', '0'] : []),
@@ -541,6 +547,59 @@ export function openFilm(
       ...(resizes ? ['scale'] : []),
       ...(runUp > 0 ? [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, `trim=start=0:duration=${length.toFixed(6)}`] : [])
     ],
+    runUp
+  }
+}
+
+/** A time in whole ticks of the stream's own clock. The millionth more is for a half: ffmpeg rounds one up, and 2.3 s in an AVI's 25ths came out here as 57.49999999999999. */
+const ticks = (at: number): string => `floor(${at.toFixed(6)}/TB+0.500001)`
+
+/**
+ * How many of a clip's first frames a part of an export that begins at `from`
+ * need not make (`RenderRequest.only`).
+ *
+ * A marked range draws a clip it begins inside from the clip's own first
+ * frame, and throws away what lies before it. For one range that is little. A
+ * talk of ten minutes under forty posters is begun again by every part, and
+ * each read it from its start: more work than the export itself in 4K.
+ *
+ * So of a clip that only plays, a film as it was shot or a picture that stands
+ * still, the front is left out, and the clock goes on as if it had not been.
+ * Whole seconds: a second is a whole number of frames and of a file's own
+ * ticks, so each picture keeps the time it had, to the tick, and falls on the
+ * frame it fell on. Never inside its transition, and with half a second to
+ * spare. Whatever counts from the clip's first frame, or draws each frame out
+ * of the one before, is made whole as it always was: a move, keys, a path, a
+ * ramp, another speed, Steady, a followed crop, a shape of another clip's.
+ */
+export function leftOut(clip: Clip, asset: MediaAsset, from: number, fps: number): number {
+  if (!Number.isInteger(fps)) return 0
+  if (clip.motion || clip.keyframes || clip.path || clip.ramp || clip.hold || clip.steady || clip.follow || clipSpeed(clip) !== 1) return 0
+  if (clip.matte || clip.matteOnly || clip.adjustment || clip.planes || asset.frames || asset.matte || asset.cutout) return 0
+  if (asset.kind !== 'image' && (NO_KEY_FRAME_INDEX.has(extOf(asset.path)) || MAY_CHANGE_SIZE.has(extOf(asset.path)))) return 0
+  // A wipe is a picture of its own, read beside the clip frame by frame.
+  if (clip.transitionIn && !transitionById(clip.transitionIn.id)) return 0
+  const into = from - clip.start - (clip.transitionIn?.durationFrames ?? 0) - fps / 2
+  return Math.max(0, Math.floor(into / fps)) * fps
+}
+
+/**
+ * A film opened for a clip whose first `left` frames are left out (`leftOut`),
+ * on the clock `openFilm` gives it.
+ *
+ * `-noaccurate_seek` keeps what lies between the key frame and the place asked
+ * for: in a film of few frames, a recording of a still screen, the picture
+ * that is up there may have come seconds before, and the chain's `fps` holds
+ * it. The end is a little late, and not counted from the first picture left as
+ * `openFilm`'s is: what is read past the clip is not shown.
+ */
+function openLate(clip: Clip, asset: MediaAsset, fps: number, left: number): ReturnType<typeof openFilm> {
+  const cut = framesToSeconds(clip.inPoint, fps)
+  const runUp = Math.min(FILM_RUN_UP_SECONDS, cut)
+  const at = cut - runUp + left / fps
+  return {
+    input: ['-noaccurate_seek', '-ss', at.toFixed(6), '-i', localInput(asset.path)],
+    picture: [`setpts=PTS-${ticks(cut)}+${ticks(at)}`, `trim=end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
     runUp
   }
 }
@@ -1334,6 +1393,9 @@ export function clipsForRange(clips: readonly Clip[], range: { start: number; en
   return clips.filter((c) => kept.has(c.id))
 }
 
+/** What every run of an export begins with. */
+export const GLOBALS = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y'] as const
+
 export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const { outputPath } = request
   const spec = encodeSpecFor(request)
@@ -1411,9 +1473,9 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const audioTracks = project.tracks.filter(
     (t) => t.kind === 'audio' && isAudible(t, project.tracks)
   )
-  const audioClips = audioTracks.flatMap((t) => clipsOnTrack(project, t.id))
+  const audioClips = request.only === 'picture' ? [] : audioTracks.flatMap((t) => clipsOnTrack(project, t.id))
 
-  const args: string[] = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y']
+  const args: string[] = [...GLOBALS]
   const filters: string[] = []
   const entries: RenderPlan['clips'] = []
 
@@ -1424,10 +1486,16 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const videoInputs: { clip: Clip; index: number; film: ReturnType<typeof openFilm> | null }[] = []
   /** Extra input indices for a parallax clip's planes, in far-to-near order. */
   const planeInputs = new Map<string, number[]>()
+  /** The first frames a part does not make, of the clips it begins inside of (`leftOut`). */
+  const lateBy = new Map<string, number>()
+  /** Where a part's picture begins: nothing before it is drawn. */
+  const drawnFrom = request.only === 'picture' && range ? range.start : 0
 
   for (const { clip } of videoClips) {
     const asset = assetById(project, clip.assetId)
     if (!asset) throw new RenderError(`Clip ${clip.id} refers to a missing asset`)
+    const left = drawnFrom > 0 ? leftOut(clip, asset, drawnFrom, fps) : 0
+    if (left > 0) lateBy.set(clip.id, left)
 
     const bake = parallaxBakeFor(project, clip)
     if (bake) {
@@ -1464,7 +1532,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       } else {
         // A still needs an explicit length or it produces a single frame. Speed
         // means nothing to a photograph, so it takes exactly its timeline length.
-        args.push(...stillInputArgs(localInput(asset.path), ['-loop', '1', '-t', seconds(clip.duration, fps)], fps))
+        args.push(...stillInputArgs(localInput(asset.path), ['-loop', '1', '-t', seconds(clip.duration - left, fps)], fps))
       }
     } else {
       /*
@@ -1475,7 +1543,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * end of the shot.
        */
       // -ss before -i seeks on the input, far faster on long sources.
-      film = openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, asset, fps)
+      film = left > 0 ? openLate(clip, asset, fps, left) : openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, asset, fps)
       // A printed film that was pulled longer holds its last picture. With an outline the two are held together, further down.
       const missing = asset.cutout?.film && !asset.matte ? Math.ceil(clip.inPoint + sourceFramesFor(clip)) - asset.durationFrames : 0
       if (missing > 0) film.picture.push(`tpad=stop_mode=clone:stop=${missing}`)
@@ -1554,8 +1622,9 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
 
   // A generated canvas is the bottom layer, so a timeline with gaps renders
   // black rather than stalling or shifting later clips earlier.
+  // In a part it begins where the part does, on the same clock: what lies before is then laid on nothing, by no overlay, no caption and no layer of colour.
   filters.push(
-    `color=c=black:s=${width}x${height}:r=${fps}:d=${seconds(totalFrames, fps)},format=yuv420p[base]`
+    `color=c=black:s=${width}x${height}:r=${fps}:d=${seconds(totalFrames, fps)},${drawnFrom > 0 ? `trim=start_frame=${drawnFrom},` : ''}format=yuv420p[base]`
   )
 
   /*
@@ -1597,6 +1666,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const context = { duration: transitionSeconds, canvasWidth: width, canvasHeight: height }
 
     const asset = assetById(project, clip.assetId)!
+    const left = lateBy.get(clip.id) ?? 0
     const bake = parallaxBakeFor(project, clip)
     const planes = planeInputs.get(clip.id)
     /*
@@ -1839,6 +1909,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
         zoomKeyframeFilter(clip, streamSize, fps, { width, height }, asset.kind === 'video' || asset.frames !== undefined)
     const prepare = [
       ...(ownMatte ? [] : (videoInputs[i].film?.picture ?? [])),
+      left > 0 && asset.kind === 'image' ? `setpts=PTS+${ticks(left / fps)}` : null,
       /*
        * Steadied first, on the frames exactly as decoded — before speed, crop
        * or fit. vidstab's motion file is indexed by the frames its analysis saw,
@@ -1918,7 +1989,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * second before it was heard. With `start_time=0` that picture is there
        * from the cut on, and each one after it at its own time.
        */
-      `fps=${fps}${asset.kind === 'video' && !asset.frames && !clip.hold && !followMoves(follow) ? ':start_time=0' : ''}`,
+      `fps=${fps}${left > 0 ? `:start_time=${left / fps}` : asset.kind === 'video' && !asset.frames && !clip.hold && !followMoves(follow) ? ':start_time=0' : ''}`,
       'setsar=1',
       // yuva420p, not rgba.
       //
@@ -2136,7 +2207,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       return
     }
 
-    const offset = seconds(clip.start, fps)
+    const offset = seconds(clip.start + left, fps)
 
     /*
      * The mask's shape, as a greyscale stream at canvas size.
@@ -2394,7 +2465,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * the clip's own place, so it slides and travels with it, by a fixed step.
      */
     if (cast) {
-      const leaves = castLeaves(project, clip)
+      // In a part, asked of the whole edit: the clip that takes the cast away may lie outside it.
+      const leaves = castLeaves(request.only ? request.project : project, clip)
       const out = leaves ? `,fade=t=out:st=${seconds(leaves.from, fps)}:d=${seconds(leaves.frames, fps)}:alpha=1` : ''
       if (cast.cut) {
         filters.push(`${shapeAlone}${[...still.filter(present), 'split'].join(',')}[ua${i}][uk${i}]`)
@@ -2750,6 +2822,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     role === 'dialogue' ? dialogueLabels : role === 'music' ? musicLabels : otherLabels
 
   videoInputs.forEach(({ clip, index, film }, i) => {
+    if (request.only === 'picture') return
     // A ramped clip's own sound is not played: atempo cannot follow a curve (Clip.ramp); a held frame has none.
     if (!film || !assetById(project, clip.assetId)?.hasAudio || !playsOwnSound(clip)) return
     const track = project.tracks.find((t) => t.id === clip.trackId)
@@ -2837,7 +2910,9 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const onlyProps = onlyPropsHeard(heard.map(({ clip }) => clip))
   let measure: RenderPlan['measure'] = null
 
-  if (audioLabels.length === 0) {
+  if (request.only === 'picture') {
+    // Its sound is a file of its own.
+  } else if (audioLabels.length === 0) {
     /*
      * Silence keeps the output shape identical whether or not anything has
      * audio, so downstream tools never see a video-only file by surprise.
@@ -2911,14 +2986,20 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     }
   }
 
+  const { only } = request
+  if (only === 'sound') {
+    // The graph's own sound with its inputs counted anew, as the measuring run has it. After the globals, which are all that stands in front of the inputs.
+    args.splice(GLOBALS.length, Infinity, ...heard.flatMap(({ input }) => input))
+    filters.splice(0, Infinity, ...heard.map(({ chain }, i) => `[${i}:a]${chain}`), ...filters.slice(soundFrom + heard.length))
+  }
   args.push(
     '-filter_complex', filters.join(';'),
-    '-map', '[vout]',
-    '-map', '[aout]',
+    ...(only === 'sound' ? [] : ['-map', '[vout]']),
+    ...(only === 'picture' ? [] : ['-map', '[aout]']),
     // The graph's own duration is authoritative; without this a held audio
     // stream can run past the picture.
     '-t', seconds(outputFrames, fps),
-    ...encoderArgs(spec, width * height),
+    ...encoderArgs(spec, width * height, only),
     /*
      * The container named outright, not left to the file's extension: ProRes
      * cannot go in an MP4, and a name typed as `.mp4` before switching codec
