@@ -598,8 +598,8 @@ def _not_three_halves(ear: Ear, pulse: np.ndarray, centres: np.ndarray, speed: n
     on no sound at all. Laid out evenly the wrong beats miss most drums, and the
     right ones meet a kick each time. A straight song read right cannot win by
     this, for every second of the slower beats would stand between two of its
-    own. Of 88 made-up songs read right none gave more than 1.05 times as much,
-    and of 33 read wrong none less than 1.2.
+    own. Of 90 made-up songs read right none gave more than 1.06 times as much,
+    and of 28 read wrong none less than 1.2.
     """
     found = 60 / float(np.median(np.diff(beats)))
     if found * 2 / 3 < 54:

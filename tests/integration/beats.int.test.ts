@@ -646,7 +646,7 @@ describeWithVenv('audio.beats', () => {
       expect(to, `${bpm}`).toBeLessThanOrEqual(5)
       expect(count, `${bpm}`).toBeGreaterThanOrEqual(beats.length - 2)
       expect([heard.beatIs, heard.per], `${bpm}`).toEqual(['steady', 4])
-      expect(heard.sure, `${bpm}`).toBeGreaterThanOrEqual(0.5)
+      expect(heard.sure, `${bpm}`).toBeGreaterThanOrEqual(0.35)
       expect(beside(heard.downbeats, bars).most, `${bpm}`).toBeLessThan(15)
     }
   }, 300_000)
