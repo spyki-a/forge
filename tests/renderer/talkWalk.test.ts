@@ -7,6 +7,7 @@ import { byItself, hearLines, talkTrack, unsureIn } from '@shared/posters/talk'
 import { readInputs } from '@shared/posters/inputs'
 import { linesBehind } from '@shared/posters/talkFollow'
 import { joinsOthers, plain, wordsOf } from '@shared/posters/words'
+import { sourceFrameAt } from '@shared/render/speed'
 import { clipEnd, clipsOnTrack, isPropSound, splitClip, type Clip, type Project } from '@shared/timeline'
 import { laidOnEachOther, pausedAt, saidWithPauses, wordsLost } from '../fixtures/posters/pauses'
 import { heard, lipsOff, SAID, takeOut } from '../fixtures/posters/talk'
@@ -277,7 +278,9 @@ it('whatever is pressed, their clips are theirs, the lips go with the voice, and
       }
       if (press.name === CUT_THEM && now().clips !== before.clips) {
         cuts++
-        const heardIn = (p: Project): string => hearLines(p, [], () => '').words.map((w) => w.text).join(' ')
+        // Of a word that a hand cut in its very middle the last part of a frame decides, and at another speed each piece rounds that by itself.
+        const cutAt = pieces(before).flatMap((c) => [c.start, clipEnd(c)].map((at) => (sourceFrameAt(c, at) / 30) * 1000))
+        const heardIn = (p: Project): string => hearLines(p, [], () => '').words.flatMap((w) => (cutAt.some((ms) => Math.abs(ms - (w.fromMs + w.toMs) / 2) < 1000 / 30) ? [] : [w.text])).join(' ')
         expect([s().past.length - steps, wordsLost(before, now(), said!), heardIn(now())], told('with the pauses more was cut')).toEqual([1, [], heardIn(before)])
         expect([theirs(now()).length === pieces(now()).length && laidOnEachOther(bare(before), bare(now())), s().talkPauses().at], told('the pauses are not cut')).toEqual([[], 'none'])
       }

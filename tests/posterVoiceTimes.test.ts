@@ -308,15 +308,25 @@ describe('a take on the timeline', () => {
     expect(from(34).text).toBe('light')
   })
 
-  it('ended in the silence after a word it has that word, though the transcript lets it last to the next one', () => {
+  it('ended where a long pause was cut out it has the word before that, though the transcript lets it last to the next one', () => {
     // "The" is said until .3 s and written until 2 s, where "light" begins.
     const words = spoken(SCRIPT, 2000).map((w, i) => (i === 0 ? { ...w, startMs: 0, endMs: 2000 } : { ...w }))
-    const texts = (pieces: Clip[], all = words): string[] => wordsHeard(pieces, { take: { ...recorded(SCRIPT), words: all } }, FPS).slice(0, 3).map((w) => w.text)
+    const PAUSES = [{ asset: 'take', from: 466, to: 1900 }]
+    const texts = (pieces: Clip[], all = words, pauses = PAUSES): string[] => wordsHeard(pieces, { take: { ...recorded(SCRIPT), words: all } }, FPS, pauses).slice(0, 3).map((w) => w.text)
     const [before, after] = [take({ duration: 14 }), take({ id: 'b', start: 14, inPoint: 57 })]
     expect(texts([before, after])).toEqual(['The', 'light', 'was'])
-    expect(wordsHeard([before], { take: { ...recorded(SCRIPT), words } }, FPS)[0]).toMatchObject({ at: 0, to: 14 })
-    // Of one that is said to its end that is only the beginning, and it is still said once where both of its ends play.
-    expect(texts([before, after], words.map((w, i) => (i === 0 ? { ...w, startMs: 250, endMs: 780 } : w)))).toEqual(['light', 'was', 'perfect.'])
+    expect(wordsHeard([before], { take: { ...recorded(SCRIPT), words } }, FPS, PAUSES)[0]).toMatchObject({ at: 0, to: 14 })
+    // Cut there by hand it is a word that was cut, as it always was: nobody knows whether anything was said.
+    expect(texts([before, after], words, [])).toEqual(['light', 'was', 'perfect.'])
+    expect(texts([before, after], words, [{ ...PAUSES[0], asset: 'another' }])).toEqual(['light', 'was', 'perfect.'])
+    // Its middle was cut out by hand, and then a pause out of what is left behind that: it is said there once.
+    const [front, back] = [take({ duration: 6 }), take({ id: 'b', start: 6, inPoint: 34 })]
+    const parts = [front, { ...back, duration: 5 }, take({ id: 'c', start: 11, inPoint: 48 })]
+    for (const [pieces, pauses] of [[[front, back], []], [parts, [{ asset: 'take', from: 1300, to: 1600 }]]] as const) expect(texts([...pieces], words, [...pauses])).toEqual(['The', 'light', 'was'])
+    // However long that word usually is: of a price that ended in a pause neither piece had it.
+    const price = words.map((w, i) => (i === 0 ? { ...w, text: '$90', endMs: 950 } : w))
+    expect(texts([before, take({ id: 'b', start: 14, inPoint: 23 })], price, [{ asset: 'take', from: 466, to: 767 }])).toEqual(['$90', 'light', 'was'])
+    // And it is still said once where both of its ends play.
     expect(texts([before, take({ id: 'b', start: 14, inPoint: 50 })])).toEqual(['The', 'light', 'was'])
     expect(texts([take({ duration: 6 }), take({ id: 'b', start: 6, inPoint: 9, duration: 8 }), take({ id: 'c', start: 14, inPoint: 57 })])).toEqual(['The', 'light', 'was'])
   })

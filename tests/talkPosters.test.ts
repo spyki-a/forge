@@ -194,6 +194,18 @@ it('is the same after it was saved and opened', () => {
   expect(talkClips(q).length).toBe(1)
 })
 
+it('where the long pauses were cut out is kept as far as it can be read, and a project without it gets none', () => {
+  const q = built(film())
+  const read = (talk: unknown): unknown => (sanitizeProject(JSON.parse(JSON.stringify({ ...q, talk }))) as unknown as Project).talk!.pauses
+  const good = [{ asset: 'film', from: 1200, to: 1900 }, { asset: 'film', from: 0, to: 12.5 }]
+  expect(q.talk).not.toHaveProperty('pauses')
+  expect(read(q.talk)).toBeUndefined()
+  expect(read({ ...q.talk, pauses: good })).toEqual(good)
+  const bad = [null, 7, {}, { asset: '', from: 0, to: 1 }, { asset: 'film', from: 5, to: 5 }, { asset: 'film', from: -1, to: 5 }, { asset: 'film', from: 0, to: 1e12 }, { asset: 'film', from: '0', to: 5 }]
+  expect(read({ ...q.talk, pauses: [...bad, { ...good[0], more: 'x' }] })).toEqual([good[0]])
+  for (const pauses of [bad, 'all', { 0: good[0] }, null]) expect(read({ ...q.talk, pauses })).toBeUndefined()
+})
+
 it('a list that somebody else wrote is read as far as it is one', () => {
   const q = built(film())
   const [line] = q.talk!.lines

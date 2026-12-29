@@ -251,7 +251,7 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
     if (running) return about(running, 'listening', files)
     if (next) return about(next, transcribeGate(helper, speech) === 'starting' ? 'starting' : 'unheard', files)
     const gone = voices.find((c) => !project.transcripts[c.assetId])
-    const words = wordsHeard(voices, project.transcripts, project.settings.fps).length > 0
+    const words = wordsHeard(voices, project.transcripts, project.settings.fps, project.talk?.pauses).length > 0
     return about((!words && gone ? gone : voices[0]).assetId, words ? null : gone ? 'missing' : 'wordless', files)
   }
 
@@ -367,7 +367,7 @@ export function createPosterTimes({ get, set, change, settle, landSound }: Times
     const { project } = get()
     if (said?.clips !== project.clips || said.tracks !== project.tracks || said.transcripts !== project.transcripts) {
       const { fps } = project.settings
-      said = { clips: project.clips, tracks: project.tracks, transcripts: project.transcripts, text: boxOf(linesSaid(wordsHeard(voicesOf(project), project.transcripts, fps), fps)) }
+      said = { clips: project.clips, tracks: project.tracks, transcripts: project.transcripts, text: boxOf(linesSaid(wordsHeard(voicesOf(project), project.transcripts, fps, project.talk?.pauses), fps)) }
     }
     return said!.text
   }

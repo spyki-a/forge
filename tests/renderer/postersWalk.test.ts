@@ -10,9 +10,11 @@ import { namedSong, songsFor, voicesOf } from '@shared/posters/sounds'
 import { spansByLength } from '@shared/posters/times'
 import { hearLines, talkClips } from '@shared/posters/talk'
 import { linesBehind } from '@shared/posters/talkFollow'
+import { opensAt } from '@shared/posters/spoken'
 import { LENDS } from '@shared/posters/gets'
-import { wordsHeard } from '@shared/posters/heard'
+import { wordsHeard, type HeardWord } from '@shared/posters/heard'
 import type { PosterList } from '@shared/posters/types'
+import { sourceFrameAt } from '@shared/render/speed'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { segmentIntoSentences, type Transcript, type Word } from '@shared/transcript'
 import { momentsOf } from '@shared/cutoutFilm'
@@ -181,7 +183,8 @@ function tornBetween(before: Project, after: Project, name: string): string | nu
     // At the first frame there is no further to go, and a ground that came to begin before it is cut there; with the most tracks there can be no place beside a clip of the person's, and in a line with another time what was there for a blink begins sooner.
     // On a talk the big word comes as it is said, and goes nearer when that does; and one with a part that a hand has moved is laid anew by a frame more or less.
     if (part.poster!.talk && !ON_CLIPS.has(name) && (placedByHand.has(part.poster!.line) || (part.start > 0 && away >= 0 && away < (grounds.get(part.poster!.line)?.duration ?? 0)))) continue
-    if (!then || Math.abs(then.away - away) <= beside || part.start === 0 || (part.start === away && away < then.away && /closed up|cut out|Build/.test(name)) || trackCount(after) === MAX_TRACKS || then.part.poster!.of !== part.poster!.of || then.part.poster!.later !== part.poster!.later || placeOf(before, part.poster!.line) !== placeOf(after, part.poster!.line)) continue
+    // One of the talk is laid anew by whatever changes the talk.
+    if (!then || Math.abs(then.away - away) <= Math.max(beside, part.poster!.talk ? 1 : 0) || part.start === 0 || (part.start === away && away < then.away && /closed up|cut out|Build/.test(name)) || trackCount(after) === MAX_TRACKS || then.part.poster!.of !== part.poster!.of || then.part.poster!.later !== part.poster!.later || placeOf(before, part.poster!.line) !== placeOf(after, part.poster!.line)) continue
     return `the ${part.poster!.part} of a poster stood ${then.away} frames from its ground and stands ${away}`
   }
   return null
@@ -237,6 +240,12 @@ const theTalks = (p: Project): Clip[] => p.clips.filter((c) => c.poster?.talk)
 /** A clip as it was laid: its card and its words are drawn a moment later, and a prop's sound gets its level. */
 const asLaid = (clips: readonly Clip[]): string => JSON.stringify(sorted(clips.map((c) => ({ ...c, solid: 0, text: c.text?.content }))))
 
+/** Whether a word is really heard: of one that a hand cut out, the transcript may have the silence behind it. */
+function isSaid(p: Project, w: HeardWord): boolean {
+  const voice = told?.voice[w.index]
+  const middle = voice && ((voice.from + voice.to) / 2000) * p.settings.fps
+  return middle === undefined || talkClips(p).some((c) => sourceFrameAt(c, c.start) <= middle && sourceFrameAt(c, clipEnd(c)) > middle)
+}
 /** What is not right about the posters of the talk, and what a press on one page did to what is not its own. */
 function wrongTalk(before: Project, after: Project, name: string): string | null {
   const page = name in BY_TALK ? 'talk' : ['Build', 'Make this poster again', 'Clear', 'a line more', 'a letter mended', 'a line less', 'two lines change places', 'a picture', 'a time', 'a design', 'a video', 'where it begins'].includes(name) || name.startsWith('a look') ? 'typed' : null
@@ -251,7 +260,7 @@ function wrongTalk(before: Project, after: Project, name: string): string | null
   const told = linesBehind(after)
   const off = lipsOff(after).find((at) => !told.has(at.split(' ')[0]))
   if (off) return `the lips are off and nothing tells it: ${off.replace(/^\S+/, '')}`
-  const words = wordsHeard(talkClips(after), after.transcripts, after.settings.fps)
+  const words = wordsHeard(talkClips(after), after.transcripts, after.settings.fps, after.talk?.pauses)
   for (const line of new Set(theTalks(after).map((c) => c.poster!.line))) {
     const says = lines.get(line)
     const nth = `line ${s().talkLines().findIndex((row) => row.pick.id === line) + 1}`
@@ -261,7 +270,9 @@ function wrongTalk(before: Project, after: Project, name: string): string | null
     const [from, to] = [Math.min(...own.map((c) => c.start)), Math.max(...own.map(clipEnd))]
     // One that would flash is lent a moment of its neighbour's words.
     const lent = Math.round(LENDS * after.settings.fps) + 2 * early(after.settings.fps)
-    const other = words.find((w, i) => (i < says.from || i > says.to) && (w.at + w.to) / 2 > from + lent && (w.at + w.to) / 2 < to - lent)
+    // The first one after a pause is said at its end, wherever in the pause the transcript lets it begin.
+    const middle = (w: HeardWord): number => (opensAt(w, after.settings.fps) + w.to) / 2
+    const other = words.find((w, i) => (i < says.from || i > says.to) && middle(w) > from + lent && middle(w) < to - lent && isSaid(after, w))
     if (other) return `the poster of ${nth} from ${from} to ${to} stands over a word that is not its own at ${other.at}`
   }
   return null

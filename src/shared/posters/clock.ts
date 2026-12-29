@@ -59,7 +59,7 @@ export function clockOf(project: Project, read: SongRead = () => null): Clock {
   }
   if (timing === 'voice') {
     const takes = voicesOf(project)
-    const words = wordsHeard(takes, project.transcripts, fps)
+    const words = wordsHeard(takes, project.transcripts, fps, project.talk?.pauses)
     if (words.length > 0) return { by: 'voice', words, takes: takes.map((c) => ({ start: c.start, end: clipEnd(c) })), ...again }
     return { by: 'length', soundStays: true, ...again }
   }

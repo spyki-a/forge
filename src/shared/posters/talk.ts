@@ -77,16 +77,17 @@ export function talkClips(project: Project): Clip[] {
 }
 
 const read = new WeakMap<readonly Clip[], { by: readonly unknown[]; words: HeardWord[] }>()
-const readLast = new WeakMap<Project['transcripts'], { clips: readonly Clip[]; fps: number; words: HeardWord[] }>()
+const readLast = new WeakMap<Project['transcripts'], { clips: readonly Clip[]; fps: number; pauses: TalkList['pauses']; words: HeardWord[] }>()
 /** Every word of the talk where it is heard. A drag asks for those of the project it began with at every step, and of three hundred pieces they take 5 ms. After an edit they are asked for again with every poster put in its place: then the clips of the talk are the same ones. */
-function talkWords(project: Project): HeardWord[] {
-  const by = [project.transcripts, project.tracks, project.assets, filesOf(project.talk), project.settings.fps]
+export function talkWords(project: Project): HeardWord[] {
+  const pauses = project.talk?.pauses
+  const by = [project.transcripts, project.tracks, project.assets, filesOf(project.talk), pauses, project.settings.fps]
   const had = read.get(project.clips)
   if (had && by.every((one, i) => one === had.by[i])) return had.words
   const { transcripts, settings: { fps } } = project
   const [clips, last] = [talkClips(project), readLast.get(transcripts)]
-  const words = last && last.fps === fps && last.clips.length === clips.length && last.clips.every((c, i) => c === clips[i]) ? last.words : wordsHeard(clips, transcripts, fps)
-  readLast.set(transcripts, { clips, fps, words })
+  const words = last && last.fps === fps && last.pauses === pauses && last.clips.length === clips.length && last.clips.every((c, i) => c === clips[i]) ? last.words : wordsHeard(clips, transcripts, fps, pauses)
+  readLast.set(transcripts, { clips, fps, pauses, words })
   read.set(project.clips, { by, words })
   return words
 }

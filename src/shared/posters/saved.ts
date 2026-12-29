@@ -2,7 +2,7 @@ import { isSixDigitColour } from '../render/cardColour'
 import { designOf } from './layouts'
 import { DOT_LEAST, DOT_MOST, FIRST_LOOK } from './looks'
 import { LEAST_SECONDS, MOST_SECONDS } from './times'
-import type { BigWords, PosterChoice, PosterList, PosterLook, PosterPart, PosterPick, PosterPicture, TalkList, TalkPick } from './types'
+import type { BigWords, PosterChoice, PosterList, PosterLook, PosterPart, PosterPick, PosterPicture, Said, TalkList, TalkPick } from './types'
 import { linesOf, MOST_TYPED, wordsOf } from './words'
 
 /**
@@ -127,14 +127,21 @@ function headsOf(value: unknown): NonNullable<TalkPick['heads']> {
   })
 }
 
+/** A stretch of a file. */
+function saidOf(value: unknown): Said | null {
+  if (!isRecord(value)) return null
+  const { asset, from, to } = value
+  return isName(asset) && isNumber(from) && isNumber(to) && from >= 0 && to > from && to <= MOST_TIME * 1000 ? { asset, from, to } : null
+}
+
 /** The lines of a talk (`Project.talk`); null for what is no list of them. One that does not say where it is said is none. */
 export function savedTalk(value: unknown, isKey: (id: unknown) => id is string): TalkList | null {
   if (!isRecord(value) || !Array.isArray(value.lines)) return null
   const taken = new Set<string>()
   const lines = value.lines.slice(0, MOST_LINES).flatMap((one, i): TalkPick[] => {
-    if (!isRecord(one) || !isRecord(one.said)) return []
-    const { asset, from, to } = one.said
-    if (!isName(asset) || !isNumber(from) || !isNumber(to) || from < 0 || to <= from || to > MOST_TIME * 1000) return []
+    if (!isRecord(one)) return []
+    const said = saidOf(one.said)
+    if (!said) return []
     let id = isKey(one.id) && one.id.length <= 100 ? one.id : `said-${i}`
     for (let n = 1; taken.has(id); n++) id = `said-${i}-${n}`
     taken.add(id)
@@ -145,14 +152,15 @@ export function savedTalk(value: unknown, isKey: (id: unknown) => id is string):
     // Its words are the transcript's, which is not here: its big words are held to its own when they are read (`bigOf`).
     const pick = choicesOf(rest, words ?? 'x '.repeat(200))
     return [{
-      ...pick, id, said: { asset, from, to }, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}), ...(sure === true ? { sure } : {}), ...(held === true && gets === 'nothing' && getsOwn !== true ? { held } : {}),
+      ...pick, id, said, ...(gets ? { gets } : {}), ...(gets && getsOwn === true ? { getsOwn } : {}), ...(words ? { words } : {}), ...(sure === true ? { sure } : {}), ...(held === true && gets === 'nothing' && getsOwn !== true ? { held } : {}),
       ...(heads.length > 0 ? { heads } : {})
     }]
   })
   // Nothing ticked is an answer too: then no line is read.
-  const { of: ofIs, ...rest } = value
+  const { of: ofIs, pauses: pausesAre, ...rest } = value
+  const pauses = Array.isArray(pausesAre) ? pausesAre.slice(0, MOST_LINES).flatMap((one) => saidOf(one) ?? []) : []
   const of = Array.isArray(ofIs) ? [...new Set(ofIs.filter(isName))].slice(0, MOST_ADDED) : undefined
-  return { ...rest, lines, ...(of ? { of } : {}), look: lookOf(value.look) }
+  return { ...rest, lines, ...(of ? { of } : {}), ...(pauses.length > 0 ? { pauses } : {}), look: lookOf(value.look) }
 }
 
 /** A clip's mark, or null: then it is a clip like any other, that no Build takes. */

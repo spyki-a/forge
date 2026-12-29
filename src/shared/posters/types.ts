@@ -81,6 +81,8 @@ export interface TalkList {
   lines: TalkPick[]
   /** The videos somebody talks in, by their assets, once a person has ticked or unticked one. Absent: every one on the talk's track. */
   of?: string[]
+  /** Where the press that cuts the long pauses cut these files. The transcriber lets a word last into a silence or begin in one: only where that silence was taken out here is such a word said still (captions/quiet.ts `inPause`). */
+  pauses?: Said[]
   look: PosterLook
 }
 

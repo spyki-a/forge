@@ -1,5 +1,5 @@
 import { clipEnd, clipsOnTrack, splitClip, type Clip, type Frames, type Project } from '../timeline'
-import type { TalkPick } from '../posters/types'
+import type { Said, TalkPick } from '../posters/types'
 import type { Transcript, Word } from '../transcript'
 import { captionFrameAt, captionPlayedWindowMs } from './placement'
 
@@ -32,6 +32,8 @@ export function wordsShown(project: Pick<Project, 'clips' | 'tracks'>): Shown[] 
 
 /** So much of a word is still that word. */
 export const HEARD_MS = 150
+/** Whether this moment of a file, in milliseconds, is in a long pause that was cut out by the press for it: nobody spoke there, and a word that has its middle there is said beside it. At a cut by hand it is a word that was cut. */
+export const inPause = (pauses: readonly Said[] | undefined, asset: string, ms: number): boolean => pauses?.some((p) => p.asset === asset && ms >= p.from && ms < p.to) ?? false
 
 const inOrder = new WeakMap<Transcript, boolean>()
 /** The words that may be heard between these two moments of a file: of a long recording in three hundred pieces each was held against every word, at every step of a drag (25 ms for 25 minutes). A transcript whose words are out of order is read whole. */
@@ -62,7 +64,7 @@ const STANDS_SECONDS = 2 / 30
 
 /** From when to when a line of the talk is said, each time it is: a clip that was pasted again says it twice. */
 function saidAt({ said }: TalkPick, project: Project, plays: readonly { clip: Clip; startMs: number; endMs: number }[]): { from: Frames; to: Frames }[] {
-  const { transcripts, settings: { fps } } = project
+  const { transcripts, talk, settings: { fps } } = project
   const own = transcripts[said.asset]
   if (!own) return []
   const words = wordsBetween(own, said.from, said.to).filter(({ startMs, endMs }) => (startMs + endMs) / 2 >= said.from && (startMs + endMs) / 2 < said.to)
@@ -70,9 +72,11 @@ function saidAt({ said }: TalkPick, project: Project, plays: readonly { clip: Cl
   plays.forEach(({ clip, startMs, endMs }, piece) => {
     if (clip.assetId !== said.asset || endMs <= said.from || startMs >= said.to) return
     for (const w of words) {
-      const middle = captionFrameAt(clip, (w.startMs + w.endMs) / 2, fps)
-      // One that the transcriber lets begin or end in a silence that was cut out has its middle there (heard.ts), and was a caption beside its poster.
-      if ((middle === null || middle <= clip.start || middle >= clipEnd(clip)) && Math.min(w.endMs, endMs) - Math.max(w.startMs, startMs) < HEARD_MS) continue
+      const ms = (w.startMs + w.endMs) / 2
+      const middle = captionFrameAt(clip, ms, fps)
+      // One that the transcriber lets begin or end in a pause that was cut out (heard.ts) was a caption beside its poster.
+      const part = inPause(talk?.pauses, said.asset, ms) && Math.min(w.endMs, endMs) - Math.max(w.startMs, startMs) >= HEARD_MS
+      if (!part && (middle === null || middle <= clip.start || middle >= clipEnd(clip))) continue
       const [from, to, now] = [captionFrameAt(clip, w.startMs, fps)!, captionFrameAt(clip, w.endMs, fps)!, out[out.length - 1]]
       if (now && piece - now.piece <= 1 && w.startMs >= now.ms) Object.assign(now, { to, piece, ms: w.startMs })
       else out.push({ from, to, piece, ms: w.startMs })

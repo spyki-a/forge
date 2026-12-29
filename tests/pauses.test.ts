@@ -25,7 +25,7 @@ function cut(p: Project, levels: ReadonlyMap<string, Uint8Array>): { goes: reado
   return { goes, after, stayed }
 }
 const seconds = (goes: readonly Goes[], fps = FPS): number => goes.reduce((n, g) => n + g.to - g.from, 0) / fps
-const texts = (p: Project): string => wordsHeard(talkClips(p), p.transcripts, p.settings.fps).map((w) => w.text).join(' ')
+const texts = (p: Project): string => wordsHeard(talkClips(p), p.transcripts, p.settings.fps, p.talk?.pauses).map((w) => w.text).join(' ')
 const video = (id: string, name = id): MediaAsset => ({ ...photo(id), path: `/films/${id}.mp4`, name, kind: 'video', durationFrames: 9000, fps: 30, hasAudio: true })
 const song = (id: string): MediaAsset => ({ ...photo(id), path: `/songs/${id}.wav`, name: `${id}.wav`, kind: 'audio', durationFrames: 90_000, width: null, height: null, hasVideo: false, hasAudio: true })
 /** With this on a track of its own: a picture on the highest, a sound on the lowest. */
@@ -354,5 +354,24 @@ describe('a song under the talk', () => {
     const behind = cut(under(p, [{ start: 0, duration: end - 60 }, { start: end - 40, duration: 30 }]).p, levels)
     expect([songs(behind.after)[1].start, behind.stayed]).toEqual([end - 40, 1])
     expect(laidOnEachOther(p, behind.after)).toEqual([])
+  })
+})
+
+describe('what the press leaves in the project', () => {
+  it('is where it cut the file, and more presses are one list', () => {
+    const { p, levels } = film()
+    const { goes, after } = cut(p, levels)
+    const { pauses } = after.talk!
+    expect(pauses).toHaveLength(goes.length)
+    goes.forEach((g, i) => {
+      expect(Math.abs(pauses![i].from - (g.from / FPS) * 1000)).toBeLessThanOrEqual(1)
+      expect(Math.abs(pauses![i].to - (g.to / FPS) * 1000)).toBeLessThanOrEqual(1)
+    })
+    const again = withoutPauses(after, [{ from: 30, to: 40 }]).project.talk!.pauses!
+    expect([again.length, again.every((one, i) => i === 0 || one.from > again[i - 1].to)]).toEqual([goes.length + 1, true])
+    // Beside an end that is there it is made longer.
+    const { from } = pauses![1]
+    const longer = withoutPauses(after, [{ from: plays(after)[1].start - 5, to: plays(after)[1].start }]).project.talk!.pauses!
+    expect([longer.length, longer[1].from < from - 100]).toEqual([goes.length, true])
   })
 })

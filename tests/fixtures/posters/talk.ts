@@ -1,9 +1,8 @@
 import { expect } from 'vitest'
 import { NOTHING_CHANGED, readyRows, type MadeRow } from '@shared/posters/build'
-import { wordsHeard } from '@shared/posters/heard'
 import { layPosters } from '@shared/posters/lay'
 import type { PosterSetting } from '@shared/posters/pick'
-import { fromTalkView, hearLines, keptPicks, secondsShown, talkClips, talkClock, talkEnds, talkUnder, talkView, withGets } from '@shared/posters/talk'
+import { fromTalkView, hearLines, keptPicks, secondsShown, talkClock, talkEnds, talkUnder, talkView, withGets } from '@shared/posters/talk'
 import { fillTalk, personIn, spansOf, type TalkEyes } from '@shared/posters/talkFill'
 import type { TalkList } from '@shared/posters/types'
 import { sourceMsAt } from '@shared/reframe/frameMap'
@@ -105,8 +104,7 @@ export function printedFilms(p: Project): Project {
 /** The frames on which a poster's person says other words than the ones that are heard: none, or their lips are wrong. */
 export function lipsOff(p: Project): string[] {
   const { fps } = p.settings
-  const words = wordsHeard(talkClips(p), p.transcripts, fps)
-  const lines = hearLines(p, p.talk?.lines ?? [], () => 'none').lines
+  const { words, lines } = hearLines(p, p.talk?.lines ?? [], () => 'none')
   return p.clips.flatMap((c) => {
     const line = lines.find((l) => l.pick.id === c.poster?.line)
     const cutout = c.poster?.talk && c.poster.part === 'picture' ? p.assets.find((a) => a.id === c.assetId)?.cutout : undefined

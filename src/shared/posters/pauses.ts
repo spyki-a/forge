@@ -5,11 +5,14 @@ import { followRipple } from '../graphics/apply'
 import { graphicExitKeys } from '../graphics/frame'
 import { AFTER_WORD, BEFORE_WORD, LEVELS_A_SECOND, LONG_PAUSE, quietIn, type Quiet } from '../levels'
 import { clipsHeard } from '../render/audibility'
-import { clipEnd, type Clip, type Frames, type Project } from '../timeline'
+import { sourceFrameAt } from '../render/speed'
+import { clipEnd, framesToSeconds, type Clip, type Frames, type Project } from '../timeline'
 import type { Transcript } from '../transcript'
 import { LOCKED, postersLocked } from './build'
+import { FIRST_LOOK } from './looks'
 import { fadeGiven } from './songWhole'
 import { talkClips, talkFiles, talkHeard } from './talk'
+import type { Said } from './types'
 
 /**
  * The long pauses of a talk, and the project without them. Where somebody is
@@ -133,6 +136,17 @@ export function goneBefore(goes: readonly Goes[], at: number): number {
   return at - goes.reduce((sum, { from, to }) => sum + Math.max(0, Math.min(at, to) - from), 0)
 }
 
+/** Where the press cut a file, all its presses together and in order. */
+function cutOut(had: readonly Said[], more: readonly Said[]): Said[] {
+  const out: Said[] = []
+  for (const one of [...had, ...more].sort((a, b) => (a.asset < b.asset ? -1 : a.asset > b.asset ? 1 : a.from - b.from))) {
+    const last = out[out.length - 1]
+    if (last?.asset === one.asset && one.from <= last.to) out[out.length - 1] = { ...last, to: Math.max(last.to, one.to) }
+    else out.push(one)
+  }
+  return out
+}
+
 export interface WithoutPauses {
   project: Project
   /** What stayed where it was while the words under it went: a sound of the person's own, or something on a locked track. */
@@ -153,6 +167,7 @@ export function withoutPauses(project: Project, goes: readonly Goes[], all = fal
   const at = (frame: number): number => goneBefore(goes, frame)
   const tracks = new Map(project.tracks.map((t) => [t.id, t]))
   const own = new Set(goesThrough(project).map((c) => c.id))
+  const said = new Set(talkClips(project).map((c) => c.id))
   const heard = new Set(clipsHeard(project).map((c) => c.id))
   const taken = new Set(project.clips.map((c) => c.id))
   const idFor = (id: string): string => {
@@ -163,9 +178,15 @@ export function withoutPauses(project: Project, goes: readonly Goes[], all = fal
     return made
   }
   let stayed = 0
+  /** What of the talk's files goes, for its words (captions/quiet.ts). */
+  const out: Said[] = []
 
   const cut = (c: Clip): Clip[] => {
     const edges = goes.filter((g) => g.from < clipEnd(c) && g.to > c.start)
+    if (said.has(c.id)) for (const g of edges) {
+      const [from, to] = [Math.max(g.from, c.start), Math.min(g.to, clipEnd(c))].map((frame) => framesToSeconds(sourceFrameAt(c, frame), fps) * 1000)
+      out.push({ asset: c.assetId, from: Math.floor(from), to: Math.ceil(to) })
+    }
     const parts = [...edges, { from: clipEnd(c), to: clipEnd(c) }].flatMap((g, i) => {
       const from = i === 0 ? c.start : edges[i - 1].to
       const part = g.from > from ? partOf(c, from, g.from) : null
@@ -207,7 +228,7 @@ export function withoutPauses(project: Project, goes: readonly Goes[], all = fal
     const duration = end - c.start
     return { ...c, duration, ...(c.fadeOut ? {} : { fadeOut: fadeGiven(duration, fps) }) }
   })
-  const next = followRipple(project, { ...project, clips })
+  const next = followRipple(project, { ...project, clips, talk: { look: project.posters?.look ?? FIRST_LOOK, lines: [], ...project.talk, pauses: cutOut(project.talk?.pauses ?? [], out) } })
   // A tick of a graphic goes with its beat, which a pause under the graphic may bring nearer to its start.
   const graphics = new Map(project.clips.flatMap((c) => (c.graphic ? [[c.id, c.start]] : [])))
   const inside = new Map(project.clips.flatMap((c) => (c.forGraphic !== undefined && c.start > (graphics.get(c.forGraphic) ?? Infinity) ? [[c.id, at(c.start)]] : [])))

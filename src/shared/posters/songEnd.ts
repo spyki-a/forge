@@ -53,7 +53,7 @@ function talkEnds(project: Project, end: Frames, song: ReadonlySet<string>): Fra
   for (const c of clipsHeard(project)) {
     if (!audio.has(c.trackId) || song.has(c.id) || cameWithPicture(c) || clipEnd(c) <= end) continue
     if (!project.transcripts[c.assetId]) last = voices.has(c.id) ? Math.max(last, clipEnd(c)) : last
-    else for (const word of wordsHeard([c], project.transcripts, fps)) last = Math.max(last, word.to)
+    else for (const word of wordsHeard([c], project.transcripts, fps, project.talk?.pauses)) last = Math.max(last, word.to)
   }
   return last > end ? last + Math.round(LAST_HOLDS * fps) : end
 }
