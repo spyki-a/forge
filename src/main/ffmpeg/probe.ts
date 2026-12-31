@@ -33,12 +33,12 @@ function parseFps(rate: string | undefined): number | null {
   return fps > 0 ? Math.round(fps * 100) / 100 : null
 }
 
-function runProbe(path: string, timeout = 0): Promise<FfprobeOutput> {
+function runProbe(path: string, timeout = 0, signal?: AbortSignal): Promise<FfprobeOutput> {
   return new Promise((resolve, reject) => {
     execFile(
       FFPROBE_PATH,
       ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', path],
-      { maxBuffer: 8 * 1024 * 1024, windowsHide: true, timeout, killSignal: 'SIGKILL' },
+      { maxBuffer: 8 * 1024 * 1024, windowsHide: true, timeout, killSignal: 'SIGKILL', signal },
       (err, stdout, stderr) => {
         if (err) return reject(new Error(stderr.trim() || err.message))
         try {
@@ -144,19 +144,21 @@ const KEY_BEFORE_SECONDS = 0.2
 const END_TIMEOUT_MS = 15_000
 
 /** The times of a film's packets from a place on, in its own clock, and whether each is a key frame's. Those the file says are never shown are left out. */
-function packetsFrom(path: string, place: string): Promise<{ pts: number; dts: number; key: boolean }[]> {
-  // Not as JSON: an hour of a film with no index is asked for whole, and that is 9 MB of it.
-  const asked = ['-v', 'error', '-select_streams', 'V:0', '-show_entries', 'packet=pts_time,dts_time,flags', '-of', 'csv=p=0', '-read_intervals', place, path]
+function packetsFrom(path: string, place: string, limit: number, signal?: AbortSignal): Promise<{ pts: number; dts: number; key: boolean }[]> {
+  // Not as JSON: an hour of a film with no index is asked for whole, and that is 22 MB of it, where this is 3.
+  const asked = ['-v', 'error', '-select_streams', 'V:0', '-show_entries', 'packet=pts_time,dts_time,size,flags', '-of', 'csv=p=0', '-read_intervals', place, path]
+  // An AVI has one of a few bytes for each picture that was dropped: there is none in it.
+  const least = extOf(path) === 'avi' ? 9 : 0
   return new Promise((resolve, reject) => {
-    execFile(FFPROBE_PATH, asked, { maxBuffer: 32 * 1024 * 1024, windowsHide: true, timeout: END_TIMEOUT_MS, killSignal: 'SIGKILL' }, (err, stdout) => {
+    execFile(FFPROBE_PATH, asked, { maxBuffer: 32 * 1024 * 1024, windowsHide: true, timeout: limit, killSignal: 'SIGKILL', signal }, (err, stdout) => {
       if (err) return reject(new Error('ffprobe could not read the packets'))
       resolve(
         stdout.split(/\r?\n/).flatMap((line) => {
-          const [pts, dts, flags = ''] = line.split(',')
+          const [pts, dts, size, flags = ''] = line.split(',')
           const [shown, decoded] = [parseFloat(pts), parseFloat(dts)]
           // An old AVI has only the time its packets are decoded at.
           const at = Number.isFinite(shown) ? shown : decoded
-          return !Number.isFinite(at) || flags.includes('D') ? [] : [{ pts: at, dts: Number.isFinite(decoded) ? decoded : at, key: flags.startsWith('K') }]
+          return !Number.isFinite(at) || Number(size) < least || flags.includes('D') ? [] : [{ pts: at, dts: Number.isFinite(decoded) ? decoded : at, key: flags.startsWith('K') }]
         })
       )
     })
@@ -169,14 +171,17 @@ function packetsFrom(path: string, place: string): Promise<{ pts: number; dts: n
  * one stays, and is not always there. For a film with no index also the key
  * frame to open it on, by the time it is decoded at: that is what a seek goes
  * by. Null when there is no picture to read.
+ *
+ * `signal` lets go of the file: what it stopped is over at once, also when the
+ * app is quit, where the limit's own timer goes with the app.
  */
-export async function probeFilmEnd(path: string, unindexed = false): Promise<FilmEnd | null> {
-  const { format } = await runProbe(path, END_TIMEOUT_MS)
+export async function probeFilmEnd(path: string, unindexed = false, signal?: AbortSignal, limit = END_TIMEOUT_MS): Promise<FilmEnd | null> {
+  const { format } = await runProbe(path, limit, signal)
   const starts = Number(format?.start_time ?? 0) || 0
   const from = starts + (Number(format?.duration ?? 0) || 0) - (unindexed ? END_SECONDS_UNINDEXED : END_SECONDS)
   // From the front when the end says nothing: a length can be wrong, and a key frame far back.
   for (const place of from > starts ? [`${from.toFixed(3)}%`, '0%'] : ['0%']) {
-    const packets = await packetsFrom(path, place)
+    const packets = await packetsFrom(path, place, limit, signal)
     if (packets.length === 0) continue
     const last = packets.reduce((most, { pts }) => Math.max(most, pts), -Infinity)
     const key = packets.reduce((most, { key, dts }) => (key && dts < last - KEY_BEFORE_SECONDS ? Math.max(most, dts) : most), -Infinity)
@@ -188,8 +193,8 @@ export async function probeFilmEnd(path: string, unindexed = false): Promise<Fil
 }
 
 /** The name of a film's pixel format, or undefined when the file does not say one. */
-export async function probePixelFormat(path: string): Promise<string | undefined> {
-  return (await runProbe(path)).streams?.find((s) => s.codec_type === 'video')?.pix_fmt
+export async function probePixelFormat(path: string, signal?: AbortSignal): Promise<string | undefined> {
+  return (await runProbe(path, END_TIMEOUT_MS, signal)).streams?.find((s) => s.codec_type === 'video')?.pix_fmt
 }
 
 /** How many ffprobes an import runs at once (POLISH.md Round 6 item 5): a drop of 300 files started 300 together. */

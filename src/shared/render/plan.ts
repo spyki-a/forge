@@ -26,7 +26,7 @@ import { atempoChain, clipRamp, clipSpeed, frameInFile, rampRate, rampVideoFilte
 import { audioFadeFilters, fadesWithNeighbours, jumpFadeFilters } from './audioFade'
 import { duckFilter } from './duck'
 import { voiceFilters } from './voice'
-import { audioRole, clampGain, clipsHeard, isAudible, onlyPropsHeard, playsOwnSound, type AudioRole } from './audibility'
+import { audioRole, clampGain, clipsHeard, isAudible, onlyPropsHeard, type AudioRole } from './audibility'
 import { isLoudnessTarget, loudnessFilters, MIX_METER } from './loudness'
 import { filterNumber } from './filterNumber'
 import { castLeaves, fades, shadowFilters, shadowOf } from './shadow'
@@ -311,11 +311,24 @@ export function fitFor(box: { width: number; height: number; fit: 'contain' | 'c
 export const RETIME_TAIL = 'tpad=stop_mode=clone:stop=1'
 
 /**
+ * The same behind a ramp's `setpts`. Of a slide show or a recorded still screen
+ * one picture may fall inside a clip, and the ramp's clock ends where it
+ * begins: `fps` then hands on nothing, and a two-up of it ended the export.
+ * Two, because one is not always enough for a two-up.
+ */
+const RAMP_TAIL = 'tpad=stop_mode=clone:stop=2'
+
+/**
  * A clip's picture, re-timed: its ramp when it has one (one `setpts` over the
  * footage it plays, render/speed.ts), otherwise its constant speed — behind
  * `RETIME_TAIL` when it slows (its average rate under 1) and ends in `fps=`.
+ *
+ * `pictured`: whether the clip is sure to have a picture, because the export
+ * knows where its film's end (`openFilm`). When it is not, nothing repeats one
+ * here: `tpad` with nothing to repeat ends the whole export, and the overlay
+ * holds the last frame (`holdsLast`).
  */
-export function retimeFilter(clip: Pick<Clip, 'ramp' | 'speed' | 'duration' | 'smoothSlow'>, fps: number): string | null {
+export function retimeFilter(clip: Pick<Clip, 'ramp' | 'speed' | 'duration' | 'smoothSlow'>, fps: number, pictured?: boolean): string | null {
   const ramp = clipRamp(clip)
   const rate = ramp ? rampRate(ramp.from, ramp.to) : clipSpeed(clip)
   const retime = ramp
@@ -323,7 +336,10 @@ export function retimeFilter(clip: Pick<Clip, 'ramp' | 'speed' | 'duration' | 's
     : speedVideoFilter(rate, fps, clip.smoothSlow)
   // speedVideoFilter's own test for minterpolate, which takes the place of fps=.
   const smooth = !ramp && Boolean(clip.smoothSlow) && rate < 1
-  return retime && rate < 1 && !smooth ? `${RETIME_TAIL},${retime}` : retime
+  if (!retime || smooth || pictured === false) return retime
+  const end = `,fps=${fps}`
+  const held = pictured && retime.includes('STARTT') && retime.endsWith(end) ? `${retime.slice(0, -end.length)},${RAMP_TAIL}${end}` : retime
+  return rate < 1 ? `${RETIME_TAIL},${held}` : held
 }
 
 /**
@@ -348,9 +364,10 @@ export function retimeFilter(clip: Pick<Clip, 'ramp' | 'speed' | 'duration' | 's
 export function followedRetime(
   clip: Pick<Clip, 'ramp' | 'speed' | 'duration' | 'smoothSlow'>,
   fps: number,
-  follow: CropFollow | null | undefined
+  follow: CropFollow | null | undefined,
+  pictured?: boolean
 ): string | null {
-  const retime = retimeFilter(clip, fps)
+  const retime = retimeFilter(clip, fps, pictured)
   if (!retime || !clipRamp(clip) || !followMoves(follow)) return retime
   // One site, or the ramp's shape changed under this: say so rather than leave a crop on the wrong clock.
   const anchor = '*(T-STARTT)/'
@@ -548,11 +565,11 @@ export const MAY_CHANGE_SIZE: ReadonlySet<string> = new Set(['webm', 'mkv'])
  * groups of pictures the decoder keeps back a few when it is opened near the
  * end. So every picture from the key frame on is handed on
  * (`-noaccurate_seek`), which leaves one to repeat, and the `trim` takes off
- * what lies before the cut. The sound of such a clip is opened by itself, as
- * if nothing were known (`heardApart`).
+ * what lies before the cut. A clip's sound is opened by itself, as if nothing
+ * were known of that (`filmSounds`).
  *
- * A film with no index is opened on its last key frame by a clip cut after
- * that one: there is none to land on.
+ * A film with no index is opened on a key frame a little before its last
+ * picture (`FilmEnd.key`) by a clip cut after that one: there is none to land on.
  *
  * The 2018 build's `setpts` leaves the end of a stream where it was
  * (`RETIME_TAIL`): there a clip whose film's end is not known holds its last
@@ -603,9 +620,13 @@ const runsPast = (end: FilmEnd, to: number): boolean => to > end.last + 0.001
  * word. `tpad` repeats at the stream's own rate, and a browser's recording says
  * a thousand a second: 15 s of one took 101 s to draw. So of the repeated ones
  * it is one in 15 ms, which took 9.5 s; every picture of the film's own passes.
+ *
+ * A tenth more than is asked for: at 30 a second an MKV's clock of thousandths
+ * puts each repeated one 33 ms behind the one before and not 33.3, and a fade at
+ * the end of two minutes of it stopped half way.
  */
 const goOn = (last: number, to: number): string[] => [
-  `tpad=stop_mode=clone:stop_duration=${(to - last + 0.5).toFixed(6)}`,
+  `tpad=stop_mode=clone:stop_duration=${((to - last) * 1.1 + 0.5).toFixed(6)}`,
   `select='lte(t,${(last + 0.002).toFixed(6)})+gte(t-prev_selected_t,0.015)'`
 ]
 
@@ -620,23 +641,20 @@ export const usesUp = (clip: Clip, fps: number, end: FilmEnd | undefined): boole
 /**
  * Whether the last picture of a film's clip is held to its cut (`atItsEnd`).
  * That of one that is re-timed too: its last frame or its last few can go
- * missing where the end of a stream is not (the 2018 build), and in an AVI.
+ * missing where the end of a stream is not (the 2018 build). And of an AVI's:
+ * its clock ticks once a picture, and at another rate than the project's one
+ * clip in three lost its last frame or two.
  */
-export const holdsLast = (clip: Clip, fps: number, end: FilmEnd | undefined): boolean =>
-  usesUp(clip, fps, end) || Boolean(clipRamp(clip)) || clipSpeed(clip) !== 1
-
-/** Whether its sound is opened by itself, as one more input (`heardApart` in `buildRenderPlan`). */
-export const isHeardApart = (clip: Clip, asset: MediaAsset, fps: number, end: FilmEnd | undefined): boolean =>
-  end !== undefined && Boolean(asset.hasAudio) && playsOwnSound(clip) && usesUp(clip, fps, end)
+export const holdsLast = (clip: Clip, asset: Pick<MediaAsset, 'path'>, fps: number, end: FilmEnd | undefined): boolean =>
+  usesUp(clip, fps, end) || Boolean(clipRamp(clip)) || clipSpeed(clip) !== 1 || extOf(asset.path) === 'avi'
 
 /**
- * For a half of an export (`RenderRequest.only`), and for a clip whose sound is
- * opened apart: a film with no index, used from its first frame, that an
- * export in one go reads both streams of. Of such a file ffmpeg takes the beginning to be where the first stream begins
- * that is read, so a half that reads one of them had another beginning: with a
- * sound that comes in 0.4 s late, every beep was heard 0.4 s early. Told any
- * other place on the clock it leaves the file's own beginning, and a millionth
- * of a second is less than a tick.
+ * For a film with no index, used from its first frame, whose picture and sound
+ * are both in the export: each is an input of its own. Of such a file ffmpeg
+ * takes the beginning to be where the first stream begins that is READ, so the
+ * two would have two beginnings: with a sound that comes in 0.4 s late, every
+ * beep was heard 0.4 s early. Told any other place on the clock it leaves the
+ * file's own beginning, and a millionth of a second is less than a tick.
  */
 const ownBeginning = (path: string, input: readonly string[]): string[] =>
   NO_KEY_FRAME_INDEX.has(extOf(path)) && !input.includes('-ss') ? ['-itsoffset', '0.000001'] : []
@@ -691,12 +709,23 @@ function openLate(clip: Clip, asset: MediaAsset, fps: number, left: number, end?
   const cut = framesToSeconds(clip.inPoint, fps)
   const to = cut + framesToSeconds(clip.duration, fps)
   const runUp = Math.min(FILM_RUN_UP_SECONDS, cut)
+  const place = cut - runUp + left / fps
+  // Where `openFilm` opens it at the latest, or of a film of open groups another picture is the last one that comes, and the still picture changes where the part begins.
+  const from = end && runsPast(end, to) ? Math.min(place, Math.max(0, end.last - 0.001 - FILM_RUN_UP_SECONDS)) : place
   return {
-    input: [...later(left, fps), '-noaccurate_seek', '-ss', (cut - runUp + left / fps).toFixed(6), '-i', localInput(asset.path)],
+    input: ['-itsoffset', String(Number((left / fps - (place - from)).toFixed(6))), '-noaccurate_seek', ...openedAt(from), '-i', localInput(asset.path)],
     picture: [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, ...(end && runsPast(end, to) ? goOn(end.last - cut, to - cut) : []), `trim=start=0:end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
     runUp
   }
 }
+
+/**
+ * How long a photo is read for: its clip, and one picture more. ffmpeg reads a
+ * still 25 times a second, and in a project of 60 the last of those was over
+ * before the clip was: one photo in four ended in a black frame. Read at the
+ * project's own rate a photo of 24 million pixels took twice as long.
+ */
+const stillFor = (frames: number, fps: number): string => (framesToSeconds(frames, fps) + 1 / 25).toFixed(6)
 
 /**
  * Opens a clip whose front is left out on the time it is up. Told to the input
@@ -1596,21 +1625,14 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   let inputIndex = 0
   /** `film`: how a film is opened (`openFilm`); null for a still or the app's own frames, which have no sound. */
   const videoInputs: { clip: Clip; index: number; film: ReturnType<typeof openFilm> | null }[] = []
-  /**
-   * The sound of a clip that runs on behind its film's last picture, as an
-   * input of its own. Its picture is opened at that one, which can be minutes
-   * before the cut, and what was read of the sound on the way was held in
-   * memory: 1.6 GB a clip for an hour of it.
-   */
-  const heardApart = new Map<string, { index: number; input: string[]; runUp: number }>()
   /** The clips whose last picture is held to their cut (`atItsEnd`). */
   const held = new Set<string>()
   /** Extra input indices for a parallax clip's planes, in far-to-near order. */
   const planeInputs = new Map<string, number[]>()
   /** The first frames a part does not make, of the clips it begins inside of (`leftOut`). */
   const lateBy = new Map<string, number>()
-  /** The clips a half of this export reads one stream of, and the whole of it two. */
-  const inHalves = new Set(request.only ? clipsHeard(project).map((clip) => clip.id) : [])
+  /** The clips that are heard: a film among them is opened twice (`filmSounds`). */
+  const heardClips = new Set(clipsHeard(project).map((clip) => clip.id))
   /** Where a part's picture begins: nothing before it is drawn. */
   const drawnFrom = request.only === 'picture' && range ? range.start : 0
 
@@ -1618,7 +1640,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const asset = assetById(project, clip.assetId)
     if (!asset) throw new RenderError(`Clip ${clip.id} refers to a missing asset`)
     const end = endOf(asset, request.filmEnds)
-    if (asset.kind === 'video' && holdsLast(clip, fps, end)) held.add(clip.id)
+    if (asset.kind === 'video' && holdsLast(clip, asset, fps, end)) held.add(clip.id)
     const left = drawnFrom > 0 ? leftOut(clip, asset, drawnFrom, fps) : 0
     if (left > 0) lateBy.set(clip.id, left)
 
@@ -1628,7 +1650,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       // together *are* the photograph.
       const indices: number[] = []
       for (const layer of planesFor(clip, bake)) {
-        args.push('-loop', '1', '-t', seconds(clip.duration, fps), '-i', localInput(layer.file))
+        args.push('-loop', '1', '-t', stillFor(clip.duration, fps), '-i', localInput(layer.file))
         indices.push(inputIndex)
         inputIndex++
       }
@@ -1639,7 +1661,6 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       continue
     }
 
-    const apart = request.only !== 'picture' && isHeardApart(clip, asset, fps, end)
     let film: ReturnType<typeof openFilm> | null = null
     if (asset.kind === 'image') {
       if (asset.frames) {
@@ -1657,8 +1678,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
         args.push('-start_number', '0', '-framerate', String(fps), '-i', localInput(asset.frames.pattern))
       } else {
         // A still needs an explicit length or it produces a single frame. Speed
-        // means nothing to a photograph, so it takes exactly its timeline length.
-        args.push(...stillInputArgs(localInput(asset.path), [...later(left, fps), '-loop', '1', '-t', seconds(clip.duration - left, fps)], fps))
+        // means nothing to a photograph, so it takes its timeline length.
+        args.push(...stillInputArgs(localInput(asset.path), [...later(left, fps), '-loop', '1', '-t', stillFor(clip.duration - left, fps)], fps))
       }
     } else {
       /*
@@ -1673,19 +1694,12 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       // A printed film that was pulled longer holds its last picture. With an outline the two are held together, further down.
       const missing = asset.cutout?.film && !asset.matte ? Math.ceil(clip.inPoint + sourceFramesFor(clip)) - asset.durationFrames : 0
       if (missing > 0) film.picture.push(`tpad=stop_mode=clone:stop=${missing}`)
-      if (inHalves.has(clip.id) || apart) film.input.unshift(...ownBeginning(asset.path, film.input))
+      if (heardClips.has(clip.id)) film.input.unshift(...ownBeginning(asset.path, film.input))
       args.push(...film.input)
     }
     videoInputs.push({ clip, index: inputIndex, film })
     entries.push({ clip, asset, inputIndex })
     inputIndex++
-    if (apart) {
-      const { input, runUp } = openFilm(clip, asset, fps)
-      input.unshift(...ownBeginning(asset.path, input))
-      args.push(...input)
-      heardApart.set(clip.id, { index: inputIndex, input, runUp })
-      inputIndex++
-    }
   }
 
   /*
@@ -1739,6 +1753,28 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     captionInput = inputIndex
     inputIndex++
   }
+
+  /*
+   * The films' own sound, each an input of its own beside its picture's.
+   *
+   * The mix wants the sound of every clip from the first moment. Read from the
+   * one input, it made ffmpeg read on in each file, and what came of the
+   * picture on the way was decoded and held for as long as nothing asked for
+   * it: twenty heard pieces of 1080x1920 took 5.7 GB, and the same with their
+   * sound off 2.3. Opened twice they take 2.5, in the same time. And a clip
+   * that runs on behind its film's last picture is opened at that one, which
+   * can be minutes before its sound (`openFilm`).
+   */
+  const filmSounds: { clip: Clip; index: number; input: string[]; runUp: number; label: string }[] = []
+  videoInputs.forEach(({ clip, film }, i) => {
+    if (!film || request.only === 'picture' || !heardClips.has(clip.id)) return
+    const asset = assetById(project, clip.assetId)!
+    const { input, runUp } = openFilm(clip, asset, fps)
+    input.unshift(...ownBeginning(asset.path, input))
+    args.push(...input)
+    filmSounds.push({ clip, index: inputIndex, input, runUp, label: `[va${i}]` })
+    inputIndex++
+  })
 
   const audioInputs: { clip: Clip; index: number; input: string[]; runUp: number }[] = []
   for (const clip of audioClips) {
@@ -2027,11 +2063,13 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     // An adjustment layer grades what is below it and has no picture to key.
     const key = clip.key && !clip.adjustment ? saneKey(clip.key) : null
     // A followed clip ramps on the seek's clock, where its keys put the cuts (`followedRetime`).
-    const retime = asset.kind === 'image' || clip.hold ? null : followedRetime(clip, fps, follow)
+    // A printed film is opened at a picture whatever is asked of it (`frameInFile`).
+    const pictured = request.filmEnds && (endOf(asset, request.filmEnds) !== undefined || Boolean(asset.cutout?.film))
+    const retime = asset.kind === 'image' || clip.hold ? null : followedRetime(clip, fps, follow, pictured)
     const hold = asset.frames
       ? holdFilter(clip, fps)
       : clip.hold
-        ? `trim=end_frame=1,loop=loop=${Math.ceil(filterNumber(clip.duration, 1))}:size=1,setpts=N/${fps}/TB`
+        ? `trim=end_frame=1,loop=loop=${Math.ceil(filterNumber(clip.duration, 1))}:size=1,settb=AVTB,setpts=N/${fps}/TB`
         : null
     const move = bake
       ? null
@@ -2057,9 +2095,11 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       /*
        * A held frame: exactly the first frame decoded, held for the clip's length.
        * `-t` of one frame can still yield two, so the trim is what makes it one.
-       * Counted by frames of the project, not by the stream's own clock as a
-       * drawn caption's hold is: in thousandths of a second (an MKV) thirty
-       * frames a second fell short, by 1 to 3 at the end of a long freeze.
+       * Counted by frames of the project, and on a clock of its own, not on
+       * the film's as a drawn caption's hold is: in thousandths of a second (an
+       * MKV) thirty frames a second fell short, by 1 to 3 at the end of a long
+       * freeze, and on a clock that ticks once a picture (an AVI) by one or two
+       * of a short one. `settb` is safe here because one picture is left.
        */
       hold,
       /*
@@ -2422,7 +2462,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       const held = from?.frames ? [holdFilter(shape.clip, fps)] : []
       filters.push(
         `[${shape.index}:v]${[...(shape.film?.picture ?? []), ...held, drawsItself(shape.clip) ? 'format=yuva420p,alphaextract' : 'format=gray'].join(',')},` +
-          `scale=${Math.round(box.width)}:${Math.round(box.height)},setsar=1,fps=${fps}${shapeClock(shape.clip, from, clip)}[sh${i}]`
+          `scale=${Math.round(box.width)}:${Math.round(box.height)},setsar=1,fps=${fps}${shape.film ? ':start_time=0' : ''}${shapeClock(shape.clip, from, clip)}[sh${i}]`
       )
       matteLabel = `[sh${i}]`
     }
@@ -2972,14 +3012,9 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const busFor = (role: AudioRole): string[] =>
     role === 'dialogue' ? dialogueLabels : role === 'music' ? musicLabels : otherLabels
 
-  videoInputs.forEach(({ clip, index, film }, i) => {
-    if (request.only === 'picture') return
-    // A ramped clip's own sound is not played: atempo cannot follow a curve (Clip.ramp); a held frame has none.
-    if (!film || !assetById(project, clip.assetId)?.hasAudio || !playsOwnSound(clip)) return
+  filmSounds.forEach(({ clip, index, input, runUp, label }) => {
     const track = project.tracks.find((t) => t.id === clip.trackId)
-    if (!track || !isAudible(track, project.tracks)) return
-    const sound = heardApart.get(clip.id) ?? { index, input: film.input, runUp: film.runUp }
-    addAudio(sound.index, sound.input, clip, `[va${i}]`, busFor(audioRole(track)), sound.runUp)
+    if (track) addAudio(index, input, clip, label, busFor(audioRole(track)), runUp)
   })
   audioInputs.forEach(({ clip, index, input, runUp }, i) => {
     const track = project.tracks.find((t) => t.id === clip.trackId)

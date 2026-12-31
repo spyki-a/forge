@@ -26,15 +26,15 @@ export function filmsOf(project: Project): MediaAsset[] {
  * `pixelBytes` of each film, by asset id. One that could not be read has no
  * entry and is taken for an ordinary one; so has one whose path is not a file
  * of this computer (docs/SECURITY.md §13), which is never opened. Once
- * `stopped` says so, no further file is asked.
+ * `signal` says so, no further file is asked, and those that are asked are let go.
  */
 export async function filmPixels(
   project: Project,
-  stopped: () => boolean = () => false,
-  ask: (path: string) => Promise<string | undefined> = probePixelFormat
+  signal?: AbortSignal,
+  ask: (path: string, signal?: AbortSignal) => Promise<string | undefined> = probePixelFormat
 ): Promise<FilmPixels> {
-  return ofEach(filmsOf(project), stopped, async (path) => {
-    const format = await ask(path)
+  return ofEach(filmsOf(project), signal, async (path) => {
+    const format = await ask(path, signal)
     return format === undefined ? null : pixelBytes(format)
   })
 }
@@ -47,19 +47,19 @@ export async function filmPixels(
 export async function filmEnds(
   project: Project,
   range: FrameRange | undefined,
-  stopped: () => boolean = () => false,
-  ask: (path: string, unindexed: boolean) => Promise<FilmEnd | null> = probeFilmEnd
+  signal?: AbortSignal,
+  ask: (path: string, unindexed: boolean, signal?: AbortSignal) => Promise<FilmEnd | null> = probeFilmEnd
 ): Promise<Record<string, FilmEnd>> {
   const shown = new Set(project.tracks.filter((track) => track.kind === 'video' && !track.hidden).map((track) => track.id))
   const drawn = (range ? clipsForRange(project.clips, range) : project.clips).filter((clip) => shown.has(clip.trackId))
-  return ofEach(filmsOf({ ...project, clips: drawn }), stopped, (path) => ask(path, NO_KEY_FRAME_INDEX.has(extOf(path))))
+  return ofEach(filmsOf({ ...project, clips: drawn }), signal, (path) => ask(path, NO_KEY_FRAME_INDEX.has(extOf(path)), signal))
 }
 
-async function ofEach<T>(films: readonly MediaAsset[], stopped: () => boolean, ask: (path: string) => Promise<T | null>): Promise<Record<string, T>> {
+async function ofEach<T>(films: readonly MediaAsset[], signal: AbortSignal | undefined, ask: (path: string) => Promise<T | null>): Promise<Record<string, T>> {
   const found: [string, T][] = []
   const waiting = films.filter((film) => isLocalAbsolutePath(film.path))
   const worker = async (): Promise<void> => {
-    for (let film = waiting.pop(); film && !stopped(); film = waiting.pop()) {
+    for (let film = waiting.pop(); film && !signal?.aborted; film = waiting.pop()) {
       const answer = await ask(film.path).catch(() => null)
       if (answer !== null) found.push([film.id, answer])
     }

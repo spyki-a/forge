@@ -172,6 +172,12 @@ describe('retimeFilter: the slowed clip’s last source frame (plan.ts RETIME_TA
     expect(at({ ramp: { from: 0.5, to: 1 } })!.startsWith(`${RETIME_TAIL},setpts='`)).toBe(true)
     // A flat ramp is its constant speed.
     expect(at({ ramp: { from: 0.5, to: 0.5 } })).toBe(`${RETIME_TAIL},setpts=PTS/0.5,fps=30`)
+    // Where the film's end is not known there may be no picture at all, and `tpad` with none ends the export.
+    for (const c of [{ speed: 0.5 }, { ramp: { from: 1, to: 0.5 } }, { ramp: { from: 1, to: 2 } }]) expect(retimeFilter({ duration: 60, ...c }, 30, false)).not.toContain('tpad')
+    // And where it is, one behind a ramp's setpts too: of a still screen there may be one picture in the whole clip.
+    for (const ramp of [{ from: 1, to: 0.5 }, { from: 1, to: 2 }]) expect(retimeFilter({ duration: 60, ramp }, 30, true)).toMatch(/\/TB',tpad=stop_mode=clone:stop=2,fps=30$/)
+    expect(retimeFilter({ duration: 60, speed: 0.5 }, 30, true)).toBe(at({ speed: 0.5 }))
+    expect(retimeFilter({ duration: 60, speed: 2 }, 30, true)).toBe(at({ speed: 2 }))
   })
 
   it('and nowhere else: a speed-up, a ramp faster than its footage on average, smooth slow motion, no retime', () => {

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { buildRenderPlan, RenderError } from '@shared/render/plan'
 import { DEFAULT_SETTINGS, emptyProject, framesToSeconds, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { FRAME_RATES } from '@shared/project/frameRate'
+import { GLOW } from '@shared/render/shadow'
 
 function asset(over: Partial<MediaAsset> = {}): MediaAsset {
   return {
@@ -65,19 +66,23 @@ describe('buildRenderPlan', () => {
   })
 
   it('opens every film early for its sound, and gives its picture the clock and the length it has at the cut (lateSound.int)', () => {
-    const film = (over: Partial<Clip> = {}, file: Partial<MediaAsset> = {}): { input: string[]; picture: string; sound: string | undefined } => {
+    const film = (over: Partial<Clip> = {}, file: Partial<MediaAsset> = {}): { input: string[]; picture: string; sound?: string; soundInput?: string[] } => {
       const { args } = buildRenderPlan({ project: project({ assets: [asset(file)], clips: [clip(over)] }), outputPath: '/out.mp4' })
       const chains = args[args.indexOf('-filter_complex') + 1].split(';')
-      return { input: args.slice(5, args.indexOf('-i')), picture: chains.find((f) => f.startsWith('[0:v]'))!, sound: chains.find((f) => f.startsWith('[0:a]')) }
+      const first = args.indexOf('-i')
+      const sound = chains.find((f) => f.startsWith('[1:a]'))
+      // The sound is an input of its own, opened as the picture is.
+      return { input: args.slice(5, first), picture: chains.find((f) => f.startsWith('[0:v]'))!, ...(sound ? { sound, soundInput: args.slice(first + 2, args.lastIndexOf('-i')) } : {}) }
     }
     const opened = 'setpts=PTS-floor(10.000000/TB+0.500001)+floor(9.900000/TB+0.500001),trim=start=0:duration=3.000000,'
     // Three seconds from 10 s. No `-t`: it counts from the first frame there is, and in a film of few frames ended before the next one.
     const heard = film()
     expect(heard.input).toEqual(['-ss', '9.900000'])
+    expect(heard.soundInput).toEqual(heard.input)
     expect(heard.picture.startsWith(`[0:v]${opened}scale=`)).toBe(true)
     expect(heard.sound).toContain(',atrim=start=0.100000:end=3.100000,asetpts=PTS-4800[')
     // Read the same way when nobody hears it: one film, one set of pictures, whoever reads it.
-    expect(film({ muted: true })).toEqual({ ...heard, sound: undefined })
+    expect(film({ muted: true })).toEqual({ input: heard.input, picture: heard.picture })
     // From its own start there is nothing earlier to read, and nothing to give back.
     const start = film({ inPoint: 0 })
     expect(start.input).toEqual(['-t', '3.000000'])
@@ -133,7 +138,9 @@ describe('buildRenderPlan', () => {
   it('hears its mix, to set the loudness of it, through the inputs it is exported from', () => {
     const p = project({ assets: [asset(), asset({ id: 'm', path: '/media/a.mp3', kind: 'audio', hasVideo: false })], clips: [clip(), clip({ id: 'c2', assetId: 'm', trackId: 'a1' })] })
     const { args, measure } = buildRenderPlan({ project: { ...p, settings: { ...p.settings, loudness: -14 } }, outputPath: '/out.mp4', mixGain: null })
-    expect(measure!.slice(4, measure!.indexOf('-filter_complex'))).toEqual(args.slice(5, args.indexOf('-filter_complex')))
+    // But for the film's picture, which stands in front of them.
+    expect(args.slice(5, 9)).toEqual(['-ss', '9.900000', '-i', '/media/talk.mp4'])
+    expect(measure!.slice(4, measure!.indexOf('-filter_complex'))).toEqual(args.slice(9, args.indexOf('-filter_complex')))
   })
 
   it('opens a sound file a little before its in-point, and takes that off again (cutSound.int)', () => {
@@ -169,13 +176,13 @@ describe('buildRenderPlan', () => {
         outputPath: '/out.mp4'
       })
       const inputs = args.slice(0, args.indexOf('-filter_complex'))
-      expect(inputs.filter((a) => a.startsWith('/media/'))).toEqual([asset().path, cutOut.path, cutOut.matte])
+      expect(inputs.filter((a) => a.startsWith('/media/'))).toEqual([asset().path, cutOut.path, cutOut.matte, asset().path, cutOut.path])
       return inputs.filter((_, i) => inputs[i - 1] === '-ss')
     }
     expect(opened(0)).toEqual([])
     // From the start as well, being less than the tenth of a second into the file that it is opened early by.
     expect(opened(1)).toEqual([])
-    expect(opened(6)).toEqual(['0.100000', '0.100000', '0.100000'])
+    expect(opened(6)).toEqual(Array(5).fill('0.100000'))
   })
 
   it('reports the output duration in frames', () => {
@@ -337,6 +344,17 @@ describe('buildRenderPlan', () => {
     // Forty held pictures of 1080x1920 take 700 MB, so not every clip holds one.
     expect(overlay({ [assetId]: { last: cut } })).toContain('eof_action=pass:repeatlast=0')
     expect(overlay({ [assetId]: { last: cut - 1 / 30 } })).toContain('eof_action=repeat:repeatlast=1')
+    // Its shadow or its glow with it.
+    const glowing = { ...p, clips: p.clips.map((c) => ({ ...c, shadow: GLOW, transform: { ...c.transform, scale: 0.6 } })) }
+    const both = argString(buildRenderPlan({ project: glowing, outputPath: '/o.mp4', filmEnds: { [assetId]: { last: cut - 1 / 30 } } }).args)
+    expect([...both.matchAll(/overlay=[^;]*?eof_action=(\w+):repeatlast=(\d)/g)].map((m) => m.slice(1))).toEqual([['repeat', '1'], ['repeat', '1']])
+    // An AVI's too, whose clock is coarse; a photo's never.
+    const of = (more: Partial<MediaAsset>): string => {
+      const q = project({ assets: [asset(more)], clips: [clip({ duration: 60 })] })
+      return argString(buildRenderPlan({ project: q, outputPath: '/o.mp4', filmEnds: more.kind === 'image' ? {} : { [q.assets[0].id]: { last: 1000 } } }).args)
+    }
+    expect(of({ path: '/media/old.AVI' })).toContain('eof_action=repeat')
+    expect(of({ path: '/media/photo.jpg', kind: 'image', hasAudio: false })).not.toContain('eof_action=repeat')
     // Main could not read it.
     expect(overlay()).toContain('eof_action=repeat:repeatlast=1')
     expect(overlay({})).toContain('eof_action=repeat:repeatlast=1')
@@ -352,8 +370,10 @@ describe('buildRenderPlan', () => {
       const [as, known] = [opened(), opened({ [p.clips[0].assetId]: { last: 2.2 } })]
       const inputs = (args: string[]): string[] => args.slice(0, args.indexOf('-filter_complex'))
       expect(inputs(known.sound)).toEqual(inputs(as.sound))
-      // In one go that is an input of its own, behind the picture's.
-      expect(known.all.filter((arg) => arg === '-i')).toHaveLength(as.all.filter((arg) => arg === '-i').length + 1)
+      // In one go it is the input behind the picture's, and only that one is opened elsewhere.
+      const [first, second] = [as.all, known.all].map((args) => args.join(' ').split(/(?<=\.mp4) /).slice(0, 2))
+      expect(second[1]).toBe(first[1])
+      expect(second[0]).not.toBe(first[0])
       expect(known.all[known.all.indexOf('-filter_complex') + 1]).toMatch(/\[1:a\]/)
     }
   })

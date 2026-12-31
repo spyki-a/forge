@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildRenderPlan } from '@shared/render/plan'
@@ -43,7 +43,7 @@ const film = (file: string, seconds = 3): MediaAsset => ({
 const KINDS = ['long.mp4', 'long.mov', 'long.mkv', 'long.avi', 'long.mpg']
 /** An MPEG-TS begins with the 21 ms its sound's encoder puts in front, and the pictures come so much later. */
 const LATE = (file: string): number => (file.endsWith('.mpg') ? 1024 / 48000 : 0)
-const OTHERS: [string, number][] = [['keyed.mpg', 3], ['latesound.mpg', 3], ['latepicture.mpg', 3], ['spiky.webm', 5], ['ragged.webm', 5], ['twin.mp4', 3], ['still.mp4', 6], ['one.mp4', 3], ['one.mkv', 3], ['onekey.mpg', 3], ['open10-36.mp4', 6], ['open10-47.mp4', 6], ['open15-36.mp4', 6], ['open15-47.mp4', 6], ['trimmed.mp4', 3], ['browser.webm', 4], ['base.mp4', 3]]
+const OTHERS: [string, number][] = [['late.mkv', 3], ['slide.mpg', 60], ['slide.mp4', 60], ['open-37.mp4', 4], ['nvop.avi', 2], ['a25.avi', 6], ['m25.mov', 6], ['long.fade.mkv', 130], ['keyed.mpg', 3], ['latesound.mpg', 3], ['latepicture.mpg', 3], ['spiky.webm', 5], ['ragged.webm', 5], ['twin.mp4', 3], ['still.mp4', 6], ['one.mp4', 3], ['one.mkv', 3], ['onekey.mpg', 3], ['open10-36.mp4', 6], ['open10-47.mp4', 6], ['open15-36.mp4', 6], ['open15-47.mp4', 6], ['trimmed.mp4', 3], ['browser.webm', 4], ['base.mp4', 3]]
 const clip = (assetId: string, inPoint: number, duration: number, more: Partial<Clip> = {}): Clip => ({
   id: `${assetId}-${inPoint}`, assetId, trackId: 'v1', start: 0, duration, inPoint, volume: 1,
   transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...more
@@ -133,6 +133,19 @@ beforeAll(async () => {
   await make(...pictures(90), ...beep(5), '-c:v', 'libvpx', '-b:v', '2M', '-c:a', 'libopus', '-f', 'webm', '-live', '1', at('spiky.webm'))
   // And with its pictures at no steady rate: ffmpeg takes it for a thousand a second.
   await make('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=30:d=1.5,format=gray,geq=lum='28+4*N+X/4',settb=1/1000,setpts='floor(N*33.333+6*sin(N*1.7))',format=yuv420p`, ...beep(5), '-vsync', 'passthrough', '-c:v', 'libvpx', '-b:v', '2M', '-c:a', 'libopus', '-f', 'webm', '-live', '1', at('ragged.webm'))
+  // Both of its streams begin 0.4 s into the file.
+  await make('-itsoffset', '0.4', ...pictures(PICTURES), '-itsoffset', '0.4', ...beep(3), ...coded, '-c:a', 'pcm_s16le', '-copyts', at('late.mkv'))
+  // One picture a second, as a slide show has.
+  for (const file of ['slide.mpg', 'slide.mp4']) await make('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=1:d=24,format=gray,geq=lum='28+4*N+X/4',format=yuv420p`, ...beep(60), '-c:v', 'libx264', '-crf', '4', '-bf', '3', '-g', '12', '-pix_fmt', 'yuv420p', '-c:a', 'aac', ...(file.endsWith('mpg') ? ['-f', 'mpegts'] : []), at(file))
+  await make(...pictures(37), ...beep(4), '-c:v', 'libx264', '-preset', 'fast', '-crf', '4', '-x264-params', 'open-gop=1:keyint=12:min-keyint=12:bframes=3:b-adapt=0:scenecut=0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at('open-37.mp4'))
+  // 25 a second on clocks that tick once a picture.
+  await make('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=25:d=6,format=gray,geq=lum='90+X/4',format=yuv420p`, ...beep(6), '-c:v', 'mpeg4', '-q:v', '2', '-c:a', 'pcm_s16le', at('a25.avi'))
+  await make('-i', at('a25.avi'), '-c', 'copy', '-video_track_timescale', '25', at('m25.mov'))
+  // Half a second of film, and two minutes of voice.
+  await make(...pictures(15), '-f', 'lavfi', '-i', 'anullsrc=r=48000', '-t', '130', ...coded, '-c:a', 'pcm_s16le', at('long.fade.mkv'))
+  // An AVI whose recorder dropped its last 15 pictures: a packet of a few bytes for each.
+  await make(...pictures(30), '-c:v', 'mpeg4', '-q:v', '2', '-g', '12', at('drop.avi'))
+  writeFileSync(at('nvop.avi'), withDropped(readFileSync(at('drop.avi')), 15))
   // Groups of pictures that lean on the one before, few a second: opened a tenth of a second before their end, the decoder hands on none.
   for (const rate of [10, 15]) for (const n of [36, 47]) await make('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${rate}:d=${n / rate},format=gray,geq=lum='28+4*N+X/4',format=yuv420p`, ...beep(6), '-c:v', 'libx264', '-preset', 'fast', '-crf', '4', '-bf', '3', '-x264-params', 'open-gop=1:keyint=12:b-adapt=0:b-pyramid=normal', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at(`open${rate}-${n}.mp4`))
   // Trimmed without being coded again, as a phone does it: the pictures after 1 s are in the file, and its edit list leaves them out.
@@ -142,6 +155,36 @@ beforeAll(async () => {
   whole.writeUInt32BE(1000, list + 12)
   writeFileSync(at('trimmed.mp4'), whole)
 }, 120_000)
+
+/** An AVI with so many more pictures that were never coded behind its last: their packets, their places in its index, and its counts. */
+function withDropped(film: Buffer, more: number): Buffer {
+  const empty = Buffer.from([0x30, 0x30, 0x64, 0x63, 6, 0, 0, 0, 0, 0, 1, 0xb6, 0, 0])
+  const movi = film.indexOf('movi') - 8
+  const end = movi + 8 + film.readUInt32LE(movi + 4)
+  const index = film.indexOf('idx1', end)
+  const old = film.subarray(index + 8, index + 8 + film.readUInt32LE(index + 4))
+  const added = Buffer.concat(
+    Array.from({ length: more }, (_, i) => {
+      const entry = Buffer.alloc(16)
+      entry.write('00dc', 0, 'latin1')
+      entry.writeUInt32LE(end - (movi + 8) + i * empty.length, 8)
+      entry.writeUInt32LE(6, 12)
+      return entry
+    })
+  )
+  const head = Buffer.from(film.subarray(0, end))
+  head.writeUInt32LE(head.readUInt32LE(movi + 4) + more * empty.length, movi + 4)
+  for (const [name, at] of [['avih', 16], ['strh', 32]] as const) {
+    const place = head.indexOf(name) + 8 + at
+    head.writeUInt32LE(head.readUInt32LE(place) + more, place)
+  }
+  const size = Buffer.alloc(8)
+  size.write('idx1', 0, 'latin1')
+  size.writeUInt32LE(old.length + added.length, 4)
+  const all = Buffer.concat([head, ...Array<Buffer>(more).fill(empty), size, old, added])
+  all.writeUInt32LE(all.length - 8, 4)
+  return all
+}
 
 /** What a clip can be, and how long it is to be then. */
 const WAYS: [string, Partial<Clip>][] = [
@@ -293,6 +336,50 @@ describe('every kind of file', () => {
     }
   })
 
+  it('open groups with the last key frame at its very end, and few pictures a second in a film with no index', async () => {
+    const seen = shown((await exported(project([clip('open-37.mp4', 36, 20), clip('open-37.mp4', 57, 20), clip('open-37.mp4', 57, 20, { speed: 0.5 })]))).frames).slice(0, 60)
+    notes.push(`open-37.mp4: ${seen.join(' ')}`)
+    expect(seen.every((picture) => picture <= 36 && picture >= 32), seen.join(' ')).toBe(true)
+    // 23 is on from 23 s.
+    const slides = shown((await exported(project([clip('slide.mpg', 800, 10), clip('slide.mpg', 800, 10, { speed: 0.5 }), clip('slide.mpg', 1500, 10, { ramp: { from: 1, to: 0.5 } })]))).frames).slice(0, 30)
+    notes.push(`slide.mpg: ${slides.join(' ')}`)
+    expect(slides.every((picture) => picture <= 23 && picture >= 20), slides.join(' ')).toBe(true)
+  })
+
+  it('a clip of one picture of a slide show, whose speed changes on its way; also as a two-up', async () => {
+    const ramps = [{ from: 2, to: 1 }, { from: 2, to: 0.5 }, { from: 1, to: 0.25 }]
+    const seen = shown(await drawn(project([36, 96, 800].flatMap((from) => ramps.map((ramp) => clip('slide.mp4', from, 10, { ramp })))))).slice(0, 90)
+    notes.push(`slide.mp4 on ramps: ${seen.join(' ')}`)
+    expect(seen.every((picture, k) => Math.abs(picture - [1, 3, 23][Math.floor(k / 30)]) <= 1), seen.join(' ')).toBe(true)
+  })
+
+  it('a film whose file begins before its streams do, and one whose last pictures were dropped', async () => {
+    const seen = shown((await exported(project([clip('late.mkv', 24, 40), clip('late.mkv', 60, 10)]))).frames).slice(0, 50)
+    notes.push(`late.mkv: ${JSON.stringify(await probeFilmEnd(at('late.mkv')))} ${seen.join(' ')}`)
+    expect(seen.every((picture, k) => Math.abs(picture - Math.min(k < 40 ? 24 + k : 44, 44)) <= 1), seen.join(' ')).toBe(true)
+    // One that ends inside those 0.4 s: counted without them, nothing says that it runs out.
+    const inside = shown((await exported(project([clip('late.mkv', 30, 24), clip('late.mkv', 40, 12)]))).frames).slice(0, 36)
+    expect(inside.every((picture, k) => Math.abs(picture - Math.min(k < 24 ? 30 + k : 16 + k, 44)) <= 1), inside.join(' ')).toBe(true)
+    expect((await probeFilmEnd(at('nvop.avi')))!.last).toBeCloseTo(29 / 30, 2)
+    const p = project([clip('nvop.avi', 25, 15), clip('nvop.avi', 33, 8), clip('nvop.avi', 33, 8, { speed: 0.5 }), clip('nvop.avi', 33, 8, { hold: true })])
+    const dropped = shown((await exported({ ...p, assets: p.assets.map((a) => (a.id === 'nvop.avi' ? { ...a, hasAudio: false } : a)) })).frames).slice(0, 39)
+    notes.push(`nvop.avi: ${dropped.join(' ')}`)
+    expect(dropped.every((picture, k) => Math.abs(picture - Math.min(k < 15 ? 25 + k : 29, 29)) <= 1), dropped.join(' ')).toBe(true)
+  })
+
+  it('a fade at the end of what goes on ends dark: after two minutes of an MKV, and where the decoder kept pictures back', async () => {
+    const fade = (length: number): Partial<Clip> => ({ keyframes: { opacity: [{ frame: length - 30, value: 1 }, { frame: length - 1, value: 0 }] } as Clip['keyframes'] })
+    const lights = async (edit: Project, from: number, length: number): Promise<number[]> => (await drawn(edit, { start: from, end: from + length })).map((frame) => frame[W * 32 + 48])
+    const long = await lights({ ...project([]), clips: [clip('long.fade.mkv', 3, 3600, fade(3600))] }, 3570, 30)
+    const kept = await lights({ ...project([]), clips: [clip('open10-36.mp4', 130, 40, fade(40))] }, 10, 30)
+    for (const [name, all] of [['two minutes', long], ['open10-36.mp4', kept]] as const) {
+      notes.push(`${name}: ${all.join(' ')}`)
+      expect(all[0], name).toBeGreaterThan(60)
+      expect(all.at(-1), `${name}: ${all.join(' ')}`).toBeLessThan(20)
+      expect(all.every((light, i) => i === 0 || light <= all[i - 1] + 1), `${name}: ${all.join(' ')}`).toBe(true)
+    }
+  })
+
   it('one trimmed without being coded again, whose file holds pictures it does not show', async () => {
     const seen = shown((await exported(project([clip('trimmed.mp4', 20, 24), clip('trimmed.mp4', 60, 15)]))).frames).slice(0, 39)
     notes.push(`trimmed: ${seen.join(' ')}`)
@@ -342,6 +429,17 @@ describe('an export in parts', () => {
     }
   })
 
+  it('and it is the same still picture on both sides of a border, of a film of open groups', async () => {
+    // Opened behind its last picture, one of 35, 46 or 47 pictures hands on another one last than opened in front of it.
+    for (const n of [35, 41, 47]) {
+      const name = `op${n}.mp4`
+      await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=30:d=${n / 30},format=gray,geq=lum='28+4*N+X/4',format=yuv420p`, '-f', 'lavfi', '-i', 'anullsrc=r=48000', '-t', '6', '-c:v', 'libx264', '-crf', '4', '-x264-params', 'open-gop=1:keyint=12:bframes=3:b-pyramid=normal', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at(name)])
+      const p = { ...project([]), assets: [film(name, 6)], clips: [clip(name, 24, 150)] }
+      const whole = shown(await drawn(p))
+      for (const start of [47, 69, 100, 131]) expect(shown(await drawn(p, { start, end: start + 10 })), `${name} from ${start}`).toEqual(whole.slice(start, start + 10))
+    }
+  })
+
   it('and where the last picture falls just behind a whole second of the clip', async () => {
     // 60 pictures a second: the last at exactly 2 s and 1/60, the clip from 1 s.
     await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:s=${W}x${H}:r=60:d=${122 / 60}`, '-f', 'lavfi', '-i', 'anullsrc=r=48000', '-t', '9', '-c:v', 'libx264', '-g', '30', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at('sixty.mp4')])
@@ -369,6 +467,46 @@ it('a recording of 60 pictures a second that ends on something new shows it', as
   }
 })
 
+describe('the last frame before a cut, in a project faster than the film', () => {
+  const at60 = (assets: MediaAsset[], clips: Clip[]): Project => {
+    let start = 0
+    const p = project([])
+    return { ...p, settings: { ...p.settings, fps: 60 }, assets, clips: clips.map((c, i) => ({ ...c, id: `c${i}`, start: (start += c.duration) - c.duration })) }
+  }
+  const dark = (frames: Buffer[]): number[] => frames.flatMap((frame, i) => (frame[W * 32 + 48] < 60 ? [i] : []))
+
+  it('a freeze, from a clock that ticks once a picture', async () => {
+    for (const file of ['a25.avi', 'm25.mov']) expect(dark(await drawn(at60([film(file, 6)], [90, 13, 20, 30, 61, 7, 150].map((n) => clip(file, 60, n, { hold: true }))))), file).toEqual([])
+  })
+
+  it('a plain clip of an AVI, and one on a ramp', async () => {
+    expect(dark(await drawn(at60([film('a25.avi', 6)], [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32].map((n) => clip('a25.avi', 60, n)))))).toEqual([])
+    const p = at60([film('a25.avi', 6)], [21, 22, 23, 24, 25, 26, 27, 28].map((n) => clip('a25.avi', 30, n, { ramp: { from: 1, to: 2 } })))
+    expect(dark(await drawn({ ...p, settings: { ...p.settings, fps: 30 } }))).toEqual([])
+  })
+
+  it('a photo, of any length, and one with depth', async () => {
+    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:s=${W}x${H}:d=1`, '-frames:v', '1', at('photo.png')])
+    const photo: MediaAsset = { ...film('photo.png'), kind: 'image', fps: null, hasAudio: false }
+    expect(dark(await drawn(at60([photo], Array.from({ length: 60 }, (_, i) => clip('photo.png', 0, i + 1)))))).toEqual([])
+    const p = at60([photo], Array.from({ length: 30 }, (_, i) => clip('photo.png', 0, i + 10, { motion: { kind: 'parallax', direction: 'in', amount: 0.1 } })))
+    const layers = [0, 1].map((index) => ({ file: at('photo.png'), index, depth: index, coverage: 1 }))
+    expect(dark(await drawn({ ...p, parallax: { 'photo.png': { width: W, height: H, separated: true, spread: 1, layers } } }))).toEqual([])
+  })
+
+  it('and the first behind it, of a clip cut by a film of another rate: the shape is there from its first frame', async () => {
+    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=25:d=4,format=gray,geq=lum='if(lt(X,${W / 2}),255,0)',format=yuv420p`, '-c:v', 'libx264', '-crf', '4', at('shape.mp4')])
+    const p = at60([film('a25.avi', 6), film('shape.mp4', 4)], [])
+    const tracks = [p.tracks[0], { ...p.tracks[0], id: 'v2' }]
+    for (const inPoint of [7, 8, 9, 10, 11]) {
+      const clips = [{ ...clip('a25.avi', 30, 40, { matte: { clipId: 'shape' } }), id: 'cut' }, { ...clip('shape.mp4', inPoint, 40, { trackId: 'v2', matteOnly: true }), id: 'shape' }]
+      const frames = await drawn({ ...p, tracks, clips })
+      expect(frames.flatMap((frame, i) => (frame[W * 32 + 80] > 30 ? [i] : [])), `from ${inPoint}`).toEqual([])
+      expect(frames[0][W * 32 + 16]).toBeGreaterThan(60)
+    }
+  })
+})
+
 describe('a film on a drive that does not answer', () => {
   it.runIf(process.platform !== 'win32')('is not waited for when the export does not draw it, and Stop is at once when it does', async () => {
     execFileSync('mkfifo', [at('pipe.mp4')])
@@ -376,6 +514,11 @@ describe('a film on a drive that does not answer', () => {
     const second = { id: 'v2', kind: 'video' as const, name: 'V2', muted: true, hidden: true, locked: false }
     const with_ = (hidden: boolean): Project => ({ ...p, tracks: [...p.tracks, { ...second, hidden }], assets: [...p.assets, film('pipe.mp4')], clips: [...p.clips, { ...clip('pipe.mp4', 0, 10, { trackId: 'v2' }), id: 'pipe' }] })
     await exported(with_(true))
+    // Nor behind the marks: asked, it would be waited for until the limit is up.
+    const far = with_(false)
+    const began = Date.now()
+    await startRender({ project: { ...far, clips: far.clips.map((c) => (c.id === 'pipe' ? { ...c, start: 500 } : c)) }, range: { start: 0, end: 12 }, outputPath: at('marked.mp4'), tempDir: at('tmp') }, () => undefined).promise
+    expect(Date.now() - began).toBeLessThan(10_000)
     const job = startRender({ project: with_(false), outputPath: at('stopped.mp4'), tempDir: at('tmp') }, () => undefined)
     const over = job.promise.then(() => 'made', (err: Error) => err.name)
     await new Promise((done) => setTimeout(done, 150))
@@ -383,6 +526,20 @@ describe('a film on a drive that does not answer', () => {
     job.cancel()
     expect(await over).toBe('CancelledError')
     expect(Date.now() - from).toBeLessThan(500)
+    // And nobody goes on reading it, or an ffprobe would stay when the app is quit: opened to write, it says so.
+    const read = (): string => {
+      try {
+        closeSync(openSync(at('pipe.mp4'), constants.O_WRONLY | constants.O_NONBLOCK))
+        return 'read'
+      } catch (err) {
+        return (err as NodeJS.ErrnoException).code ?? 'other'
+      }
+    }
+    await new Promise((done) => setTimeout(done, 200))
+    expect(read()).toBe('ENXIO')
+    // It has a limit of its own too.
+    await expect(probeFilmEnd(at('pipe.mp4'), false, undefined, 300)).rejects.toThrow()
+    expect(read()).toBe('ENXIO')
   }, 20_000)
 })
 

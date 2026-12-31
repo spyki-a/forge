@@ -3,9 +3,10 @@ import { assetById, clipEnd, projectDuration } from '../timeline'
 import { drawsItself, type SelfDrawnField } from '../edit/recipes'
 import { extOf } from '../media'
 import { transitionById } from '../transitions/registry'
+import { clipsHeard } from './audibility'
 import { encoderInfo } from './encode'
 import type { FrameRange } from './exportShape'
-import { clipBox, clipsForRange, encodeSpecFor, endOf, holdsLast, isHeardApart, leftOut, parallaxBakeFor, planesFor, type RenderRequest } from './plan'
+import { clipBox, clipsForRange, encodeSpecFor, endOf, holdsLast, leftOut, parallaxBakeFor, planesFor, type RenderRequest } from './plan'
 
 /*
  * When an export is made in parts, and where each part ends.
@@ -143,7 +144,7 @@ interface Reckoned {
   range: FrameRange
   base: number
   pieces: Piece[]
-  /** The sound files that stand on the line of an export in one go beside the clips'. */
+  /** The files opened for their sound, which stand on the line of an export in one go beside the pictures'. A part has none. */
   sounds: { files: number; line: number }
 }
 
@@ -160,9 +161,12 @@ function reckon(request: RenderRequest, computer: Computer, films: FilmPixels | 
   const heard = new Set(project.tracks.filter((t) => t.kind === 'audio').map((t) => t.id))
   const pieces: Piece[] = []
   const sounds = { files: 0, line: 0 }
-  for (const clip of clipsForRange(project.clips, range)) {
+  const clips = clipsForRange(project.clips, range)
+  const ownSound = new Set(clipsHeard({ ...project, clips }).filter((clip) => drawn.has(clip.trackId)).map((clip) => clip.id))
+  for (const clip of clips) {
     const asset = assetById(project, clip.assetId)
-    if (asset && heard.has(clip.trackId)) {
+    // A film's own sound is a file more: it is opened by itself (plan.ts `filmSounds`).
+    if (asset && (heard.has(clip.trackId) || ownSound.has(clip.id))) {
       sounds.files++
       sounds.line += lineOf(asset.path)
     }
@@ -173,18 +177,15 @@ function reckon(request: RenderRequest, computer: Computer, films: FilmPixels | 
     const shown = 8e6 + 3 * 2.5 * box.width * box.height
     /*
      * A last picture that is held is held to the end of the export, in three
-     * places, and a clip that runs on behind it has its sound opened by itself.
-     * Before the films are asked any clip may.
+     * places. Before the films are asked any clip's may be.
      */
-    const [guess, end] = [typeof films === 'number', endOf(asset, request.filmEnds)]
-    const holds = asset.kind === 'video' && (guess || (request.filmEnds !== undefined && holdsLast(clip, fps, end)))
-    const apart = isHeardApart(clip, asset, fps, guess ? { last: 0 } : end)
+    const holds = asset.kind === 'video' && (typeof films === 'number' || (request.filmEnds !== undefined && holdsLast(clip, asset, fps, endOf(asset, request.filmEnds))))
     const again = files.reduce((sum, file) => sum + file.again, 0) + (box.width * box.height) / 1e6
     pieces.push({
       clip,
       bytes: files.reduce((sum, file) => sum + file.bytes, 0) + shown + (holds ? 3 * 2.5 * box.width * box.height : 0),
-      files: files.length + (apart ? 1 : 0),
-      line: files.reduce((sum, file) => sum + lineOf(file.path), 0) + (apart ? lineOf(asset.path) : 0),
+      files: files.length,
+      line: files.reduce((sum, file) => sum + lineOf(file.path), 0),
       again,
       before: (from) => (from <= clip.start ? 0 : (from - clip.start - leftOut(clip, asset, from, fps)) * again)
     })
@@ -237,7 +238,7 @@ function tooMuch({ base, pieces, sounds }: Reckoned, computer: Computer): { memo
   }
 }
 
-/** Whether an export could need parts, were every film in it as deep as they come and every clip to run on behind its film's end: only then are the films asked. */
+/** Whether an export could need parts, were every film in it as deep as they come and the last picture of each clip held: only then are the films asked. */
 export function mayNeedParts(request: RenderRequest, computer: Computer): boolean {
   const { memory, inputs } = tooMuch(reckon(request, computer, DEEP_FILM), computer)
   return memory || inputs

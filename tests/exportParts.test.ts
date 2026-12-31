@@ -67,18 +67,15 @@ describe('what an export takes', () => {
     }
   })
 
-  it('is more for a clip that runs on behind its film’s last picture: that is held in three places, and its sound is a file more', () => {
+  it('is more for a clip that runs on behind its film’s last picture: that is held in three places', () => {
     const request = asked(project(row('hd', 40)))
     const all = exportBytes(request, MAC)
     // 40 more pictures of 1080x1920, three times: 17 MB each, measured.
     expect((exportBytes({ ...request, filmEnds: { hd: { last: 1 } } }, MAC) - all) / 40 / 1e6).toBeCloseTo(15.6, 0)
     expect(exportBytes({ ...request, filmEnds: { hd: { last: 1000 } } }, MAC)).toBe(all)
-    // Windows ends a command line at 32,767 characters: with a second file for each clip it is reached at half as many.
-    const long = 'a'.repeat(150)
-    const p = project(row('small', 100, 5), {}, { width: 360, height: 640 })
-    const named = asked({ ...p, assets: p.assets.map((a) => ({ ...a, path: `C:\\${long}\\${a.name}` })) })
-    expect(exportParts(named, WINDOWS)).toBeNull()
-    expect(exportParts({ ...named, filmEnds: { small: { last: 0.1 } } }, WINDOWS)).not.toBeNull()
+    // A photo has no last picture.
+    const photos = asked(project(row('jpg', 40)))
+    expect(exportBytes({ ...photos, filmEnds: {} }, MAC)).toBe(exportBytes(photos, MAC))
   })
 
   it('is the encoder’s too, by the frame’s size', () => {
@@ -253,13 +250,17 @@ describe('what ffmpeg can be told, and can open', () => {
   }
 
   it('Windows’ longest command line, where the paths are long', () => {
-    const p = cuts(180, 200)
+    // Each stands on it twice: a film's sound is opened by itself.
+    const p = cuts(90, 200)
     expect(exportParts(asked(p), { ...ROOMY, platform: 'darwin' })).toBeNull()
     expect(mayNeedParts(asked(p), ROOMY)).toBe(true)
     const made = exportParts(asked(p), ROOMY)
-    whole(made, 0, 1800)
+    whole(made, 0, 900)
     for (const range of made!) expect(lineOf(asked(p), range)).toBeLessThan(32_767)
     expect(exportParts(asked(cuts(100, 60)), ROOMY)).toBeNull()
+    // Of clips nobody hears there is one.
+    const muted = { ...p, clips: p.clips.map((c) => ({ ...c, muted: true })) }
+    expect(exportParts(asked(muted), ROOMY)).toBeNull()
   })
 
   it('and a GIF takes more of it: its reader is named each time', () => {
@@ -272,12 +273,13 @@ describe('what ffmpeg can be told, and can open', () => {
 
   it('a Mac’s 256 open files, the song’s among them', () => {
     const mac = { ...ROOMY, platform: 'darwin' }
-    const p = cuts(195, 40)
+    // 95 films and their 95 sounds.
+    const p = cuts(95, 40)
     expect(exportParts(asked(p), mac)).toBeNull()
-    const beats = Array.from({ length: 10 }, (_, i) => clip('tiny', i * 10, 10, { trackId: 'a1' }))
+    const beats = Array.from({ length: 12 }, (_, i) => clip('tiny', i * 10, 10, { trackId: 'a1' }))
     const made = exportParts(asked({ ...p, clips: [...p.clips, ...beats] }), mac)
-    // The pieces alone are few enough for one part: what was too many is the song's beside them.
-    whole(made, 0, 1950)
+    // The pictures alone are few enough for one part: what was too many is the sound beside them.
+    whole(made, 0, 950)
     expect(made).toHaveLength(1)
     const many = exportParts(asked(cuts(500, 40)), mac)
     whole(many, 0, 5000)
@@ -298,7 +300,8 @@ describe('a half of an export', () => {
 
   it('the picture has no sound in it: no file for it, no chain, no encoder', () => {
     const picture = args({ only: 'picture', range: { start: 90, end: 150 } })
-    expect(inputs(args())).toHaveLength(5)
+    // Two of the films are heard, and opened once more for that.
+    expect(inputs(args())).toHaveLength(7)
     expect(inputs(picture).map((path) => path.split('/').at(-1)).sort()).toEqual(['noisy.png', 'small.mp4', 'uhd.mov'])
     expect(picture.filter((a) => a === '-map')).toHaveLength(1)
     expect(picture.join(' ')).not.toMatch(/aout|\[\d+:a\]|-c:a|faststart/)
@@ -320,13 +323,13 @@ describe('a half of an export', () => {
     expect(sound.join(' ')).not.toMatch(/-c:v|libx264|faststart/)
   })
 
-  it('gives a film with no index its own beginning, where the whole export reads both its streams from the first frame', () => {
+  it('gives a film with no index its own beginning, where both its streams are read from the first frame', () => {
     const told = (path: string, more: Partial<Clip> = {}, made: 'picture' | 'sound' | 'one go' = 'picture'): boolean => {
       const one = project([clip('hd', 0, 90, { inPoint: 0, ...more })], { assets: [{ ...ASSETS.find((a) => a.id === 'hd')!, path }] })
       return buildRenderPlan({ ...asked(one), ...(made === 'one go' ? {} : { only: made }) }).args.join(' ').includes('-itsoffset 0.000001 ')
     }
-    for (const path of ['/films/a.ts', '/films/a.mpg', '/films/A.MPEG']) expect([told(path), told(path, {}, 'sound'), told(path, {}, 'one go')], path).toEqual([true, true, false])
-    // From inside it the seek decides, and of a clip that is not heard the whole reads one stream too.
+    for (const path of ['/films/a.ts', '/films/a.mpg', '/films/A.MPEG']) expect([told(path), told(path, {}, 'sound'), told(path, {}, 'one go')], path).toEqual([true, true, true])
+    // From inside it the seek decides, and of a clip that is not heard the picture alone is read, however it is made.
     expect([told('/films/a.ts', { inPoint: 1 }), told('/films/a.ts', { muted: true }), told('/films/a.ts', { volume: 0 }), told('/films/a.mp4'), told('/films/a.mp4', {}, 'sound')]).toEqual([false, false, false, false, false])
   })
 

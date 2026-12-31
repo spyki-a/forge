@@ -176,6 +176,30 @@ describe('keyframes', () => {
     expect(wrong).toEqual([])
   }, 60_000)
 
+  it('shows no edge round a turned clip on a ground of its own colour, by the slider as by keys', async () => {
+    const light = join(dir, 'light.png')
+    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0xe0e0e0:s=${W}x${H}:d=1`, '-frames:v', '1', light])
+    const p = keyedProject({})
+    const [asset, clip] = [p.assets[0], p.clips[0]]
+    for (const turned of [{ transform: { ...clip.transform, scale: 0.5, rotation: 17 } }, { transform: { ...clip.transform, scale: 0.5 }, keyframes: { rotation: [{ frame: 0, value: 0 }, { frame: FRAMES - 1, value: 80 }] } }]) {
+      const edit: Project = {
+        ...p,
+        tracks: ['v1', 'v2'].map((id) => ({ id, kind: 'video', name: id, muted: false, hidden: false, locked: false })),
+        assets: [{ ...asset, path: light, width: W, height: H }],
+        clips: [{ ...clip, keyframes: undefined }, { ...clip, keyframes: undefined, ...turned, id: 'c2', trackId: 'v2' }]
+      }
+      // The picture before it is encoded, or the encoder's own edges are counted.
+      const { args } = buildRenderPlan({ project: edit, outputPath: '/never.mp4', only: 'picture' })
+      const { stdout } = (await run(FFMPEG, [...args.slice(0, args.indexOf('-map')), '-map', '[vout]', '-t', '2', '-f', 'rawvideo', '-pix_fmt', 'yuv444p', 'pipe:1'], { encoding: 'buffer', maxBuffer: 1 << 28 })) as unknown as { stdout: Buffer }
+      const plane = W * H
+      expect(stdout.length).toBe(FRAMES * 3 * plane)
+      const ground = [0, 1, 2].map((channel) => stdout[channel * plane])
+      let off = 0
+      for (let i = 0; i < stdout.length; i++) if (Math.abs(stdout[i] - ground[Math.floor(i / plane) % 3]) > 3) off++
+      expect(off, turned.keyframes ? 'by keys' : 'by the slider').toBe(0)
+    }
+  }, 60_000)
+
   it('zooms into the picture over the clip', async () => {
     const out = await render({ zoom: [{ frame: 0, value: 1 }, { frame: FRAMES, value: 2 }] })
     const start = await frameAt(out, 0.1)

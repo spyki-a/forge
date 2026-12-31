@@ -152,20 +152,34 @@ describe('an export made in parts', () => {
     expect(ffmpeg.logged[0]).toMatch(/^info export made in \d parts: about \d\.\d GB of memory in one go, and the computer has 7\.0 GB$/)
   })
 
-  it('is made where every clip runs on behind its film’s end: their sounds are as many files more, and a Mac opens 256', async () => {
+  it('is made where every clip is heard: their sounds are as many files more, and a Mac opens 256', async () => {
     const p = project()
     const film = { ...p.assets[0], width: 64, height: 64 }
-    const edit = { ...p, assets: [film], clips: Array.from({ length: 120 }, (_, i) => ({ ...p.clips[0], id: `c${i}`, start: i * 3, duration: 3 })) }
-    const runs = async (last: number): Promise<Call[]> => {
+    const runs = async (muted: boolean): Promise<number[]> => {
+      ffmpeg.calls.length = 0
+      const clips = Array.from({ length: 120 }, (_, i) => ({ ...p.clips[0], id: `c${i}`, start: i * 3, duration: 3, muted }))
+      await start(folder(`heard-${!muted}`), { project: { ...p, assets: [film], clips }, computer: { ...ROOMY, platform: 'darwin' } }).promise
+      return ffmpeg.calls.map(({ args }) => args.filter((arg) => arg === '-i').length)
+    }
+    expect(await runs(true)).toEqual([120])
+    // The sound, the picture in one part, and the join.
+    expect(await runs(false)).toEqual([120, 120, 2])
+  })
+
+  it('is told where the films end: a last picture that is held takes room', async () => {
+    const p = project()
+    const edit = { ...p, assets: [{ ...p.assets[0], width: 1080, height: 1920 }], clips: Array.from({ length: 40 }, (_, i) => ({ ...p.clips[0], id: `c${i}`, start: i * 12, duration: 12 })) }
+    const runs = async (last: number): Promise<number> => {
       ffmpeg.last = last
       ffmpeg.calls.length = 0
-      await start(folder(`ends-${last}`), { project: edit, computer: { ...ROOMY, platform: 'darwin' } }).promise
-      return [...ffmpeg.calls]
+      await start(folder(`ends-${last}`), { project: edit, computer: { ...SMALL, memory: 14.2e9 }, ...({ filmEnds: { uhd: { last: last === 300 ? 0.5 : 300 } } } as Partial<RenderOptions>) }).promise
+      expect(ffmpeg.calls.some(({ graph }) => graph?.includes('eof_action=repeat'))).toBe(last === 0.5)
+      return ffmpeg.calls.length
     }
-    expect(await runs(300)).toHaveLength(1)
-    const calls = await runs(0.5)
-    expect(calls.length).toBeGreaterThan(2)
-    for (const { args } of calls) expect(args.filter((arg) => arg === '-i').length).toBeLessThan(200)
+    // 4.4 GB of 14.2 in one go, and 5.1 where each of the forty holds one. What a caller says of the ends is not listened to: only main has read them.
+    expect(await runs(300)).toBe(1)
+    expect(await runs(0.5)).toBeGreaterThan(3)
+    expect(ffmpeg.logged.at(-1)).toMatch(/about 5\.\d GB of memory in one go/)
   })
 
   it('hands every part all that one go is made with: the size, Steady, a look’s copy, the key’s scale, both kinds of captions, what the pictures are', async () => {
@@ -446,11 +460,12 @@ describe('what the films are asked', () => {
 
   it('and none after a stop', async () => {
     const asked: string[] = []
-    let stopped = false
+    const stop = new AbortController()
     const p = with_(Array.from({ length: 40 }, (_, i) => film(`f${i}`, `/${i}.mp4`)))
-    await filmPixels(p, () => stopped, (path) => {
+    await filmPixels(p, stop.signal, (path, signal) => {
       asked.push(path)
-      stopped = true
+      expect(signal).toBe(stop.signal)
+      stop.abort()
       return Promise.resolve('yuv420p')
     })
     expect(asked.length).toBeLessThan(10)

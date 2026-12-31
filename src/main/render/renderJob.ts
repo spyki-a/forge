@@ -372,9 +372,16 @@ export function startRender(
   const RENDER_FROM = ANALYSIS_SHARE + (measuring ? 0.05 : 0)
   let current: { cancel: () => void } | null = null
   let made: string[] = []
+  // What asks the films is let go of with the job, or an ffprobe on a drive that does not answer stays when the app is quit.
+  const asking = new AbortController()
   const read = <T>(reading: Promise<T>): Promise<T> =>
     new Promise((resolve, reject) => {
-      current = { cancel: () => reject(new CancelledError()) }
+      current = {
+        cancel: () => {
+          asking.abort()
+          reject(new CancelledError())
+        }
+      }
       reading.then(resolve, reject)
     })
   const work = async (): Promise<void | { output: string }> => {
@@ -387,7 +394,7 @@ export function startRender(
       options = { ...options, project: even.project }
       if (cancelled) throw new CancelledError()
     }
-    ends = await read(filmEnds(options.project, options.range, () => cancelled))
+    ends = await read(filmEnds(options.project, options.range, asking.signal))
     if (cancelled) throw new CancelledError()
     if (steadying) {
       const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null), ends)
@@ -416,12 +423,13 @@ export function startRender(
     const clearPalette = await read(clearPalettes(stills, undefined, () => cancelled))
     if (cancelled) throw new CancelledError()
     const progress: typeof onProgress = (p, speed) => onProgress(RENDER_FROM + p * (1 - RENDER_FROM), speed)
-    const pixels = large ? await read(filmPixels(options.project, () => cancelled)) : {}
+    const pixels = large ? await read(filmPixels(options.project, asking.signal)) : {}
     if (cancelled) throw new CancelledError()
-    const parts = large ? exportParts({ ...options, filmEnds: ends } as RenderRequest, computer, pixels) : null
+    const known = { ...options, filmEnds: ends } as RenderRequest
+    const parts = large ? exportParts(known, computer, pixels) : null
     if (parts !== null) {
       // Two numbers of the computer's and one of the edit's: nothing of the project's own words.
-      writeLog('info', 'export', `made in ${parts.length} part${parts.length === 1 ? '' : 's'}: about ${gigabytes(exportBytes(options as RenderRequest, computer, pixels))} of memory in one go, and the computer has ${gigabytes(computer.memory)}`)
+      writeLog('info', 'export', `made in ${parts.length} part${parts.length === 1 ? '' : 's'}: about ${gigabytes(exportBytes(known, computer, pixels))} of memory in one go, and the computer has ${gigabytes(computer.memory)}`)
       const request = { ...options, steady } as RenderRequest
       const canvas = options.canvas ?? options.project.settings
       const inParts = renderInParts({

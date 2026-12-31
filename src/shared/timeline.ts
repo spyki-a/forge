@@ -483,10 +483,9 @@ export interface Clip {
   ramp?: { from: number; to: number }
   /**
    * A held frame — a freeze. The clip shows its in-point frame for its whole
-   * length: one frame decoded, held with `tpad` (render/plan.ts), no sound.
+   * length: one frame decoded, repeated with `loop` (render/plan.ts), no sound.
    * A freeze in a shot is three clips, the shot up to the frame, the hold, and
-   * the shot resuming (`freezeFrame`), because `tpad` can only pad a stream's
-   * start or end, never hold its middle and go on.
+   * the shot resuming (`freezeFrame`).
    */
   hold?: true
   /**

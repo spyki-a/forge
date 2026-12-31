@@ -41,9 +41,9 @@ describe('a still’s input', () => {
         '-loop', '1', '-framerate', '30', '-t', '2.000000', '-i', path
       ])
     }
-    // Through the plan: the timeline still's own input, as it always was.
+    // Through the plan: the timeline still's own input, for one picture of 25 a second more (lastFrame in filmEnd.int).
     const args = buildRenderPlan({ project: stillProject('/m/p.jpg'), outputPath: '/o.mp4' }).args
-    expect(inputOf(args, '/m/p.jpg')).toEqual(['-loop', '1', '-t', '2.000000', '-i', '/m/p.jpg'])
+    expect(inputOf(args, '/m/p.jpg')).toEqual(['-loop', '1', '-t', '2.040000', '-i', '/m/p.jpg'])
   })
 
   it('a GIF is read by image2 with the gif decoder, held at the export’s rate, at either site', () => {
@@ -56,18 +56,18 @@ describe('a still’s input', () => {
       expect(mask).toEqual(['-f', 'image2', '-pattern_type', 'none', '-c:v', 'gif', '-loop', '1', '-framerate', '25', '-t', '2.000000', '-i', path])
     }
     const args = buildRenderPlan({ project: stillProject('/m/a.gif'), outputPath: '/o.mp4' }).args
-    expect(inputOf(args, '/m/a.gif')).toEqual(['-f', 'image2', '-pattern_type', 'none', '-c:v', 'gif', '-loop', '1', '-t', '2.000000', '-framerate', '30', '-i', '/m/a.gif'])
+    expect(inputOf(args, '/m/a.gif')).toEqual(['-f', 'image2', '-pattern_type', 'none', '-c:v', 'gif', '-loop', '1', '-t', '2.040000', '-framerate', '30', '-i', '/m/a.gif'])
   })
 
   it('both sites that can meet a GIF take their input from it, and the parallax planes (always PNG) keep theirs', () => {
     const plan = readFileSync(resolve(__dirname, '..', 'src/shared/render/plan.ts'), 'utf8')
     const calls = [...plan.matchAll(/\.\.\.stillInputArgs\(/g)]
     expect(calls, 'the timeline still and the transition mask').toHaveLength(2)
-    expect(plan).toContain("args.push(...stillInputArgs(localInput(asset.path), [...later(left, fps), '-loop', '1', '-t', seconds(clip.duration - left, fps)], fps))")
+    expect(plan).toContain("args.push(...stillInputArgs(localInput(asset.path), [...later(left, fps), '-loop', '1', '-t', stillFor(clip.duration - left, fps)], fps))")
     expect(plan).toMatch(/\.\.\.stillInputArgs\(\s*request\.resolveAsset\(definition\.mask\),\s*\['-loop', '1', '-framerate', String\(fps\), '-t', seconds\(clip\.duration, fps\)\],\s*fps\s*\)/)
     // The one other `-loop 1` in the plan is the depth planes', which the helper writes as PNG (sidecar depth.py).
     const loops = [...plan.matchAll(/'-loop', '1'/g)]
     expect(loops).toHaveLength(3)
-    expect(plan).toContain("args.push('-loop', '1', '-t', seconds(clip.duration, fps), '-i', localInput(layer.file))")
+    expect(plan).toContain("args.push('-loop', '1', '-t', stillFor(clip.duration, fps), '-i', localInput(layer.file))")
   })
 })
