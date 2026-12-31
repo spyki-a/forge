@@ -2886,6 +2886,11 @@
 > **2026-12-31, later: made ready for 0.1.0-beta.2, nothing released.** The version is raised and `docs/TESTERS.md`
 > brought up to date with it, so test installers can be built. `docs/CHECKLIST.md` begins with a short list of fifteen
 > steps for the installed app. The website's words for that day wait for the owner's yes.
+> **CI on `25c49ce` is green on both, `windows-latest` and `macos-15`** (manual run 53002887770, attempt 3; the Mac's first
+> since `2bf5cd0`), and both installers are built: `forge-macos-15` 177,308,820 bytes and `forge-windows-latest`
+> 170,500,303, zipped, kept 14 days. Nobody has installed them. GitHub has too few Macs for everybody since 2026-12-22
+> (actions/runner-images 15291): a job nobody picked up in 15 minutes is cancelled, and `gh run rerun <run> --failed` asks
+> for the missing ones alone.
 >
 > `docs/EFFECTS.md` §91, `docs/CHECKLIST.md` rows 15zzp and 15zzq.
 
