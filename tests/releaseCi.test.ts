@@ -312,7 +312,7 @@ describe('scripts/release-tag.mjs, the tag check both jobs run', () => {
   })
 
   it('fails any other tag with an annotation, and writes nothing', () => {
-    for (const tag of ['v1.0.0', version, `v${version}.1`, `V${version}`, 'v0.1.0-beta.2', '']) {
+    for (const tag of ['v1.0.0', version, `v${version}.1`, `V${version}`, `v${version}0`, 'v0.1.0-beta.1', '']) {
       const out = join(dir, `bad-${tag.replace(/[^a-z0-9]/gi, '_') || 'empty'}`)
       const r = run(tag, out)
       expect(r.status, tag).toBe(1)

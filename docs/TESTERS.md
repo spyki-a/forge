@@ -1,24 +1,37 @@
-# 3dit 0.1.0-beta.1
+# 3dit 0.1.0-beta.2
 
-Thank you for trying 3dit. Read this once before you start.
+Thank you for trying 3dit. Read this once first.
 
 ## What this is, and what it is not
 
 3dit is a video editor for short videos, made first for weddings and
-photography. You can cut and arrange your clips, add titles, music,
-transitions and captions, let the **Director** build an ad from your
-pictures, your music and a line about the product, and export a file you
-can post.
+photography. You cut and arrange your clips, add titles, music, transitions
+and captions, or let 3dit build a cut for you, and export a file you can
+post.
 
-This is a beta. Some things are unfinished, and you will find problems:
-that is what we need you for. It is not signed by Apple or Microsoft, so
-your computer will warn you once when you first open it (the steps are
-below). It does not update itself.
+This is a beta: you will find problems, and that is what we need you for.
+It is not signed by Apple or Microsoft, so your computer warns you once when
+you first open it (the steps are below). It does not update itself.
 
 Your projects stay on your computer. The app reaches the internet only when
-you press something that downloads or sends, with one exception: about 15
-seconds after it opens, it checks our own downloads.3dit.meme once for a
-newer version. You can switch that off (see "Updates").
+you press something that downloads or sends, with one exception: soon after
+it opens, it checks our own downloads.3dit.meme once for a newer version.
+You can switch that off (see "Updates").
+
+## New in this version
+
+- **Narration**: **My words, my photos** turns lines you type and your
+  photos into posters, on a song or your own voice. **My video** puts
+  posters and labels on a video of you talking, and can cut its pauses.
+- **Beat sync / Cut to words** cuts videos too, not only photos.
+- Cards to choose from for text, colours, looks and clippings; a shadow, a
+  glow, a shape or **Printed dots** on a clip; 138 props with sounds.
+- **Split vocals and music**, and a volume line you drag on the clip.
+- A Settings window with six cards, and a **Notepad** with reminders.
+- Many fixes to undo, the timeline, captions, playback and export.
+
+Your older projects open here. A project made here with posters, shapes or
+glows needs this version on every computer you open it on.
 
 ## Which computers
 
@@ -37,8 +50,8 @@ and the asset library 52 MB. An 8 GB computer works; more memory helps.
 Get the file for your computer from the download page:
 https://3dit.meme/download
 
-- Mac: `3dit-0.1.0-beta.1-mac-arm64.dmg`
-- Windows: `3dit-0.1.0-beta.1-windows-x64.exe`
+- Mac: `3dit-0.1.0-beta.2-mac-arm64.dmg`
+- Windows: `3dit-0.1.0-beta.2-windows-x64.exe`
 
 **On a Mac**
 
@@ -69,7 +82,7 @@ edit.** Allow it if you want to record.
 1. Your browser may first hold the file back as not commonly downloaded.
    In Edge's download list, press the three dots, then **Keep**, then
    **Show more** and **Keep anyway**.
-2. Run `3dit-0.1.0-beta.1-windows-x64.exe`.
+2. Run `3dit-0.1.0-beta.2-windows-x64.exe`.
 3. Windows may say **Windows protected your PC**. Press **More info**, then
    **Run anyway**.
 4. It asks who it is for: choose **Only for me**.
@@ -85,9 +98,9 @@ The first time 3dit opens it shows **Set up 3dit**: **All of this is
 optional, and nothing downloads until you press it. Help > Set Up… brings
 this list back.**
 
-It lists, in order: **AI helper (Python)**, **Speech model**, **Asset
-library**, **Model servers** and **Subject finder**; the ones that download
-show their size on their button. **Graphics and effects are built in:
+It lists **AI helper (Python)**, **Speech model**, **Asset library**, **AI
+models** and **Subject finder**; those that download show their size on
+their button. **Graphics and effects are built in:
 nothing to download.**
 
 Press **Later** to do it from **Settings** (the gear at the top right)
@@ -102,32 +115,31 @@ Choose your clips and photos, drag them onto the timeline, then press
 ## The AI helper
 
 The AI helper is a Python of the app's own. It runs on your computer
-and does **transcription, beat finding, depth, stem splitting, the local
-voice and the Director's look at your photos. The editor works without
-it.**
+and turns speech into words, finds the beat, cuts people out of photos,
+splits voice from music and looks at your photos for the Director. The
+editor works without it.
 
-1. Open **Settings** (the gear), find **AI helper (Python)**.
+1. Open **Settings** (the gear) and press **AI helper**.
 2. Press **Install the AI helper · 166 MB** (on Windows **Install the AI
-   helper · 201 MB**). **Its bar and its X are in EXPORT.** EXPORT is the
-   strip at the bottom of the left column.
+   helper · 201 MB**). **Its bar and its X are in EXPORT, under this
+   window.** EXPORT is the strip at the bottom of the left column.
 3. When it is done, the row says **Running**.
 
 It downloads from github.com (which hands the file over from
 release-assets.githubusercontent.com) and files.pythonhosted.org. On a
-work or school network those must be allowed. It never touches any other
-Python on your computer.
+work or school network those must be allowed.
 
 On Windows, if the row says it **needs Microsoft's Visual C++ runtime**,
-install it from the link in the row, then press **Check again**. On a
-managed work computer, or with strict antivirus, the helper may be blocked
-or removed; please report it if that happens.
+install it from the link in the row, then press **Check again**. A strict
+antivirus may block the helper; please report it if that happens.
 
 ## The speech model and the subject finder
 
 These come after the AI helper, each on its own press.
 
 **The speech model** turns speech into words: **For Transcribe, captions
-and Best clips from your own videos.** Choose one of three in **Settings**:
+and Best clips from your own videos.** Choose one of three in
+**Settings > Voice models**:
 
 - **Small · 464 MB · fastest** (start with this one)
 - **Medium · 1.4 GB · more accurate, slower**
@@ -137,14 +149,16 @@ Press its button, for example **Get the speech model · 464 MB**. The one
 you choose says **used by Transcribe**. Until you have one, Transcribe says
 it **needs the speech model**.
 
-**The subject finder** is **Used by depth moves on photos. Getting it now
-shortens the wait at the first one.** Its button is **Get the subject
-finder · 109 MB**, in the setup list.
+**The subject finder**: **Cuts people and things out of photos, for
+Narration and for depth moves.** Its button is **Get the subject finder ·
+109 MB**, in the setup list.
 
-Both download from huggingface.co (and \*.hf.co). These downloads need a
-direct connection: **Each model downloads on its own press, from
-huggingface.co and \*.hf.co, or storage.googleapis.com for the face finder.
-Those presses need a direct connection, or a proxy set in HTTPS_PROXY.**
+**Each one downloads only when you press for it, from huggingface.co,
+storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a
+school, their network may be blocking it.** (huggingface.co hands files over
+from \*.hf.co. A proxy has to be set in HTTPS_PROXY.) Three small ones (voice
+splitter, face finder, person finder) come with the first press that needs
+them.
 
 ## The library
 
@@ -155,9 +169,7 @@ sound effects are listed under it as **Coming soon**: they cannot be
 downloaded yet. Packs download from downloads.3dit.meme, which a work or
 school network must allow.
 
-Without the library, the Fonts drawer holds only the two faces the app
-ships for Hindi and Telugu. Nothing in the editor needs a pack; they add
-choices.
+Nothing in the editor needs a pack; they add choices.
 
 ## Connecting a model
 
@@ -170,52 +182,45 @@ with the model google/gemma-4-e2b:
 3. Load the model in LM Studio.
 4. In LM Studio's **Developer** tab, start the server. It listens on port
    1234.
-5. In 3dit, open **Settings > Model servers** and leave it on **Auto** (or
-   press **LM Studio / Hosted**). Under **OpenAI-shaped server — LM Studio, llama.cpp,
-   or a hosted API**, the **Server** box already reads
-   http://127.0.0.1:1234/v1. At **Model**, pick google/gemma-4-e2b from
-   **choose a model…**, then press **Check again**.
+5. In 3dit, open **Settings > AI models** and leave it on **Auto** (or press
+   **LM Studio**). Under **LM Studio, llama.cpp or another on this computer**
+   the **Server** box already reads http://127.0.0.1:1234/v1. With one model
+   loaded the app picks it; with more, pick google/gemma-4-e2b from **choose
+   a model…** and press **Check again**.
 6. The Director's model line, beside its gear, now names **Local server (LM
    Studio, llama.cpp)** and the model.
 
-With one model loaded and none chosen, the app picks it; otherwise step
-5 matters. If the
-Director's line says **No server answering at 127.0.0.1:1234 — in LM
+If the Director's line says **No server answering at 127.0.0.1:1234 — in LM
 Studio, start the server from the Developer tab**, step 4 is not done.
 
-Ollama also works in the same place, but it has not been tested in this
-beta. Please use LM Studio.
+Ollama works in the same place, but we have not tested it.
 
-A hosted model (optional, and it costs money on your own account): put its
-address in **Server** and your key in **Key**, then press **Save**. **Your
-key is sent only to an address that starts with https, or to a server on
-this computer. Change the address to use it.** So a model server on another
-computer in your home, over plain http, cannot take a key.
+A hosted model (optional, and it costs money on your own account): press
+**Hosted**, put its address in **Server** and your key in **Key**, then press
+**Save**. **Your key is sent only to an address that starts with https, or
+to a server on this computer. Change the address to use it.**
 
 ## What works with nothing installed
 
 Importing, editing, preview, text, **Grid split**, colour and export
-all work with no downloads. The Director
-still builds an ad without a model or the AI helper: a simpler one, from
-the recipe alone, with a note saying the model's plan was not used; and
-without the AI helper it cuts at the recipe's own tempo instead of the
-song's beats, and says so on its own line. **Beat sync / Cut to words**
-and **One photo** say what to install when they need it.
+all work with no downloads. The Director still builds an ad without a model
+or the AI helper: a simpler one, at the recipe's own tempo, and it says so.
+**Beat sync / Cut to words**, **Narration** and **One photo** say what to
+install when they need it.
 
 Pasting a link (a YouTube video, say) in the **URL** tile needs a small
 tool the first time; the app says **downloading yt-dlp (~30MB, first time
 only)**.
 
-From 0.1.0-beta.2, photos from an iPhone in HEIC form import on a Mac.
-On Windows they cannot be read: save them as JPEG first.
+Photos from an iPhone in HEIC form import on a Mac. Windows cannot read
+them: save them as JPEG first.
 
 ## Footage on a network share
 
 If a file lives on a network drive, you may see: **This file is on a
 network share or online, not on this computer. Copy it to this computer,
-or map the share to a drive letter, then try again.** On Windows, map the
-share to a drive letter in File Explorer. On a Mac, open it from
-/Volumes. Files on an SD card or in your OneDrive folder import normally.
+or map the share to a drive letter, then try again.** On a Mac, open it
+from /Volumes.
 
 ## Reporting a problem
 
@@ -238,15 +243,15 @@ keep it, and send it another way.**, press **Copy** (it leaves your email
 out) and send it to us another way.
 
 **Help > Show Logs** opens the folder that holds main.log, the app's log.
-A screenshot or a short screen recording helps.
+A screenshot helps.
 
 ## Updates
 
-**Settings > Updates** shows your **Version**, the switch **Tell me when a
-new version is out** (on to begin with) and **Check now**.
+**Settings > Security, updates, logs** shows your **Version**, the switch
+**Tell me when a new version is out** (on to begin with) and **Check now**.
 
 When a newer beta is out, a bar at the top says, for example, **3dit
-0.1.0-beta.2 is out.** with **Download** and **Later**. Download opens
+0.1.0-beta.3 is out.** with **Download** and **Later**. Download opens
 https://3dit.meme/download in your browser. Nothing installs itself:
 download the new file and install it over the old one. On Windows, run the
 new installer; on a Mac, replace 3dit in Applications (macOS may ask you to
@@ -259,9 +264,6 @@ The app keeps its settings, downloads and log in a data folder of its own:
 - Mac: `~/Library/Application Support/3dit`
 - Windows: `%APPDATA%\3dit`
 
-(**Help > Show Logs** opens its logs folder; the data folder is the one
-above it.)
-
 **Windows**: open Windows' **Settings > Apps**, find 3dit in the list of
 installed apps, and choose **Uninstall**. This removes the app and the AI
 helper. Your settings, models and log stay in the data folder; delete that
@@ -270,7 +272,7 @@ folder too to remove everything.
 **Mac**: quit 3dit, drag it from Applications to the Trash, then delete the
 data folder (in Finder, **Go > Go to Folder…**, paste the path above). To
 free the AI helper's space but keep the app, use **Remove** in **Settings >
-AI helper (Python)** instead.
+AI helper** instead.
 
 Projects you saved yourself are never touched, on either system.
 
@@ -278,8 +280,6 @@ Projects you saved yourself are never touched, on either system.
 
 Already on our list:
 
-- On 0.1.0-beta.1 you pick the model by hand, and the Director cannot be
-  stopped. From 0.1.0-beta.2 a lone model is picked; there is a Stop.
 - The Director uses your pictures in the order you imported them.
 - The Director's brief is not saved with the project, and **Clear** drops
   your own changes to its ad without asking.
@@ -287,7 +287,8 @@ Already on our list:
   minutes.
 - Hindi and Telugu captions are drawn by the app itself. On Windows, a note
   says when they could not be drawn that way.
-- From 0.1.0-beta.2, 3dit runs as one copy: opening it again brings its
-  window forward.
+- **Settings > Telegram**, and **Write it for me** in Narration, come later.
+- Cutting a person out of a photo takes about 8 GB of memory for some
+  seconds: close other programs first.
 - Behaviour behind a proxy, and on managed work computers, has not been
   tried yet.

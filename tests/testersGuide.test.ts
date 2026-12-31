@@ -96,18 +96,6 @@ const OUTSIDE_WORDS = new Set([
   'google/gemma-4-e2b'
 ])
 
-/**
- * Where 0.1.0-beta.1, the version this guide is for, has things and the source
- * has not any more: UI Round 2 made Settings six pages (Model servers is AI
- * models, Updates is in Security, updates, logs, AI helper lost its "(Python)"),
- * an install's sentence says that EXPORT is under the window, LM Studio and
- * Hosted are two presses with a heading each, and the helper's foot line and
- * the model presses' line are in plainer words.
- * Good for that version alone, so the first version after it fails here until
- * the guide follows (docs/PACKAGING.md, release day).
- */
-const PUBLISHED_WORDS = new Set(PKG.version === '0.1.0-beta.1' ? ['Used by depth moves on photos. Getting it now shortens the wait at the first one.', 'Model servers', 'Settings > Model servers', 'Settings > Updates', 'Settings > AI helper (Python)', 'Its bar and its X are in EXPORT.', 'LM Studio / Hosted', 'OpenAI-shaped server — LM Studio, llama.cpp, or a hosted API', "transcription, beat finding, depth, stem splitting, the local voice and the Director's look at your photos. The editor works without it.", 'Each model downloads on its own press, from huggingface.co and *.hf.co, or storage.googleapis.com for the face finder. Those presses need a direct connection, or a proxy set in HTTPS_PROXY.'] : [])
-
 const helperDownload = (platform: keyof typeof HELPER_PACK.platforms): number => {
   const p = HELPER_PACK.platforms[platform]
   return p.interpreter.bytes + p.wheels.reduce((sum, w) => sum + w.bytes, 0)
@@ -115,6 +103,8 @@ const helperDownload = (platform: keyof typeof HELPER_PACK.platforms): number =>
 const SUBJECT_BYTES = Number(
   /^MODEL_BYTES = ([\d_]+)$/m.exec(readFileSync(join(ROOT, 'sidecar', 'forge_sidecar', 'capabilities', 'salient.py'), 'utf8'))![1].replace(/_/g, '')
 )
+/** The version the guide's example of the update bar names: the one after this. */
+const NEXT = PKG.version.replace(/\d+$/, (n) => String(Number(n) + 1))
 const library = BUILT_IN_MANIFEST.packs.find((p) => p.id === 'library')!
 
 /** The presses and lines whose words carry a number: built here as the app builds them. */
@@ -125,7 +115,7 @@ const WORKED_OUT = new Set<string>([
   speechModelLabel({ bytes: SPEECH_MODELS[0].bytes }),
   subjectModelLabel({ bytes: SUBJECT_BYTES }),
   `Get · ${formatBytes(library.bytes)}`,
-  `${APP_NAME} 0.1.0-beta.2 ${UPDATE_IS_OUT}`,
+  `${APP_NAME} ${NEXT} ${UPDATE_IS_OUT}`,
   SETUP_TITLE,
   // macOS's microphone prompt: electron-builder.yml's sentence, not src's.
   BUILDER.mac.extendInfo.NSMicrophoneUsageDescription,
@@ -147,7 +137,7 @@ const inSource = (text: string): boolean =>
 function unknownSpan(span: string): string | null {
   // Help's items are the menu's own labels, exactly.
   if (span.startsWith('Help > ')) return MENU_LABELS.has(span.slice('Help > '.length)) ? null : span
-  if (WORKED_OUT.has(span) || OUTSIDE_WORDS.has(span) || PUBLISHED_WORDS.has(span)) return null
+  if (WORKED_OUT.has(span) || OUTSIDE_WORDS.has(span)) return null
   // A place in Settings is one of its pages.
   if (span.startsWith('Settings > ')) return SETTINGS_PAGES.some((page) => page.name === span.slice('Settings > '.length)) ? null : span
   if (inSource(span)) return null
@@ -171,7 +161,7 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
         .replace('${ext}', ext)
     const mac = name(BUILDER.mac.artifactName, 'arm64', 'dmg')
     const win = name(BUILDER.win.artifactName, 'x64', 'exe')
-    expect(mac).toBe('3dit-0.1.0-beta.1-mac-arm64.dmg')
+    expect(mac).toBe(`3dit-${PKG.version}-mac-arm64.dmg`)
     expect(GUIDE).toContain(`\`${mac}\``)
     expect(GUIDE).toContain(`\`${win}\``)
   })
@@ -186,11 +176,6 @@ describe('docs/TESTERS.md, the tester guide (BETA.md R10)', () => {
     const spans = bold(GUIDE)
     expect(spans.length).toBeGreaterThan(60)
     expect(spans.map(unknownSpan).filter((s) => s !== null)).toEqual([])
-  })
-
-  it('has no published word left over that the guide no longer says', () => {
-    const spans = new Set(bold(GUIDE))
-    for (const word of PUBLISHED_WORDS) expect(spans.has(word), word).toBe(true)
   })
 
   it('carries every sized press it means to, from the same constants', () => {
