@@ -5,7 +5,7 @@ import { extOf } from '../media'
 import { transitionById } from '../transitions/registry'
 import { encoderInfo } from './encode'
 import type { FrameRange } from './exportShape'
-import { clipBox, clipsForRange, encodeSpecFor, leftOut, parallaxBakeFor, planesFor, type RenderRequest } from './plan'
+import { clipBox, clipsForRange, encodeSpecFor, endOf, holdsLast, isHeardApart, leftOut, parallaxBakeFor, planesFor, type RenderRequest } from './plan'
 
 /*
  * When an export is made in parts, and where each part ends.
@@ -171,12 +171,20 @@ function reckon(request: RenderRequest, computer: Computer, films: FilmPixels | 
     const box = clipBox(clip, { width, height })
     // Three finished pictures wait in front of the overlay, and some room for the file: 30 MB at 1080x1920, 78 at 4K, for a film too small to count.
     const shown = 8e6 + 3 * 2.5 * box.width * box.height
+    /*
+     * A last picture that is held is held to the end of the export, in three
+     * places, and a clip that runs on behind it has its sound opened by itself.
+     * Before the films are asked any clip may.
+     */
+    const [guess, end] = [typeof films === 'number', endOf(asset, request.filmEnds)]
+    const holds = asset.kind === 'video' && (guess || (request.filmEnds !== undefined && holdsLast(clip, fps, end)))
+    const apart = isHeardApart(clip, asset, fps, guess ? { last: 0 } : end)
     const again = files.reduce((sum, file) => sum + file.again, 0) + (box.width * box.height) / 1e6
     pieces.push({
       clip,
-      bytes: files.reduce((sum, file) => sum + file.bytes, 0) + shown,
-      files: files.length,
-      line: files.reduce((sum, file) => sum + lineOf(file.path), 0),
+      bytes: files.reduce((sum, file) => sum + file.bytes, 0) + shown + (holds ? 3 * 2.5 * box.width * box.height : 0),
+      files: files.length + (apart ? 1 : 0),
+      line: files.reduce((sum, file) => sum + lineOf(file.path), 0) + (apart ? lineOf(asset.path) : 0),
       again,
       before: (from) => (from <= clip.start ? 0 : (from - clip.start - leftOut(clip, asset, from, fps)) * again)
     })
@@ -229,7 +237,7 @@ function tooMuch({ base, pieces, sounds }: Reckoned, computer: Computer): { memo
   }
 }
 
-/** Whether an export could need parts, were every film in it as deep as they come: only then are the films asked. */
+/** Whether an export could need parts, were every film in it as deep as they come and every clip to run on behind its film's end: only then are the films asked. */
 export function mayNeedParts(request: RenderRequest, computer: Computer): boolean {
   const { memory, inputs } = tooMuch(reckon(request, computer, DEEP_FILM), computer)
   return memory || inputs

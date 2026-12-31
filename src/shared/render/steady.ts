@@ -69,9 +69,10 @@ export function steadyFilter(plan: SteadyPlan): string {
 /**
  * How the export opens a film (plan.ts `openFilm`); bumped when that changes,
  * so an analysis of the frames it had before is not taken for one of these. 2:
- * a tenth of a second early, which in some films is other frames.
+ * a tenth of a second early, which in some films is other frames. 3: to the
+ * clip's cut with a film that runs out before it.
  */
-const OPENING = 2
+const OPENING = 3
 
 /**
  * What a clip's analysis depends on — the file and the exact stretch of it the

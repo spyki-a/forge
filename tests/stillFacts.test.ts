@@ -292,9 +292,9 @@ describe('the export job reads them and the plan gets the answer', () => {
     expect(spawned.scripts).toHaveLength(0)
   })
 
-  it('with no still to read, ffmpeg starts at once, as it did', async () => {
+  it('with no still to read, ffmpeg is run all the same, once', async () => {
     const { handle } = await start(still('v', '/m/a.mp4', { kind: 'video', fps: 30 }))
-    expect(spawned.scripts).toHaveLength(1)
     await handle.promise
+    expect(spawned.scripts).toHaveLength(1)
   })
 })

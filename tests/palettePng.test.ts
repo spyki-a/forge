@@ -48,7 +48,7 @@ const LOSING: [string, string, Partial<Clip>][] = [
   ['a camera move', 'zoompan', { motion: { kind: 'kenburns', direction: 'in', amount: 0.2 } }],
   ['zoom keyframes', 'zoompan', { keyframes: { zoom: [{ frame: 0, value: 1 }, { frame: 59, value: 1.4 }] } }],
   ['one zoom key', 'zoompan', { keyframes: { zoom: [{ frame: 0, value: 1.2 }] } }],
-  ['a hold', 'tpad', { hold: true }]
+  ['a hold', 'loop', { hold: true }]
 ]
 
 describe('a PNG still is converted before the filters that would lose its clear part', () => {
@@ -66,8 +66,8 @@ describe('a PNG still is converted before the filters that would lose its clear 
   it('a hold and a shake together: once, ahead of both', () => {
     const filters = chain({}, { hold: true, motion: SHAKE })
     expect(converts(filters)).toHaveLength(1)
-    expect(first(filters, 'tpad')).toBeGreaterThan(converts(filters)[0])
-    expect(first(filters, 'zoompan')).toBeGreaterThan(first(filters, 'tpad'))
+    expect(first(filters, 'loop')).toBeGreaterThan(converts(filters)[0])
+    expect(first(filters, 'zoompan')).toBeGreaterThan(first(filters, 'loop'))
   })
 
   it('a PNG with none of them is not converted: it costs time and changes nothing', () => {
@@ -88,7 +88,9 @@ describe('a PNG still is converted before the filters that would lose its clear 
     ]
     for (const asset of others) {
       const filters = chain(asset, clip)
-      expect(first(filters, filter), `${asset.path} still runs ${filter}`).toBeGreaterThanOrEqual(0)
+      // A drawn animation is held by `tpad`.
+      const runs = asset.frames && filter === 'loop' ? 'tpad' : filter
+      expect(first(filters, runs), `${asset.path} still runs ${runs}`).toBeGreaterThanOrEqual(0)
       expect(converts(filters), asset.path).toEqual([])
     }
   })
@@ -137,7 +139,9 @@ describe('what main read of the file goes ahead of its name', () => {
     ]
     for (const asset of others) {
       const filters = chain(asset, clip, { a: true })
-      expect(first(filters, filter), `${asset.path} still runs ${filter}`).toBeGreaterThanOrEqual(0)
+      // A drawn animation is held by `tpad`.
+      const runs = asset.frames && filter === 'loop' ? 'tpad' : filter
+      expect(first(filters, runs), `${asset.path} still runs ${runs}`).toBeGreaterThanOrEqual(0)
       expect(converts(filters), asset.path).toEqual([])
     }
   })

@@ -276,7 +276,7 @@ const SETTINGS: Setting[] = [
   { name: 'a name in capitals (.PNG) in a folder with a space and non-Latin letters', by: 'motionFilter', renamed: true, clip: { motion: SHAKE } },
   ...WRONG_NAMES.flatMap((as): Setting[] => [
     { name: `${as}, shake, read by main`, by: 'motionFilter', as, facts: true, clip: { motion: SHAKE } },
-    { name: `${as}, hold, read by main`, by: 'holdFilter', as, facts: true, clip: { hold: true } }
+    { name: `${as}, hold, read by main`, by: 'the hold', as, facts: true, clip: { hold: true } }
   ]),
   { name: 'no setting', by: 'fitFilter, then format=yuva420p' },
   { name: 'cover fit', by: 'fitFilter', place: { fit: 'cover' } },
@@ -327,8 +327,8 @@ const SETTINGS: Setting[] = [
   },
   { name: 'Look layer above, sliders and balance', by: 'the adjustment branch', project: layer({ brightness: 0.1, temperature: 0.4, curves }) },
   { name: 'Look layer above, half look', by: 'the adjustment branch', project: (p) => layer({ lut: { file: files.cube, intensity: 0.5 } })(p) },
-  { name: 'hold', by: 'holdFilter', clip: { hold: true } },
-  { name: 'hold and shake', by: 'holdFilter, motionFilter', clip: { hold: true, motion: SHAKE } },
+  { name: 'hold', by: 'the hold', clip: { hold: true } },
+  { name: 'hold and shake', by: 'the hold, motionFilter', clip: { hold: true, motion: SHAKE } },
   { name: 'speed 0.5 with smooth slow', by: 'nothing: a still is not retimed', clip: { speed: 0.5, smoothSlow: true } },
   { name: 'steady', by: 'nothing: canSteady refuses a still', clip: { steady: true } },
   { name: 'shake, brightness, rotation and opacity', by: 'motionFilter first', clip: { motion: SHAKE, color: { ...NEUTRAL, brightness: 0.1 } }, place: { rotation: 20, opacity: 0.8 } },

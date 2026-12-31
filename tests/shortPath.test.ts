@@ -308,7 +308,7 @@ describe('the export job hands libass the short path on Windows', () => {
     expect(readdirSync(dir)).toEqual(['Final.mp4'])
   })
 
-  it('no lookup, and ffmpeg started at once inside startRender, for an ASCII folder, no captions, or not Windows', async () => {
+  it('no lookup, and one ffmpeg, for an ASCII folder, no captions, or not Windows', async () => {
     const { startRender } = await import('../src/main/render/renderJob')
     const cases: [string, () => void, { subtitlesPath?: string; fontsDir?: string }][] = [
       ['an ASCII folder on Windows', onWindows, { subtitlesPath: subtitles, fontsDir: plainFonts }],
@@ -321,11 +321,10 @@ describe('the export job hands libass the short path on Windows', () => {
       spawned.calls.length = 0
       platform()
       const handle = startRender({ project, outputPath: out(), tempDir: join(temp, 'tmp'), ...extra }, () => undefined)
-      // Before any await: the synchronous start the queue relies on.
-      expect(spawned.calls, `${what}: ffmpeg started inside startRender`).toHaveLength(1)
-      // Back to the real system before the job ends: the move onto the chosen name is then tried again on Windows as it is in the app.
+      // The question is decided before anything is waited for. Back to the real system before the job ends: the move onto the chosen name is then tried again on Windows as it is in the app.
       Object.defineProperty(process, 'platform', realPlatform)
       await handle.promise
+      expect(spawned.calls, what).toHaveLength(1)
       expect(spawned.lookups, `${what}: no lookup`).toEqual([])
       if (extra.subtitlesPath) expect(fontsdirs(spawned.calls[0].script), what).toEqual([escapeFilterPath(extra.fontsDir!)])
     }

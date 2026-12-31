@@ -86,6 +86,14 @@ export function encodeSpecFor(request: Pick<RenderRequest, 'encode' | 'crf' | 'p
  * are ordinary once there is more than one track. One mechanism handles the lot.
  */
 
+/** Where a film's pictures end, in the seconds `-ss` counts in. */
+export interface FilmEnd {
+  /** When its last picture begins. A recording of a still screen shows that one for seconds. */
+  last: number
+  /** For a film with no index: where to open it for a clip near its end. It is on a key frame a little before the last picture. */
+  key?: number
+}
+
 export interface RenderRequest {
   project: Project
   outputPath: string
@@ -154,6 +162,13 @@ export interface RenderRequest {
    * from this is judged by its name (`keepClearParts`).
    */
   clearPalette?: Readonly<Record<string, boolean>>
+  /**
+   * Where each film's pictures end, by asset id. Read from the files by the
+   * main process only (main/render/filmFacts.ts). A film missing from this is
+   * taken to have a picture where every clip of it begins, and none it can be
+   * sure of where one ends.
+   */
+  filmEnds?: Readonly<Record<string, FilmEnd>>
   /**
    * The one gain, in dB, that puts the finished mix on the project's loudness,
    * or null when there was nothing in it to measure. Found by the main process
@@ -521,40 +536,103 @@ export const MAY_CHANGE_SIZE: ReadonlySet<string> = new Set(['webm', 'mkv'])
  * old one. A film of any other kind is left as it was: 20 characters more on
  * the command line for every cut, which Windows ends at 32,767.
  *
+ * `end` is where its pictures end, when main has read it. A clip that runs on
+ * behind the last one goes on with it to its cut, as in the preview: a file is
+ * as long as its longest stream, which is often the sound, and a recorded
+ * screen has no new picture for seconds. Such a clip was black from there on;
+ * cut behind it altogether it had no picture, and slowed or held it ended the
+ * export (`tpad` with nothing to repeat crashes). The picture is repeated HERE,
+ * in front of all that is made of it, so a dissolve, a key and a speed run on.
+ *
+ * It is the last one that COMES, not the last there is: in a film of open
+ * groups of pictures the decoder keeps back a few when it is opened near the
+ * end. So every picture from the key frame on is handed on
+ * (`-noaccurate_seek`), which leaves one to repeat, and the `trim` takes off
+ * what lies before the cut. The sound of such a clip is opened by itself, as
+ * if nothing were known (`heardApart`).
+ *
+ * A film with no index is opened on its last key frame by a clip cut after
+ * that one: there is none to land on.
+ *
  * The 2018 build's `setpts` leaves the end of a stream where it was
- * (`RETIME_TAIL`): there a clip that runs on past its film's last frame should
- * hold that one 0.1 s longer. Emulated, not run; no other frame moved.
+ * (`RETIME_TAIL`): there a clip whose film's end is not known holds its last
+ * frame longer, by the run-up. Emulated, not run.
  */
 export function openFilm(
   clip: Pick<Clip, 'inPoint' | 'speed' | 'duration' | 'ramp' | 'hold'>,
   asset: Pick<MediaAsset, 'path'>,
   fps: number,
-  sourceFrames = sourceFramesFor(clip)
+  sourceFrames = sourceFramesFor(clip),
+  end?: FilmEnd
 ): { input: string[]; picture: string[]; runUp: number } {
   const kind = extOf(asset.path)
   const resizes = MAY_CHANGE_SIZE.has(kind)
   const cut = framesToSeconds(clip.inPoint, fps)
   const length = framesToSeconds(sourceFrames, fps)
-  const runUp = NO_KEY_FRAME_INDEX.has(kind) ? 0 : Math.min(FILM_RUN_UP_SECONDS, cut)
+  const runsOut = end !== undefined && runsPast(end, cut + length)
+  // The picture that is on at the cut. A millisecond early for the last one: its time is rounded in the file, and once more here.
+  const shown = runsOut ? Math.min(cut, Math.max(0, end.last - 0.001)) : cut
+  const unindexed = NO_KEY_FRAME_INDEX.has(kind)
+  const onKey = unindexed && end?.key !== undefined && shown > end.key ? Math.max(0, end.key - 0.001) : null
+  const from = onKey ?? (unindexed ? cut : Math.max(0, shown - FILM_RUN_UP_SECONDS))
+  const runUp = cut - from
   return {
     input: [
       ...(resizes ? ['-reinit_filter:v', '0'] : []),
-      ...openedAt(cut - runUp),
+      ...(runsOut && from > 0 && !unindexed ? ['-noaccurate_seek'] : []),
+      ...openedAt(from),
       ...(runUp > 0 ? [] : ['-t', length.toFixed(6)]),
       '-i', localInput(asset.path)
     ],
     picture: [
       ...(resizes ? ['scale'] : []),
-      ...(runUp > 0 ? [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, `trim=start=0:duration=${length.toFixed(6)}`] : [])
+      ...(runUp > 0 ? [`setpts=PTS-${ticks(shown)}+${ticks(from)}`] : []),
+      ...(runsOut ? goOn(end.last - shown, length) : []),
+      ...(runUp > 0 || runsOut ? [`trim=start=0:duration=${length.toFixed(6)}`] : [])
     ],
     runUp
   }
 }
 
+/** Whether what a film is asked for, to this second of it, goes past the beginning of its last picture. */
+const runsPast = (end: FilmEnd, to: number): boolean => to > end.last + 0.001
+
 /**
- * For a half of an export (`RenderRequest.only`): a film with no index, used
- * from its first frame, that the export in one go reads both streams of. Of
- * such a file ffmpeg takes the beginning to be where the first stream begins
+ * A stream's last picture, which comes at `last`, repeated to `to`, and half a
+ * second more for those a decoder keeps back. The `trim` behind it has the last
+ * word. `tpad` repeats at the stream's own rate, and a browser's recording says
+ * a thousand a second: 15 s of one took 101 s to draw. So of the repeated ones
+ * it is one in 15 ms, which took 9.5 s; every picture of the film's own passes.
+ */
+const goOn = (last: number, to: number): string[] => [
+  `tpad=stop_mode=clone:stop_duration=${(to - last + 0.5).toFixed(6)}`,
+  `select='lte(t,${(last + 0.002).toFixed(6)})+gte(t-prev_selected_t,0.015)'`
+]
+
+/** Where a film's pictures end, for whoever opens it with `openFilm`. A printed one holds its last by itself (`buildRenderPlan`). */
+export const endOf = (asset: MediaAsset, ends: RenderRequest['filmEnds']): FilmEnd | undefined =>
+  asset.kind === 'video' && !asset.cutout?.film ? ends?.[asset.id] : undefined
+
+/** Whether a clip runs on behind its film's last picture, or may do so because main could not say. */
+export const usesUp = (clip: Clip, fps: number, end: FilmEnd | undefined): boolean =>
+  end === undefined || runsPast(end, framesToSeconds(clip.inPoint + sourceFramesFor(clip), fps))
+
+/**
+ * Whether the last picture of a film's clip is held to its cut (`atItsEnd`).
+ * That of one that is re-timed too: its last frame or its last few can go
+ * missing where the end of a stream is not (the 2018 build), and in an AVI.
+ */
+export const holdsLast = (clip: Clip, fps: number, end: FilmEnd | undefined): boolean =>
+  usesUp(clip, fps, end) || Boolean(clipRamp(clip)) || clipSpeed(clip) !== 1
+
+/** Whether its sound is opened by itself, as one more input (`heardApart` in `buildRenderPlan`). */
+export const isHeardApart = (clip: Clip, asset: MediaAsset, fps: number, end: FilmEnd | undefined): boolean =>
+  end !== undefined && Boolean(asset.hasAudio) && playsOwnSound(clip) && usesUp(clip, fps, end)
+
+/**
+ * For a half of an export (`RenderRequest.only`), and for a clip whose sound is
+ * opened apart: a film with no index, used from its first frame, that an
+ * export in one go reads both streams of. Of such a file ffmpeg takes the beginning to be where the first stream begins
  * that is read, so a half that reads one of them had another beginning: with a
  * sound that comes in 0.4 s late, every beep was heard 0.4 s early. Told any
  * other place on the clock it leaves the file's own beginning, and a millionth
@@ -609,12 +687,13 @@ export function leftOut(clip: Clip, asset: MediaAsset, from: number, fps: number
  * first picture left as `openFilm`'s is: what is read past the clip is not
  * shown.
  */
-function openLate(clip: Clip, asset: MediaAsset, fps: number, left: number): ReturnType<typeof openFilm> {
+function openLate(clip: Clip, asset: MediaAsset, fps: number, left: number, end?: FilmEnd): ReturnType<typeof openFilm> {
   const cut = framesToSeconds(clip.inPoint, fps)
+  const to = cut + framesToSeconds(clip.duration, fps)
   const runUp = Math.min(FILM_RUN_UP_SECONDS, cut)
   return {
     input: [...later(left, fps), '-noaccurate_seek', '-ss', (cut - runUp + left / fps).toFixed(6), '-i', localInput(asset.path)],
-    picture: [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, `trim=start=0:end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
+    picture: [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, ...(end && runsPast(end, to) ? goOn(end.last - cut, to - cut) : []), `trim=start=0:end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
     runUp
   }
 }
@@ -651,6 +730,9 @@ function trimOpened(clip: Clip, fps: number, runUp: number, sampleRate: number):
  * that reads 28,61,189: its clear corner exported as 75,104,112 with each of
  * them, an opaque square the preview does not show, and as 28,61,189 with
  * this in front (tests/integration/palettePng.int.test.ts).
+ *
+ * A held photo is held with `loop` since 2026-12-29, which keeps it (25,60,187
+ * in the same corner). It is converted all the same, once, for its one picture.
  *
  * Only in front of those filters: every other step keeps the clear part, and
  * at the head of every PNG's chain this cost 12 % on a 4000x3000 opaque one
@@ -1017,6 +1099,13 @@ export function rotatedExtent(
   }
 }
 
+/**
+ * What `rotate` lays where the turned picture is not. `none` leaves there what
+ * the memory held before, which on a clip turned by keys was itself, a few
+ * frames ago: pieces of it stood round it in the export.
+ */
+const CLEAR = 'fillcolor=black@0'
+
 function rotationFilter(clip: Clip, staticDegrees: number, fps: number, grown: string): string | null {
   const keys = clip.keyframes?.rotation
   if (hasKeys(clip.keyframes, 'rotation')) {
@@ -1033,11 +1122,11 @@ function rotationFilter(clip: Clip, staticDegrees: number, fps: number, grown: s
       transform: (degrees) => (degrees * Math.PI) / 180,
       precision: 5
     })
-    return `rotate='${expression}':${grown}fillcolor=none`
+    return `rotate='${expression}':${grown}${CLEAR}`
   }
   // One key is an angle, in place of the slider's, as the preview draws it.
   const degrees = loneKey(clip.keyframes, 'rotation') ?? staticDegrees
-  return degrees !== 0 ? `rotate=${filterNumber(degrees, 0)}*PI/180:${grown}fillcolor=none` : null
+  return degrees !== 0 ? `rotate=${filterNumber(degrees, 0)}*PI/180:${grown}${CLEAR}` : null
 }
 
 /**
@@ -1507,6 +1596,15 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   let inputIndex = 0
   /** `film`: how a film is opened (`openFilm`); null for a still or the app's own frames, which have no sound. */
   const videoInputs: { clip: Clip; index: number; film: ReturnType<typeof openFilm> | null }[] = []
+  /**
+   * The sound of a clip that runs on behind its film's last picture, as an
+   * input of its own. Its picture is opened at that one, which can be minutes
+   * before the cut, and what was read of the sound on the way was held in
+   * memory: 1.6 GB a clip for an hour of it.
+   */
+  const heardApart = new Map<string, { index: number; input: string[]; runUp: number }>()
+  /** The clips whose last picture is held to their cut (`atItsEnd`). */
+  const held = new Set<string>()
   /** Extra input indices for a parallax clip's planes, in far-to-near order. */
   const planeInputs = new Map<string, number[]>()
   /** The first frames a part does not make, of the clips it begins inside of (`leftOut`). */
@@ -1519,6 +1617,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   for (const { clip } of videoClips) {
     const asset = assetById(project, clip.assetId)
     if (!asset) throw new RenderError(`Clip ${clip.id} refers to a missing asset`)
+    const end = endOf(asset, request.filmEnds)
+    if (asset.kind === 'video' && holdsLast(clip, fps, end)) held.add(clip.id)
     const left = drawnFrom > 0 ? leftOut(clip, asset, drawnFrom, fps) : 0
     if (left > 0) lateBy.set(clip.id, left)
 
@@ -1539,6 +1639,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       continue
     }
 
+    const apart = request.only !== 'picture' && isHeardApart(clip, asset, fps, end)
     let film: ReturnType<typeof openFilm> | null = null
     if (asset.kind === 'image') {
       if (asset.frames) {
@@ -1568,16 +1669,23 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
        * end of the shot.
        */
       // -ss before -i seeks on the input, far faster on long sources.
-      film = left > 0 ? openLate(clip, asset, fps, left) : openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, asset, fps)
+      film = left > 0 ? openLate(clip, asset, fps, left, end) : openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, asset, fps, sourceFramesFor(clip), end)
       // A printed film that was pulled longer holds its last picture. With an outline the two are held together, further down.
       const missing = asset.cutout?.film && !asset.matte ? Math.ceil(clip.inPoint + sourceFramesFor(clip)) - asset.durationFrames : 0
       if (missing > 0) film.picture.push(`tpad=stop_mode=clone:stop=${missing}`)
-      if (inHalves.has(clip.id)) film.input.unshift(...ownBeginning(asset.path, film.input))
+      if (inHalves.has(clip.id) || apart) film.input.unshift(...ownBeginning(asset.path, film.input))
       args.push(...film.input)
     }
     videoInputs.push({ clip, index: inputIndex, film })
     entries.push({ clip, asset, inputIndex })
     inputIndex++
+    if (apart) {
+      const { input, runUp } = openFilm(clip, asset, fps)
+      input.unshift(...ownBeginning(asset.path, input))
+      args.push(...input)
+      heardApart.set(clip.id, { index: inputIndex, input, runUp })
+      inputIndex++
+    }
   }
 
   /*
@@ -1590,7 +1698,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
   const assetMatteInputs = new Map<string, { index: number; picture: string[] }>()
   for (const { clip, asset } of entries) {
     if (!asset.matte) continue
-    const { input, picture } = openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, { path: asset.matte }, fps)
+    const { input, picture } = openFilm({ ...clip, inPoint: frameInFile(asset, clip.inPoint) }, { path: asset.matte }, fps, sourceFramesFor(clip), endOf(asset, request.filmEnds))
     args.push(...input)
     assetMatteInputs.set(clip.id, { index: inputIndex, picture })
     inputIndex++
@@ -1854,9 +1962,9 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
      * fractions of the box in render/mask.ts, and that is what the preview
      * draws them against.
      *
-     * Rotating afterwards also gets the picture right: `rotate:fillcolor=none`
-     * runs on a stream that already carries the shape's alpha, so the shape
-     * turns WITH the photograph, which is what a canvas rotation does in the
+     * Rotating afterwards also gets the picture right: `rotate` runs on a
+     * stream that already carries the shape's alpha, so the shape turns WITH
+     * the photograph, which is what a canvas rotation does in the
      * preview. Rotating first and masking after would have held the shape
      * still while the picture spun underneath it.
      *
@@ -1923,7 +2031,7 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     const hold = asset.frames
       ? holdFilter(clip, fps)
       : clip.hold
-        ? `trim=end_frame=1,setpts=PTS-STARTPTS,${holdFilter(clip, fps)}`
+        ? `trim=end_frame=1,loop=loop=${Math.ceil(filterNumber(clip.duration, 1))}:size=1,setpts=N/${fps}/TB`
         : null
     const move = bake
       ? null
@@ -1948,8 +2056,10 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
       // and every step below assumes a stream of exactly `duration` frames.
       /*
        * A held frame: exactly the first frame decoded, held for the clip's length.
-       * `-t` of one frame can still yield two, so the trim is what makes it one —
-       * then the same tpad hold a drawn caption uses (Clip.hold, a freeze).
+       * `-t` of one frame can still yield two, so the trim is what makes it one.
+       * Counted by frames of the project, not by the stream's own clock as a
+       * drawn caption's hold is: in thousandths of a second (an MKV) thirty
+       * frames a second fell short, by 1 to 3 at the end of a long freeze.
        */
       hold,
       /*
@@ -2485,6 +2595,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
           }
         : { x: `${box.x - growX}`, y: `${box.y - growY}` }
 
+    const atItsEnd = held.has(clip.id) ? 'eof_action=repeat:repeatlast=1' : 'eof_action=pass:repeatlast=0'
+
     /*
      * The shadow or the glow, laid just under its clip (render/shadow.ts): in
      * the clip's own place, so it slides and travels with it, by a fixed step.
@@ -2516,16 +2628,22 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
         `${moves ? `st(0,${at});2*floor(trunc(ld(0))/2)` : at}${by < 0 ? by : `+${by}`}`
       filters.push(
         `${current}[ub${i}]overlay=x='${step(place.x, cast.x)}':y='${step(place.y, cast.y)}':format=yuv420:` +
-          `eof_action=pass:repeatlast=0:enable='${shown}'[uc${i}]`
+          `${atItsEnd}:enable='${shown}'[uc${i}]`
       )
       current = `[uc${i}]`
     }
 
-    // repeatlast=0 stops the clip's final frame being held for the rest of the
-    // timeline; eof_action=pass keeps the base flowing once the clip ends.
+    /*
+     * The last picture that is laid stays until the clip's cut; `enable` is
+     * what ends it. `openFilm` already goes on to the cut with a film that runs
+     * out, so this is for a frame lost on the way: at an end that is rounded
+     * into the slot before, and in a film whose end is not known. Only for the
+     * clips that may need it (`held`): what is held is held to the end of the
+     * export, and forty of 1080x1920 took 700 MB.
+     */
     filters.push(
       `${current}[v${i}]overlay=x='${place.x}':y='${place.y}':format=yuv420:` +
-        `eof_action=pass:repeatlast=0:enable='${shown}'${next}`
+        `${atItsEnd}:enable='${shown}'${next}`
     )
     current = next
   })
@@ -2860,7 +2978,8 @@ export function buildRenderPlan(request: RenderRequest): RenderPlan {
     if (!film || !assetById(project, clip.assetId)?.hasAudio || !playsOwnSound(clip)) return
     const track = project.tracks.find((t) => t.id === clip.trackId)
     if (!track || !isAudible(track, project.tracks)) return
-    addAudio(index, film.input, clip, `[va${i}]`, busFor(audioRole(track)), film.runUp)
+    const sound = heardApart.get(clip.id) ?? { index, input: film.input, runUp: film.runUp }
+    addAudio(sound.index, sound.input, clip, `[va${i}]`, busFor(audioRole(track)), sound.runUp)
   })
   audioInputs.forEach(({ clip, index, input, runUp }, i) => {
     const track = project.tracks.find((t) => t.id === clip.trackId)

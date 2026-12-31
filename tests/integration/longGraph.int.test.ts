@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { buildRenderPlan } from '@shared/render/plan'
 import { filterGraphOf } from '@shared/render/graphFile'
 import type { MediaAsset, Project } from '@shared/timeline'
+import { filmEnds } from '../../src/main/render/filmFacts'
 import { startRender } from '../../src/main/render/renderJob'
 import { FFMPEG, run, outputDir, writeNote } from './output'
 import { commandLineLength, cutTimeline } from '../fixtures/longGraph'
@@ -124,14 +125,20 @@ describe(`a ${CUTS}-cut export through the graph script`, () => {
     // The export job, as the app runs it, its temporaries in this check's folder.
     const job = startRender({ project: p, outputPath: out, tempDir: dir }, () => undefined)
     /*
-     * The script is written synchronously, before the spawn, so it is on disk
-     * the moment the job is handed back — read before anything is awaited.
+     * The script is there while ffmpeg runs, and is looked for until it is.
      * Without this a Mac run could not tell an export that wrote no script
      * from one that removed it: the check below it would pass for both.
      */
-    const written = readdirSync(dir).filter((f) => /^graph-[0-9a-f-]{36}\.txt$/.test(f))
-    expect(written, 'the export job wrote its graph to one file').toHaveLength(1)
-    expect(readFileSync(join(dir, written[0]), 'utf8'), 'the file holds the plan’s graph').toBe(filterGraphOf(plan.args))
+    const ran = buildRenderPlan({ project: p, outputPath: out, filmEnds: await filmEnds(p, undefined) })
+    const written = await vi.waitFor(
+      () => {
+        const names = readdirSync(dir).filter((f) => /^graph-[0-9a-f-]{36}\.txt$/.test(f))
+        expect(names, 'the export job wrote its graph to one file').toHaveLength(1)
+        return names
+      },
+      { timeout: 20_000, interval: 2 }
+    )
+    expect(readFileSync(join(dir, written[0]), 'utf8'), 'the file holds the plan’s graph').toBe(filterGraphOf(ran.args))
     await job.promise
     const left = (await readdir(dir)).filter((f) => f.startsWith('graph-'))
     expect(left, 'the script is removed after a finished export').toEqual([])

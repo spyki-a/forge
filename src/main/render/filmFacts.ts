@@ -1,13 +1,17 @@
 import { isLocalAbsolutePath } from '@shared/localPath'
+import { extOf } from '@shared/media'
 import { pixelBytes, type FilmPixels } from '@shared/render/parts'
+import type { FrameRange } from '@shared/render/exportShape'
+import { NO_KEY_FRAME_INDEX, clipsForRange, type FilmEnd } from '@shared/render/plan'
 import type { MediaAsset, Project } from '@shared/timeline'
-import { PROBE_LIMIT, probePixelFormat } from '../ffmpeg/probe'
+import { PROBE_LIMIT, probeFilmEnd, probePixelFormat } from '../ffmpeg/probe'
 
 /*
- * What an export near the computer's memory has to know of its films: how many
- * bytes a pixel of each takes while ffmpeg holds it. A phone's HDR film has
- * ten bits a colour and takes twice what any other of its size does, and
- * neither the project nor the file's name says so.
+ * What an export has to know of its films, and neither the project nor the
+ * file's name says. Where the pictures of each end: a file is as long as its
+ * longest stream, which is often the sound. And, near the computer's memory,
+ * how many bytes a pixel of each takes while ffmpeg holds it: a phone's HDR
+ * film has ten bits a colour and takes twice what any other of its size does.
  *
  * Nothing here writes to the log: a line would carry the name of a file.
  */
@@ -29,12 +33,35 @@ export async function filmPixels(
   stopped: () => boolean = () => false,
   ask: (path: string) => Promise<string | undefined> = probePixelFormat
 ): Promise<FilmPixels> {
-  const found: [string, number][] = []
-  const waiting = filmsOf(project).filter((film) => isLocalAbsolutePath(film.path))
+  return ofEach(filmsOf(project), stopped, async (path) => {
+    const format = await ask(path)
+    return format === undefined ? null : pixelBytes(format)
+  })
+}
+
+/**
+ * Where the pictures of each film end that this export draws, by asset id,
+ * under the same rules. Not of one on a hidden track or outside the marks: the
+ * export does not open that, and it may be on a drive that is not there.
+ */
+export async function filmEnds(
+  project: Project,
+  range: FrameRange | undefined,
+  stopped: () => boolean = () => false,
+  ask: (path: string, unindexed: boolean) => Promise<FilmEnd | null> = probeFilmEnd
+): Promise<Record<string, FilmEnd>> {
+  const shown = new Set(project.tracks.filter((track) => track.kind === 'video' && !track.hidden).map((track) => track.id))
+  const drawn = (range ? clipsForRange(project.clips, range) : project.clips).filter((clip) => shown.has(clip.trackId))
+  return ofEach(filmsOf({ ...project, clips: drawn }), stopped, (path) => ask(path, NO_KEY_FRAME_INDEX.has(extOf(path))))
+}
+
+async function ofEach<T>(films: readonly MediaAsset[], stopped: () => boolean, ask: (path: string) => Promise<T | null>): Promise<Record<string, T>> {
+  const found: [string, T][] = []
+  const waiting = films.filter((film) => isLocalAbsolutePath(film.path))
   const worker = async (): Promise<void> => {
     for (let film = waiting.pop(); film && !stopped(); film = waiting.pop()) {
-      const format = await ask(film.path).catch(() => undefined)
-      if (format !== undefined) found.push([film.id, pixelBytes(format)])
+      const answer = await ask(film.path).catch(() => null)
+      if (answer !== null) found.push([film.id, answer])
     }
   }
   await Promise.all(Array.from({ length: Math.min(PROBE_LIMIT, waiting.length) }, worker))

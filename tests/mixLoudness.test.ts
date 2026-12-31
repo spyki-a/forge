@@ -368,12 +368,10 @@ describe('an export with nothing but the sounds of props in it', () => {
 })
 
 describe('an export that has nothing to measure', () => {
-  it('starts its one ffmpeg at once: loudness off, or no sound to hear', async () => {
+  it('runs its one ffmpeg and listens to nothing: loudness off, or no sound to hear', async () => {
     for (const p of [project(undefined), project(-14, { muted: true })]) {
       ffmpeg.runs.length = 0
       const { handle } = await start(p, [])
-      // Before any await of the job's: the synchronous start the queue relies on.
-      expect(kinds()).toEqual(['export'])
       await handle.promise
       expect(kinds()).toEqual(['export'])
     }

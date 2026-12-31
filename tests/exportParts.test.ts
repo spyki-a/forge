@@ -67,6 +67,20 @@ describe('what an export takes', () => {
     }
   })
 
+  it('is more for a clip that runs on behind its film’s last picture: that is held in three places, and its sound is a file more', () => {
+    const request = asked(project(row('hd', 40)))
+    const all = exportBytes(request, MAC)
+    // 40 more pictures of 1080x1920, three times: 17 MB each, measured.
+    expect((exportBytes({ ...request, filmEnds: { hd: { last: 1 } } }, MAC) - all) / 40 / 1e6).toBeCloseTo(15.6, 0)
+    expect(exportBytes({ ...request, filmEnds: { hd: { last: 1000 } } }, MAC)).toBe(all)
+    // Windows ends a command line at 32,767 characters: with a second file for each clip it is reached at half as many.
+    const long = 'a'.repeat(150)
+    const p = project(row('small', 100, 5), {}, { width: 360, height: 640 })
+    const named = asked({ ...p, assets: p.assets.map((a) => ({ ...a, path: `C:\\${long}\\${a.name}` })) })
+    expect(exportParts(named, WINDOWS)).toBeNull()
+    expect(exportParts({ ...named, filmEnds: { small: { last: 0.1 } } }, WINDOWS)).not.toBeNull()
+  })
+
   it('is the encoder’s too, by the frame’s size', () => {
     const run = (width: number, height: number, encode?: RenderRequest['encode']): number => exportBytes(asked(project([clip('small', 0, 60)], {}, { width, height }), { encode }), MAC) / 1e6
     for (const [width, height, mb] of [[720, 1280, 320], [1080, 1920, 649], [2160, 3840, 2339]] as const) {
@@ -135,7 +149,7 @@ describe('whether an export is made in parts', () => {
   it('not for its encoder’s share alone, which parts do not make smaller', () => {
     // 4K out on a computer of 8 GB: the encoder alone is near a third.
     const small = { ...MAC, memory: 8 * GB }
-    const request = asked(project(row('hd', 6), {}, { width: 2160, height: 3840 }))
+    const request = asked(project(row('hd', 4), {}, { width: 2160, height: 3840 }))
     expect(exportBytes(request, small)).toBeGreaterThan(small.memory / 3)
     expect(exportParts(request, small)).toBeNull()
     expect(mayNeedParts(request, small), 'nor is a film asked').toBe(false)

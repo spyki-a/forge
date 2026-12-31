@@ -75,11 +75,12 @@ describe('the export asks the probe', () => {
     expect(ipc).toContain('keyScale: request.project.clips.some((c) => c.key) ? await keyDistanceScale() : undefined')
     const job = readFileSync(resolve(__dirname, '../src/main/render/renderJob.ts'), 'utf8')
     expect(job).toContain('keyScale?: number')
-    // Both ways a render starts hand the whole options — keyScale with them — to the plan, only the file it writes swapped for its temporary (Round 2 item 3).
+    // The one way a render starts, and each of its parts, hand the whole options — keyScale with them — to the plan, only the file it writes swapped for its temporary (Round 2 item 3).
     expect([...job.matchAll(/buildRenderPlan\(/g)]).toHaveLength(1)
     expect(job).toContain('const plan = buildRenderPlan({ ...request, outputPath: to })')
-    expect(job).toContain('const render = run(options as RenderRequest, onProgress)')
-    expect(job).toContain('run({ ...options, steady } as RenderRequest')
+    expect([...job.matchAll(/\brun\(\{ \.\.\.(\w+)/g)].map((m) => m[1]).sort()).toEqual(['options', 'request'])
+    expect(job).toContain('const request = { ...options, steady } as RenderRequest')
+    expect(job).not.toMatch(/\brun\(options/)
   })
 })
 

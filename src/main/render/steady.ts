@@ -4,8 +4,8 @@ import { mkdir, stat, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Project } from '@shared/timeline'
 import { framesToSeconds } from '@shared/timeline'
-import { openFilm } from '@shared/render/plan'
-import { sourceFramesFor } from '@shared/render/speed'
+import { endOf, openFilm, type RenderRequest } from '@shared/render/plan'
+import { frameInFile, sourceFramesFor } from '@shared/render/speed'
 import { canSteady, hasVidstab, steadyDetectFilter, steadyKey, type SteadyPlan } from '@shared/render/steady'
 import { FFMPEG_PATH } from '../ffmpeg/paths'
 import { CancelledError, runFfmpeg, type RunHandle } from '../ffmpeg/run'
@@ -58,7 +58,9 @@ export function steadyFileName(key: string): string {
 export function analyseSteady(
   project: Project,
   dir: string,
-  onProgress: (fraction: number) => void
+  onProgress: (fraction: number) => void,
+  // As the export opens each film, or the motion is of other pictures (plan.ts `openFilm`).
+  ends: RenderRequest['filmEnds'] = {}
 ): { promise: Promise<Record<string, SteadyPlan>>; cancel: () => void } {
   let cancelled = false
   let running: RunHandle | null = null
@@ -78,7 +80,7 @@ export function analyseSteady(
     for (const [index, { clip, asset }] of work.entries()) {
       if (cancelled) throw new CancelledError()
       const frames = sourceFramesFor(clip)
-      const { input, picture } = openFilm(clip, asset!, fps)
+      const { input, picture } = openFilm({ ...clip, inPoint: frameInFile(asset!, clip.inPoint) }, asset!, fps, frames, endOf(asset!, ends))
       const file = steadyFileName(steadyKey(clip, frames, asset!, fps))
       const path = join(dir, file)
       const done = await stat(path).then((s) => s.size > 0).catch(() => false)

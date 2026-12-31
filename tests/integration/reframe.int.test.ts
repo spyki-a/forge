@@ -731,8 +731,8 @@ describe('a followed ramp runs on the seek’s clock', () => {
  * alone as well.
  *
  * Each row is rendered twice more under that emulation:
- * - without the tail clone. This is the control, and it must show CI's
- *   failure;
+ * - without the tail clone, and with nothing held at a film's end, as the
+ *   plan was then. This is the control, and it must show CI's failure;
  * - as the plan writes it. This must be the row's own render, frame for
  *   frame.
  *
@@ -757,7 +757,7 @@ describe.runIf(process.platform === 'darwin')('a slowed clip keeps its last sour
       const { clip } = row
       const inClip = (n: number): boolean => n >= clip.start && n < clip.start + clip.duration
       expect(row.rendered.graph.split(`${RETIME_TAIL},setpts=`).length - 1, 'the plan clones the last source frame ahead of the slowing retime').toBe(1)
-      const untailed = (g: string): string => g.replace(`${RETIME_TAIL},setpts=`, 'setpts=')
+      const untailed = (g: string): string => g.replace(`${RETIME_TAIL},setpts=`, 'setpts=').replaceAll('eof_action=repeat:repeatlast=1', 'eof_action=pass:repeatlast=0')
       const control = await render(`${s.name}-${label}-2018eof-untailed`, row.project, inClip, (g) => as2018Eof(untailed(g)))
       const emulated = await render(`${s.name}-${label}-2018eof`, row.project, inClip, as2018Eof)
       const canvas = (r: Rendered): number[] =>

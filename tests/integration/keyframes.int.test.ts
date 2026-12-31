@@ -139,6 +139,43 @@ describe('keyframes', () => {
     expect(difference(start, end)).toBeGreaterThan(8)
   }, 120_000)
 
+  it('leaves nothing of its earlier frames beside a clip that turns', async () => {
+    // A white clip over a grey one, small, so that what stands round it is seen: turned by 100 degrees within two seconds.
+    const [white, grey] = [join(dir, 'white.png'), join(dir, 'grey.png')]
+    for (const [file, color] of [[white, 'white'], [grey, 'gray']]) await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${color}:s=${W}x${H}:d=1`, '-frames:v', '1', file])
+    const p = keyedProject({ rotation: [{ frame: 0, value: 0 }, { frame: FRAMES - 1, value: 100 }] })
+    const [asset, clip] = [p.assets[0], p.clips[0]]
+    const edit: Project = {
+      ...p,
+      tracks: ['v1', 'v2'].map((id) => ({ id, kind: 'video', name: id, muted: false, hidden: false, locked: false })),
+      assets: [{ ...asset, path: grey, width: W, height: H }, { ...asset, id: 'white', path: white, width: W, height: H }],
+      clips: [{ ...clip, keyframes: undefined }, { ...clip, id: 'c2', assetId: 'white', trackId: 'v2', transform: { ...clip.transform, scale: 0.5 } }]
+    }
+    const out = join(dir, 'turned.mp4')
+    await run(FFMPEG, buildRenderPlan({ project: edit, outputPath: out }).args, { maxBuffer: 32 * 1024 * 1024 })
+    const { stdout } = (await run(FFMPEG, ['-v', 'error', '-i', out, '-f', 'rawvideo', '-pix_fmt', 'gray', 'pipe:1'], { encoding: 'buffer', maxBuffer: 1 << 26 })) as unknown as { stdout: Buffer }
+    expect(stdout.length / (W * H)).toBe(FRAMES)
+    const wrong: string[] = []
+    let on = 0
+    for (let frame = 0; frame < FRAMES; frame++) {
+      const angle = ((100 / (FRAMES - 1)) * frame * Math.PI) / 180
+      let left = 0
+      for (let y = 0; y < H; y += 2) {
+        for (let x = 0; x < W; x += 2) {
+          const [dx, dy] = [x - W / 2, y - H / 2]
+          const beside = Math.max(Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle)) - W / 4, Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle)) - H / 4)
+          const light = stdout[frame * W * H + y * W + x] > 180
+          if (beside < -4 && light) on++
+          // Four pixels for the edge, and for the encoder.
+          if (beside > 4 && light) left++
+        }
+      }
+      if (left > 0) wrong.push(`${frame}: ${left}`)
+    }
+    expect(on).toBeGreaterThan(FRAMES * 500)
+    expect(wrong).toEqual([])
+  }, 60_000)
+
   it('zooms into the picture over the clip', async () => {
     const out = await render({ zoom: [{ frame: 0, value: 1 }, { frame: FRAMES, value: 2 }] })
     const start = await frameAt(out, 0.1)

@@ -322,8 +322,40 @@ describe('buildRenderPlan', () => {
     // Frames 30 to 89: half a frame of room at each edge, so no rounding of the times
     // can drop the first frame or show one past the last (placement.int).
     expect(filters).toContain("enable='between(t,0.983333,2.983333)'")
-    // The clip's last frame must not be held for the rest of the timeline.
-    expect(filters).toContain('repeatlast=0')
+    // Its last picture may be held (below), and never past its cut: the window is on every overlay there is.
+    const overlays = filters.split(';').filter((f) => f.includes('overlay='))
+    expect(overlays.length).toBeGreaterThan(0)
+    expect(overlays.every((f) => f.includes("enable='between(t,"))).toBe(true)
+  })
+
+  it('holds the last picture only of a film that runs out before its clip does', () => {
+    const p = project({ clips: [clip({ start: 30, duration: 60 })] })
+    const { assetId, inPoint } = p.clips[0]
+    const overlay = (filmEnds?: Record<string, { last: number }>): string =>
+      argString(buildRenderPlan({ project: p, outputPath: '/o.mp4', filmEnds }).args).split(';').find((f) => f.includes('overlay='))!
+    const cut = (inPoint + 60) / 30
+    // Forty held pictures of 1080x1920 take 700 MB, so not every clip holds one.
+    expect(overlay({ [assetId]: { last: cut } })).toContain('eof_action=pass:repeatlast=0')
+    expect(overlay({ [assetId]: { last: cut - 1 / 30 } })).toContain('eof_action=repeat:repeatlast=1')
+    // Main could not read it.
+    expect(overlay()).toContain('eof_action=repeat:repeatlast=1')
+    expect(overlay({})).toContain('eof_action=repeat:repeatlast=1')
+  })
+
+  it('opens the sound of a clip that runs on behind its film’s last picture as if nothing were known of that', () => {
+    for (const more of [{ inPoint: 900 }, { inPoint: 4, speed: 2, duration: 40 }]) {
+      const p = project({ clips: [clip(more)] })
+      const opened = (filmEnds?: Record<string, { last: number }>): { sound: string[]; all: string[] } => {
+        const request = { project: p, outputPath: '/o.mp4', filmEnds }
+        return { sound: buildRenderPlan({ ...request, only: 'sound' }).args, all: buildRenderPlan(request).args }
+      }
+      const [as, known] = [opened(), opened({ [p.clips[0].assetId]: { last: 2.2 } })]
+      const inputs = (args: string[]): string[] => args.slice(0, args.indexOf('-filter_complex'))
+      expect(inputs(known.sound)).toEqual(inputs(as.sound))
+      // In one go that is an input of its own, behind the picture's.
+      expect(known.all.filter((arg) => arg === '-i')).toHaveLength(as.all.filter((arg) => arg === '-i').length + 1)
+      expect(known.all[known.all.indexOf('-filter_complex') + 1]).toMatch(/\[1:a\]/)
+    }
   })
 
   it('generates a base canvas so gaps render black instead of shifting clips', () => {

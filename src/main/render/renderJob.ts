@@ -18,7 +18,7 @@ import { analyseSteady } from './steady'
 import { evenSounds, removeSounds, soundsToLookAt } from './evenSound'
 import { analyseMix, hasMixToMeasure } from './mixLoudness'
 import { PARTS_FOLDER, partsFolder, renderInParts } from './exportParts'
-import { filmPixels } from './filmFacts'
+import { filmEnds, filmPixels } from './filmFacts'
 import { writeGraph } from './graphScript'
 import { copyLooks, filterFilesOf, filterNamesOf, looksToCopy } from './filterNames'
 import { needsShortPath, windowsShortPath } from './shortPath'
@@ -252,6 +252,8 @@ export function startRender(
   const target = part ?? options.outputPath
   // One cancel for every part of the job: the analysis, the render, and the moment between the render's end and the move.
   let cancelled = false
+  /** Where the films' pictures end, once they were asked. */
+  let ends: RenderRequest['filmEnds']
   const temp = options.tempDir ?? tmpdir()
   const shape = process.platform === 'win32' ? win32 : posix
   // The files the graph's filters open by name (filterNames.ts): the looks and the caption file.
@@ -276,13 +278,13 @@ export function startRender(
      * caller's options carry under that name is replaced. The same goes for
      * `clearPalette`: only what main read of the stills reaches the plan
      * (stillFacts.ts), and for `mixGain`: only what main measured
-     * (mixLoudness.ts).
+     * (mixLoudness.ts); and for `filmEnds` (filmFacts.ts).
      */
     const steadyFolder = renderCwd(request.steady, options.steadyDir)
     const names = filterNamesOf(filterFiles, steadyFolder ?? temp, shape, copies)
     const named = Object.keys(names).length > 0
     const cwd = workingFolder(steadyFolder, named, temp)
-    request = { ...request, fontsDir, filterNames: named ? names : undefined, clearPalette, mixGain }
+    request = { ...request, fontsDir, filterNames: named ? names : undefined, clearPalette, mixGain, filmEnds: ends }
     const plan = buildRenderPlan({ ...request, outputPath: to })
     // The plan keeps `-filter_complex <graph>`; the spawn takes the file instead.
     const script = writeGraph(plan.args, temp)
@@ -344,17 +346,6 @@ export function startRender(
   // More clips than this computer can hold open at once are made in parts, if the films turn out as large as they may be (shared/render/parts.ts).
   const computer = options.computer ?? { memory: totalmem(), cores: cpus().length, platform: process.platform }
   const large = mayNeedParts(options as RenderRequest, computer)
-  // Everything at once, as always, unless the mix must be measured, a look copied, the fonts folder's short path asked for, or a picture's header or a sound read first.
-  if (!steadying && !measuring && toCopy(undefined).length === 0 && !shortening && stills.length === 0 && sounds.length === 0 && !large) {
-    const render = run(options as RenderRequest, onProgress)
-    return {
-      promise: render.promise.then(finish),
-      cancel: () => {
-        cancelled = true
-        render.cancel()
-      }
-    }
-  }
 
   /*
    * A steady clip needs its motion analysed before the render can use it, so
@@ -372,14 +363,20 @@ export function startRender(
    * running; one that lands during the copy, the question or the reading
    * starts no ffmpeg, so the chosen file is untouched and no temporary is
    * made. The reading is not waited for either: a picture on a drive that has
-   * stopped answering would hold the job, and the queue behind it. The films'
-   * own pixels are asked for in the same way, when the export may be too large
-   * for one go, and then it is made in parts (exportParts.ts).
+   * stopped answering would hold the job, and the queue behind it. Where the
+   * films' pictures end is asked for in the same way, and the films' own
+   * pixels when the export may be too large for one go, and then it is made in
+   * parts (exportParts.ts).
    */
   const ANALYSIS_SHARE = steadying ? 0.25 : 0
   const RENDER_FROM = ANALYSIS_SHARE + (measuring ? 0.05 : 0)
   let current: { cancel: () => void } | null = null
   let made: string[] = []
+  const read = <T>(reading: Promise<T>): Promise<T> =>
+    new Promise((resolve, reject) => {
+      current = { cancel: () => reject(new CancelledError()) }
+      reading.then(resolve, reject)
+    })
   const work = async (): Promise<void | { output: string }> => {
     let steady: RenderRequest['steady']
     if (sounds.length > 0) {
@@ -390,8 +387,10 @@ export function startRender(
       options = { ...options, project: even.project }
       if (cancelled) throw new CancelledError()
     }
+    ends = await read(filmEnds(options.project, options.range, () => cancelled))
+    if (cancelled) throw new CancelledError()
     if (steadying) {
-      const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))
+      const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null), ends)
       current = analysis
       steady = await analysis.promise
       if (cancelled) throw new CancelledError()
@@ -414,20 +413,15 @@ export function startRender(
       // No path in the line: the folder is the person's own (their account's name is in it). "May": letters the system's code page has still open by the full path.
       else console.warn('[forge] the fonts folder has no plain short name on this disk; burned-in captions may use a fallback face')
     }
-    const read = <T>(reading: Promise<T>): Promise<T> =>
-      new Promise((resolve, reject) => {
-        current = { cancel: () => reject(new CancelledError()) }
-        reading.then(resolve, reject)
-      })
     const clearPalette = await read(clearPalettes(stills, undefined, () => cancelled))
     if (cancelled) throw new CancelledError()
     const progress: typeof onProgress = (p, speed) => onProgress(RENDER_FROM + p * (1 - RENDER_FROM), speed)
-    const films = large ? await read(filmPixels(options.project, () => cancelled)) : {}
+    const pixels = large ? await read(filmPixels(options.project, () => cancelled)) : {}
     if (cancelled) throw new CancelledError()
-    const parts = large ? exportParts(options as RenderRequest, computer, films) : null
+    const parts = large ? exportParts({ ...options, filmEnds: ends } as RenderRequest, computer, pixels) : null
     if (parts !== null) {
       // Two numbers of the computer's and one of the edit's: nothing of the project's own words.
-      writeLog('info', 'export', `made in ${parts.length} part${parts.length === 1 ? '' : 's'}: about ${gigabytes(exportBytes(options as RenderRequest, computer, films))} of memory in one go, and the computer has ${gigabytes(computer.memory)}`)
+      writeLog('info', 'export', `made in ${parts.length} part${parts.length === 1 ? '' : 's'}: about ${gigabytes(exportBytes(options as RenderRequest, computer, pixels))} of memory in one go, and the computer has ${gigabytes(computer.memory)}`)
       const request = { ...options, steady } as RenderRequest
       const canvas = options.canvas ?? options.project.settings
       const inParts = renderInParts({

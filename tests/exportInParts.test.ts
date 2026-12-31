@@ -8,7 +8,7 @@ import type { Computer } from '@shared/render/parts'
 import { exportFailure, plainError, PLAIN_DISK_FULL, PLAIN_FILE_UNREADABLE, PLAIN_TOO_MANY_PIECES } from '@shared/errorText'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
 import { joinArgs, leastBytes, PARTS_FOLDER, partsFolder, partsList, renderInParts } from '../src/main/render/exportParts'
-import { filmPixels } from '../src/main/render/filmFacts'
+import { filmEnds, filmPixels } from '../src/main/render/filmFacts'
 import { startRender, sweepTemporaries, type RenderOptions } from '../src/main/render/renderJob'
 
 /*
@@ -34,11 +34,13 @@ const ffmpeg = vi.hoisted(() => ({
   stood: [] as string[][],
   logged: [] as string[],
   /** What the films say their pixels are. */
-  format: 'yuv420p'
+  format: 'yuv420p',
+  /** And when their last picture begins. */
+  last: 300
 }))
 
 vi.mock('../src/main/log', async (original) => ({ ...(await original<typeof import('../src/main/log')>()), writeLog: (level: string, scope: string, text: string) => ffmpeg.logged.push(`${level} ${scope} ${text}`) }))
-vi.mock('../src/main/ffmpeg/probe', async (original) => ({ ...(await original<typeof import('../src/main/ffmpeg/probe')>()), probePixelFormat: () => Promise.resolve(ffmpeg.format) }))
+vi.mock('../src/main/ffmpeg/probe', async (original) => ({ ...(await original<typeof import('../src/main/ffmpeg/probe')>()), probePixelFormat: () => Promise.resolve(ffmpeg.format), probeFilmEnd: () => Promise.resolve({ last: ffmpeg.last }) }))
 vi.mock('../src/main/ffmpeg/run', async (original) => {
   const real = await original<typeof import('../src/main/ffmpeg/run')>()
   const { existsSync: there, readdirSync: list, readFileSync: read, rmSync: remove, writeFileSync: write } = await import('node:fs')
@@ -82,6 +84,7 @@ beforeEach(() => {
   ffmpeg.logged.length = 0
   ffmpeg.at = () => undefined
   ffmpeg.format = 'yuv420p'
+  ffmpeg.last = 300
 })
 const folder = (name: string): string => mkdtempSync(join(temp, `${name}-`))
 
@@ -147,6 +150,22 @@ describe('an export made in parts', () => {
     // One line of the log, of numbers and no name.
     expect(ffmpeg.logged).toHaveLength(1)
     expect(ffmpeg.logged[0]).toMatch(/^info export made in \d parts: about \d\.\d GB of memory in one go, and the computer has 7\.0 GB$/)
+  })
+
+  it('is made where every clip runs on behind its film’s end: their sounds are as many files more, and a Mac opens 256', async () => {
+    const p = project()
+    const film = { ...p.assets[0], width: 64, height: 64 }
+    const edit = { ...p, assets: [film], clips: Array.from({ length: 120 }, (_, i) => ({ ...p.clips[0], id: `c${i}`, start: i * 3, duration: 3 })) }
+    const runs = async (last: number): Promise<Call[]> => {
+      ffmpeg.last = last
+      ffmpeg.calls.length = 0
+      await start(folder(`ends-${last}`), { project: edit, computer: { ...ROOMY, platform: 'darwin' } }).promise
+      return [...ffmpeg.calls]
+    }
+    expect(await runs(300)).toHaveLength(1)
+    const calls = await runs(0.5)
+    expect(calls.length).toBeGreaterThan(2)
+    for (const { args } of calls) expect(args.filter((arg) => arg === '-i').length).toBeLessThan(200)
   })
 
   it('hands every part all that one go is made with: the size, Steady, a look’s copy, the key’s scale, both kinds of captions, what the pictures are', async () => {
@@ -408,6 +427,21 @@ describe('what the films are asked', () => {
     })
     expect(asked.sort()).toEqual(['/a.mp4', '/b.mp4', '/gone.mp4', '/none.mp4'])
     expect(found).toEqual({ a: 3, b: 1.5 })
+    asked.length = 0
+    const ends = await filmEnds(p, undefined, undefined, (path) => {
+      asked.push(path)
+      return path === '/a.mp4' ? Promise.resolve({ last: 2 }) : path === '/b.mp4' ? Promise.resolve(null) : Promise.reject(new Error('No such file'))
+    })
+    expect(asked.sort()).toEqual(['/a.mp4', '/b.mp4', '/gone.mp4', '/none.mp4'])
+    expect(ends).toEqual({ a: { last: 2 } })
+    // Nor is one asked that the export does not draw: it may be on a drive that is not there.
+    asked.length = 0
+    const hidden = { ...p, tracks: p.tracks.map((track) => ({ ...track, hidden: true })) }
+    await filmEnds(hidden, undefined, undefined, (path) => (asked.push(path), Promise.resolve(null)))
+    expect(asked).toEqual([])
+    const [first] = p.clips
+    await filmEnds({ ...p, clips: p.clips.map((c, i) => ({ ...c, start: i === 0 ? 0 : 500 + i })) }, { start: 0, end: 10 }, undefined, (path) => (asked.push(path), Promise.resolve(null)))
+    expect(asked).toEqual([p.assets.find((asset) => asset.id === first.assetId)!.path])
   })
 
   it('and none after a stop', async () => {

@@ -82,7 +82,10 @@ describe('the analysis is for exactly the frames the export decodes', () => {
   it('the export and the analysis read the input with one function', () => {
     expect(openFilm(clip({ speed: 2 }), video, 30).input).toEqual(['-ss', '0.900000', '-i', video.path])
     const main = readFileSync(resolve(__dirname, '../src/main/render/steady.ts'), 'utf8')
-    expect(main).toContain('const { input, picture } = openFilm(clip, asset!, fps)')
+    // The plan's own words: the place in a printed film, and where the film's pictures end.
+    const opened = ['openFilm({ ...clip, inPoint: frameInFile(asset', ', clip.inPoint) }, asset']
+    for (const text of [main, readFileSync(resolve(__dirname, '../src/shared/render/plan.ts'), 'utf8')]) for (const words of opened) expect(text).toContain(words)
+    expect(main).toContain('fps, frames, endOf(asset!, ends))')
     expect(main).toContain("args: [...input, '-vf', [...picture, steadyDetectFilter(file)].join(','), '-f', 'null', '-']")
     expect(main).toContain('cwd: dir')
   })
@@ -118,7 +121,7 @@ describe('the wiring', () => {
 
   it('the export job analyses first, then renders, one cancel for both', () => {
     const job = source('src/main/render/renderJob.ts')
-    expect(job).toContain('const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null))')
+    expect(job).toContain('const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null), ends)')
     expect(job).toContain('const render = run({ ...options, steady } as RenderRequest')
     expect(source('src/main/ipc.ts')).toContain("steadyDir: join(app.getPath('userData'), 'steady'),")
   })

@@ -177,8 +177,8 @@ function project(over: Partial<Project>): Project {
 type Overlay = RenderRequest['captionOverlay']
 
 /** Every filter graph the plan builds for a project, as one string. */
-function graphOf(p: Project, range?: { start: number; end: number }, captionOverlay?: Overlay): string {
-  const args = buildRenderPlan({ project: p, outputPath: '/tmp/out.mp4', range, captionOverlay }).args
+function graphOf(p: Project, range?: { start: number; end: number }, captionOverlay?: Overlay, filmEnds?: RenderRequest['filmEnds']): string {
+  const args = buildRenderPlan({ project: p, outputPath: '/tmp/out.mp4', range, captionOverlay, filmEnds }).args
   const at = args.indexOf('-filter_complex')
   expect(at).toBeGreaterThan(-1)
   return args[at + 1]
@@ -254,6 +254,9 @@ const CLEAR_PNG = 'a PNG still, held and shaken, converted ahead of both'
 /** A picture seen through two drawn words, one that starts after it and one before (plan.ts `shapeClock`): `tpad` at both ends, then a trim. */
 const FILLED = 'two clips filled into drawn shapes on other clocks, one of them turned'
 
+/** The shape whose film ends before its clips do: `tpad`, and `select` with `prev_selected_t`, which is of 2011 (plan.ts `goOn`). */
+const RUNS_OUT = 'clips that run on behind their film’s last picture, one of them slowed'
+
 /** The shape with a drawn volume line: the sound cut into short frames ahead of it. */
 const DRAWN_LINE = 'a volume line drawn on a clip'
 
@@ -283,7 +286,7 @@ function followed(twoUp: boolean): Project {
  * where all three bugs were, because it is the part that only appears once a
  * project has more than one of something.
  */
-const SHAPES: { name: string; project: Project; range?: { start: number; end: number }; captionOverlay?: Overlay }[] = [
+const SHAPES: { name: string; project: Project; range?: { start: number; end: number }; captionOverlay?: Overlay; filmEnds?: RenderRequest['filmEnds'] }[] = [
   {
     name: 'one clip, no mixing at all',
     project: project({ clips: [clip({ id: 'a' })] })
@@ -491,6 +494,11 @@ const SHAPES: { name: string; project: Project; range?: { start: number; end: nu
     project: project({
       clips: [clip({ id: 'a', keyframes: { zoom: [{ frame: 0, value: 1.5 }], rotation: [{ frame: 0, value: 12 }], opacity: [{ frame: 0, value: 0.5 }] } })]
     })
+  },
+  {
+    name: RUNS_OUT,
+    project: project({ assets: [asset('v')], clips: [clip({ id: 'a', inPoint: 30 }), clip({ id: 'b', start: 60, inPoint: 90, speed: 0.5 })] }),
+    filmEnds: { v: { last: 2 } }
   },
   {
     // The drawn frames above are PNGs too, but the plan leaves those alone. palettePng.int is the render, in Windows CI.
@@ -746,9 +754,9 @@ const ANALYSIS_SHAPES: { name: string; args: () => string[] }[] = [
 ]
 
 describe('a filter graph runs on the oldest bundled ffmpeg', () => {
-  for (const { name, project: p, range, captionOverlay } of SHAPES) {
+  for (const { name, project: p, range, captionOverlay, filmEnds } of SHAPES) {
     it(`uses nothing merged after 2018-12-17 — ${name}`, () => {
-      const graph = graphOf(p, range, captionOverlay)
+      const graph = graphOf(p, range, captionOverlay, filmEnds)
       for (const { pattern, since, why } of TOO_NEW) {
         const hit = pattern.exec(graph)
         expect(
@@ -825,7 +833,12 @@ describe('a filter graph runs on the oldest bundled ffmpeg', () => {
 
   it('reaches the PNG still’s conversion, ahead of its hold and its move, so the scan above is not of a graph without it', () => {
     const graph = graphOf(SHAPES.find((s) => s.name === CLEAR_PNG)!.project)
-    expect(graph).toMatch(/\[0:v\]format=rgba,[^;]*tpad=[^;]*zoompan=/)
+    expect(graph).toMatch(/\[0:v\]format=rgba,[^;]*loop=loop=\d+:size=1,[^;]*zoompan=/)
+  })
+
+  it('reaches what goes on behind a film’s last picture, so the scan above is not of a graph without it', () => {
+    const shape = SHAPES.find((s) => s.name === RUNS_OUT)!
+    expect([...graphOf(shape.project, undefined, undefined, shape.filmEnds).matchAll(/tpad=stop_mode=clone:stop_duration=[\d.]+,select='lte\(t,[\d.]+\)\+gte\(t-prev_selected_t,0\.015\)'/g)]).toHaveLength(2)
   })
 
   it('reaches the short frames ahead of a drawn line, and no other form of them, so the scan above is not of a graph without them', () => {
