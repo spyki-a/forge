@@ -1,5 +1,33 @@
 # The final check list
 
+## The short list for 0.1.0-beta.2 (start here)
+
+Written 2026-12-31. The whole list below has over three hundred steps, and most
+of what is new has been tried by the session or by you in the development app.
+These fifteen are what only the **installed** app, a real phone's files and the
+**Surface** can show. About forty minutes on each computer. The number behind a step
+is its longer version below. A problem goes back to the session in your own words.
+
+| # | Do | You should see |
+|---|---|---|
+| S1 | Install the new 3dit over the old one and open it. (1 to 9) | It opens. Your settings, the AI helper and the models are still there. |
+| S2 | Open a project you made in the first beta and play it. | It looks and sounds as it did. |
+| S3 | Start 3dit a second time while it is open. (9a) | No second window: the first one comes to the front. |
+| S4 | Settings (the gear): open each of the six cards. Then the Notepad beside it: a reminder two minutes from now. | Every page opens. Telegram says "Not ready yet." The reminder comes. |
+| S5 | Beat sync: five videos from your phone, a few photos, a song you know. **Analyse & build**. (15zzk) | It cuts on the song. The picture never goes black. |
+| S6 | Press another pace and **Rebuild**, then select a piece and drag the **Moment** bar. (15zzl, 15zzm) | A new cut. The picture follows your hand. |
+| S7 | Narration, **My words, my photos**: three lines, three photos, **Build**. (15zn to 15zp) | Posters, one for each line, the person cut out in dots. On the Surface note how long it takes. |
+| S8 | Narration, **My video**: a minute of you talking, **Hear what I say**, **Build**, then **Cut them**. (15zy to 15zzg) | Posters on some lines, captions under your chin, no long pauses. |
+| S9 | Library > **Props**: drag two onto the edit. Play. (15z, 15zs) | Each comes with its own sound. |
+| S10 | Right-click a clip with singing and press **Split vocals and music**. (27c) | The voice on one track, the music on another. |
+| S11 | Five clips from your phone one behind the other, each used to its very end; one of them trimmed on the phone first. Export and step through the cuts. (15zzp) | No black frame at any cut. The export ends well. |
+| S12 | A screen recording cut where nothing moves, the front deleted. Export. (15zzq) | The file begins with what was on the screen at the cut. |
+| S13 | Export S7 and S8 and play the files on your phone. | The same pictures at the same moments, and the sound. |
+| S14 | Quit during an export, press **Cancel**, then quit again. (11a) | It asks before it stops the export. |
+| S15 | Help > **Report a Problem…**, write "test", read what it would send, **Send**. (21) | No file name of yours and no folder in it. It says it was sent. |
+
+---
+
 Written 2026-12-08 by the session, after all the work before the beta was
 built. Brought up to date on 2026-12-09, after the nine small fixes you said
 yes to that day ("ill go with your recommendation") were built: the steps
@@ -264,6 +292,8 @@ folder path.
 | 15zzm | Select a piece and drag the window of the **Moment** bar over the waveform. (For 0.1.0-beta.2 only.) | The picture follows your hand and is never black. The piece stays where it is, as long as it was. |
 | 15zzn | Put one of the videos on the timeline first, then build. (For 0.1.0-beta.2 only.) | The tile says that a clip is heard under the reel. **Mute them** ends it. |
 | 15zzo | On the Surface, export a reel of a minute with 30 pieces or more of 4K. (For 0.1.0-beta.2 only.) | It ends well and the computer stays usable. Write down how long it took. |
+| 15zzp | Put five clips from your phone one behind the other, each used to its very end, and export. Step through the file frame by frame around each cut. (For 0.1.0-beta.2 only.) | No black frame before any cut. |
+| 15zzq | Take a screen recording, cut it at a place where nothing on the screen moves, delete the part before the cut, and export. (For 0.1.0-beta.2 only.) | The file begins with what the window shows at the cut, not with what comes later. |
 | 16 | From Finder or Explorer, drop a photo onto the tiles on the left, the OUTPUT strip and Settings; then a link dragged from a browser. Then drop a photo onto Upload, the preview and the timeline, and a folder onto Upload. | The first ones: nothing happens. The photo imports and lands where you dropped it. The folder becomes a project folder. |
 | 16a | Put a photo on a video track with nothing after it, and drag its right edge out past 5 seconds. (For 0.1.0-beta.2 only.) | The photo follows the edge as far as you drag. |
 | 16b | With room before the photo, drag its left edge to the left. (For 0.1.0-beta.2 only.) | The photo grows earlier. |

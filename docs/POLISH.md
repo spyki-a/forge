@@ -4349,7 +4349,7 @@ to 34n, and the corrected 28c, 34 and 34a.
 
 Found while measuring the palette PNG fault (`docs/EFFECTS.md` §71, fixed).
 Each of these is older than UI Round 1 and was the same before that fix.
-Item 1 is fixed, and item 4 for words; the rest are not. Items 8 to 16 were found on 2026-12-25,
+Item 1 is fixed, item 4 for words and the first half of item 8; the rest are not. Items 8 to 16 were found on 2026-12-25,
 while fixing item 1, and none of them makes an export fail.
 
 1. **Fixed 2026-12-25 (`0aa1b47`, for 0.1.0-beta.2, not released): a clip
@@ -4390,14 +4390,14 @@ while fixing item 1, and none of them makes an export fail.
    the look-alike check) counts the colour hidden under its clear part, and
    the picture sent to the model has black there. Numbers only; no picture a
    person sees.
-8. **A clip turned by rotation KEYFRAMES leaves pieces of its earlier frames
-   around it in the export**, and with keys that pass a quarter turn it is cut
-   at its sides. Any clip, filled or not. The first is `rotate`'s
-   `fillcolor=none`, which clears nothing (`black@0` read right on every
-   frame); the second is `widestTurn`, which sizes the frame for the largest
-   angle and not the largest extent (the box's diagonal is always enough).
-   The one on this list a person is most likely to meet. It belongs with the
-   camera moves and keyframes the owner wants to look at together.
+8. **The first half fixed 2026-12-29 (`docs/EFFECTS.md` §91, for
+   0.1.0-beta.2, not released): a clip turned by rotation KEYFRAMES left
+   pieces of its earlier frames around it in the export.** It was `rotate`'s
+   `fillcolor=none`, which clears nothing. **Not fixed**: with keys that pass
+   a quarter turn the clip is cut at its sides, because `widestTurn` sizes the
+   frame for the largest angle and not the largest extent (the box's diagonal
+   is always enough). It belongs with the camera moves and keyframes the owner
+   wants to look at together.
 9. **A clip sticker at another speed keeps its cut-out at normal speed**, so
    the cut-out slides off its subject in the export.
 10. **A video used as a shape ignores its own speed** in the export.
@@ -4474,3 +4474,11 @@ Found 2026-12-27, while Narration and the props' sounds were built, not fixed:
     Upload puts it on that track. Add music does not.
 31. **A new audio track made beside the props' sounds is named A4**: the names count every track
     of the kind.
+
+Found 2026-12-29, while the end of a film's picture was mended (`docs/EFFECTS.md` §91), not fixed:
+
+32. **A colour layer over the timeline** (warm, cool, curves) softens the colours of the whole film, also where it is not:
+    the filter changes the pixel format for all of it.
+33. **A turned clip with Zoom in** has a thin dark line round it in the file. With the camera moves (item 8).
+34. **The sound of a very long cut talk**: an export in parts makes its sound in one go, so a talk of more than about 130
+    heard clips with long folder names on Windows, or 250 on the Mac, can still fail.

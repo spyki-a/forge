@@ -2829,10 +2829,9 @@
 >   second play was black for half of the time.
 > - **Mute them**: clips already on the timeline are heard under the reel; the tile says so, and one press ends it.
 > - **An older fault mended on the way**: a song at another speed, alone in an export, was heard too early.
-> - **An older fault found and left, the next small piece**: an ordinary clip whose sound is a little longer than its
->   picture (many phone clips) can show one to eight black frames right before the next clip, in the exported
->   file. The reel's own pieces stop at the picture's end and have none. With it: a slowed clip that lies wholly
->   behind its film's last picture ends the export (`docs/EFFECTS.md` §90).
+> - **An older fault found on the way**: an ordinary clip whose sound is a little longer than its picture (many phone
+>   clips) could show one to eight black frames right before the next clip, in the exported file. Mended in the piece
+>   after this one, below.
 >
 > **Not there**: it does not know what is in a video, so it picks no best moment. A tall reel shows
 > the middle of a wide video: press **Reframe to 9:16** over the picture after the build and it follows the
@@ -2855,6 +2854,40 @@
 >
 > `docs/EFFECTS.md` §90, `docs/SECURITY.md` §36, `docs/WINDOW.md` §8.10, `docs/WHERE-THINGS-ARE.md` (Beat sync, the Trimmer),
 > `docs/PRODUCT.md` 4.8, `docs/CHECKLIST.md` rows 15zzk to 15zzo and 35d.
+
+>
+> **2026-12-31: three older faults of the export, and half the memory** (built for `0.1.0-beta.2`, not released).
+>
+> - **No black frames before a cut.** A clip whose sound is a little longer than its picture (many phone clips)
+>   ended in up to eight black frames in the exported file; a screen recording whose last picture stays for seconds
+>   was black for all of them. A clip goes on with its last picture now, as the window always showed it. A
+>   slowed or held clip cut from behind the last picture made the whole export fail; it does not.
+> - **A cut-up talk takes half the memory to export**: 20 pieces of 1080x1920 with their sound 5.7 GB, now 2.5, in
+>   the same time.
+> - **A screen recording cut where nothing moved** began, in the file, with the picture that comes seconds later. Now
+>   with what was on.
+> - **Beside these**: a photo in a project of 60 frames a second ended in one black frame at one length in four; a
+>   clip turned by keyframes left pieces of itself around it (`docs/POLISH.md`, "Found after Round 10", item 8); a freeze
+>   from an old AVI or MKV ended a frame or two early.
+> - **And one that CI found**: an export with a clip from the very end of a film trimmed on a phone could fail.
+>
+> **Not tried**: Windows by hand; a real phone's clip and a real screen recording (all made-up films here).
+>
+> Checked: 15,401 tests, none failed, 84 skip themselves; both typechecks; the
+> build. Looked at by others four times and mended after each; thousands of clips of every kind against the version before:
+> an ordinary edit is the same to the byte. In the built app: a project with each of the three, opened and exported, every
+> frame the right picture.
+>
+> CI on `fcebc2b`: green on Windows; its macOS job got no machine. On `9ba9a85`: five red on Windows, all in
+> `filmEnd.int`: one the fault with the phone's film above, four the tests' own films, which the 2018 build writes without
+> their last picture. On `964f47a`: green on Windows (run 52998827204). The macOS job got no machine at GitHub in all
+> three; the whole suite is green on this Mac.
+>
+> **2026-12-31, later: made ready for 0.1.0-beta.2, nothing released.** The version is raised and `docs/TESTERS.md`
+> brought up to date with it, so test installers can be built. `docs/CHECKLIST.md` begins with a short list of fifteen
+> steps for the installed app. The website's words for that day wait for the owner's yes.
+>
+> `docs/EFFECTS.md` §91, `docs/CHECKLIST.md` rows 15zzp and 15zzq.
 
 ## 0. What "beta" means
 

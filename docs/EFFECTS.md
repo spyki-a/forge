@@ -13820,8 +13820,114 @@ made it worse. An open film of 4K counts as four of the 48 places kept, so forty
 .9 GB for the whole app; with the Beat sync tile open beside it and forty 4K videos in that 1.3 GB, and once
 42 pictures of the window black in the first play. **Still so: 4K comes at about twelve pictures a second here.** Only smaller copies
 for playing would change that.
-**Left**: an ordinary clip whose sound outlasts its picture still exports up to eight black frames before the
-next clip; the reel's own pieces and the Moment bar stop at the picture's end. And `tpad=stop_mode=clone` on a
-stream with no picture at all ends ffmpeg itself (`trim=start=10,tpad=stop_mode=clone:stop=1` of a second of
-colour: SIGSEGV): a slowed clip that lies wholly behind its film's last picture ends the export. So the cure for
-the first is not that filter on every clip.
+An ordinary clip whose sound outlasts its picture exported up to eight black frames before the next clip, where the
+reel's own pieces and the Moment bar stop at the picture's end: §91.
+
+## 91. A clip that runs on behind its film's last picture, and a film's sound opened by itself (2026-12-29)
+
+`openFilm`, `goOn`, `openLate`, `holdsLast` and `filmSounds` in `src/shared/render/plan.ts`; `probeFilmEnd` in
+`src/main/ffmpeg/probe.ts`, asked for every film an export draws by `src/main/render/filmFacts.ts`. Its test is
+`tests/integration/filmEnd.int.test.ts`.
+
+**What was wrong, for as long as there has been an export.** A file is as long as its longest stream. In a phone's
+clip that is often the sound, by a few frames; in a recording of a still screen the last picture comes seconds
+before the end. The window goes on with the last picture. The export went black, from the last picture to the cut;
+a clip cut behind it altogether had no picture, and slowed or held it ended the whole export:
+`tpad=stop_mode=clone` on a stream with no picture at all ends ffmpeg itself (SIGSEGV, exit 139).
+
+**What it is now.** Main asks where each film's last picture begins. A clip that needs more than there is, is
+opened at that picture at the latest, and the picture is repeated IN FRONT of all that is made of it, so a speed, a
+dissolve, a key and a move run on. Held over the finished frame instead (`overlay`'s own `eof_action=repeat`, the
+first version) a fade, a dissolve and every key stood still.
+
+- `-ss` drops the pictures that began before the cut, so a cut inside a still ending gives NONE. `-noaccurate_seek`
+  lets everything from the key frame on through, and the `trim` takes off what lies before.
+- In a film of open groups of pictures the decoder keeps back the last few when it is opened near the end: of a film
+  of 15 pictures a second, opened a tenth of a second before its last, none came. So it is the last one that COMES
+  that is repeated, which may be one to four before the last there is. Which one that is depends on where the film is
+  opened, so a part that begins late (`openLate`) opens it no later than a whole export does, or the still picture
+  changed at the border.
+- `tpad` repeats at the stream's own rate. A browser's recording says a thousand a second (`r_frame_rate`
+  1000/1, `avg` 0/0): 15 s of one took 101 s to draw, and 9.5 s with the repeated ones thinned to one in 15 ms.
+- And it counts them on the stream's own clock: at 30 a second an MKV's thousandths put each 33 ms behind the last and
+  not 33.3, so after two minutes a fade stopped half way. A tenth more is asked for than is needed.
+- A film with no index (`.ts`, `.mpg`): a seek lands on the NEXT key frame, and behind the last there is none. It is
+  opened on a key frame at least 0.2 s before its last picture; that is read from its packets, by the time they are
+  DECODED at.
+- ffprobe marks a packet that is never shown with `D` in its flags: a phone's trim leaves the pictures in the file
+  and only changes its edit list. An old AVI's packets have a `dts` and no `pts`, and one of a few bytes stands for
+  each picture its recorder dropped.
+- The files are asked before the export starts. One on a drive that does not answer is let go of after 15 s, and at once
+  at Stop and at quit (an `AbortSignal`): an ffprobe left behind stays when the app is gone.
+- `overlay` still holds the last frame of these clips, of every re-timed one and of every AVI's, for a frame that is
+  lost at the end of a stream. Forty of 1080x1920: 4.8 GB, 5.1 reckoned (`parts.ts` counts three pictures more for each).
+
+**A film's sound is an input of its own, for every film clip that is heard.** One input that gives the picture and the
+sound makes ffmpeg read on in every file for the mix, and hold the pictures it decoded on the way. Cut-up talk with its
+sound, 1080x1920, memory in MB:
+
+| | one input | two | the same, muted | reckoned |
+|---|---|---|---|---|
+| 8 clips of 2 s | 3,285 | 1,448 | 1,321 | 1,402 |
+| 8 clips of 8 s | 3,823 | 1,452 | | |
+| 20 clips of 2 s | 5,737 | 2,475 | 2,282 | 2,543 |
+
+In the same time. It costs one more open file and one more name on the command line for each, which `parts.ts` counts.
+A film with no index gets its own beginning on both (`ownBeginning`), or the two drift apart: for ffmpeg it begins where
+the first stream begins that is read.
+
+**Clocks that tick once a picture** (an AVI, some MOVs), in a project faster than the film:
+
+- a freeze is made by `loop`, counted in frames of the project and on a clock of its own (`settb=AVTB`). On the
+  film's, a long one from an MKV ended one to three frames early, and a short one from an AVI one or two;
+- `settb=AVTB` on a film that plays is NOT safe: of a film of 60 in a project of 30 it showed 167 of 526 other
+  pictures, unevenly.
+
+**A photo was read 25 times a second**, and in a project of 60 the last of those was over before the clip was: at one
+length in four the photo's last frame was black. It is read for one picture more. `-framerate` cures it too, and a
+photo of 24 million pixels took 5.9 s where it took 2.5.
+
+**A ramp of a slide show** (one picture a second) may have one picture in the whole clip; the ramp's clock ends
+where it begins, `fps` hands on nothing, and a two-up of it ended the export. Two more are repeated behind its
+`setpts`, only where the film's end is known: where it is not, nothing is repeated at all, or `tpad` with nothing to
+repeat ends the export.
+
+**A film used as a shape** begins with `fps=…:start_time=0`, as the clip it cuts does, or its first frame was empty.
+
+**`rotate` with `fillcolor=none` clears nothing.** What stands beside the turned picture is what the
+memory held before, and on a clip turned by keys that was the clip itself, a few frames ago: 7,263 points of it in 39
+frames where it was not, none with `black@0` (its alpha is nought, so nothing black is seen).
+
+**A cut in the middle of a still stretch.** A recorder of a screen writes no picture while nothing on it moves. `-ss`
+drops the picture that is on at the cut, because it began before it, so the clip began with the one that comes NEXT,
+seconds early; the window shows the right one. Main asks ffprobe what is on at every cut of a film
+(`-read_intervals` takes many places in one call: 200 cuts of ten minutes in 0.1 s), and where nothing new comes for more
+than 0.05 s the film is opened before the picture that is on, and that one is put on the cut (`fromStill`).
+
+- ffprobe stops reading at the first packet past the place's end, and packets come in the order they are DECODED: of a
+  stretch longer than was asked for, the last picture before it is not among them. So a cut whose next picture was not
+  met is asked for again, further: 1 s, 10, 100, the whole film.
+- **An MP4 or MOV is searched by when its pictures are DECODED.** With pictures that lean on later ones (x264's own
+  defaults) the key frame BEHIND a still stretch is decoded at the time of the picture two before it, so a seek into the
+  stretch lands behind it: one cut in seven of those in a pause, in screens encoded again by x264. So a time is sure only
+  when one place read has a picture before it and one behind it; otherwise it is asked for from earlier, and the film is
+  opened in front of that key frame's own time (`Still.open`). The same for a part of an export that begins inside a clip.
+- ffprobe says nothing of where one place's packets end and the next one's begin. Asked for from the last to the first,
+  each begins with a key frame no later than the one before did, which tells them apart.
+- `minterpolate` makes no picture at all out of a single one: a smoothed clip that lies wholly in a stretch was black. It
+  is given that picture at the project's rate.
+- Of a long film with one key frame every place is read from the front, and past 32 MB of answers `execFile` fails: then
+  it is asked once, over all of them.
+- **A film trimmed without being coded again, as a phone does it, still holds what comes behind its end.** Its edit list
+  says how long it is shown, and ffprobe marks the rest `D`. A key frame there can be decoded before the last picture that
+  is shown (10.0 s, and one of 11.0 s decoded at 9.33): a seek to 9.9 lands on it, no picture comes, and `tpad` with nothing
+  to repeat ends the export. `FilmEnd.open` is in front of it. Found by CI on Windows, on this section's first push.
+- **The 2018 build writes such films itself.** It reckons the length of an MP4's pictures by when they are DECODED, so with
+  pictures that lean on later ones the last one after a pause is behind its own edit list and is never shown. A test that
+  makes a film with a pause in it writes it with `written` (`filmEnd.int.test.ts`), which gives the picture back. To have
+  it on the Mac: write the list's length, 12 bytes behind `elst`, as the last decode time less the first, and one picture.
+- An ordinary film of 24 a second or more has no such stretch, and is opened as it always was. Films with no index are too.
+
+**Left.** A film whose length no part of the file says is read front to back once before the
+export. A moment or a print made from behind a film's end, or cut in a still stretch. Smooth slow-motion with fewer than three pictures left has
+nothing to blend. The sound of an export in parts is made in one go, with every heard clip open.
