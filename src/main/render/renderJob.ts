@@ -394,7 +394,7 @@ export function startRender(
       options = { ...options, project: even.project }
       if (cancelled) throw new CancelledError()
     }
-    ends = await read(filmEnds(options.project, options.range, asking.signal))
+    ends = await read(filmEnds(options.project, options.range, asking.signal, undefined, large))
     if (cancelled) throw new CancelledError()
     if (steadying) {
       const analysis = analyseSteady(options.project, options.steadyDir!, (f) => onProgress(f * ANALYSIS_SHARE, null), ends)

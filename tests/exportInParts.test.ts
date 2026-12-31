@@ -458,6 +458,27 @@ describe('what the films are asked', () => {
     expect(asked).toEqual([p.assets.find((asset) => asset.id === first.assetId)!.path])
   })
 
+  it('each is asked for what is on where its own clips are cut', async () => {
+    const p = with_([film('a', '/a.mp4'), film('b', '/b.mp4')])
+    const base = p.clips[0]
+    const cutAt = (assetId: string, inPoint: number, i: number): Clip => ({ ...base, id: `x${i}`, assetId, inPoint, start: i * 100 })
+    const asked: Record<string, readonly number[]> = {}
+    const { fps } = p.settings
+    await filmEnds({ ...p, clips: [cutAt('a', 0, 0), cutAt('b', fps, 1), cutAt('a', fps * 3, 2), cutAt('a', fps * 9, 9)] }, { start: 0, end: 250 }, undefined, (path, _unindexed, _signal, cuts) => {
+      asked[path] = cuts
+      return Promise.resolve(null)
+    })
+    expect(asked).toEqual({ '/a.mp4': [0, 3], '/b.mp4': [1] })
+    // And, in an export that may be made in parts, where one can begin inside a clip: at an edge of another, in whole seconds.
+    const long = { ...cutAt('a', fps, 0), duration: fps * 20 }
+    const over = { ...cutAt('b', 0, 1), start: fps * 7, duration: fps * 4 }
+    const edit = { ...p, clips: [long, over] }
+    for (const inParts of [false, true]) {
+      await filmEnds(edit, { start: fps * 3, end: fps * 18 }, undefined, (path, _unindexed, _signal, cuts) => ((asked[path] = [...cuts].sort((a, b) => a - b)), Promise.resolve(null)), inParts)
+      expect(asked['/a.mp4']).toEqual(inParts ? [1, 3, 7, 11] : [1])
+    }
+  })
+
   it('and none after a stop', async () => {
     const asked: string[] = []
     const stop = new AbortController()

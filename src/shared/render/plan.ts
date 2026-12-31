@@ -92,6 +92,18 @@ export interface FilmEnd {
   last: number
   /** For a film with no index: where to open it for a clip near its end. It is on a key frame a little before the last picture. */
   key?: number
+  /** The stretches in which nothing new came, where a clip of this export begins or may be begun again by a part of it. */
+  stills?: readonly Still[]
+}
+
+/** A stretch of a film with no new picture in it, in the seconds `-ss` counts in. */
+export interface Still {
+  /** When the picture that is on in it began. */
+  on: number
+  /** When the next one begins. */
+  next: number
+  /** Where the film is opened at the latest to have it: a seek may land on the key frame behind the stretch already (`stillsAt`, main/ffmpeg/probe.ts). */
+  open: number
 }
 
 export interface RenderRequest {
@@ -568,6 +580,10 @@ export const MAY_CHANGE_SIZE: ReadonlySet<string> = new Set(['webm', 'mkv'])
  * what lies before the cut. A clip's sound is opened by itself, as if nothing
  * were known of that (`filmSounds`).
  *
+ * A clip cut in the middle of a still stretch (a recorded screen on which
+ * nothing moved) has the picture that is on at its cut too (`fromStill`).
+ * Without it, it began with the next one, seconds early.
+ *
  * A film with no index is opened on a key frame a little before its last
  * picture (`FilmEnd.key`) by a clip cut after that one: there is none to land on.
  *
@@ -576,7 +592,7 @@ export const MAY_CHANGE_SIZE: ReadonlySet<string> = new Set(['webm', 'mkv'])
  * frame longer, by the run-up. Emulated, not run.
  */
 export function openFilm(
-  clip: Pick<Clip, 'inPoint' | 'speed' | 'duration' | 'ramp' | 'hold'>,
+  clip: Pick<Clip, 'inPoint' | 'speed' | 'duration' | 'ramp' | 'hold' | 'smoothSlow'>,
   asset: Pick<MediaAsset, 'path'>,
   fps: number,
   sourceFrames = sourceFramesFor(clip),
@@ -591,7 +607,8 @@ export function openFilm(
   const shown = runsOut ? Math.min(cut, Math.max(0, end.last - 0.001)) : cut
   const unindexed = NO_KEY_FRAME_INDEX.has(kind)
   const onKey = unindexed && end?.key !== undefined && shown > end.key ? Math.max(0, end.key - 0.001) : null
-  const from = onKey ?? (unindexed ? cut : Math.max(0, shown - FILM_RUN_UP_SECONDS))
+  const still = stillAt(cut, end)
+  const from = onKey ?? (unindexed ? cut : Math.max(0, (still?.open ?? shown) - FILM_RUN_UP_SECONDS))
   const runUp = cut - from
   return {
     input: [
@@ -604,6 +621,9 @@ export function openFilm(
     picture: [
       ...(resizes ? ['scale'] : []),
       ...(runUp > 0 ? [`setpts=PTS-${ticks(shown)}+${ticks(from)}`] : []),
+      ...(still ? fromStill(still, cut) : []),
+      // Smoothing draws nothing at all out of a single picture, and there may be no other in the whole clip.
+      ...(still && clip.smoothSlow ? [`fps=${fps}`] : []),
       ...(runsOut ? goOn(end.last - shown, length) : []),
       ...(runUp > 0 || runsOut ? [`trim=start=0:duration=${length.toFixed(6)}`] : [])
     ],
@@ -613,6 +633,12 @@ export function openFilm(
 
 /** Whether what a film is asked for, to this second of it, goes past the beginning of its last picture. */
 const runsPast = (end: FilmEnd, to: number): boolean => to > end.last + 0.001
+
+/** The still stretch a clip cut here begins in. In that behind the last picture there is no next one, and `openFilm` does it by itself. */
+const stillAt = (cut: number, end: FilmEnd | undefined): Still | undefined => end?.stills?.find(({ on, next }) => on <= cut && cut < next)
+
+/** The picture that was on at the cut, come at the cut; those before it are left out. Behind the `setpts` that counts from the cut. */
+const fromStill = ({ on }: Still, cut: number): string[] => [`select='gte(t,${(on - cut - 0.001).toFixed(6)})'`, `setpts='max(PTS,0)'`]
 
 /**
  * A stream's last picture, which comes at `last`, repeated to `to`, and half a
@@ -700,8 +726,8 @@ export function leftOut(clip: Clip, asset: MediaAsset, from: number, fps: number
  * `-noaccurate_seek` keeps what lies between the key frame and the place asked
  * for: in a film of few frames, a recording of a still screen, the picture
  * that is up there may have come seconds before, and the chain's `fps` holds
- * it. Not one from before the clip's own first frame: there `openFilm` shows
- * the next one that comes. The end is a little late, and not counted from the
+ * it; also one from before the clip's own first frame, where main found that
+ * it is on (`fromStill`). The end is a little late, and not counted from the
  * first picture left as `openFilm`'s is: what is read past the clip is not
  * shown.
  */
@@ -709,12 +735,15 @@ function openLate(clip: Clip, asset: MediaAsset, fps: number, left: number, end?
   const cut = framesToSeconds(clip.inPoint, fps)
   const to = cut + framesToSeconds(clip.duration, fps)
   const runUp = Math.min(FILM_RUN_UP_SECONDS, cut)
+  const still = stillAt(cut, end)
   const place = cut - runUp + left / fps
-  // Where `openFilm` opens it at the latest, or of a film of open groups another picture is the last one that comes, and the still picture changes where the part begins.
-  const from = end && runsPast(end, to) ? Math.min(place, Math.max(0, end.last - 0.001 - FILM_RUN_UP_SECONDS)) : place
+  // At a place in a still stretch no later than the picture that is on there asks for.
+  const waits = stillAt(cut + left / fps, end)
+  // And of a film that runs out where `openFilm` opens it at the latest: of one of open groups another picture is the last one that comes, and the still picture changes where the part begins.
+  const from = Math.max(0, Math.min(place, ...(waits ? [waits.open - FILM_RUN_UP_SECONDS] : []), ...(end && runsPast(end, to) ? [end.last - 0.001 - FILM_RUN_UP_SECONDS] : [])))
   return {
     input: ['-itsoffset', String(Number((left / fps - (place - from)).toFixed(6))), '-noaccurate_seek', ...openedAt(from), '-i', localInput(asset.path)],
-    picture: [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, ...(end && runsPast(end, to) ? goOn(end.last - cut, to - cut) : []), `trim=start=0:end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
+    picture: [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, ...(still ? fromStill(still, cut) : []), ...(end && runsPast(end, to) ? goOn(end.last - cut, to - cut) : []), `trim=start=0:end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],
     runUp
   }
 }

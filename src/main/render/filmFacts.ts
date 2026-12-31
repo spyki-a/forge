@@ -2,8 +2,8 @@ import { isLocalAbsolutePath } from '@shared/localPath'
 import { extOf } from '@shared/media'
 import { pixelBytes, type FilmPixels } from '@shared/render/parts'
 import type { FrameRange } from '@shared/render/exportShape'
-import { NO_KEY_FRAME_INDEX, clipsForRange, type FilmEnd } from '@shared/render/plan'
-import type { MediaAsset, Project } from '@shared/timeline'
+import { NO_KEY_FRAME_INDEX, clipsForRange, leftOut, type FilmEnd } from '@shared/render/plan'
+import { clipEnd, framesToSeconds, type MediaAsset, type Project } from '@shared/timeline'
 import { PROBE_LIMIT, probeFilmEnd, probePixelFormat } from '../ffmpeg/probe'
 
 /*
@@ -41,26 +41,36 @@ export async function filmPixels(
 
 /**
  * Where the pictures of each film end that this export draws, by asset id,
- * under the same rules. Not of one on a hidden track or outside the marks: the
+ * under the same rules; and what is on where its clips are cut and, when the
+ * export may be made in parts, where one may begin again inside a clip
+ * (`leftOut`): a part begins and ends where some clip does. Not of one on a hidden track or outside the marks: the
  * export does not open that, and it may be on a drive that is not there.
  */
 export async function filmEnds(
   project: Project,
   range: FrameRange | undefined,
   signal?: AbortSignal,
-  ask: (path: string, unindexed: boolean, signal?: AbortSignal) => Promise<FilmEnd | null> = probeFilmEnd
+  ask: (path: string, unindexed: boolean, signal: AbortSignal | undefined, cuts: readonly number[]) => Promise<FilmEnd | null> = probeFilmEnd,
+  inParts = false
 ): Promise<Record<string, FilmEnd>> {
   const shown = new Set(project.tracks.filter((track) => track.kind === 'video' && !track.hidden).map((track) => track.id))
   const drawn = (range ? clipsForRange(project.clips, range) : project.clips).filter((clip) => shown.has(clip.trackId))
-  return ofEach(filmsOf({ ...project, clips: drawn }), signal, (path) => ask(path, NO_KEY_FRAME_INDEX.has(extOf(path)), signal))
+  const { fps } = project.settings
+  const edges = inParts ? [...new Set([range?.start ?? 0, ...drawn.flatMap((clip) => [clip.start, clipEnd(clip)])])] : []
+  return ofEach(filmsOf({ ...project, clips: drawn }), signal, (path, film) => {
+    const cuts = drawn
+      .filter((clip) => clip.assetId === film.id)
+      .flatMap((clip) => [0, ...edges.filter((at) => at > clip.start && at < clipEnd(clip)).map((at) => leftOut(clip, film, at, fps))].map((left) => framesToSeconds(clip.inPoint + left, fps)))
+    return ask(path, NO_KEY_FRAME_INDEX.has(extOf(path)), signal, cuts)
+  })
 }
 
-async function ofEach<T>(films: readonly MediaAsset[], signal: AbortSignal | undefined, ask: (path: string) => Promise<T | null>): Promise<Record<string, T>> {
+async function ofEach<T>(films: readonly MediaAsset[], signal: AbortSignal | undefined, ask: (path: string, film: MediaAsset) => Promise<T | null>): Promise<Record<string, T>> {
   const found: [string, T][] = []
   const waiting = films.filter((film) => isLocalAbsolutePath(film.path))
   const worker = async (): Promise<void> => {
     for (let film = waiting.pop(); film && !signal?.aborted; film = waiting.pop()) {
-      const answer = await ask(film.path).catch(() => null)
+      const answer = await ask(film.path, film).catch(() => null)
       if (answer !== null) found.push([film.id, answer])
     }
   }

@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises'
 import type { MediaInfo } from '@shared/types'
 import { extOf, kindForExt, uprightSize, type ProbedPicture } from '@shared/media'
 import { mapLimit } from '@shared/mapLimit'
-import type { FilmEnd } from '@shared/render/plan'
+import type { FilmEnd, Still } from '@shared/render/plan'
 import { FFPROBE_PATH } from './paths'
 
 interface FfprobeStream extends ProbedPicture {
@@ -143,14 +143,23 @@ const KEY_BEFORE_SECONDS = 0.2
 /** A file on a drive that does not answer is let go, and the export is made as if nothing had been asked. */
 const END_TIMEOUT_MS = 15_000
 
-/** The times of a film's packets from a place on, in its own clock, and whether each is a key frame's. Those the file says are never shown are left out. */
-function packetsFrom(path: string, place: string, limit: number, signal?: AbortSignal): Promise<{ pts: number; dts: number; key: boolean }[]> {
+/** A packet of a film's picture: when it is shown and when it is decoded, in the file's own clock, and whether there is a picture in it that is shown at all. */
+interface Packet {
+  pts: number
+  dts: number
+  key: boolean
+  shown: boolean
+}
+
+/** A film's packets from a place on, or in several (ffprobe's `start%end`, with a comma between), in the order they are decoded. */
+function packetsFrom(path: string, place: string, limit: number, signal?: AbortSignal): Promise<Packet[]> {
   // Not as JSON: an hour of a film with no index is asked for whole, and that is 22 MB of it, where this is 3.
   const asked = ['-v', 'error', '-select_streams', 'V:0', '-show_entries', 'packet=pts_time,dts_time,size,flags', '-of', 'csv=p=0', '-read_intervals', place, path]
   // An AVI has one of a few bytes for each picture that was dropped: there is none in it.
   const least = extOf(path) === 'avi' ? 9 : 0
   return new Promise((resolve, reject) => {
-    execFile(FFPROBE_PATH, asked, { maxBuffer: 32 * 1024 * 1024, windowsHide: true, timeout: limit, killSignal: 'SIGKILL', signal }, (err, stdout) => {
+    // A limit of nought is none at all to `execFile`.
+    execFile(FFPROBE_PATH, asked, { maxBuffer: 32 * 1024 * 1024, windowsHide: true, timeout: Math.max(1, limit), killSignal: 'SIGKILL', signal }, (err, stdout) => {
       if (err) return reject(new Error('ffprobe could not read the packets'))
       resolve(
         stdout.split(/\r?\n/).flatMap((line) => {
@@ -158,11 +167,86 @@ function packetsFrom(path: string, place: string, limit: number, signal?: AbortS
           const [shown, decoded] = [parseFloat(pts), parseFloat(dts)]
           // An old AVI has only the time its packets are decoded at.
           const at = Number.isFinite(shown) ? shown : decoded
-          return !Number.isFinite(at) || Number(size) < least || flags.includes('D') ? [] : [{ pts: at, dts: Number.isFinite(decoded) ? decoded : at, key: flags.startsWith('K') }]
+          return Number.isFinite(at) ? [{ pts: at, dts: Number.isFinite(decoded) ? decoded : at, key: flags.startsWith('K'), shown: Number(size) >= least && !flags.includes('D') }] : []
         })
       )
     })
   })
+}
+
+/** With nothing new for longer than this behind a cut it lies in a still stretch. In an ordinary film, of 24 a second or more, a picture is not on for so long. */
+const STILL_SECONDS = 0.05
+/** Seconds of a film read from a cut on; and from so long before it to so long behind it, only for the cuts that say nothing yet. */
+const STILL_REACH = [1, 10, 100]
+/** Places in one call: each is about twenty letters, and Windows' command line ends at 32,767. */
+const PLACES = 500
+
+/** The packets of several places apart. Each place begins with a key frame, and they are asked for from the last to the first, so with one that is no later than the one before began with. */
+function placesApart(packets: readonly Packet[]): Packet[][] {
+  const places: Packet[][] = []
+  for (const packet of packets) {
+    const place = places.at(-1)
+    if (!place || (packet.key && packet.pts <= place[0].pts)) places.push([packet])
+    else place.push(packet)
+  }
+  return places
+}
+
+/**
+ * The still stretches the given times lie in (`FilmEnd.stills`), in the
+ * seconds `-ss` counts in. A recorder of a screen writes no picture while
+ * nothing on it moves.
+ *
+ * ffprobe goes to a key frame and reads on until a picture comes that is
+ * behind the place: 200 times of ten minutes in 0.1 s. What it read is in the
+ * order pictures are DECODED in, with none left out, so a time is sure only
+ * when one place has a picture before it and one behind it. There may be none
+ * before: an MP4 is searched by when pictures are decoded, and with pictures
+ * that lean on later ones the key frame behind a still stretch counts as from
+ * before it. So the next question begins earlier, and that is where the film
+ * has to be opened as well (`Still.open`).
+ *
+ * What was found stays when a question fails.
+ */
+async function stillsAt(path: string, times: readonly number[], starts: number, last: number, limit: number, signal?: AbortSignal): Promise<Still[]> {
+  const found = new Map<number, Still>()
+  const by = Date.now() + limit
+  const place = (from: number, to: number): string => `${(starts + Math.max(0, from)).toFixed(3)}%${(starts + to).toFixed(3)}`
+  let open = [...new Set(times)].filter((time) => time > 0 && time < last).sort((a, b) => b - a)
+  try {
+    for (const reach of [...STILL_REACH, last + 1]) {
+      const back = reach === STILL_REACH[0] ? 0 : reach
+      const unsure: number[] = []
+      for (let at = 0; at < open.length; at += PLACES) {
+        const some = open.slice(at, at + PLACES)
+        const packets = await packetsFrom(path, [...new Set(some.map((time) => place(time - back, time + reach)))].join(','), by - Date.now(), signal).catch(() =>
+          // Too much to hold: of a long film with one key frame each place is read from the front. Once, then, over all of them.
+          packetsFrom(path, place(some[some.length - 1] - back, some[0] + reach), by - Date.now(), signal)
+        )
+        const read = placesApart(packets).map((all) => ({
+          pictures: all.filter(({ shown }) => shown).map(({ pts }) => pts - starts).sort((a, b) => a - b),
+          keys: all.filter(({ key }) => key).map(({ pts, dts }) => ({ pts: pts - starts, dts: dts - starts }))
+        }))
+        for (const time of some) {
+          // The seek's own rounding: a picture that comes a hair behind the cut is the one at the cut.
+          const cut = time + 0.001
+          const sure = read.find(({ pictures }) => pictures.length > 0 && pictures[0] <= cut && pictures[pictures.length - 1] > cut)
+          if (!sure) {
+            unsure.push(time)
+            continue
+          }
+          const next = sure.pictures.find((picture) => picture > cut)!
+          const on = sure.pictures[sure.pictures.indexOf(next) - 1]
+          if (next - time > STILL_SECONDS) found.set(on, { on, next, open: Math.min(on, ...sure.keys.filter(({ pts }) => pts > cut).map(({ dts }) => dts - 0.001)) })
+        }
+      }
+      open = unsure
+      if (open.length === 0) break
+    }
+  } catch {
+    // Stopped, or out of time.
+  }
+  return [...found.values()]
 }
 
 /**
@@ -172,20 +256,28 @@ function packetsFrom(path: string, place: string, limit: number, signal?: AbortS
  * frame to open it on, by the time it is decoded at: that is what a seek goes
  * by. Null when there is no picture to read.
  *
+ * `cuts` are the times the film is opened for: with them comes
+ * `FilmEnd.stills`. What cannot be read of those is left out, and the end is
+ * said all the same.
+ *
  * `signal` lets go of the file: what it stopped is over at once, also when the
  * app is quit, where the limit's own timer goes with the app.
  */
-export async function probeFilmEnd(path: string, unindexed = false, signal?: AbortSignal, limit = END_TIMEOUT_MS): Promise<FilmEnd | null> {
+export async function probeFilmEnd(path: string, unindexed = false, signal?: AbortSignal, cuts: readonly number[] = [], limit = END_TIMEOUT_MS): Promise<FilmEnd | null> {
   const { format } = await runProbe(path, limit, signal)
   const starts = Number(format?.start_time ?? 0) || 0
   const from = starts + (Number(format?.duration ?? 0) || 0) - (unindexed ? END_SECONDS_UNINDEXED : END_SECONDS)
   // From the front when the end says nothing: a length can be wrong, and a key frame far back.
   for (const place of from > starts ? [`${from.toFixed(3)}%`, '0%'] : ['0%']) {
-    const packets = await packetsFrom(path, place, limit, signal)
+    const packets = (await packetsFrom(path, place, limit, signal)).filter(({ shown }) => shown)
     if (packets.length === 0) continue
     const last = packets.reduce((most, { pts }) => Math.max(most, pts), -Infinity)
     const key = packets.reduce((most, { key, dts }) => (key && dts < last - KEY_BEFORE_SECONDS ? Math.max(most, dts) : most), -Infinity)
-    if (!unindexed) return { last: Math.max(0, last - starts) }
+    if (!unindexed) {
+      const end = { last: Math.max(0, last - starts) }
+      const stills = await stillsAt(path, cuts, starts, end.last, limit, signal)
+      return stills.length > 0 ? { ...end, stills } : end
+    }
     // None in the whole film: it is opened at its front.
     if (key > -Infinity || place === '0%') return { last: Math.max(0, last - starts), key: Math.max(0, key - starts) }
   }

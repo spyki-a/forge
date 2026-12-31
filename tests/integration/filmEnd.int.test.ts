@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { closeSync, constants, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { buildRenderPlan } from '@shared/render/plan'
+import { buildRenderPlan, type Still } from '@shared/render/plan'
 import { exportParts, type Computer } from '@shared/render/parts'
 import { GLOW, SHADOW } from '@shared/render/shadow'
 import { emptyProject, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
@@ -43,7 +43,10 @@ const film = (file: string, seconds = 3): MediaAsset => ({
 const KINDS = ['long.mp4', 'long.mov', 'long.mkv', 'long.avi', 'long.mpg']
 /** An MPEG-TS begins with the 21 ms its sound's encoder puts in front, and the pictures come so much later. */
 const LATE = (file: string): number => (file.endsWith('.mpg') ? 1024 / 48000 : 0)
-const OTHERS: [string, number][] = [['late.mkv', 3], ['slide.mpg', 60], ['slide.mp4', 60], ['open-37.mp4', 4], ['nvop.avi', 2], ['a25.avi', 6], ['m25.mov', 6], ['long.fade.mkv', 130], ['keyed.mpg', 3], ['latesound.mpg', 3], ['latepicture.mpg', 3], ['spiky.webm', 5], ['ragged.webm', 5], ['twin.mp4', 3], ['still.mp4', 6], ['one.mp4', 3], ['one.mkv', 3], ['onekey.mpg', 3], ['open10-36.mp4', 6], ['open10-47.mp4', 6], ['open15-36.mp4', 6], ['open15-47.mp4', 6], ['trimmed.mp4', 3], ['browser.webm', 4], ['base.mp4', 3]]
+const GAPS = ['gap.mp4', 'gap.mov', 'gap.mkv', 'gap-late.mkv', 'gap-keys.mp4', 'gap-keys.mov', 'gap.webm']
+/** The frames, 30 a second, on which the pictures of `lone.mp4` come. */
+const LONE = [0, 4, 9, 24, 39, 60, 90, 110, 113, 150, 160, 186, 230, 232, 260, 262, 280, 300, 330, 333]
+const OTHERS: [string, number][] = [...[...GAPS, 'gap-twin.mp4'].map((file): [string, number] => [file, 6]), ['lone.mp4', 12], ['late.mkv', 3], ['slide.mpg', 60], ['slide.mp4', 60], ['open-37.mp4', 4], ['nvop.avi', 2], ['a25.avi', 6], ['m25.mov', 6], ['long.fade.mkv', 130], ['keyed.mpg', 3], ['latesound.mpg', 3], ['latepicture.mpg', 3], ['spiky.webm', 5], ['ragged.webm', 5], ['twin.mp4', 3], ['still.mp4', 6], ['one.mp4', 3], ['one.mkv', 3], ['onekey.mpg', 3], ['open10-36.mp4', 6], ['open10-47.mp4', 6], ['open15-36.mp4', 6], ['open15-47.mp4', 6], ['trimmed.mp4', 3], ['browser.webm', 4], ['base.mp4', 3]]
 const clip = (assetId: string, inPoint: number, duration: number, more: Partial<Clip> = {}): Clip => ({
   id: `${assetId}-${inPoint}`, assetId, trackId: 'v1', start: 0, duration, inPoint, volume: 1,
   transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...more
@@ -78,7 +81,7 @@ async function exported(edit: Project, more: Partial<RenderOptions> = {}): Promi
 const cut = (all: Buffer): Buffer[] => Array.from({ length: all.length / (W * H) }, (_, i) => all.subarray(i * W * H, (i + 1) * W * H))
 /** Every frame of the plan's picture, before it is encoded: of the whole edit, or of one part. */
 async function drawn(edit: Project, range?: { start: number; end: number }, graphOf = (graph: string): string => graph): Promise<Buffer[]> {
-  const { args } = buildRenderPlan({ project: edit, outputPath: at('never.mp4'), filmEnds: await filmEnds(edit, range), only: 'picture', ...(range ? { range } : {}) })
+  const { args } = buildRenderPlan({ project: edit, outputPath: at('never.mp4'), filmEnds: await filmEnds(edit, range, undefined, undefined, range !== undefined), only: 'picture', ...(range ? { range } : {}) })
   const graph = args.indexOf('-filter_complex') + 1
   args[graph] = graphOf(args[graph])
   return cut(await bytes([...args.slice(args[0] === '-y' ? 1 : 0, args.indexOf('-map')), '-map', '[vout]', '-t', args[args.lastIndexOf('-t') + 1], '-f', 'rawvideo', '-pix_fmt', 'gray', 'pipe:1']))
@@ -94,8 +97,8 @@ const apart = (a: Buffer, b: Buffer): number => a.reduce((sum, value, i) => sum 
 /** When the beep is first heard, in seconds. */
 const beepAt = (sound: Float32Array): number => sound.findIndex((sample) => Math.abs(sample) > 0.1) / 48000
 /** One clip after another in the place of `film`, against the same edit of the twin: the frames that are not the same, and by how much. */
-async function likeTheTwin(name: string, clips: Clip[], of = 'long.mp4', graphOf?: (graph: string) => string): Promise<void> {
-  const twin = clips.map((c) => (c.assetId === of ? { ...c, assetId: 'twin.mp4' } : c))
+async function likeTheTwin(name: string, clips: Clip[], of = 'long.mp4', graphOf?: (graph: string) => string, by = 'twin.mp4'): Promise<void> {
+  const twin = clips.map((c) => (c.assetId === of ? { ...c, assetId: by } : c))
   const [is, should] = [await drawn(project(clips), undefined, graphOf), await drawn(project(twin), undefined, graphOf)]
   expect(is.length).toBe(should.length)
   const off = is.map((frame, i) => apart(frame, should[i]))
@@ -121,6 +124,22 @@ beforeAll(async () => {
   await make(...pictures(PICTURES, ",select='lt(n,30)+eq(n,42)'"), ...beep(6), '-vsync', 'vfr', ...coded, '-c:a', 'aac', at('still.mp4'))
   // The same as a browser records it: a file that says neither its length nor how long a picture stays.
   await make(...pictures(PICTURES, ",select='lt(n,30)+eq(n,42)'"), ...beep(4), '-vsync', 'vfr', '-c:v', 'libvpx', '-b:v', '2M', '-c:a', 'libopus', '-f', 'webm', '-live', '1', at('browser.webm'))
+  // A recorded screen on which nothing moves from 1 s to 3 s, nor from 3.3 s to 5.7 s; and its twin, with a picture on every frame.
+  const still = `if(lt(N,30),N,if(lt(N,90),29,if(lt(N,100),N-60,if(lt(N,170),39,N-130))))`
+  const screen = (more = ''): string[] => ['-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=30:d=6,format=gray,geq=lum='28+4*(${still})+X/4',format=yuv420p${more}`]
+  const moves = ",select='lt(n,30)+gte(n,90)*lt(n,100)+gte(n,170)'"
+  const leaning = ['-c:v', 'libx264', '-crf', '4', '-bf', '3', '-g', '60', '-pix_fmt', 'yuv420p']
+  await make(...screen(), ...beep(6), ...coded, '-c:a', 'aac', at('gap-twin.mp4'))
+  for (const file of ['gap.mp4', 'gap.mov', 'gap.mkv']) await make(...screen(moves), ...beep(6), '-vsync', 'vfr', ...leaning, '-c:a', file.endsWith('mkv') ? 'pcm_s16le' : 'aac', at(file))
+  // As encoders write a screen where a window opens after the pause: the first picture behind it is a key frame, which an MP4 counts by when it is decoded, two pictures before.
+  for (const file of ['gap-keys.mp4', 'gap-keys.mov']) await make(...screen(moves), ...beep(6), '-vsync', 'vfr', ...leaning, '-force_key_frames', '0.5,3,5.66', '-c:a', 'aac', at(file))
+  // Pictures far apart, and a key frame at every sixth: picture n is on from beat n.
+  const beats = `select='${LONE.map((n) => `eq(n,${n})`).join('+')}'`
+  await make('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=30:d=12,format=gray,${beats},geq=lum='28+4*N+X/4',format=yuv420p`, ...beep(12), '-vsync', 'vfr', ...leaning, '-g', '250', '-force_key_frames', 'expr:eq(mod(n,6),0)', '-c:a', 'aac', at('lone.mp4'))
+  // Two pictures a second for two seconds, one more after a pause of more than 100 s, and another.
+  await make('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=2:d=140,format=gray,select='lt(n,4)+eq(n,260)+eq(n,279)',geq=lum='28+4*N+X/4',format=yuv420p`, '-vsync', 'vfr', ...leaning, at('pause.mp4'))
+  await make('-itsoffset', '0.4', ...screen(moves), '-itsoffset', '0.4', ...beep(6), '-vsync', 'vfr', ...leaning, '-c:a', 'pcm_s16le', '-copyts', at('gap-late.mkv'))
+  await make(...screen(moves), ...beep(6), '-vsync', 'vfr', '-c:v', 'libvpx', '-b:v', '2M', '-c:a', 'libopus', '-f', 'webm', '-live', '1', at('gap.webm'))
   // A song with its cover as a film.
   for (const file of ['one.mp4', 'one.mkv']) await make(...pictures(1), ...beep(3), ...coded, '-c:a', file.endsWith('mkv') ? 'pcm_s16le' : 'aac', at(file))
   // One key frame, and pictures that lean on later ones.
@@ -236,6 +255,106 @@ describe('a clip that runs on behind its film’s last picture is what it is whe
     // Smoothed, that build's last few frames are not made at all, wherever in the film the clip is.
     const smooth = shown(await drawn(project([clip('twin.mp4', 5, 40, { speed: 0.5, smoothSlow: true })]), undefined, as2018)).slice(0, 40)
     expect(Math.min(...smooth), smooth.join(' ')).toBeGreaterThanOrEqual(5)
+  })
+})
+
+describe('a clip that begins where nothing moved in a recorded screen shows what was on, and not what comes next', () => {
+  // 31, 60 and 88 lie in the first still stretch, whose picture came at 29; 120 in the second.
+  const cuts = [31, 60, 88, 120]
+
+  it.each(WAYS)('%s', async (name, more) => {
+    await likeTheTwin(`in a still stretch, ${name}`, [clip('base.mp4', 0, 24), ...cuts.map((inPoint) => clip('gap.mp4', inPoint, 40, more))], 'gap.mp4', undefined, 'gap-twin.mp4')
+  })
+
+  it('of every kind of file, also to behind its last picture', async () => {
+    for (const file of GAPS) {
+      const seen = shown((await exported(project([...cuts.map((inPoint) => clip(file, inPoint, 20)), clip(file, 150, 60)]))).frames).slice(0, 140)
+      notes.push(`${file}: ${seen.join(' ')}`)
+      const should = [...cuts.flatMap((from) => Array.from({ length: 20 }, (_, i) => from + i)), ...Array.from({ length: 60 }, (_, i) => Math.min(150 + i, 179))]
+      const on = should.map((n) => (n < 30 ? n : n < 90 ? 29 : n < 100 ? n - 60 : n < 170 ? 39 : n - 130))
+      expect(seen.every((picture, i) => Math.abs(picture - on[i]) <= (file.endsWith('webm') ? 1 : 0)), `${file}: ${seen.join(' ')}`).toBe(true)
+    }
+  })
+
+  it('in a part of an export that begins there too', async () => {
+    const p = project([clip('gap.mp4', 40, 130), clip('gap.mkv', 101, 100)])
+    const whole = await drawn(p)
+    for (const [start, end] of [[10, 20], [46, 56], [62, 70], [128, 134], [175, 185], [215, 226]]) {
+      const part = await drawn(p, { start, end })
+      expect(part.every((frame, i) => frame.equals(whole[start + i])), `${start} to ${end}: ${shown(part).join(' ')}, not ${shown(whole.slice(start, end)).join(' ')}`).toBe(true)
+    }
+    expect(shown(whole.slice(0, 51))).toEqual([...Array<number>(50).fill(29), 30])
+  })
+
+  it('smoothed: also when all of it lies in the stretch, and there is one picture to make it of', async () => {
+    for (const file of ['gap.mp4', 'gap-keys.mov']) {
+      const seen = shown((await exported(project([clip(file, 40, 45, { speed: 0.5, smoothSlow: true }), clip(file, 60, 30, { speed: 0.25, smoothSlow: true }), clip(file, 80, 40, { speed: 0.5, smoothSlow: true })]))).frames).slice(0, 115)
+      notes.push(`${file}, smoothed: ${seen.join(' ')}`)
+      // From 80 at half the speed the next picture comes on the twentieth frame, and is blended in just before.
+      expect(seen.slice(0, 93).every((picture) => picture === 29), `${file}: ${seen.join(' ')}`).toBe(true)
+      expect(seen.slice(93).every((picture) => picture >= 29 && picture <= 39), `${file}: ${seen.join(' ')}`).toBe(true)
+    }
+  })
+
+  it('wherever a clip of one alone is cut, also where the picture after the stretch is a key frame', async () => {
+    const wrong: string[] = []
+    for (const file of ['gap-keys.mp4', 'gap-keys.mov']) {
+      for (const from of [31, 45, 60, 75, 87, 102, 135, 166]) {
+        const [first] = shown(await drawn({ ...project([]), clips: [clip(file, from, 3)] }))
+        if (first !== (from < 90 ? 29 : 39)) wrong.push(`${file} from ${from}: ${first}`)
+      }
+    }
+    // Pictures far apart: opened a tenth of a second before the one that is on, ffmpeg may land on the key frame after it.
+    for (let from = 5; from < 330; from += 13) {
+      const [first] = shown(await drawn({ ...project([]), clips: [clip('lone.mp4', from, 3)] }))
+      const on = LONE.filter((at) => at <= from).length - 1
+      const soon = LONE.some((at) => at > from && at - from <= 1)
+      if (first !== on && !soon) wrong.push(`lone.mp4 from ${from}: ${first}, not ${on}`)
+    }
+    expect(wrong).toEqual([])
+  })
+
+  it('and a part of an export that begins again in a stretch in the middle of a clip', async () => {
+    for (const file of ['gap.mp4', 'gap-keys.mp4', 'gap-keys.mov', 'gap.mkv']) {
+      const p = { ...project([]), clips: [clip(file, 0, 180)] }
+      const whole = shown(await drawn(p))
+      for (const start of [47, 55, 66, 78, 88, 118, 140, 168]) expect(shown(await drawn(p, { start, end: start + 6 })), `${file} from ${start}`).toEqual(whole.slice(start, start + 6))
+    }
+  })
+
+  it('and in an export that the job makes in parts', async () => {
+    // Small clips in a corner, whose edges are where a part may begin.
+    const over = [47, 66, 88, 118, 140, 160].map((start, i) => ({ ...clip('base.mp4', 0, 8, { trackId: 'v2', muted: true, transform: { x: -36, y: -24, scale: 0.15, rotation: 0, opacity: 1 } }), id: `o${i}`, start }))
+    const base = project([])
+    const p: Project = { ...base, tracks: [...base.tracks, { ...base.tracks[0], id: 'v2' }], clips: [{ ...clip('gap-keys.mp4', 0, 180), id: 'under' }, ...over] }
+    const small: Computer = { memory: 1.4e8, cores: 4, platform: 'darwin' }
+    const borders = exportParts({ project: p, outputPath: 'x' }, small)!.map(({ start }) => start)
+    expect(borders.filter((at) => (at > 45 && at < 90) || (at > 115 && at < 170)).length, borders.join(' ')).toBeGreaterThan(1)
+    expect(shown((await exported(p, { computer: small })).frames)).toEqual(shown((await exported(p)).frames))
+  })
+
+  it('and steadied', async () => {
+    const seen = shown((await exported(project([clip('gap.mp4', 60, 25, { steady: true })]))).frames).slice(0, 25)
+    expect(seen.every((picture) => picture === 29), seen.join(' ')).toBe(true)
+  })
+
+  it('by the packets: where the stretches are, each once, for as many cuts as there are, and none in an ordinary film', async () => {
+    const all = Array.from({ length: 1400 }, (_, i) => (i * 6) / 1400)
+    const inFrames = (stills: readonly Still[] = []): number[][] => stills.map(({ on, next }) => [on, next].map((time) => Math.round(time * 30))).sort((a, b) => a[0] - b[0])
+    for (const file of GAPS.slice(0, 6)) {
+      const { stills, last } = (await probeFilmEnd(at(file), false, undefined, all))!
+      expect(last, file).toBeCloseTo(179 / 30, 2)
+      expect(inFrames(stills), file).toEqual([[29, 90], [99, 170]])
+      expect(inFrames((await probeFilmEnd(at(file), false, undefined, [1.5]))!.stills), file).toEqual([[29, 90]])
+    }
+    // Two frames before the next one comes; and beside a cut much further on, whose own pictures are not taken for the next.
+    const frames = async (file: string, cuts: number[]): Promise<number[][]> => inFrames((await probeFilmEnd(at(file), false, undefined, cuts.map((n) => n / 30)))!.stills)
+    expect(await frames('gap.mp4', [88])).toEqual([[29, 90]])
+    expect(await frames('gap-keys.mp4', [33, 174])).toEqual([[29, 90]])
+    // After a pause of more than 100 s.
+    expect(await frames('pause.mp4', [60, 1200, 3899])).toEqual([[45, 3900]])
+    for (const file of ['long.mp4', 'long.mkv', 'a25.avi', 'open-37.mp4']) expect((await probeFilmEnd(at(file), false, undefined, all))!.stills, file).toBeUndefined()
+    expect((await probeFilmEnd(at('gap.mp4')))!.stills).toBeUndefined()
   })
 })
 
@@ -538,7 +657,7 @@ describe('a film on a drive that does not answer', () => {
     await new Promise((done) => setTimeout(done, 200))
     expect(read()).toBe('ENXIO')
     // It has a limit of its own too.
-    await expect(probeFilmEnd(at('pipe.mp4'), false, undefined, 300)).rejects.toThrow()
+    await expect(probeFilmEnd(at('pipe.mp4'), false, undefined, [], 300)).rejects.toThrow()
     expect(read()).toBe('ENXIO')
   }, 20_000)
 })
