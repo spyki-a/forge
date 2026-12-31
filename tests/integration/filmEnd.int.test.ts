@@ -6,6 +6,7 @@ import { buildRenderPlan, type Still } from '@shared/render/plan'
 import { exportParts, type Computer } from '@shared/render/parts'
 import { GLOW, SHADOW } from '@shared/render/shadow'
 import { emptyProject, projectDuration, type Clip, type MediaAsset, type Project } from '@shared/timeline'
+import { FFPROBE_PATH } from '../../src/main/ffmpeg/paths'
 import { probeFilmEnd } from '../../src/main/ffmpeg/probe'
 import { filmEnds } from '../../src/main/render/filmFacts'
 import { startRender, type RenderOptions } from '../../src/main/render/renderJob'
@@ -46,7 +47,7 @@ const LATE = (file: string): number => (file.endsWith('.mpg') ? 1024 / 48000 : 0
 const GAPS = ['gap.mp4', 'gap.mov', 'gap.mkv', 'gap-late.mkv', 'gap-keys.mp4', 'gap-keys.mov', 'gap.webm']
 /** The frames, 30 a second, on which the pictures of `lone.mp4` come. */
 const LONE = [0, 4, 9, 24, 39, 60, 90, 110, 113, 150, 160, 186, 230, 232, 260, 262, 280, 300, 330, 333]
-const OTHERS: [string, number][] = [...[...GAPS, 'gap-twin.mp4'].map((file): [string, number] => [file, 6]), ['lone.mp4', 12], ['late.mkv', 3], ['slide.mpg', 60], ['slide.mp4', 60], ['open-37.mp4', 4], ['nvop.avi', 2], ['a25.avi', 6], ['m25.mov', 6], ['long.fade.mkv', 130], ['keyed.mpg', 3], ['latesound.mpg', 3], ['latepicture.mpg', 3], ['spiky.webm', 5], ['ragged.webm', 5], ['twin.mp4', 3], ['still.mp4', 6], ['one.mp4', 3], ['one.mkv', 3], ['onekey.mpg', 3], ['open10-36.mp4', 6], ['open10-47.mp4', 6], ['open15-36.mp4', 6], ['open15-47.mp4', 6], ['trimmed.mp4', 3], ['browser.webm', 4], ['base.mp4', 3]]
+const OTHERS: [string, number][] = [...[...GAPS, 'gap-twin.mp4'].map((file): [string, number] => [file, 6]), ['lone.mp4', 12], ['lone-trimmed.mp4', 12], ['late.mkv', 3], ['slide.mpg', 60], ['slide.mp4', 60], ['open-37.mp4', 4], ['nvop.avi', 2], ['a25.avi', 6], ['m25.mov', 6], ['long.fade.mkv', 130], ['keyed.mpg', 3], ['latesound.mpg', 3], ['latepicture.mpg', 3], ['spiky.webm', 5], ['ragged.webm', 5], ['twin.mp4', 3], ['still.mp4', 6], ['one.mp4', 3], ['one.mkv', 3], ['onekey.mpg', 3], ['open10-36.mp4', 6], ['open10-47.mp4', 6], ['open15-36.mp4', 6], ['open15-47.mp4', 6], ['trimmed.mp4', 3], ['browser.webm', 4], ['base.mp4', 3]]
 const clip = (assetId: string, inPoint: number, duration: number, more: Partial<Clip> = {}): Clip => ({
   id: `${assetId}-${inPoint}`, assetId, trackId: 'v1', start: 0, duration, inPoint, volume: 1,
   transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { brightness: 0, contrast: 1, saturation: 1 }, ...more
@@ -92,6 +93,26 @@ const shown = (frames: Buffer[]): number[] =>
     const middle = frame[W * (H / 2) + W / 2]
     return middle < grey(0) - 3 ? -1 : Math.round((middle - grey(0)) / 4)
   })
+/** The place of a film's own edit list, which is its picture's: when in the file it begins, and how long it is shown for, in thousandths. */
+const editList = (file: Buffer): number => file.indexOf('elst')
+/**
+ * A film as ffmpeg writes it, with its last picture in it. The 2018 build reckons how long the pictures of an MP4
+ * are by when they are DECODED, and with pictures that lean on later ones it cuts the last off after a pause.
+ */
+async function written(args: string[]): Promise<void> {
+  await run(FFMPEG, args)
+  const path = args[args.length - 1]
+  if (!/\.(mp4|mov)$/.test(path)) return
+  const { stdout } = await run(FFPROBE_PATH, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', path])
+  const packets = stdout.split(/\r?\n/).filter(Boolean).map((line) => line.split(','))
+  if (!packets.some(([, flags]) => flags.includes('D'))) return
+  const file = readFileSync(path)
+  const list = editList(file)
+  if (list < 0) return
+  file.writeUInt32BE(Math.max(file.readUInt32BE(list + 12), Math.ceil(1000 * Math.max(...packets.map(([at]) => Number(at)))) + 34), list + 12)
+  writeFileSync(path, file)
+}
+
 /** How far two frames are apart, over the whole of them, in greys. */
 const apart = (a: Buffer, b: Buffer): number => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length
 /** When the beep is first heard, in seconds. */
@@ -112,7 +133,7 @@ beforeAll(async () => {
   const pictures = (n: number, more = ''): string[] => ['-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=30:d=${n / 30},format=gray,geq=lum='28+4*min(N,${PICTURES - 1})+X/4',format=yuv420p${more}`]
   const beep = (seconds: number): string[] => ['-f', 'lavfi', '-i', `aevalsrc='0.5*sin(2*PI*1000*t)*between(t,${BEEP},${BEEP + 0.1})':s=48000:d=${seconds}`]
   const coded = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '4', '-g', '12', '-pix_fmt', 'yuv420p']
-  const make = (...args: string[]): Promise<unknown> => run(FFMPEG, ['-v', 'error', '-y', ...args])
+  const make = (...args: string[]): Promise<unknown> => written(['-v', 'error', '-y', ...args])
   for (const file of KINDS) {
     const old = file.endsWith('avi')
     await make(...pictures(PICTURES), ...beep(3), ...(old ? ['-c:v', 'mpeg4', '-q:v', '2', '-g', '12'] : coded), '-c:a', /avi|mkv/.test(file) ? 'pcm_s16le' : 'aac', ...(file.endsWith('mpg') ? ['-f', 'mpegts'] : []), at(file))
@@ -168,11 +189,14 @@ beforeAll(async () => {
   // Groups of pictures that lean on the one before, few a second: opened a tenth of a second before their end, the decoder hands on none.
   for (const rate of [10, 15]) for (const n of [36, 47]) await make('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=${rate}:d=${n / rate},format=gray,geq=lum='28+4*N+X/4',format=yuv420p`, ...beep(6), '-c:v', 'libx264', '-preset', 'fast', '-crf', '4', '-bf', '3', '-x264-params', 'open-gop=1:keyint=12:b-adapt=0:b-pyramid=normal', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at(`open${rate}-${n}.mp4`))
   // Trimmed without being coded again, as a phone does it: the pictures after 1 s are in the file, and its edit list leaves them out.
-  const whole = readFileSync(at('long.mp4'))
-  const list = whole.indexOf('elst')
-  expect(whole.readUInt32BE(list + 8)).toBe(1)
-  whole.writeUInt32BE(1000, list + 12)
-  writeFileSync(at('trimmed.mp4'), whole)
+  // The other in front of a key frame that is decoded, though never shown, before the last picture that is. (The 2018 build writes `lone.mp4` like that by itself.)
+  for (const [from, to, ms] of [['long.mp4', 'trimmed.mp4', 1000], ['lone.mp4', 'lone-trimmed.mp4', 10_020]] as const) {
+    const whole = readFileSync(at(from))
+    const list = editList(whole)
+    expect(whole.readUInt32BE(list + 8)).toBe(1)
+    whole.writeUInt32BE(ms, list + 12)
+    writeFileSync(at(to), whole)
+  }
 }, 120_000)
 
 /** An AVI with so many more pictures that were never coded behind its last: their packets, their places in its index, and its counts. */
@@ -505,6 +529,19 @@ describe('every kind of file', () => {
     expect(seen).toEqual([...Array.from({ length: 24 }, (_, k) => Math.min(20 + k, 29)), ...Array(15).fill(29)])
   })
 
+  it('one trimmed in front of a key frame that counts as from before its last picture: that is where ffmpeg would land', async () => {
+    const end = (await probeFilmEnd(at('lone-trimmed.mp4')))!
+    expect(end.last).toBeCloseTo(10, 2)
+    expect(end.open).toBeLessThan(9.9)
+    // From 305 there is no picture left. Slowed, held and in a part too: the export ended there.
+    const p = project([clip('lone-trimmed.mp4', 290, 20), clip('lone-trimmed.mp4', 305, 40), clip('lone-trimmed.mp4', 320, 20, { speed: 0.5 }), clip('lone-trimmed.mp4', 320, 20, { hold: true })])
+    const seen = shown(await drawn(p)).slice(0, 100)
+    expect(seen.every((picture, k) => picture === (k < 10 ? 16 : 17)), seen.join(' ')).toBe(true)
+    const long = { ...project([]), clips: [clip('lone-trimmed.mp4', 240, 150)] }
+    const whole = shown(await drawn(long))
+    for (const start of [80, 110, 140]) expect(shown(await drawn(long, { start, end: start + 6 })), `from ${start}`).toEqual(whole.slice(start, start + 6))
+  })
+
   it('where its pictures end, by its packets', async () => {
     for (const file of KINDS) {
       const end = await probeFilmEnd(at(file), file.endsWith('mpg'))
@@ -576,7 +613,7 @@ describe('an export in parts', () => {
 it('a recording of 60 pictures a second that ends on something new shows it', async () => {
   for (const n of [82, 83, 84, 85, 86, 87, 88]) {
     const file = `rec${n}.mov`
-    await run(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=60:d=${(n + 1) / 60},format=gray,geq=lum='if(eq(N,${n}),200,80)',select='lt(n,60)+eq(n,${n})',format=yuv420p`, '-f', 'lavfi', '-i', 'anullsrc=r=48000', '-t', '5', '-vsync', 'vfr', '-c:v', 'libx264', '-crf', '4', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at(file)])
+    await written(['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=black:s=${W}x${H}:r=60:d=${(n + 1) / 60},format=gray,geq=lum='if(eq(N,${n}),200,80)',select='lt(n,60)+eq(n,${n})',format=yuv420p`, '-f', 'lavfi', '-i', 'anullsrc=r=48000', '-t', '5', '-vsync', 'vfr', '-c:v', 'libx264', '-crf', '4', '-pix_fmt', 'yuv420p', '-c:a', 'aac', at(file)])
     for (const speed of [1, 1.5, 2, 4]) {
       const p = { ...project([]), assets: [film(file, 5)], clips: [clip(file, 10, 60, { speed })] }
       const lights = (await drawn(p)).map((frame) => frame[W * 32 + 48])

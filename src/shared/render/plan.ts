@@ -90,6 +90,8 @@ export function encodeSpecFor(request: Pick<RenderRequest, 'encode' | 'crf' | 'p
 export interface FilmEnd {
   /** When its last picture begins. A recording of a still screen shows that one for seconds. */
   last: number
+  /** Where to open the film for its last pictures, when that is earlier: a trimmed one goes on in the file behind them, and a seek may land there. */
+  open?: number
   /** For a film with no index: where to open it for a clip near its end. It is on a key frame a little before the last picture. */
   key?: number
   /** The stretches in which nothing new came, where a clip of this export begins or may be begun again by a part of it. */
@@ -608,7 +610,7 @@ export function openFilm(
   const unindexed = NO_KEY_FRAME_INDEX.has(kind)
   const onKey = unindexed && end?.key !== undefined && shown > end.key ? Math.max(0, end.key - 0.001) : null
   const still = stillAt(cut, end)
-  const from = onKey ?? (unindexed ? cut : Math.max(0, (still?.open ?? shown) - FILM_RUN_UP_SECONDS))
+  const from = onKey ?? (unindexed ? cut : Math.max(0, Math.min(still?.open ?? shown, end?.open ?? shown) - FILM_RUN_UP_SECONDS))
   const runUp = cut - from
   return {
     input: [
@@ -740,7 +742,7 @@ function openLate(clip: Clip, asset: MediaAsset, fps: number, left: number, end?
   // At a place in a still stretch no later than the picture that is on there asks for.
   const waits = stillAt(cut + left / fps, end)
   // And of a film that runs out where `openFilm` opens it at the latest: of one of open groups another picture is the last one that comes, and the still picture changes where the part begins.
-  const from = Math.max(0, Math.min(place, ...(waits ? [waits.open - FILM_RUN_UP_SECONDS] : []), ...(end && runsPast(end, to) ? [end.last - 0.001 - FILM_RUN_UP_SECONDS] : [])))
+  const from = Math.max(0, Math.min(place, ...(waits ? [waits.open - FILM_RUN_UP_SECONDS] : []), ...(end?.open !== undefined ? [end.open - FILM_RUN_UP_SECONDS] : []), ...(end && runsPast(end, to) ? [end.last - 0.001 - FILM_RUN_UP_SECONDS] : [])))
   return {
     input: ['-itsoffset', String(Number((left / fps - (place - from)).toFixed(6))), '-noaccurate_seek', ...openedAt(from), '-i', localInput(asset.path)],
     picture: [`setpts=PTS-${ticks(cut)}+${ticks(cut - runUp)}`, ...(still ? fromStill(still, cut) : []), ...(end && runsPast(end, to) ? goOn(end.last - cut, to - cut) : []), `trim=start=0:end=${(framesToSeconds(clip.duration, fps) + 0.1).toFixed(6)}`],

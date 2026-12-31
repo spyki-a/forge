@@ -256,6 +256,11 @@ async function stillsAt(path: string, times: readonly number[], starts: number, 
  * frame to open it on, by the time it is decoded at: that is what a seek goes
  * by. Null when there is no picture to read.
  *
+ * A film trimmed without being coded again, as a phone does it, still holds
+ * what comes behind its end. A key frame there can count as from before the
+ * last picture (`stillsAt`), and a seek that lands on it reads no picture that
+ * is shown: the export ended. Then `open` is where it does not.
+ *
  * `cuts` are the times the film is opened for: with them comes
  * `FilmEnd.stills`. What cannot be read of those is left out, and the end is
  * said all the same.
@@ -269,12 +274,14 @@ export async function probeFilmEnd(path: string, unindexed = false, signal?: Abo
   const from = starts + (Number(format?.duration ?? 0) || 0) - (unindexed ? END_SECONDS_UNINDEXED : END_SECONDS)
   // From the front when the end says nothing: a length can be wrong, and a key frame far back.
   for (const place of from > starts ? [`${from.toFixed(3)}%`, '0%'] : ['0%']) {
-    const packets = (await packetsFrom(path, place, limit, signal)).filter(({ shown }) => shown)
+    const read = await packetsFrom(path, place, limit, signal)
+    const packets = read.filter(({ shown }) => shown)
     if (packets.length === 0) continue
     const last = packets.reduce((most, { pts }) => Math.max(most, pts), -Infinity)
     const key = packets.reduce((most, { key, dts }) => (key && dts < last - KEY_BEFORE_SECONDS ? Math.max(most, dts) : most), -Infinity)
     if (!unindexed) {
-      const end = { last: Math.max(0, last - starts) }
+      const open = Math.min(...read.filter(({ key, pts }) => key && pts > last).map(({ dts }) => dts - starts - 0.001))
+      const end: FilmEnd = { last: Math.max(0, last - starts), ...(open < last - starts ? { open: Math.max(0, open) } : {}) }
       const stills = await stillsAt(path, cuts, starts, end.last, limit, signal)
       return stills.length > 0 ? { ...end, stills } : end
     }
