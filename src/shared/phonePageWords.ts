@@ -96,8 +96,8 @@ export function workWords(reading: boolean, waiting: number): string | null {
   return waiting === 1 ? '1 message from your phone is waiting.' : `${waiting} messages from your phone are waiting.`
 }
 
-/** The second sentence is said wherever the AI is not on this computer: it is what costs, and what leaves. */
-export const answersWords = (ai: WhoAnswers): string => `AI: ${ai.label}${ai.here ? '' : ". Each question sends it the video's words."}`
+/** The second sentence is said wherever the AI is not on this computer: it is what costs, and what leaves. A link too: its key points are asked for before anybody asks anything. */
+export const answersWords = (ai: WhoAnswers): string => `AI: ${ai.label}${ai.here ? '' : ". Each link and each question sends it the video's words."}`
 export const NO_AI = "No AI answers now: your phone gets only the video's own chapters."
 export const OPEN_AI_MODELS = 'Open AI models'
 

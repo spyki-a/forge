@@ -399,7 +399,8 @@ describe('the AI\'s lines', () => {
    * its name, and on Auto the ask goes to this computer or to no AI at all.
    */
   it('the words of a phone\'s video: said wherever they may go, and that they do not on Auto', () => {
-    const PHONE = 'For your phone: what you ask, and with each question the title and the words of the video again.'
+    // The video's words go for its key points, before anybody has asked anything (main/phone/reader.ts `points`).
+    const PHONE = 'For your phone: the title and words of each video you send, again with each question, and what you ask.'
     const NOT = 'On Auto it gets nothing from your phone.'
     const said = (config: PublicDirectorConfig | null, status: LlmStatus[] | null = answered()): [string, boolean, boolean][] => ai(config, status, true).map((r) => [r.lead, r.words.includes(PHONE), r.words.includes(NOT)])
     const far = { baseUrl: 'http://192.168.1.50:11434', model: 'x' }

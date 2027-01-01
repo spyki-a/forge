@@ -77,8 +77,8 @@ const AI_GETS = `For ${AI_PRESSES} it gets what each needs: ${AI_THINGS}`
 /** Where first, since the list is of what goes out. And all 3dit knows: what that program then does with it is not 3dit's to say. */
 const AI_HERE = `3dit sends this only to the AI program on this computer, for ${AI_PRESSES}: ${AI_THINGS}`
 
-/** What the phone's asks carry (shared/talkPrompts.ts): the title and the whole talk, each time. */
-const AI_PHONE = 'For your phone: what you ask, and with each question the title and the words of the video again.'
+/** What the phone's asks carry (shared/talkPrompts.ts): the title and the whole talk, each time, the first time with no question at all (main/phone/reader.ts `points`). */
+const AI_PHONE = 'For your phone: the title and words of each video you send, again with each question, and what you ask.'
 /** On Auto a phone's ask goes to an AI on this computer or to none: nobody is there to see which one answers. */
 const AI_NOT_PHONE = 'On Auto it gets nothing from your phone.'
 

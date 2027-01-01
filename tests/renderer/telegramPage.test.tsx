@@ -265,8 +265,8 @@ describe('the states', () => {
   })
 
   it('who answers: an AI elsewhere is named with what goes there each time, and none is said with the way to one', () => {
-    expect(wordsOf(the(open(PHONE_STATES.hosted), 'data-phone-ai'))).toBe("AI: api.example.com. Each question sends it the video's words.")
-    expect(wordsOf(the(open(PHONE_STATES.on), 'data-phone-ai'))).not.toContain('Each question')
+    expect(wordsOf(the(open(PHONE_STATES.hosted), 'data-phone-ai'))).toBe("AI: api.example.com. Each link and each question sends it the video's words.")
+    expect(wordsOf(the(open(PHONE_STATES.on), 'data-phone-ai'))).not.toContain('sends it')
     const m = open(PHONE_STATES['no-ai'])
     expect(lines(m)).toContain(WORDS.NO_AI)
     press(m, button(m, WORDS.OPEN_AI_MODELS))
