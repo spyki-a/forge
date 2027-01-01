@@ -32,8 +32,10 @@ export interface SpeechModelPin {
   name: SpeechModelName
   /** On screen: "Small", "Medium", "Large". */
   label: string
-  /** One honest hint in plain words; no claim about any one language. */
+  /** One honest word; no claim about any one language. */
   hint: string
+  /** The same in full, on its title. */
+  about: string
   repo: string
   /** A commit, never `main`. */
   revision: string
@@ -53,6 +55,7 @@ export const SPEECH_MODELS: readonly SpeechModelPin[] = [
     name: 'small',
     label: 'Small',
     hint: 'fastest',
+    about: 'The fastest, and the least accurate',
     repo: 'Systran/faster-whisper-small',
     revision: '536b0662742c02347bc0e980a01041f333bce120',
     files: [
@@ -65,7 +68,8 @@ export const SPEECH_MODELS: readonly SpeechModelPin[] = [
   pin({
     name: 'medium',
     label: 'Medium',
-    hint: 'more accurate, slower',
+    hint: 'balanced',
+    about: 'More accurate, and slower',
     repo: 'Systran/faster-whisper-medium',
     revision: '08e178d48790749d25932bbc082711ddcfdfbc4f',
     files: [
@@ -78,7 +82,8 @@ export const SPEECH_MODELS: readonly SpeechModelPin[] = [
   pin({
     name: 'large-v3',
     label: 'Large',
-    hint: 'most accurate, slowest',
+    hint: 'best',
+    about: 'The most accurate, and the slowest',
     repo: 'Systran/faster-whisper-large-v3',
     revision: 'edaa852ec7e145841d8ffdb056a99866b5f0a478',
     files: [

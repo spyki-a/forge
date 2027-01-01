@@ -169,13 +169,15 @@ beforeEach(() => {
 /* --------------------------------------------------------------- states */
 
 describe('the AI helper row, state by state', () => {
-  it('Not installed: grey, the Install with the offer’s size, the hosts under it', () => {
+  it('Not installed: grey, the Install with the offer’s size, and the hosts on its title', () => {
     show({ state: 'absent', offer: offer() })
     const html = markup()
     const shown = words(html)
     expect(shown).toContain('Not installed')
     expect(shown).toContain(`Install the AI helper · ${formatBytes(213_456_789)}`)
-    expect(shown).toContain(`Uses about ${formatBytes(731_234_567)} on disk. Downloads from github.com (and the host it redirects to, today release-assets.githubusercontent.com) and files.pythonhosted.org.`)
+    const from = `Uses about ${formatBytes(731_234_567)} on disk. Downloads from github.com (and the host it redirects to, today release-assets.githubusercontent.com) and files.pythonhosted.org.`
+    expect(String(buttonStarting('Install the AI helper')?.props.title)).toContain(`and check them. ${from}`)
+    expect(shown).not.toContain('Downloads from')
     expect(html).toContain(dotClass('grey'))
     expect(html).not.toContain(dotClass('red'))
     expect(shown).not.toContain('Not running')
@@ -211,11 +213,13 @@ describe('the AI helper row, state by state', () => {
     expect(String(install?.props.title)).toContain('EXPORT')
   })
 
-  it('Running from the pack, green: Python, pack, size, and Repair with the manifest’s size, and Remove', () => {
+  it('Running from the pack, green: its size, and Repair with the manifest’s size, and Remove; Python and the pack on the title', () => {
     show(readyPack())
     const html = markup()
     const shown = words(html)
-    expect(shown).toContain(`Running · Python 3.14.8 · pack 1 · ${formatBytes(THIS_PACK.bytesOnDisk)}`)
+    expect(shown).toContain(`Running · ${formatBytes(THIS_PACK.bytesOnDisk)}`)
+    expect(shown).not.toMatch(/3\.14|pack/)
+    expect(html).toContain('title="Python 3.14.8 · pack 1"')
     expect(button(`Repair · ${formatBytes(THIS_PACK.bytes)}`), 'Repair').toBeTruthy()
     expect(button('Remove'), 'Remove').toBeTruthy()
     expect(html).toContain(dotClass('green'))
@@ -235,8 +239,8 @@ describe('the AI helper row, state by state', () => {
     show({ state: 'ready', hello: hello([]), source: { kind: 'env', python: 'C:\\Python312\\python.exe' } })
     const html = markup()
     expect(html).not.toContain(dotClass('green'))
-    expect(words(html)).toContain('used instead of FORGE_PYTHON once installed')
-    expect(buttonStarting('Install the AI helper ·'), 'Install').toBeTruthy()
+    expect(words(html)).not.toContain('FORGE_PYTHON')
+    expect(String(buttonStarting('Install the AI helper ·')?.props.title)).toContain('Used instead of FORGE_PYTHON once installed.')
   })
 
   it('a damaged pack is red and offers Repair with the offer’s size, never Install', () => {
@@ -292,8 +296,8 @@ describe('the presses reach the bridge', () => {
     expect(forge.removeHelper).not.toHaveBeenCalled()
     const box = section().find((h) => h.type === 'input' && h.props.type === 'checkbox')
     expect(box?.props.checked).toBe(false)
-    expect(words(markup())).toContain(`It frees about ${formatBytes(THIS_PACK.bytesOnDisk)}`)
-    expect(words(markup())).toContain('also remove the downloaded models')
+    expect(words(markup())).toContain(`Remove the AI helper? Frees ${formatBytes(THIS_PACK.bytesOnDisk)}.`)
+    expect(words(markup())).toContain('Downloaded models too')
     await press(button('Remove it'), 'Remove it')
     expect(forge.removeHelper.mock.calls.map((c) => c[0])).toEqual([{ models: false }])
   })
@@ -305,8 +309,8 @@ describe('the presses reach the bridge', () => {
     expect(forge.helperModelsBytes).toHaveBeenCalledTimes(1)
     await vi.waitFor(() => expect(state().helperUi.removing?.modelsBytes).toBe(486_539_271))
     const shown = words(markup())
-    expect(shown).toContain(`It frees about ${formatBytes(THIS_PACK.bytesOnDisk)}`)
-    expect(shown).toContain(`also remove the downloaded models · ${formatBytes(486_539_271)}`)
+    expect(shown).toContain(`Frees ${formatBytes(THIS_PACK.bytesOnDisk)}`)
+    expect(shown).toContain(`Downloaded models too · ${formatBytes(486_539_271)}`)
     // Ticked before main answered: the box stays as it was left, and the size still lands beside it.
     state().cancelRemove()
     let answer: (bytes: number) => void = () => undefined
@@ -326,7 +330,7 @@ describe('the presses reach the bridge', () => {
       await press(button('Remove'), 'Remove')
       await vi.waitFor(() => expect(state().helperUi.removing?.modelsBytes).toBe(bytes))
       expect(markup()).not.toContain('data-models-bytes')
-      expect(words(markup())).toContain('also remove the downloaded models Remove it')
+      expect(words(markup())).toContain('Downloaded models too Remove it')
     }
   })
 
@@ -396,23 +400,29 @@ describe('the speech model in the row: a choice of three', () => {
     return [{ type: 'line', props: { words: words(html) } }, ...hosts(all[at].props.children as ReactNode)]
   }
   const wordsOf = (model: SpeechModelName): string => String(lineOf(model)[0].props.words)
+  /** The line that is marked as the chosen one, which its title says Transcribe uses. */
+  const markedLines = (): string[] => section().filter((h) => 'data-speech-chosen' in h.props).map((h) => `${textOf(h.props.children as ReactNode)}: ${String(h.props.title)}`)
   const getOf = (model: SpeechModelName): Host | undefined => section().find((h) => h.type === 'button' && h.props['data-speech-get'] === model)
   const radioOf = (model: SpeechModelName): Host | undefined => section().find((h) => h.type === 'input' && h.props.type === 'radio' && h.props.value === model)
   /** A radio's onChange starts the choice and returns nothing: let its asks land. */
   const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
   const downloads = (): unknown[] => forge.speechModel.mock.calls.map((c) => c[0]).filter((r) => (r as { download?: boolean }).download === true)
 
-  it('reads, line by line: label, size, hint, on this machine or its own sized press, and which one Transcribe uses', () => {
+  it('reads, line by line: label, size, hint, installed or its own sized press, and marks the one Transcribe uses', () => {
     three()
-    expect(wordsOf('small')).toBe(`Small · ${formatBytes(486_212_372)} · fastest · on this machine · used by Transcribe`)
-    expect(wordsOf('medium')).toBe(`Medium · ${formatBytes(1_530_571_735)} · more accurate, slower ${speechModelLabel({ bytes: 1_530_571_735 })}`)
-    expect(wordsOf('large-v3')).toBe(`Large · ${formatBytes(3_090_835_702)} · most accurate, slowest ${speechModelLabel({ bytes: 3_090_835_702 })}`)
-    expect(getOf('small'), 'no press for a model on this machine').toBeUndefined()
+    expect(wordsOf('small')).toBe(`Small · ${formatBytes(486_212_372)} · fastest · installed`)
+    expect(wordsOf('medium')).toBe(`Medium · ${formatBytes(1_530_571_735)} · balanced ${speechModelLabel({ bytes: 1_530_571_735 })}`)
+    expect(wordsOf('large-v3')).toBe(`Large · ${formatBytes(3_090_835_702)} · best ${speechModelLabel({ bytes: 3_090_835_702 })}`)
+    expect(markedLines()).toEqual(['Small: Used by Transcribe'])
+    expect(getOf('small'), 'no press for a model that is here').toBeUndefined()
     expect(getOf('medium')?.props.disabled).toBe(false)
-    // Large chosen and not on this machine: marked, with its press; Small still says it is here.
+    // Where each comes from is on its press, and nowhere in sight.
+    expect(String(getOf('medium')?.props.title)).toContain('Fetched once from huggingface.co')
+    expect(words(markup())).not.toContain('huggingface.co')
+    // Large chosen and not here: marked, with its press; Small still says it is.
     three('large-v3')
-    expect(wordsOf('large-v3')).toContain('most accurate, slowest · used by Transcribe')
-    expect(wordsOf('small')).toBe(`Small · ${formatBytes(486_212_372)} · fastest · on this machine`)
+    expect(markedLines()).toEqual(['Large: Used by Transcribe'])
+    expect(wordsOf('small')).toBe(`Small · ${formatBytes(486_212_372)} · fastest · installed`)
     expect(getOf('large-v3')?.props.disabled).toBe(false)
   })
 
@@ -437,8 +447,7 @@ describe('the speech model in the row: a choice of three', () => {
     expect(state().speechChoice).toBe('medium')
     // Transcribe's gate is the chosen model's: Medium is not here, though Small is.
     expect(state().speechModel).toMatchObject({ model: 'medium', present: false })
-    expect(wordsOf('medium')).toContain('· used by Transcribe')
-    expect(wordsOf('small')).not.toContain('used by Transcribe')
+    expect(markedLines()).toEqual(['Medium: Used by Transcribe'])
     // Large too, then back to Small: never a download.
     await (radioOf('large-v3')!.props.onChange as () => void)()
     await settle()
@@ -488,12 +497,12 @@ describe('the speech model in the row: a choice of three', () => {
     // The choice and its gate are untouched: Small stays the one Transcribe uses.
     expect(state().speechChoice).toBe('small')
     expect(state().speechModel?.model).toBe('small')
-    expect(wordsOf('large-v3')).toBe(`Large · ${formatBytes(3_090_835_702)} · most accurate, slowest · on this machine`)
+    expect(wordsOf('large-v3')).toBe(`Large · ${formatBytes(3_090_835_702)} · best · installed`)
   })
 
   it('while one model is fetched: its progress and X on its own line, the other presses waiting and the reason said', () => {
     three('small', { progress: 0.42, model: 'medium' })
-    expect(wordsOf('medium')).toBe(`Medium · ${formatBytes(1_530_571_735)} · more accurate, slower Getting the speech model… 42%`)
+    expect(wordsOf('medium')).toBe(`Medium · ${formatBytes(1_530_571_735)} · balanced Getting the speech model… 42%`)
     const xs = section().filter((h) => h.type === 'button' && h.props.title === STOP_SPEECH_MODEL)
     expect(xs).toHaveLength(1)
     expect(lineOf('medium').some((h) => h.type === 'button' && h.props.title === STOP_SPEECH_MODEL)).toBe(true)
@@ -527,7 +536,7 @@ describe('the speech model in the row: a choice of three', () => {
     progress({ progress: 0.9, model: 'large-v3' })
     expect(state().speechFetch).toEqual({ progress: 0.42, model: 'medium' })
     expect(wordsOf('medium')).toContain('Getting the speech model… 42%')
-    expect(wordsOf('large-v3')).toContain('· used by Transcribe')
+    expect(markedLines()).toEqual(['Large: Used by Transcribe'])
     expect(getOf('large-v3')?.props.disabled).toBe(true)
     land(statusOf('medium', true))
     await pending
@@ -601,19 +610,6 @@ describe('the speech model in the row: a choice of three', () => {
     await asking
     expect(state().speechChoice).toBe('small')
     expect(state().speechModel?.model).toBe('small')
-  })
-
-  it('says, beside a running helper, what the model presses need from the network; not before there is one (§16.40 (d))', async () => {
-    const { MODEL_PRESSES_NETWORK } = await import('@shared/sidecar/row')
-    for (const host of ['huggingface.co', 'storage.googleapis.com', 'downloads.3dit.meme']) expect(MODEL_PRESSES_NETWORK).toContain(host)
-    show(readyPack(), { speechModel: statusOf('small') })
-    expect(words(markup())).toContain(MODEL_PRESSES_NETWORK)
-    show({ state: 'ready', hello: hello([]), source: { kind: 'env', python: 'C:\\Python312\\python.exe' } })
-    expect(words(markup())).toContain(MODEL_PRESSES_NETWORK)
-    for (const status of [{ state: 'absent', offer: offer() } as SidecarStatus, null]) {
-      show(status)
-      expect(words(markup())).not.toContain(MODEL_PRESSES_NETWORK)
-    }
   })
 
   it('is not offered while the helper cannot transcribe', () => {

@@ -89,9 +89,10 @@ const readyPack = (over: Partial<Extract<SidecarStatus, { state: 'ready' }>> = {
 const row = (status: SidecarStatus | null, job: HelperJob | null = null, pack: PackFacts = PACK): HelperRow => helperRow({ status, pack, job })
 const kinds = (r: HelperRow): string[] => r.actions.map((a) => a.kind)
 const labelOf = (r: HelperRow, kind: string): string | undefined => r.actions.find((a) => a.kind === kind)?.label
+const downloadsOf = (r: HelperRow, kind: string): string | undefined => r.actions.find((a) => a.kind === kind)?.downloads
 
 /** The words a row puts on screen, every one of them. */
-const wordsOf = (r: HelperRow): string[] => [r.word, r.line ?? '', ...(r.detail ?? []), ...r.actions.map((a) => a.label), ...r.actions.map((a) => a.disabled ?? '')]
+const wordsOf = (r: HelperRow): string[] => [r.word, r.line ?? '', r.title ?? '', ...(r.detail ?? []), ...r.actions.flatMap((a) => [a.label, a.disabled ?? '', a.downloads ?? ''])]
 
 /** The plan's hosts sentence for the real manifest (§3a.4's table, §16.40 (a)), the size the offer's. */
 const PLAN_HOSTS = (bytesOnDisk: number): string =>
@@ -106,15 +107,15 @@ describe('Not installed', () => {
   })
 
   it('offers Install with the offer’s size on the button, through formatBytes', () => {
-    expect(r.actions).toEqual([{ kind: 'install', label: `Install the AI helper · ${formatBytes(213_456_789)}` }])
+    expect(r.actions).toMatchObject([{ kind: 'install', label: `Install the AI helper · ${formatBytes(213_456_789)}` }])
     // Another offer, another size: nothing on the button is fixed.
     expect(labelOf(row({ state: 'absent', offer: offer({ bytes: 178_190_592 }) }), 'install')).toBe(`Install the AI helper · ${formatBytes(178_190_592)}`)
   })
 
-  it('names, under the button, the size on disk and every host a restricted network must allow', () => {
-    expect(r.detail).toContain(PLAN_HOSTS(731_234_567))
-    expect(r.hosts).toEqual(HOSTS)
-    for (const host of HOSTS) expect(r.detail!.join(' ')).toContain(host)
+  it('has, for the button’s title, the size on disk and every host a restricted network must allow, and no sentence in sight', () => {
+    expect(downloadsOf(r, 'install')).toBe(PLAN_HOSTS(731_234_567))
+    for (const host of HOSTS) expect(downloadsOf(r, 'install')).toContain(host)
+    expect(r.detail).toBeUndefined()
   })
 
   it('says what is left after a cancel, and the whole size when nothing is', () => {
@@ -166,13 +167,13 @@ describe('Installing', () => {
 })
 
 describe('Running, from the pack', () => {
-  it('is green with every expected method, every group ok and nothing outside the pack: Python, pack, size, Repair and Remove', () => {
+  it('is green with every expected method, every group ok and nothing outside the pack: its size, Repair and Remove, and on the title what runs', () => {
     const r = row(readyPack())
     expect(r.word).toBe(ROW_WORDS.running)
     expect(r.dot).toBe('green')
-    expect(r.line).toBe(`Python 3.14.8 · pack 1 · ${formatBytes(PACK.bytesOnDisk)}`)
+    expect([r.line, r.title, r.detail]).toEqual([formatBytes(PACK.bytesOnDisk), 'Python 3.14.8 · pack 1', undefined])
     expect(r.actions).toEqual([
-      { kind: 'repair', label: `Repair · ${formatBytes(packBytes(WIN))}` },
+      { kind: 'repair', label: `Repair · ${formatBytes(packBytes(WIN))}`, downloads: PLAN_HOSTS(PACK.bytesOnDisk) },
       { kind: 'remove', label: 'Remove' }
     ])
   })
@@ -181,7 +182,8 @@ describe('Running, from the pack', () => {
     const facts: PackFacts = { ...PACK, bytes: 99_999_999, bytesOnDisk: 1_234_567_890 }
     const r = row(readyPack(), null, facts)
     expect(labelOf(r, 'repair')).toBe(`Repair · ${formatBytes(99_999_999)}`)
-    expect(r.line).toBe(`Python 3.14.8 · pack 1 · ${formatBytes(1_234_567_890)}`)
+    expect(r.line).toBe(formatBytes(1_234_567_890))
+    expect(downloadsOf(r, 'repair')).toBe(PLAN_HOSTS(1_234_567_890))
   })
 
   it('names what a Repair still fetches after one was cancelled beside it: the manifest’s bytes less the downloads it kept', () => {
@@ -257,11 +259,8 @@ describe('Running, from the pack', () => {
     expect(r.word).toBe(ROW_WORDS.running)
     expect(r.dot).toBe('grey')
     expect(r.line).toBe(`${PACK.expects.length} of ${PACK.expects.length} helper features · ${integrity[0]}`)
-    for (const problem of integrity) expect(r.detail).toContain(problem)
+    expect(r.detail).toEqual(integrity)
     expect(kinds(r)).toContain('repair')
-    // The Repair it offers downloads: its hosts under it, after the problems (§16.40 (a)).
-    expect(r.detail).toContain(PLAN_HOSTS(PACK.bytesOnDisk))
-    expect(r.detail!.indexOf(PLAN_HOSTS(PACK.bytesOnDisk))).toBeGreaterThan(r.detail!.indexOf(integrity[1]))
     // An empty list is a pack as it should be.
     expect(row(readyPack({ integrity: [] })).dot).toBe('green')
   })
@@ -271,46 +270,44 @@ describe('Running, from somewhere else', () => {
   it('a bare hello on FORGE_PYTHON is never green: the process is up and can do nothing', () => {
     const r = row({ state: 'ready', hello: hello([]), source: envSource })
     expect(r.dot).toBe('grey')
-    expect(r.line).toBe(`from FORGE_PYTHON C:\\Python312\\python.exe · 0 of ${PACK.expects.length} helper features`)
+    expect([r.line, r.title]).toEqual([`0 of ${PACK.expects.length} helper features`, 'from FORGE_PYTHON C:\\Python312\\python.exe'])
     // Install stays (§16.42 (b)): in an installed app the pack comes first.
-    expect(r.actions).toEqual([{ kind: 'install', label: `Install the AI helper · ${formatBytes(PACK.bytes)}` }])
-    expect(r.detail).toContain(INSTEAD_OF_FORGE_PYTHON)
+    expect(r.actions).toEqual([{ kind: 'install', label: `Install the AI helper · ${formatBytes(PACK.bytes)}`, downloads: `${INSTEAD_OF_FORGE_PYTHON} ${PLAN_HOSTS(PACK.bytesOnDisk)}` }])
   })
 
   it('FORGE_PYTHON with every expected method is green, and still offers the Install that replaces it', () => {
     const r = row({ state: 'ready', hello: hello(PACK.expects), source: envSource })
     expect(r.dot).toBe('green')
-    expect(r.line).toBe(`from FORGE_PYTHON C:\\Python312\\python.exe · ${PACK.expects.length} of ${PACK.expects.length} helper features`)
+    expect([r.line, r.title]).toEqual([undefined, 'from FORGE_PYTHON C:\\Python312\\python.exe'])
     expect(kinds(r)).toEqual(['install'])
-    expect(r.detail).toContain(PLAN_HOSTS(PACK.bytesOnDisk))
+    expect(downloadsOf(r, 'install')).toContain(PLAN_HOSTS(PACK.bytesOnDisk))
   })
 
   it('the development venv has no presses, and is green only with every method', () => {
     const full = row({ state: 'ready', hello: hello(PACK.expects), source: venvSource })
-    expect([full.word, full.line, full.dot]).toEqual([ROW_WORDS.running, 'development venv', 'green'])
+    expect([full.word, full.line, full.title, full.dot]).toEqual([ROW_WORDS.running, undefined, 'development venv', 'green'])
     expect(full.actions).toEqual([])
     const short = row({ state: 'ready', hello: hello(PACK.expects.slice(1)), source: venvSource })
     expect(short.dot).toBe('grey')
-    expect(short.line).toBe(`development venv · ${PACK.expects.length - 1} of ${PACK.expects.length} helper features`)
+    expect([short.line, short.title]).toEqual([`${PACK.expects.length - 1} of ${PACK.expects.length} helper features`, 'development venv'])
     expect(short.actions).toEqual([])
   })
 })
 
 describe('Update, Not running, Not available', () => {
-  it('an older pack on disk reads Update with its size, grey, the old pack unused', () => {
+  it('an older pack on disk reads Update with its size, grey, and what the old one needs', () => {
     const r = row({ state: 'absent', offer: offer({ kind: 'update', bytesLeft: 52_428_800 }) })
     expect(r.word).toBe(ROW_WORDS.needsUpdate)
     expect(r.dot).toBe('grey')
-    expect(r.actions).toEqual([{ kind: 'update', label: `Update the AI helper · ${formatBytes(52_428_800)}` }])
-    expect(r.detail).toContain(OLD_PACK_UNUSED)
-    expect(r.detail).toContain(PLAN_HOSTS(731_234_567))
+    expect(r.actions).toEqual([{ kind: 'update', label: `Update the AI helper · ${formatBytes(52_428_800)}`, downloads: PLAN_HOSTS(731_234_567) }])
+    expect(r.detail).toEqual([OLD_PACK_UNUSED])
   })
 
   it('a damaged pack is red and offers Repair with its size, never an Install over it', () => {
     for (const reason of [HELPER_PYTHON_MISSING, HELPER_RECEIPT_UNREADABLE]) {
       const r = row({ state: 'damaged', reason, offer: offer({ kind: 'repair' }) })
       expect([r.word, r.dot, r.line]).toEqual([ROW_WORDS.notRunning, 'red', reason])
-      expect(r.actions[0]).toEqual({ kind: 'repair', label: `Repair · ${formatBytes(213_456_789)}` })
+      expect(r.actions[0]).toEqual({ kind: 'repair', label: `Repair · ${formatBytes(213_456_789)}`, downloads: PLAN_HOSTS(731_234_567) })
       expect(kinds(r)).not.toContain('install')
     }
   })
@@ -318,9 +315,7 @@ describe('Update, Not running, Not available', () => {
   it('a pack that will not start is red with main’s sentence, Repair first; FORGE_PYTHON’s gets Install; a dev rung, nothing', () => {
     const pack = row({ state: 'failed', error: HELPER_BLOCKED_BY_POLICY, source: packSource })
     expect([pack.word, pack.dot, pack.line]).toEqual([ROW_WORDS.notRunning, 'red', HELPER_BLOCKED_BY_POLICY])
-    expect(pack.actions[0]).toEqual({ kind: 'repair', label: `Repair · ${formatBytes(PACK.bytes)}` })
-    // Repair downloads: the hosts a restricted network must allow are under it (§16.40 (a)).
-    expect(pack.detail).toContain(PLAN_HOSTS(PACK.bytesOnDisk))
+    expect(pack.actions[0]).toEqual({ kind: 'repair', label: `Repair · ${formatBytes(PACK.bytes)}`, downloads: PLAN_HOSTS(PACK.bytesOnDisk) })
     const env = row({ state: 'failed', error: 'The AI helper stopped (code 9009)', source: envSource })
     expect(env.dot).toBe('red')
     expect(kinds(env)).toEqual(['install'])
@@ -352,19 +347,19 @@ describe('Update, Not running, Not available', () => {
   it('reads Starting, grey, before main answers and while a helper starts', () => {
     expect([row(null).word, row(null).dot]).toEqual([ROW_WORDS.starting, 'grey'])
     const starting = row({ state: 'starting', source: packSource })
-    expect([starting.word, starting.dot, starting.line]).toEqual([ROW_WORDS.starting, 'grey', 'installed by the app · pack 1'])
+    expect([starting.word, starting.dot, starting.line, starting.title]).toEqual([ROW_WORDS.starting, 'grey', undefined, 'installed by the app · pack 1'])
   })
 })
 
 describe('the parts with no press of their own on the page', () => {
-  it('each has its size, and where it is or how it comes; one main has not answered for has no line', () => {
+  it('each has its size, and that it is there or comes on first use; one main has not answered for has no line', () => {
     expect(helperParts({ present: true, bytes: 59_074_342 }, { present: false, bytes: 1_083_786 }, { present: false, bytes: 249_537 })).toEqual([
-      'Voice splitter · 59 MB · on this computer',
-      'Face finder · 1.1 MB · comes the first time you follow a face',
-      'Person finder · 0.2 MB · comes with your first video in a poster'
+      'Voice splitter · 59 MB · installed',
+      'Face finder · 1.1 MB · on first use',
+      'Person finder · 0.2 MB · on first use'
     ])
-    expect(helperParts({ present: false, bytes: 59_074_342 }, null, null)).toEqual(['Voice splitter · 59 MB · comes with your first split'])
-    expect(helperParts(null, null, { present: true, bytes: 249_537 })).toEqual(['Person finder · 0.2 MB · on this computer'])
+    expect(helperParts({ present: false, bytes: 59_074_342 }, null, null)).toEqual(['Voice splitter · 59 MB · on first use'])
+    expect(helperParts(null, null, { present: true, bytes: 249_537 })).toEqual(['Person finder · 0.2 MB · installed'])
     expect(helperParts(null, null, null)).toEqual([])
   })
 })
@@ -419,6 +414,24 @@ describe('the words', () => {
     )
   })
 
+  it('say where it comes from on every press that downloads, and on no other', () => {
+    const states: SidecarStatus[] = [
+      { state: 'absent', offer: offer() },
+      { state: 'absent', offer: offer({ kind: 'update' }) },
+      { state: 'absent', offer: offer({ kind: 'repair' }) },
+      { state: 'damaged', reason: HELPER_PYTHON_MISSING, offer: offer({ kind: 'repair' }) },
+      readyPack(),
+      readyPack({ integrity: ['p'] }),
+      readyPack({ selftest: { ...allOk(), beats: 'x' } }),
+      { state: 'ready', hello: hello([]), source: envSource },
+      { state: 'failed', error: 'x', source: packSource },
+      { state: 'failed', error: 'x', source: envSource }
+    ]
+    for (const status of states) {
+      for (const { kind, downloads } of row(status).actions) expect([kind, downloads?.includes('files.pythonhosted.org') ?? false]).toEqual([kind, kind !== 'remove' && kind !== 'checkAgain'])
+    }
+  })
+
   it('pick this window’s pack by its platform', () => {
     expect(packFactsFor(HELPER_PACK, 'Win32').bytes).toBe(packBytes(WIN))
     expect(packFactsFor(HELPER_PACK, 'MacIntel').bytes).toBe(packBytes(HELPER_PACK.platforms['darwin-arm64']))
@@ -432,18 +445,20 @@ describe('the speech model', () => {
   const of = (model: SpeechModelName, present: boolean): SpeechModelStatus => ({ ...SPEECH, present, bytes: speechModelPin(model).bytes, model })
   const line = (lines: ReturnType<typeof speechModelLines>, model: SpeechModelName) => lines?.find((l) => l.name === model)
 
-  it('lists the three in order, each with its label, size and hint, and marks the chosen one only', () => {
+  it('lists the three in order, each with its label, size and a hint of one word, and marks the chosen one only', () => {
     const lines = speechModelLines({ small: of('small', true), medium: of('medium', false), 'large-v3': of('large-v3', false) }, 'medium', true, null)
     expect(lines?.map((l) => [l.name, l.label, l.hint])).toEqual([
       ['small', 'Small', 'fastest'],
-      ['medium', 'Medium', 'more accurate, slower'],
-      ['large-v3', 'Large', 'most accurate, slowest']
+      ['medium', 'Medium', 'balanced'],
+      ['large-v3', 'Large', 'best']
     ])
+    // That the best is also the slowest is on the word's title.
+    expect(line(lines, 'large-v3')?.about).toBe('The most accurate, and the slowest')
     expect(lines?.map((l) => l.size)).toEqual([formatBytes(486_212_372), formatBytes(1_530_571_735), formatBytes(3_090_835_702)])
     expect(lines?.filter((l) => l.chosen).map((l) => l.name)).toEqual(['medium'])
   })
 
-  it('says each one on this machine, or offers its own sized press, or nothing before main has answered for it', () => {
+  it('says each one is there, or offers its own sized press, or nothing before main has answered for it', () => {
     const lines = speechModelLines({ small: of('small', true), 'large-v3': of('large-v3', false) }, 'small', true, null)
     expect(line(lines, 'small')).toMatchObject({ state: 'present' })
     expect(line(lines, 'small')?.get).toBeUndefined()

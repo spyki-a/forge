@@ -44,19 +44,21 @@ export interface HelperAction {
   label: string
   /** Why it cannot be pressed now, said on its title: a helper job is running. */
   disabled?: string
+  /** On the title of a press that downloads: how much room it takes and the hosts a restricted network must allow (§16.40). */
+  downloads?: string
 }
 
 export interface HelperRow {
   /** The state, first on the row: "Running", "Not installed", "Not running"… */
   word: string
   dot: HelperDot
-  /** What follows the word after " · ": "Python 3.14.8 · pack 1 · 644 MB", "6 of 8 helper features · …". */
+  /** What follows the word after " · ": "644 MB", "6 of 8 helper features · …". */
   line?: string
-  /** The sentences under it, each its own line: the hosts, the Visual C++ runtime's, each integrity problem. */
+  /** What runs, on the state's title: "Python 3.14.8 · pack 1". Not in sight, and there because a report may need it. */
+  title?: string
+  /** The sentences under it, each its own line, and each for something a person can act on. */
   detail?: string[]
   actions: HelperAction[]
-  /** The hosts a restricted network must allow, under an Install, Update or Repair that downloads (§16.40). */
-  hosts?: string[]
 }
 
 /** This machine's pack in the manifest: what the ready and failed rows name, whose statuses carry no offer. */
@@ -99,26 +101,19 @@ export const ROW_WORDS = {
   unavailable: 'Not available on this computer'
 } as const
 
-/** Under a running job's row: its bar and its X are not here (§3a.4: no second cancel), and both places that draw the row cover EXPORT. */
-export const JOB_IN_EXPORT = 'Its bar and its X are in EXPORT, under this window.'
+/** Under a running job's row: its bar and its X are not here (§3a.4: no second cancel). */
+export const JOB_IN_EXPORT = 'See EXPORT.'
 
-/** Under the env rung's Install (§16.42 (b)): in an installed app the pack comes before FORGE_PYTHON. */
-export const INSTEAD_OF_FORGE_PYTHON = 'used instead of FORGE_PYTHON once installed'
+/** On the env rung's Install (§16.42 (b)): in an installed app the pack comes before FORGE_PYTHON. */
+export const INSTEAD_OF_FORGE_PYTHON = 'Used instead of FORGE_PYTHON once installed.'
 
-/** Under Update (§16.46 (a)). */
-export const OLD_PACK_UNUSED = 'The AI helper on this computer is from an older version of the app, and is not used until it is updated.'
+/** Under Update (§16.46 (a)): an older pack is not used. */
+export const OLD_PACK_UNUSED = 'Update it to use it.'
 
-/**
- * Under a running helper's model list (§16.40 (d), answered "for the beta",
- * §3a.5 "Three network stacks"): the models come through the helper's own
- * fetchers, not main's, and huggingface_hub reads a proxy only from the
- * environment, so behind a system-set proxy the pack can install and a model
- * press still fail. Until those fetches move to main's network stack, the row
- * says so, in words for a person who may not know what a proxy is: how to set
- * one is docs/TESTERS.md's.
- */
-export const MODEL_PRESSES_NETWORK =
-  'Each one downloads only when you press for it, from huggingface.co, storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a school, their network may be blocking it.'
+/** A model whose files are all on disk. */
+export const INSTALLED = 'installed'
+/** One that is not, and comes by itself when it is first needed. */
+const ON_FIRST_USE = 'on first use'
 
 /** A part's size as its press says it: whole millions of bytes, one place under ten ("59 MB", "1.1 MB"). */
 export const partMegabytes = (bytes: number): string => `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB`
@@ -127,17 +122,13 @@ type PartStatus = Pick<ModelStatus, 'present' | 'bytes'>
 
 /**
  * Under the row on Settings > AI helper: the parts with no press of their own
- * there. Each comes with a press somewhere else, which said its size. Null
- * is main not having answered for it, and then it has no line.
+ * there, because each comes with its first use. Null is main not having
+ * answered for it, and then it has no line.
  */
 export function helperParts(splitter: PartStatus | null, faces: PartStatus | null, people: PartStatus | null): string[] {
-  const part = (name: string, status: PartStatus | null, comes: string): string[] =>
-    status ? [`${name} · ${partMegabytes(status.bytes)} · ${status.present ? 'on this computer' : comes}`] : []
-  return [
-    ...part('Voice splitter', splitter, 'comes with your first split'),
-    ...part('Face finder', faces, 'comes the first time you follow a face'),
-    ...part('Person finder', people, 'comes with your first video in a poster')
-  ]
+  const part = (name: string, status: PartStatus | null): string[] =>
+    status ? [`${name} · ${partMegabytes(status.bytes)} · ${status.present ? INSTALLED : ON_FIRST_USE}`] : []
+  return [...part('Voice splitter', splitter), ...part('Face finder', faces), ...part('Person finder', people)]
 }
 
 /**
@@ -219,6 +210,17 @@ function packRepairBytes(pack: PackFacts, left: number | undefined): number {
 const REMOVE: HelperAction = { kind: 'remove', label: 'Remove' }
 const CHECK_AGAIN: HelperAction = { kind: 'checkAgain', label: 'Check again' }
 
+/** Repair beside a pack with no offer. */
+function packRepair(pack: PackFacts, left: number | undefined): HelperAction {
+  return { kind: 'repair', label: repairLabel(packRepairBytes(pack, left)), downloads: hostsSentence(pack.bytesOnDisk, pack.hosts) }
+}
+
+/** The Install beside someone's own FORGE_PYTHON (§16.42 (b)). */
+function installBeforeEnv(pack: PackFacts): HelperAction {
+  const downloads = `${INSTEAD_OF_FORGE_PYTHON} ${hostsSentence(pack.bytesOnDisk, pack.hosts)}`
+  return { kind: 'install', label: installLabel({ bytes: pack.bytes, partial: false }), downloads }
+}
+
 /* --------------------------------------------------------- the reasons */
 
 /** The Visual C++ reason's head for the row's line ("beats needs Microsoft's Visual C++ runtime"); the whole sentence, with its link, goes under. */
@@ -267,8 +269,7 @@ export function helperRow(input: HelperRowInput): HelperRow {
     dot: 'grey',
     line: input.job.stage,
     detail: [JOB_IN_EXPORT],
-    actions: row.actions.map((action) => ({ ...action, disabled: busy })),
-    ...(row.hosts ? { hosts: row.hosts } : {})
+    actions: row.actions.map((action) => ({ ...action, disabled: busy }))
   }
 }
 
@@ -276,7 +277,7 @@ function statusRow(status: SidecarStatus | null, pack: PackFacts): HelperRow {
   if (status === null) return { word: ROW_WORDS.starting, dot: 'grey', actions: [] }
   switch (status.state) {
     case 'starting':
-      return { word: ROW_WORDS.starting, dot: 'grey', ...(status.source ? { line: helperSourceLabel(status.source) } : {}), actions: [] }
+      return { word: ROW_WORDS.starting, dot: 'grey', ...(status.source ? { title: helperSourceLabel(status.source) } : {}), actions: [] }
     case 'installing':
       return { word: ROW_WORDS.installing, dot: 'grey', line: status.stage, detail: [JOB_IN_EXPORT], actions: [] }
     case 'absent':
@@ -298,32 +299,12 @@ function statusRow(status: SidecarStatus | null, pack: PackFacts): HelperRow {
 function absentRow(offer: PackOffer): HelperRow {
   if (!offer.supported) return { word: ROW_WORDS.unavailable, dot: 'grey', line: offer.reason, actions: [] }
   const fetch = offerFetch(offer)
-  const hosts = hostsSentence(offer.bytesOnDisk, offer.hosts)
+  const downloads = hostsSentence(offer.bytesOnDisk, offer.hosts)
   if (offer.kind === 'update') {
-    return {
-      word: ROW_WORDS.needsUpdate,
-      dot: 'grey',
-      detail: [OLD_PACK_UNUSED, hosts],
-      actions: [{ kind: 'update', label: updateLabel(fetch.bytes) }],
-      hosts: offer.hosts
-    }
+    return { word: ROW_WORDS.needsUpdate, dot: 'grey', detail: [OLD_PACK_UNUSED], actions: [{ kind: 'update', label: updateLabel(fetch.bytes), downloads }] }
   }
-  if (offer.kind === 'repair') {
-    return {
-      word: ROW_WORDS.notInstalled,
-      dot: 'grey',
-      detail: [hosts],
-      actions: [{ kind: 'repair', label: repairLabel(fetch.bytes) }],
-      hosts: offer.hosts
-    }
-  }
-  return {
-    word: ROW_WORDS.notInstalled,
-    dot: 'grey',
-    detail: [hosts],
-    actions: [{ kind: 'install', label: installLabel(fetch) }],
-    hosts: offer.hosts
-  }
+  if (offer.kind === 'repair') return { word: ROW_WORDS.notInstalled, dot: 'grey', actions: [{ kind: 'repair', label: repairLabel(fetch.bytes), downloads }] }
+  return { word: ROW_WORDS.notInstalled, dot: 'grey', actions: [{ kind: 'install', label: installLabel(fetch), downloads }] }
 }
 
 /** A receipt that does not parse, or a pack whose Python is gone: red, and Repair, never Install over 0.7 GB on disk. */
@@ -334,9 +315,7 @@ function damagedRow(reason: string, offer: PackOffer): HelperRow {
     word: ROW_WORDS.notRunning,
     dot: 'red',
     line: reason,
-    detail: [hostsSentence(offer.bytesOnDisk, offer.hosts)],
-    actions: [{ kind: 'repair', label: repairLabel(fetch.bytes) }, REMOVE],
-    hosts: offer.hosts
+    actions: [{ kind: 'repair', label: repairLabel(fetch.bytes), downloads: hostsSentence(offer.bytesOnDisk, offer.hosts) }, REMOVE]
   }
 }
 
@@ -359,21 +338,8 @@ function failedRow(error: string, source: HelperSource | undefined, pack: PackFa
     actions
   })
   // A status with no source (the harness bridge's) names no rung: nothing to press.
-  if (source?.kind === 'pack') {
-    // Repair is the way out here, and it downloads: its hosts under it (§16.40 (a)), as under a damaged pack's.
-    return {
-      ...base([{ kind: 'repair', label: repairLabel(packRepairBytes(pack, left)) }, REMOVE]),
-      detail: [hostsSentence(pack.bytesOnDisk, pack.hosts)],
-      hosts: pack.hosts
-    }
-  }
-  if (source?.kind === 'env') {
-    return {
-      ...base([{ kind: 'install', label: installLabel({ bytes: pack.bytes, partial: false }) }]),
-      detail: [INSTEAD_OF_FORGE_PYTHON, hostsSentence(pack.bytesOnDisk, pack.hosts)],
-      hosts: pack.hosts
-    }
-  }
+  if (source?.kind === 'pack') return base([packRepair(pack, left), REMOVE])
+  if (source?.kind === 'env') return { ...base([installBeforeEnv(pack)]), title: helperSourceLabel(source) }
   return base([])
 }
 
@@ -388,16 +354,16 @@ function readyRow(status: Extract<SidecarStatus, { state: 'ready' }>, pack: Pack
   const source = status.source
 
   if (source.kind === 'pack') {
-    const repair: HelperAction = { kind: 'repair', label: repairLabel(packRepairBytes(pack, status.bytesLeft)) }
+    const repair = packRepair(pack, status.bytesLeft)
+    const title = `Python ${status.hello.python} · pack ${source.pack}`
     if (integrity.length > 0) {
-      // Repair is what the warning offers, and it downloads: its hosts under it (§16.40 (a)).
       return {
         word: ROW_WORDS.running,
         dot: 'grey',
         line: `${features} · ${integrity[0]}`,
-        detail: [...integrity, ...reasons, hostsSentence(pack.bytesOnDisk, pack.hosts)],
-        actions: [repair, REMOVE],
-        hosts: pack.hosts
+        title,
+        detail: [...integrity, ...reasons],
+        actions: [repair, REMOVE]
       }
     }
     if (!whole) {
@@ -405,40 +371,24 @@ function readyRow(status: Extract<SidecarStatus, { state: 'ready' }>, pack: Pack
         word: ROW_WORDS.running,
         dot: 'grey',
         line: reasons.length > 0 ? `${features} · ${headOf(reasons[0])}` : features,
+        title,
         ...(reasons.length > 0 ? { detail: reasons } : {}),
-        actions: [CHECK_AGAIN, repair, REMOVE],
-        hosts: pack.hosts
+        actions: [CHECK_AGAIN, repair, REMOVE]
       }
     }
-    return {
-      word: ROW_WORDS.running,
-      dot: 'green',
-      line: `Python ${status.hello.python} · pack ${source.pack} · ${formatBytes(pack.bytesOnDisk)}`,
-      actions: [repair, REMOVE],
-      hosts: pack.hosts
-    }
+    return { word: ROW_WORDS.running, dot: 'green', line: formatBytes(pack.bytesOnDisk), title, actions: [repair, REMOVE] }
   }
 
   const dot: HelperDot = whole ? 'green' : 'grey'
   const detail = [...integrity, ...reasons]
-  if (source.kind === 'env') {
-    // In an installed app the pack comes before FORGE_PYTHON (§16.42 (b)): Install stays.
-    return {
-      word: ROW_WORDS.running,
-      dot,
-      line: `${helperSourceLabel(source)} · ${features}`,
-      detail: [...detail, INSTEAD_OF_FORGE_PYTHON, hostsSentence(pack.bytesOnDisk, pack.hosts)],
-      actions: [{ kind: 'install', label: installLabel({ bytes: pack.bytes, partial: false }) }],
-      hosts: pack.hosts
-    }
-  }
-  // The venv and PATH rungs are development's only: no presses.
   return {
     word: ROW_WORDS.running,
     dot,
-    line: whole ? helperSourceLabel(source) : `${helperSourceLabel(source)} · ${features}`,
+    ...(whole ? {} : { line: features }),
+    title: helperSourceLabel(source),
     ...(detail.length > 0 ? { detail } : {}),
-    actions: []
+    // In an installed app the pack comes before FORGE_PYTHON (§16.42 (b)): Install stays. The venv and PATH rungs are development's only: no presses.
+    actions: source.kind === 'env' ? [installBeforeEnv(pack)] : []
   }
 }
 
@@ -470,10 +420,8 @@ export function packFactsFor(manifest: HelperPackManifest, navigatorPlatform: st
 
 /* ------------------------------------------------------- the speech model */
 
-/** The chosen model's line says so: the one every Transcribe uses. */
-export const USED_BY_TRANSCRIBE = 'used by Transcribe'
-/** A model whose files are all on disk. */
-export const ON_THIS_MACHINE = 'on this machine'
+/** On the chosen model's title: the one every Transcribe uses. */
+export const USED_BY_TRANSCRIBE = 'Used by Transcribe'
 
 /** "Getting the speech model… 42%": a fetch's words, the percent once the size is known. */
 export function speechFetchText(fetching: Pick<SpeechModelProgress, 'progress'>): string {
@@ -481,9 +429,9 @@ export function speechFetchText(fetching: Pick<SpeechModelProgress, 'progress'>)
 }
 
 /**
- * One speech model's line in the AI helper's row (since 2026-11-20, the
- * choice of three): its label, its size, its hint, and one of
- * - `present`: on this machine;
+ * One speech model's line on Voice models (since 2026-11-20, the choice of
+ * three): its label, its size, its hint, and one of
+ * - `present`: installed;
  * - `absent`: the sized press `get` ("Get the speech model · 1.4 GB"), with
  *   `busy` while ANOTHER model is being fetched (main fetches one at a time,
  *   SPEECH_MODEL_BUSY);
@@ -498,6 +446,8 @@ export interface SpeechLine {
   /** formatBytes of main's answer, or of the shared table while main has not answered. */
   size: string
   hint: string
+  /** The hint in full, for its title. */
+  about: string
   chosen: boolean
   state: 'present' | 'absent' | 'fetching' | 'unknown'
   get?: string
@@ -520,6 +470,7 @@ export function speechModelLines(
       label: pin.label,
       size: formatBytes(status?.bytes ?? pin.bytes),
       hint: pin.hint,
+      about: pin.about,
       chosen: choice === pin.name
     }
     if (fetching?.model === pin.name) return { ...base, state: 'fetching', progress: speechFetchText(fetching) }

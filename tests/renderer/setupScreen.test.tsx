@@ -8,7 +8,6 @@ import { SELFTEST_GROUP_NAMES } from '@shared/sidecar/selftest'
 import type { SidecarStatus } from '@shared/sidecar/status'
 import {
   SETUP_AFTER_HELPER,
-  SETUP_BUILT_IN,
   SETUP_KEEPS_GOING,
   SETUP_LATER,
   SETUP_NOT_HERE,
@@ -246,7 +245,7 @@ describe('opening it asks statuses, and nothing else', () => {
     expect(forge.speechModel.mock.calls.length).toBeGreaterThanOrEqual(4)
     // The rows, in their order: the AI helper, the speech model, the library, the model servers, the subject finder.
     const words = text(html)
-    const order = ['AI helper (Python)', SETUP_SPEECH_TITLE, 'Asset library', 'AI models', SETUP_SUBJECT_TITLE, SETUP_BUILT_IN]
+    const order = ['AI helper (Python)', SETUP_SPEECH_TITLE, 'Asset library', 'AI models', SETUP_SUBJECT_TITLE]
     const at = order.map((w) => words.indexOf(w))
     for (const [i, w] of order.entries()) expect(at[i], w).toBeGreaterThanOrEqual(0)
     expect([...at].sort((a, b) => a - b)).toEqual(at)

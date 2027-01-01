@@ -34,10 +34,10 @@ vi.mock('../../src/renderer/src/store', () => ({
  * panel's half: even handed one, it must not show it.
  */
 const SECRET = 'sk-census-SECRET-0123456789'
-const smuggled = (hasKey: boolean): PublicDirectorConfig =>
+const smuggled = (hasKey: boolean, provider: PublicDirectorConfig['provider'] = 'auto'): PublicDirectorConfig =>
   ({
     apiKey: SECRET,
-    provider: 'auto',
+    provider,
     ollama: { baseUrl: 'http://127.0.0.1:11434', model: '' },
     openai: { baseUrl: 'https://api.example.com/v1', model: 'm', hasKey, apiKey: SECRET }
   }) as unknown as PublicDirectorConfig
@@ -111,8 +111,7 @@ describe('the window, rendered', () => {
    * panel drew it raw. Now through plainError: the status, never the body.
    * The app's own reasons come back as written.
    */
-  it('shows a model server’s reason in plain words: never a hosted server’s raw answer', () => {
-    fake.state.directorConfig = smuggled(true)
+  it('shows a model server’s reason in plain words, in sight or on a title: never a hosted server’s raw answer', () => {
     fake.state.directorStatus = [
       { id: 'ollama', label: 'Ollama', kind: 'local', ready: false, reason: 'Ollama is not running. Start it, or install it from ollama.com' },
       {
@@ -123,17 +122,25 @@ describe('the window, rendered', () => {
         reason: 'The server returned 401 when asked for its models. {"error":{"message":"Incorrect API key provided: sk-ab***cd"}}'
       }
     ]
-    const html = render()
     // Without the way to this page (Round 7, item 22): this is that page.
-    expect(html).toContain('The server did not accept the key. Check the key, then try again.')
-    expect(html).toContain('Ollama is not running. Start it, or install it from ollama.com')
-    for (const raw of ['returned 401', 'Incorrect API key', 'sk-ab', '{&quot;error']) expect(html, raw).not.toContain(raw)
+    const plain = { ollama: 'Ollama is not running. Start it, or install it from ollama.com', openai: 'The server did not accept the key. Check the key, then try again.' }
+    const drawn = (provider: PublicDirectorConfig['provider']): string => {
+      fake.state.directorConfig = smuggled(true, provider)
+      const html = render()
+      for (const raw of ['returned 401', 'Incorrect API key', 'sk-ab', '{&quot;error']) expect(html, raw).not.toContain(raw)
+      return html
+    }
+    // Chosen by name: under that server's boxes. On Auto: on the title of its state.
+    expect(drawn('openai')).toContain(`>${plain.openai}</div>`)
+    expect(drawn('ollama')).toContain(`>${plain.ollama}</div>`)
+    const auto = drawn('auto')
+    for (const reason of Object.values(plain)) expect([auto.includes(`title="${reason}"`), auto.includes(`>${reason}<`)], reason).toEqual([true, false])
   })
 
   /* Security review B7: a key kept for another address, or for plain http elsewhere, says so in plain words, and never shows the key. */
   it('says plainly when the saved key must be entered again, or needs an https address', () => {
     for (const reason of [KEY_FOR_ANOTHER_ADDRESS, KEY_NEEDS_HTTPS, KEY_NOT_SENT_ON]) {
-      fake.state.directorConfig = smuggled(true)
+      fake.state.directorConfig = smuggled(true, 'openai')
       fake.state.directorStatus = [{ id: 'openai', label: 'Hosted API', kind: 'hosted', ready: false, reason }]
       const html = render()
       expect(html, reason).toContain(`>${reason}</div>`)
@@ -158,15 +165,6 @@ describe('the window, rendered', () => {
     expect(html).toContain('The AI helper could not start.')
     expect(html).not.toContain('ENOENT')
     expect(html).toContain(dotClass('red'))
-  })
-
-  it('says what is still to come once on the page it will be on: Pexels under AI models, the hosted voice under Voice models', () => {
-    fake.state.directorConfig = smuggled(false)
-    for (const [page, service] of [['ai', '>Stock photos and clips (Pexels) · coming later<'], ['voice', '>Hosted voice<']] as const) {
-      const html = render(page)
-      expect(html, page).toContain(service)
-      expect([...html.matchAll(/coming later/g)], page).toHaveLength(1)
-    }
   })
 
   it('reads Starting, grey, before the helper has answered', () => {

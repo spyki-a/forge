@@ -9,12 +9,11 @@ import { HELPER_PACK } from '@shared/sidecar/packManifest'
 import { helperCan } from '@shared/sidecar/helperCan'
 import { plainError } from '@shared/errorText'
 import {
-  MODEL_PRESSES_NETWORK,
   helperParts,
   helperRow,
   packFactsFor,
   saidAtTheRow,
-  ON_THIS_MACHINE,
+  INSTALLED,
   USED_BY_TRANSCRIBE,
   speechModelLines,
   type HelperActionKind,
@@ -62,6 +61,9 @@ import { onePress } from './tools/shared'
  * only what is being typed, and is emptied the moment it is sent. Never read a
  * key back, render it, log it, or put it in a title or an error message —
  * tests/settingsPanel.test.ts holds this file to it.
+ *
+ * At rest a section is names, values and controls, and no explaining sentence
+ * (SettingsWindow.tsx says why): what a control does is on its title.
  *
  * On screen the Python helper is the "AI helper", never the "sidecar": the
  * user's sidecar is the left panel (the Shelf, WINDOW.md §1).
@@ -196,7 +198,7 @@ export function HelperPointer({ className = '' }: { className?: string }): React
   )
 }
 
-/** What each press does, on its title. */
+/** What each press does, on its title, and after it where a download comes from (row.ts `downloads`). */
 const ACTION_TITLE: Record<HelperActionKind, string> = {
   install: 'Download the AI helper’s own Python and libraries, install them for this app, and check them',
   repair: 'Download the AI helper again and replace the one on this computer',
@@ -229,10 +231,10 @@ export function linked(sentence: string): ReactNode {
 }
 
 /**
- * The AI helper's row (docs/CLIPS.md §3a.4): the dot, the state, what is on
+ * The AI helper's row (docs/CLIPS.md §3a.4): the dot, the state, its size on
  * this machine or why not, the presses with their sizes in the Key row's
- * small style, the sentences under them, Remove's confirm, the last refusal,
- * then the foot line. `titled` off where the page's own title says it.
+ * small style, what is wrong under them, Remove's confirm, then the last
+ * refusal. `titled` off where the page's own title says it.
  *
  * No hook but the store's, so a test can call it as a function and press
  * what it returns. Every press goes through the store, which calls the
@@ -253,7 +255,7 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
       {titled && <h3 className={heading}>AI helper (Python)</h3>}
       <div className="flex items-start gap-1.5 text-[11px] text-ink-300">
         <span className={`mt-[5px] size-1.5 shrink-0 rounded-full ${dotClass(row.dot)}`} />
-        <span className="min-w-0 leading-snug">
+        <span title={row.title} className="min-w-0 leading-snug">
           <span>{row.word}</span>
           {row.line && <span className="text-ink-500"> · {row.line}</span>}
         </span>
@@ -267,7 +269,7 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
               data-helper-action={action.kind}
               className={small}
               disabled={action.disabled !== undefined || ui.busy !== null || (action.kind === 'remove' && ui.removing !== null)}
-              title={action.disabled ?? waiting ?? ACTION_TITLE[action.kind]}
+              title={action.disabled ?? waiting ?? (action.downloads ? `${ACTION_TITLE[action.kind]}. ${action.downloads}` : ACTION_TITLE[action.kind])}
               onClick={() => void press(action.kind)}
             >
               {ui.busy === action.kind ? ACTION_BUSY[action.kind] : action.label}
@@ -275,7 +277,7 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
           ))}
         </div>
       )}
-      {/* Under the presses: the hosts under Install (§16.40 (a)), the Visual C++ runtime's sentence, each integrity problem. */}
+      {/* Under the presses: the Visual C++ runtime's sentence, each integrity problem, an old pack's. */}
       {row.detail?.map((sentence, i) => (
         <p key={i} className="break-words text-[10.5px] leading-snug text-ink-500">
           {linked(sentence)}
@@ -283,16 +285,14 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
       ))}
       {ui.removing && (
         <div data-helper-remove="" className="space-y-1 rounded border border-ink-800 p-2">
-          <p className="text-[10.5px] leading-snug text-ink-300">
-            Remove the AI helper? It frees about {formatBytes(THIS_PACK.bytesOnDisk)}.
-          </p>
+          <p className="text-[10.5px] leading-snug text-ink-300">Remove the AI helper? Frees {formatBytes(THIS_PACK.bytesOnDisk)}.</p>
           <label className="flex items-center gap-1.5 text-[10.5px] text-ink-400">
             <input
               type="checkbox"
               checked={ui.removing.models}
               onChange={(e) => setRemoveModels(e.target.checked)}
             />
-            also remove the downloaded models
+            Downloaded models too
             {typeof ui.removing.modelsBytes === 'number' && ui.removing.modelsBytes > 0 && (
               <span data-models-bytes="" className="text-ink-500">
                 {' · '}
@@ -311,10 +311,6 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
         </div>
       )}
       {ui.error && <p className="text-[10.5px] leading-snug text-red-800">{saidAtTheRow(ui.error, row.actions)}</p>}
-      <p className="text-[10.5px] leading-snug text-ink-600">
-        It turns speech into words, finds the beat, splits vocals and music, follows faces and cuts people out for depth. The editor works
-        without it.
-      </p>
     </section>
   )
 }
@@ -330,9 +326,9 @@ export function usePersonFinderAsked(): void {
 }
 
 /**
- * The voice splitter and the two finders on Settings > AI helper: there or not,
- * and which press brings each. Asked once the helper can answer and nobody
- * knows; never downloads. Remove with "also remove the downloaded models"
+ * The voice splitter and the two finders on Settings > AI helper: there, or
+ * brought by their first use. Asked once the helper can answer and nobody
+ * knows; never downloads. Remove with "Downloaded models too"
  * forgets the answers (store.ts `confirmRemove`), so none is still said to be
  * here.
  */
@@ -387,8 +383,8 @@ export function useSpeechModelsAsked(): void {
 
 /**
  * The speech model: a choice of three (since 2026-11-20), drawn once the
- * helper can transcribe, and under a ready helper the sentence about where
- * model presses download from. Its heading is the page's or the setup card's.
+ * helper can transcribe. Its heading is the setup card's; on Voice models it
+ * is all there is.
  */
 export function SpeechModelSection(): ReactNode {
   const row = useHelperRow()
@@ -424,8 +420,14 @@ export function SpeechModelSection(): ReactNode {
                   onChange={() => void chooseSpeechModel(line.name)}
                 />
                 <span className="min-w-0">
-                  <span className={line.chosen ? 'text-ink-200' : undefined}>{line.label}</span>
-                  <span className="text-ink-500">
+                  {line.chosen ? (
+                    <span data-speech-chosen="" title={USED_BY_TRANSCRIBE} className="text-ink-200">
+                      {line.label}
+                    </span>
+                  ) : (
+                    <span>{line.label}</span>
+                  )}
+                  <span title={line.about} className="text-ink-500">
                     {' · '}
                     {line.size}
                     {' · '}
@@ -434,13 +436,7 @@ export function SpeechModelSection(): ReactNode {
                   {line.state === 'present' && (
                     <span>
                       {' · '}
-                      {ON_THIS_MACHINE}
-                    </span>
-                  )}
-                  {line.chosen && (
-                    <span data-speech-chosen="" className="text-ink-200">
-                      {' · '}
-                      {USED_BY_TRANSCRIBE}
+                      {INSTALLED}
                     </span>
                   )}
                 </span>
@@ -476,12 +472,6 @@ export function SpeechModelSection(): ReactNode {
             </p>
           )}
         </fieldset>
-      )}
-      {/* Model presses go through the helper's own fetchers (§16.40 (d)): said wherever one can be pressed. */}
-      {status?.state === 'ready' && (
-        <p data-model-network="" className="break-words text-[10.5px] leading-snug text-ink-500">
-          {MODEL_PRESSES_NETWORK}
-        </p>
       )}
     </>
   )
@@ -548,21 +538,6 @@ export function UpdatesSection(): ReactNode {
   )
 }
 
-/** A service that has a place here and no settings yet. */
-export function ComingSoon({ name, what }: { name: string; what: string }): ReactNode {
-  return (
-    <section aria-disabled="true" className="space-y-0.5">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11.5px] font-medium text-ink-500">{name}</h3>
-        <span className="shrink-0 rounded bg-ink-800 px-1.5 py-0.5 text-[10px] text-ink-500">
-          coming later
-        </span>
-      </div>
-      <p className="text-[10.5px] leading-snug text-ink-600">{what}</p>
-    </section>
-  )
-}
-
 /** The four choices, as the approved drawing has them. The saved choice is one of three: LM Studio and Hosted are the two sides of one (`serverSide`). */
 const AI_CHOICES = [
   { id: 'auto', name: 'Auto' },
@@ -573,21 +548,48 @@ const AI_CHOICES = [
 
 /** What the rows of the server in use stand under. */
 const SERVER_HEADING: Record<ServerSide, string> = {
-  lmstudio: 'LM Studio, llama.cpp or another on this computer',
-  hosted: 'Hosted: a server elsewhere, with your key'
+  lmstudio: 'LM Studio',
+  hosted: 'Hosted'
 }
+
+const READY = 'Ready'
+const NOT_READY = 'Not ready'
 
 /** A server's reason beside its own boxes: the place it sends a person to is where they are. */
 const reasonHere = (reason: string): string => plainError(reason).replace(' in Settings > AI models', '')
 
-/** On Auto, what is true of the server that has no rows on the page: the kept one. Null while there is nothing to say. */
-function keptLine(config: PublicDirectorConfig, aside: LlmStatus | undefined): string | null {
+/** On Auto, how the server that has no rows on the page is, the kept one, and on its title what that means. Null while there is nothing to say. */
+function keptLine(config: PublicDirectorConfig, aside: LlmStatus | undefined): { line: string; title: string } | null {
   if (!config.other || config.other.baseUrl.trim() === '') return null
-  if (!keptHere(config)) return 'Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.'
+  if (!keptHere(config)) return { line: 'Hosted · Kept', title: 'Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.' }
   if (!aside) return null
   return aside.ready
-    ? `LM Studio is kept too, and is ready with ${config.other.model}.`
-    : 'LM Studio is kept too, but is not ready. Press LM Studio to see why.'
+    ? { line: 'LM Studio · Ready', title: `LM Studio is kept too, and is ready with ${config.other.model}.` }
+    : { line: 'LM Studio · Not ready', title: 'LM Studio is kept too, but is not ready. Press LM Studio to see why.' }
+}
+
+/**
+ * A server's name over its boxes, and how it is: nothing until it was asked.
+ * On Auto its reason is the word's title, because nobody chose this server;
+ * chosen by name, the reason is under its boxes.
+ */
+function ServerHead({ name, asked, auto }: { name: string; asked: LlmStatus | undefined; auto: boolean }): ReactNode {
+  return (
+    <div className="flex items-baseline gap-2 pt-1">
+      <span className="text-[10px] uppercase tracking-wide text-ink-600">{name}</span>
+      {asked && (
+        <span data-ai-state={asked.id} title={auto && !asked.ready && asked.reason ? reasonHere(asked.reason) : undefined} className={`text-[10px] ${asked.ready ? 'text-ink-300' : 'text-ink-500'}`}>
+          {asked.ready ? READY : NOT_READY}
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** Why the server chosen by name is not ready. */
+function WhyNot({ asked }: { asked: LlmStatus | undefined }): ReactNode {
+  if (!asked || asked.ready || !asked.reason) return null
+  return <div className="text-[10px] text-ink-500">{reasonHere(asked.reason)}</div>
 }
 
 /**
@@ -659,7 +661,8 @@ function KeyField({
  *   LM Studio   Server, Model, Key (a local server can be set to want one)
  *   Hosted      Server, Model, Key
  *
- * So the Key is wherever the server's address is, and a sentence that asks for
+ * Beside each server's name stands Ready or Not ready, and why not only for
+ * the one chosen by name. So the Key is wherever the server's address is, and a sentence that asks for
  * the key never stands on a page without its box.
  *
  * Asks the servers again when it is drawn: the Director asks on its own mount
@@ -715,16 +718,10 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
     )
   }
 
-  const intro = (
-    <p className="text-[10.5px] leading-snug text-ink-600">
-      The Director, Best clips and Find graphics use it. One that runs on this computer costs nothing.
-    </p>
-  )
   if (!config) {
     return (
       <section className="space-y-1.5">
         {titled && <h3 className={heading}>AI models</h3>}
-        {intro}
         <div className="text-[10.5px] text-ink-600">Looking for your AI…</div>
       </section>
     )
@@ -738,7 +735,6 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
   return (
     <section className="space-y-1.5">
       {titled && <h3 className={heading}>AI models</h3>}
-      {intro}
       <div className="flex gap-1">
         {AI_CHOICES.map(({ id, name }) => (
           <button
@@ -757,13 +753,10 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
           </button>
         ))}
       </div>
-      {chosen === 'auto' && (
-        <p className="text-[10px] leading-snug text-ink-500">Auto uses whichever of these is ready, on this computer first.</p>
-      )}
 
       {(chosen === 'auto' || chosen === 'ollama') && (
         <>
-          <div className="text-[10px] uppercase tracking-wide text-ink-600">Ollama</div>
+          <ServerHead name="Ollama" asked={ollama} auto={chosen === 'auto'} />
           <Field label="Server">
             <AddressBox
               value={config.ollama.baseUrl}
@@ -772,13 +765,13 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
           </Field>
           <Field label="Model">{modelPicker('ollama', ollama?.models, config.ollama.model)}</Field>
           {runsAt && <div className="text-[10px] text-ink-500">{runsElsewhereLine(runsAt)}</div>}
-          {ollama && !ollama.ready && ollama.reason && <div className="text-[10px] text-ink-500">{reasonHere(ollama.reason)}</div>}
+          {chosen === 'ollama' && <WhyNot asked={ollama} />}
         </>
       )}
 
       {chosen !== 'ollama' && (
         <>
-          <div className="pt-1 text-[10px] uppercase tracking-wide text-ink-600">{SERVER_HEADING[side]}</div>
+          <ServerHead name={SERVER_HEADING[side]} asked={openai} auto={chosen === 'auto'} />
           <Field label="Server">
             <AddressBox
               value={config.openai.baseUrl}
@@ -788,10 +781,14 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
           </Field>
           <Field label="Model">{modelPicker('openai', openai?.models, config.openai.model)}</Field>
           <KeyField key={presses} side={side} openai={config.openai} setProvider={setProvider} />
-          {openai && !openai.ready && openai.reason && <div className="text-[10px] text-ink-500">{reasonHere(openai.reason)}</div>}
+          {chosen !== 'auto' && <WhyNot asked={openai} />}
         </>
       )}
-      {chosen === 'auto' && kept && <div className="text-[10px] text-ink-500">{kept}</div>}
+      {chosen === 'auto' && kept && (
+        <div data-ai-kept="" title={kept.title} className="text-[10px] text-ink-500">
+          {kept.line}
+        </div>
+      )}
 
       <button onClick={() => void refresh()} className={small}>
         Check again

@@ -144,7 +144,7 @@ describe('Settings keeps the one key field, and the sections are where the card 
     }
     // Every section of the old one card stands on exactly one page (which page: tests/renderer/settingsWindow.test.tsx).
     const window = source(WINDOW)
-    for (const part of ['<ModelServersSection titled={false} />', '<HelperStatusSection titled={false} />', '<SpeechModelSection />', '<UpdatesSection />', 'name="Hosted voice"', 'Stock photos and clips (Pexels)', '{SETUP_REOPEN}']) {
+    for (const part of ['<ModelServersSection titled={false} />', '<HelperStatusSection titled={false} />', '<SpeechModelSection />', '<UpdatesSection />', '{SETUP_REOPEN}']) {
       expect(count(window, part), part).toBe(1)
     }
     // Voice models asks the speech models when it is drawn, through the hook the card shares.

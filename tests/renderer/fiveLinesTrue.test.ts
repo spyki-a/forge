@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { emptyProject, type Clip, type MediaAsset, type Project } from '@shared/timeline'
-import { SETUP_BUILT_IN } from '@shared/setup'
+import * as setup from '@shared/setup'
 import { BAKE_DEPTH_FIRST, PHOTO_ONLY, TOO_FLAT, sandwich } from '@shared/automation/sandwich'
 import { CADENCE_LABEL, planGridSplit } from '@shared/automation/grid'
 import { DEFAULT_GRID } from '@shared/render/grid'
@@ -34,19 +34,17 @@ const text = (component: () => unknown): string =>
     .replace(/&#x27;/g, "'")
     .replace(/[ \t]+/g, ' ')
 
-describe('(a) the setup card’s foot line', () => {
-  it('no longer says titles are built in: the 50 title templates come with the asset library', () => {
-    expect(SETUP_BUILT_IN).toBe('Graphics and effects are built in: nothing to download.')
-    expect(SETUP_BUILT_IN).not.toMatch(/title/i)
+describe('(a) what the setup card says is built in', () => {
+  it('is nothing, so never the titles: the 50 title templates come with the asset library', () => {
+    for (const words of Object.values(setup)) if (typeof words === 'string') expect(words).not.toMatch(/built in/i)
+    expect(read('src', 'renderer', 'src', 'components', 'SetupScreen.tsx')).not.toMatch(/>[^<{]*built in/i)
     // Titles are the library's: its listing on the same card says so.
     const library = BUILT_IN_MANIFEST.packs.find((p) => p.id === 'library')
     expect(library?.summary).toMatch(/\btitles\b/)
   })
 
-  it('is quoted by the tester guide as the app now says it', () => {
-    const guide = read('docs', 'TESTERS.md').replace(/\s+/g, ' ')
-    expect(guide).toContain(`**${SETUP_BUILT_IN}**`)
-    expect(guide).not.toContain('titles and effects are built')
+  it('and the tester guide does not say it of the titles', () => {
+    expect(read('docs', 'TESTERS.md').replace(/\s+/g, ' ')).not.toMatch(/titles[^.]* are built/)
   })
 })
 

@@ -3,7 +3,6 @@ import { X } from 'lucide-react'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import {
   SETUP_AFTER_HELPER,
-  SETUP_BUILT_IN,
   SETUP_CLOSE,
   SETUP_INTRO,
   SETUP_KEEPS_GOING,
@@ -144,10 +143,6 @@ function SetupCard({ covered }: { covered: boolean }): ReactNode {
           <ModelServersSection />
 
           <SubjectRow />
-
-          <p data-setup-built-in="" className="text-[10.5px] leading-snug text-ink-600">
-            {SETUP_BUILT_IN}
-          </p>
         </div>
 
         {failure && (
