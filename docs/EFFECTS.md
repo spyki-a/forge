@@ -13956,3 +13956,5 @@ one; three films, 540x960 to 1080x1920) its SSIM is the same or higher in the fo
 piece of memory ends at a page nobody may read, and a run that strays ends there with SIGBUS instead of by luck.
 `MALLOC_PROTECT_BEFORE=1` watches the front instead. It costs little at these sizes. `tests/integration/smoothCrash.int.test.ts`
 holds the filter that way on the Mac, with the old one beside it, which has to fail; on Windows it makes both over and over.
+The same day every ffmpeg of `tests/integration` ran under it, 5,611 of them: only the old one, which that test makes on purpose,
+strayed. (Watched at the back only; what the Windows build alone does in other filters is not seen from here.)
