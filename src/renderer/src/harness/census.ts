@@ -43,7 +43,7 @@ import { LIBRARY_GRAPHIC_RULE } from '@shared/graphics/apply'
 import { ON_SCREEN_REASON } from '@shared/graphics/budget'
 import { LIBRARY_GRAPHICS } from '@shared/graphics/library'
 import { captionRoute } from '@shared/graphics/fromTimeline'
-import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessBeats, harnessHelper, harnessHelperStatus, harnessLookFile, harnessPad, harnessPeople, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
+import { HARNESS_HELPER_PACK, HARNESS_LINKS, harnessBeats, harnessContact, harnessHelper, harnessHelperStatus, harnessLookFile, harnessPad, harnessPeople, type harnessFiles, type harnessReport, type harnessUpdate } from './bridge'
 import { DOWNLOAD_PAGE, type UpdateCheck } from '@shared/update'
 import { REPORT_COPY, REPORT_EMAIL_MAX, REPORT_MESSAGE_MAX } from '@shared/report'
 import { LOOKS_SETTING, LOOK_KIND, LOOK_SCHEMA, SAVED_LOOKS_MAX, lookFromProject, serializeLook } from '@shared/look'
@@ -1150,7 +1150,7 @@ function updatesChecking(): Built {
 }
 
 /**
- * Settings > Security, updates, logs with its Files 3dit made after `press` is
+ * Settings > Security, updates, logs with its Files after `press` is
  * pressed: 'Clear', which asks, or then 'Clear them' too. The bridge's stub
  * answers (`harnessFiles`), its sizes as it has them unless `prepare` changes them.
  */
@@ -1164,10 +1164,10 @@ function filesPressed(press: ('Clear' | 'Clear them')[], prepare?: (stub: typeof
       await panel.show?.()
       await frames()
       const files = document.querySelector('[data-settings-card] [data-files]')
-      if (!files) throw new Error('census: Settings > Security, updates, logs has no Files 3dit made')
+      if (!files) throw new Error('census: Settings > Security, updates, logs has no Files')
       for (const words of press) {
         const button = [...files.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === words)
-        if (!button || button.disabled) throw new Error(`census: Files 3dit made has no "${words}" to press`)
+        if (!button || button.disabled) throw new Error(`census: Files has no "${words}" to press`)
         await click(button)
       }
       files.scrollIntoView({ block: 'nearest' })
@@ -1177,6 +1177,36 @@ function filesPressed(press: ('Clear' | 'Clear them')[], prepare?: (stub: typeof
       await panel.close?.()
       stub.reset()
     }
+  }
+}
+
+/** A page of Settings with one of its folds opened by its press. */
+function unfolded(page: Built, fold: 'privacy' | 'licences'): Built {
+  return {
+    ...page,
+    show: async () => {
+      await page.show?.()
+      const press = document.querySelector<HTMLElement>(`[data-settings-card] [data-settings-fold="${fold}"]`)
+      if (!press || press.getAttribute('aria-expanded') !== 'false') throw new Error(`census: no shut ${fold} to open`)
+      await click(press)
+      if (press.getAttribute('aria-expanded') !== 'true') throw new Error(`census: ${fold} did not open`)
+    }
+  }
+}
+
+/** The contact card under the six, its Copy pressed: it copied, or main refused. */
+function contactCopied(fail: boolean): Built {
+  const cards = settingsWindow(null)
+  return {
+    show: async () => {
+      await cards.show?.()
+      harnessContact.fail = fail
+      const press = document.querySelector<HTMLElement>('[data-settings-card] [data-contact-copy]')
+      if (!press) throw new Error('census: the six cards have no contact card with a Copy')
+      await click(press)
+      harnessContact.fail = false
+    },
+    close: cards.close
   }
 }
 
@@ -2418,6 +2448,16 @@ const typingAKey = (built: Built): Built => ({
   }
 })
 
+/** The setup card's model servers with Hosted chosen by name, and `reason` why it is not ready. */
+const hostedChosen = (reason: string): void => {
+  const config = editor().directorConfig
+  if (!config) throw new Error('census: the setup card has no model config')
+  useEditor.setState({
+    directorConfig: { ...config, provider: 'openai', openai: { ...config.openai, baseUrl: 'https://census.invalid/v1', hasKey: true } },
+    directorStatus: [AI_ROW.ollama, { ...AI_ROW.hosted, ready: false, reason }]
+  })
+}
+
 /** LM Studio in use and a hosted server kept, which Auto does not ask. */
 const hostedKept = (c: PublicDirectorConfig): void => {
   c.other = { side: 'hosted', baseUrl: 'https://census.invalid/v1', model: 'census' }
@@ -2643,7 +2683,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
       editor().setReframeModel({ ...part, present: false, bytes: 1_083_786 })
       useEditor.setState({ personModel: FINDER.not })
     }),
-  /* Telegram: every state a phone can be in (phoneStates.ts); an installed app is at 'closed', and there alone the card says "later" */
+  /* Telegram: every state a phone can be in (phoneStates.ts); an installed app is at 'closed', and there alone the card says "soon" */
   'settings-telegram': async () => telegram('off'),
   'settings-telegram-closed': async () => telegram('closed'),
   'settings-telegram-checking': async () => telegram('checking'),
@@ -2678,25 +2718,32 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'settings-telegram-longest': async () => telegram('longest'),
   'settings-telegram-disconnect': async () => telegram('on', '[data-phone-disconnect]'),
   'settings-cards-closed': async () => settingsWindow(null, { prepare: () => editor().setPhoneStatus(PHONE_STATES.closed) }),
-  'settings-security-closed': async () => settingsWindow('security', { prepare: () => editor().setPhoneStatus(PHONE_STATES.closed) }),
   'settings-security': async () => settingsWindow('security'),
-  // What leaves, at its longest: an Ollama at another address, and a hosted server the saved key goes to.
+  /* Privacy opened: where a phone can be connected, where none can, and at its longest: an Ollama at another address, and a hosted server the saved key goes to */
+  'settings-security-privacy': async () => unfolded(settingsWindow('security'), 'privacy'),
+  'settings-security-privacy-closed': async () => unfolded(settingsWindow('security', { prepare: () => editor().setPhoneStatus(PHONE_STATES.closed) }), 'privacy'),
   'security-ai-elsewhere': async () =>
-    settingsWindow('security', {
-      config: (c) => {
-        c.ollama.baseUrl = 'http://ollama.census.invalid:11434'
-        c.openai = { baseUrl: 'https://census.invalid/v1', model: 'census', hasKey: true, keyGoes: true }
-      }
-    }),
-  /* Files 3dit made: Clear's question, what it says after, and each reason there is nothing to press */
+    unfolded(
+      settingsWindow('security', {
+        config: (c) => {
+          c.ollama.baseUrl = 'http://ollama.census.invalid:11434'
+          c.openai = { baseUrl: 'https://census.invalid/v1', model: 'census', hasKey: true, keyGoes: true }
+        }
+      }),
+      'privacy'
+    ),
+  /* Files: Clear's question, what it says after, and each reason there is nothing to press */
   'settings-files-asked': async () => filesPressed(['Clear']),
   'settings-files-cleared': async () => filesPressed(['Clear', 'Clear them']),
   'settings-files-preview': async () => filesPressed(['Clear', 'Clear them'], (stub) => (stub.busy = 'preview')),
   'settings-files-in-use': async () => filesPressed(['Clear'], (stub) => (stub.sizes.working.free = 0)),
-  'settings-files-nothing': async () => filesPressed([], (stub) => (stub.sizes.working = { bytes: 0, free: 0 })),
   'settings-files-export': async () =>
     filesPressed([], undefined, () => editor().setExportPreparing({ id: '0123456789ab', name: 'census-9x16.mp4', stage: 'cards', done: 3, total: 12 })),
   'settings-about': async () => settingsWindow('about'),
+  'settings-about-licences': async () => unfolded(settingsWindow('about'), 'licences'),
+  /* the contact card after its Copy: done, and refused */
+  'settings-contact-copied': async () => contactCopied(false),
+  'settings-contact-failed': async () => contactCopied(true),
   /* AI helper before it has reported */
   'sidecar-starting': async () => settingsWindow('helper', { prepare: () => editor().setHelperStatus(null) }),
   /* the AI helper is up: an installed pack with every feature (docs/CLIPS.md §3a.4's green row): Repair and Remove */
@@ -2706,7 +2753,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
    * builds it from the manifest (bridge.ts `harnessHelperStatus`): sizes from
    * the offer or the pack, never written here.
    */
-  /* no pack: Install with its size, the hosts under it */
+  /* no pack: Install with its size */
   'helper-absent': async () => helperRowIn(harnessHelperStatus('absent')),
   /* a cancelled install left the interpreter verified in downloads/: "· N MB left" */
   'helper-partial': async () =>
@@ -2912,12 +2959,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         editor().setHelperStatus(harnessHelperStatus('absent'))
         setupLibrary({ kind: 'available' })
       },
-      () =>
-        useEditor.setState({
-          directorStatus: (editor().directorStatus ?? []).map((p) =>
-            p.id === 'openai' ? { ...p, kind: 'hosted' as const, label: 'Hosted API', ready: false, reason: KEY_FOR_ANOTHER_ADDRESS } : p
-          )
-        })
+      () => hostedChosen(KEY_FOR_ANOTHER_ADDRESS)
     ),
   // Every long line at once: the helper short of a feature (its N of M and the Visual C++ sentence), a refusal under
   // it, a speech model being fetched with the others waiting (the busy sentence), the subject finder being fetched,
@@ -2933,14 +2975,11 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
         useEditor.setState({ subjectFetch: { progress: 0.42 } })
         setupLibrary({ kind: 'available' }, { failed: new Map([['library', SETUP_TALLEST_PACK_ERROR]]) })
       },
-      () =>
-        useEditor.setState({
-          directorStatus: (editor().directorStatus ?? []).map((p) =>
-            p.id === 'openai' ? { ...p, kind: 'hosted' as const, label: 'Hosted API', ready: false, reason: KEY_NEEDS_HTTPS } : p
-          ),
-          // and the card's failure line above the foot, which takes its height from the body.
-          setupNotice: SETUP_TALLEST_HELPER_ERROR
-        })
+      () => {
+        hostedChosen(KEY_NEEDS_HTTPS)
+        // and the card's failure line above the foot, which takes its height from the body.
+        useEditor.setState({ setupNotice: SETUP_TALLEST_HELPER_ERROR })
+      }
     ),
 
   /* ---- Narration's "My words, my photos": the empty box; four lines with three photos, a row of them opened, Look opened; a line
@@ -5342,12 +5381,13 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
     ),
   /*
    * Security review B7: a key saved, the box on another address (main's
-   * hostedKeyReason). The reason's line is the one under the key, so each
-   * state adds exactly one.
+   * hostedKeyReason). The reason's line is the one under the key, where Hosted
+   * was chosen by name, so each state adds exactly one.
    */
   'director-key-elsewhere': async () =>
     settingsWindow('ai', {
       config: (c) => {
+        c.provider = 'openai'
         c.openai.baseUrl = 'https://census.invalid/v1'
         c.openai.hasKey = true
       },
@@ -5357,6 +5397,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'director-key-plain-http': async () =>
     settingsWindow('ai', {
       config: (c) => {
+        c.provider = 'openai'
         c.openai.baseUrl = 'http://census.invalid/v1'
         c.openai.hasKey = true
       },
@@ -5366,6 +5407,7 @@ const RECIPES: Record<string, (env: Env) => Promise<Built>> = {
   'director-key-not-sent-on': async () =>
     settingsWindow('ai', {
       config: (c) => {
+        c.provider = 'openai'
         c.openai.baseUrl = 'https://census.invalid/v1'
         c.openai.hasKey = true
       },

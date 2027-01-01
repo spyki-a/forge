@@ -17,7 +17,7 @@
  *      is greyed, with one "needs the AI helper" pointer titled "install it in
  *      Settings". Its press opens Settings at its AI helper page, where the
  *      row reads "Not installed", grey, with "Install the AI helper · <the
- *      offer's bytes>" and the hosts sentence under it.
+ *      offer's bytes>" and the hosts sentence on its title.
  *   3. Install pressed (the stub slowed): EXPORT lists "Installing the AI
  *      helper" with a stage in its speed column, and the row reads
  *      "Installing · <that stage>" with its presses waiting on the job.
@@ -25,8 +25,8 @@
  *      files not yet verified, and the job row says cancelled.
  *   5. Install again: the download starts from what was left; the speed
  *      column shows every stage, in order, as one ordered shape; the row
- *      reads "Running · Python <the manifest's> · pack <n> · <on disk>",
- *      green, with "Repair · <bytes>" and Remove; the gear's dot is green; and
+ *      reads "Running · <on disk>", titled "Python <the manifest's> ·
+ *      pack <n>", green, with "Repair · <bytes>" and Remove; the gear's dot is green; and
  *      Follow the subject is enabled, with no pointer.
  *   6. The Media pool's Transcribe is greyed "needs the speech model", with
  *      the sized press "Get the speech model · <its bytes>" over the pool; the
@@ -62,7 +62,7 @@ import {
   downloadingText,
   helperJobLabel
 } from '@shared/sidecar/install'
-import { hostsSentence } from '@shared/sidecar/row'
+import { JOB_IN_EXPORT, hostsSentence } from '@shared/sidecar/row'
 import { packBytes } from '@shared/sidecar/pack'
 import { NEEDS_SPEECH_MODEL, speechModelLabel } from '@shared/asr/speechModel'
 import type { MediaAsset } from '@shared/timeline'
@@ -80,6 +80,8 @@ import {
 export interface RowSeen {
   dot: 'green' | 'red' | 'grey' | '?'
   text: string
+  /** The state's title: what runs. */
+  title: string
   buttons: { kind: string; label: string; disabled: boolean; title: string }[]
   detail: string[]
   /** Each link under the presses. */
@@ -151,6 +153,7 @@ function rowSeen(): RowSeen {
   return {
     dot: dotOf(head?.querySelector('.rounded-full') ?? null),
     text: norm(head?.textContent),
+    title: head?.querySelector<HTMLElement>('span[title]')?.title ?? '',
     buttons: [...box.querySelectorAll<HTMLButtonElement>('button[data-helper-action]')].map((b) => ({
       kind: b.dataset.helperAction ?? '',
       label: norm(b.textContent),
@@ -327,7 +330,7 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     expect(absent.text === 'Not installed', `the row reads "${absent.text}", not "Not installed"`)
     expect(absent.dot === 'grey', `Not installed is drawn ${absent.dot}, not grey`)
     expect(JSON.stringify(labels(absent)) === JSON.stringify([installLabel]), `the row offers ${JSON.stringify(labels(absent))}, not ["${installLabel}"]`)
-    expect(absent.detail.includes(hosts), `the hosts sentence is not under Install: ${JSON.stringify(absent.detail)}`)
+    expect(absent.buttons[0]?.title.includes(hosts) === true && absent.detail.length === 0, `the hosts sentence is not on Install's title, or something stands under it: ${JSON.stringify(absent)}`)
     saw('pointer', { followDisabled: follow.disabled, pointer: norm(pointer?.textContent), title: pointer?.title, pages, place, row: absent })
 
     /* 3. Install, slowed so the job can be watched and cancelled mid-download */
@@ -343,7 +346,7 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     expect(installing.text.startsWith('Installing · downloading ·'), `the row reads "${installing.text}" while the job downloads`)
     // An `installing` status offers no press of its own (row.ts); any the row does show waits on the job, saying why.
     expect(installing.buttons.every((b) => b.disabled && b.title === `${jobName} — its bar and its X are in EXPORT`), `the row's presses do not wait on the job: ${JSON.stringify(installing.buttons)}`)
-    expect(installing.detail.includes('Its bar and its X are in EXPORT.'), `the row does not send its X to EXPORT: ${JSON.stringify(installing.detail)}`)
+    expect(installing.detail.includes(JOB_IN_EXPORT), `the row does not send its X to EXPORT: ${JSON.stringify(installing.detail)}`)
     expect(editor().helperStatus?.state === 'installing', `the status is ${editor().helperStatus?.state} while the job runs with no helper up`)
     saw('installing', { exportRow: { name: jobName, status: running.status, speed: running.speed }, row: installing })
 
@@ -374,7 +377,7 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     observer = new MutationObserver(record)
     observer.observe(strip, { subtree: true, childList: true, characterData: true })
     action('install').click()
-    await until(() => harnessHelper.status.state === 'ready' && section() && rowSeen().text.startsWith('Running · Python'), 20_000, 'the second install reaching a running helper')
+    await until(() => harnessHelper.status.state === 'ready' && section() && rowSeen().title.startsWith('Python '), 20_000, 'the second install reaching a running helper')
     observer.disconnect()
     observer = null
     await frames()
@@ -395,9 +398,11 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     const firstDownload = report.stages.find((s) => s.startsWith('downloading ·'))
     expect(firstDownload === downloadingText(total - (left ?? 0), total, null), `the second download began at "${firstDownload}", not at what the cancel kept ("${downloadingText(total - (left ?? 0), total, null)}")`)
     const whole = rowSeen()
-    const wholeText = `Running · Python ${HELPER_PACK.python.version} · pack ${HELPER_PACK.pack} · ${formatBytes(THIS_PACK.bytesOnDisk)}`
+    const wholeText = `Running · ${formatBytes(THIS_PACK.bytesOnDisk)}`
+    const wholeTitle = `Python ${HELPER_PACK.python.version} · pack ${HELPER_PACK.pack}`
     const repairLabel = `Repair · ${formatBytes(THIS_PACK.bytes)}`
     expect(whole.text === wholeText, `the row reads "${whole.text}", not "${wholeText}"`)
+    expect(whole.title === wholeTitle, `the row is titled "${whole.title}", not "${wholeTitle}"`)
     expect(whole.dot === 'green', `a whole pack is drawn ${whole.dot}`)
     expect(gearDot() === 'green', `the gear's dot is ${gearDot()} beside a whole pack`)
     expect(JSON.stringify(labels(whole)) === JSON.stringify([repairLabel, 'Remove']), `the row offers ${JSON.stringify(labels(whole))}, not ["${repairLabel}","Remove"]`)
@@ -463,7 +468,7 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     expect(greyed.length === 1 && greyed[0].disabled && greyed[0].title === NEEDS_SPEECH_MODEL, `Transcribe is ${JSON.stringify(greyed)}, not greyed "${NEEDS_SPEECH_MODEL}"`)
     expect(pressLine === `Transcribe ${NEEDS_SPEECH_MODEL}`, `the press's line reads "${pressLine}"`)
     expect(pressLabel === speechLabel, `the press reads "${pressLabel}", not "${speechLabel}"`)
-    const smallBefore = `Small · ${formatBytes(HARNESS_SPEECH_MODEL_BYTES)} · fastest · used by Transcribe`
+    const smallBefore = `Small · ${formatBytes(HARNESS_SPEECH_MODEL_BYTES)} · fastest`
     expect(settingsBefore === smallBefore, `Settings' Small line reads ${JSON.stringify(settingsBefore)}, not ${JSON.stringify(smallBefore)}`)
     expect(settingsPressBefore === speechLabel, `Settings' press for Small reads ${JSON.stringify(settingsPressBefore)}, not ${JSON.stringify(speechLabel)}`)
     pressButton.click()
@@ -472,7 +477,7 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     const after = transcribeButtons().map((b) => ({ title: b.title, disabled: b.disabled }))
     expect(after.length === 1 && !after[0].disabled && after[0].title === 'Transcribe', `after the press, Transcribe is ${JSON.stringify(after)}`)
     const settingsAfter = speechLine()
-    const onDisk = `Small · ${formatBytes(HARNESS_SPEECH_MODEL_BYTES)} · fastest · on this machine · used by Transcribe`
+    const onDisk = `Small · ${formatBytes(HARNESS_SPEECH_MODEL_BYTES)} · fastest · installed`
     expect(settingsAfter === onDisk, `after the press Settings' Small line reads ${JSON.stringify(settingsAfter)}, not ${JSON.stringify(onDisk)}`)
     expect(settingsPress() === null, 'after the press Settings still offers Small')
     expect(harnessHelper.presses.some((p) => p.call === 'speechModel' && JSON.stringify(p.options) === '{"download":true,"model":"small"}'), 'the press never asked the bridge with download: true for Small')
@@ -505,11 +510,11 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     const confirm = await until(() => document.querySelector('[data-helper-remove]'), 3000, "Remove's question")
     const box = one<HTMLInputElement>('input[type="checkbox"]', "Remove's box", confirm)
     const question = norm(confirm.querySelector('p')?.textContent)
-    const asked = `Remove the AI helper? It frees about ${formatBytes(THIS_PACK.bytesOnDisk)}.`
+    const asked = `Remove the AI helper? Frees ${formatBytes(THIS_PACK.bytesOnDisk)}.`
     expect(question === asked, `Remove asks "${question}", not "${asked}"`)
-    expect(!box.checked, 'Remove’s "also remove the downloaded models" is ticked before anyone ticked it')
+    expect(!box.checked, 'Remove’s "Downloaded models too" is ticked before anyone ticked it')
     // The models' size arrives from main after the question opens (store `pressHelper`): the speech model is what step 6 put there.
-    const boxText = `also remove the downloaded models · ${formatBytes(HARNESS_SPEECH_MODEL_BYTES)}`
+    const boxText = `Downloaded models too · ${formatBytes(HARNESS_SPEECH_MODEL_BYTES)}`
     await until(() => norm(box.parentElement?.textContent) === boxText, 3000, `Remove's box reading "${boxText}" (it reads "${norm(box.parentElement?.textContent)}")`).catch((err: unknown) => {
       failures.push(err instanceof Error ? err.message : String(err))
     })
@@ -543,7 +548,7 @@ export async function runHelperPackCheck(): Promise<HelperPackReport> {
     expect(policy.dot === 'red', `a refused pack is drawn ${policy.dot}`)
     expect(JSON.stringify(labels(policy)) === JSON.stringify([repairLabel, 'Remove']), `a refused pack offers ${JSON.stringify(labels(policy))}`)
     const packHostsLine = hostsSentence(THIS_PACK.bytesOnDisk, THIS_PACK.hosts)
-    expect(policy.detail.includes(packHostsLine), `a refused pack's Repair has no hosts under it: ${JSON.stringify(policy.detail)}`)
+    expect(policy.buttons[0]?.title.includes(packHostsLine) === true, `a refused pack's Repair has no hosts on its title: ${JSON.stringify(policy.buttons)}`)
 
     const unsupported = await setState('unsupported', 'Not available on this computer')
     const reason = harnessHelper.status.state === 'absent' && !harnessHelper.status.offer.supported ? harnessHelper.status.offer.reason : '?'

@@ -355,9 +355,11 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'settings-updates-failed', needs: 'settings-updates-failed', homes: [], card: '[data-settings-card]' },
   // Round 8, item 20: Check now reads Checking… while the check runs.
   { state: 'settings-updates-checking', needs: 'settings-updates-checking', homes: [], card: '[data-settings-card]' },
-  // The settings window (SettingsWindow.tsx), read on its own: its six cards, then each page as it first opens. AI models
-  // has its four choices in one row, and below it as many rows as the choice has.
+  // The settings window (SettingsWindow.tsx), read on its own: its six cards with the contact card under them (and that
+  // one's tallest, when a copy was refused), then each page as it first opens. AI models has its four choices in one row,
+  // and below it as many rows as the choice has.
   { state: 'settings-cards', needs: 'settings-cards', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-contact-failed', needs: 'settings-contact-failed', homes: [], card: '[data-settings-card]' },
   { state: 'settings-ai', needs: 'settings-ai', homes: [], card: '[data-settings-card]' },
   { state: 'settings-voice', needs: 'settings-voice', homes: [], card: '[data-settings-card]' },
   { state: 'settings-helper', needs: 'settings-helper', homes: [], card: '[data-settings-card]' },
@@ -376,6 +378,9 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'settings-files-asked', needs: 'settings-files-asked', homes: [], card: '[data-settings-card]' },
   { state: 'settings-files-cleared', needs: 'settings-files-cleared', homes: [], card: '[data-settings-card]' },
   { state: 'settings-about', needs: 'settings-about', homes: [], card: '[data-settings-card]' },
+  // Its two folds opened.
+  { state: 'settings-security-privacy', needs: 'settings-security-privacy', homes: [], card: '[data-settings-card]' },
+  { state: 'settings-about-licences', needs: 'settings-about-licences', homes: [], card: '[data-settings-card]' },
   // Its fullest pages: a saved key kept for another address, the speech models with one downloading, and the helper short
   // of a feature (three presses, the runtime's sentence and link) with Remove's question open.
   { state: 'settings-ai-key-elsewhere', needs: 'director-key-elsewhere', homes: [], card: '[data-settings-card]' },
@@ -401,7 +406,7 @@ export const OVERLAP_STATES: readonly OverlapState[] = [
   { state: 'reminder', needs: 'reminder-due', homes: [], card: '[data-reminder]' },
   { state: 'reminder-many', needs: 'reminder-many', homes: [], card: '[data-reminder]' },
   // The first-run setup card (SetupScreen.tsx), read on its own as the Report card is: as it first opens with nothing
-  // installed, the helper ready (three speech lines, the network sentence, the subject finder's press), a machine the
+  // installed, the helper ready (three speech lines, the subject finder's press), a machine the
   // helper is not built for, the library downloading (its bar), the subject finder downloading (its words and X), and
   // its tallest face (every long line at once), where the body must scroll and the header and foot stay in view.
   { state: 'setup-card', needs: 'setup-first-open', homes: [], card: '[data-setup-card]' },

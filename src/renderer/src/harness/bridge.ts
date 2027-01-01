@@ -1649,6 +1649,9 @@ export const harnessReport = {
   }
 }
 
+/** The contact card's Copy, stubbed: copied nowhere, and refused while `fail` is true. */
+export const harnessContact = { fail: false }
+
 /*
  * The Notepad, stubbed as main keeps it (main/notepad.ts), in memory: gone with
  * the page. A driving script (the census's Notepad recipes) puts a pad in it,
@@ -1732,7 +1735,7 @@ const harnessSizes = (): AppFilesSizes => ({
 })
 
 /*
- * Files 3dit made, stubbed: made-up sizes, and a Clear that takes what is free.
+ * The files 3dit made, stubbed: made-up sizes, and a Clear that takes what is free.
  * No file is touched. A driving script (the census's files recipes) sets the
  * sizes, or has Clear refused, and reads how often it was asked.
  */
@@ -2329,7 +2332,7 @@ export function installHarnessBridge(): void {
     // Nothing is missing here — no file the harness made can move — so a relink finds nothing to repoint.
     relinkAssets: async () => ({}),
     revealPath: async () => undefined,
-    // Files 3dit made (`harnessFiles`).
+    // The files 3dit made (`harnessFiles`).
     measureFiles: async () => harnessFiles.sizes,
     clearFiles: async () => harnessFiles.clear(),
     // Kept, so a stubbed reframe job reaches the store as main's broadcast would.
@@ -2378,8 +2381,10 @@ export function installHarnessBridge(): void {
     copyReport: async (input: unknown) => {
       harnessReport.copied.push(input)
     },
-    // The contact card's Copy: only the button answers here.
-    copyContact: async () => undefined,
+    // The contact card's Copy (`harnessContact`): the button alone answers here.
+    copyContact: async () => {
+      if (harnessContact.fail) throw new Error('harness: no clipboard')
+    },
     // The Notepad (`harnessPad`). Monday first, so the page looks the same on every computer.
     readPad: async (): Promise<PadAnswer> => ({ pad: harnessPad.problem === 'unread' ? emptyPad() : harnessPad.pad, problem: harnessPad.problem, firstDay: 1 }),
     putPad: async (sent: unknown) => {

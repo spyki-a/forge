@@ -6895,7 +6895,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 203,
+    "line": 543,
     "newHome": "Settings > AI models"
   },
   {
@@ -6904,7 +6904,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 257,
+    "line": 794,
     "newHome": "Settings > AI models"
   },
   {
@@ -6913,7 +6913,7 @@
     "home": "settings",
     "needs": "director-key",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 251,
+    "line": 640,
     "newHome": "Settings > AI models",
     "note": "Clears the saved key. Director's own Clear (412) shows only after a direction."
   },
@@ -6923,7 +6923,7 @@
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 179,
+    "line": 182,
     "newHome": "Settings, its X"
   },
   {
@@ -6932,18 +6932,10 @@
     "home": "settings",
     "needs": "director-hosted",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 203,
-    "newHome": "Settings > AI models"
-  },
-  {
-    "label": "Hosted voice",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-voice",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 317,
-    "newHome": "Settings > Voice models",
-    "note": "Disabled until Narration's part that writes the lines gives it a write-only IPC like the Director's."
+    "line": 546,
+    "newHome": "Settings > AI models",
+    "count": 2,
+    "note": "Count 2: the fourth choice, and the name over the rows of the server in use."
   },
   {
     "label": "Key",
@@ -6951,7 +6943,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 231,
+    "line": 620,
     "newHome": "Settings > AI models"
   },
   {
@@ -6960,9 +6952,10 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 557,
+    "line": 545,
     "newHome": "Settings > AI models",
-    "note": "The third of the four choices, for a server on this computer. It was 'LM Studio / Hosted', one button for both, until UI Round 2 kept the two apart."
+    "note": "Count 2: the third of the four choices, for a server on this computer, and the name over the rows of the server in use. It was 'LM Studio / Hosted', one button for both, until UI Round 2 kept the two apart.",
+    "count": 2
   },
   {
     "label": "Model",
@@ -6971,7 +6964,7 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 230,
+    "line": 766,
     "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama and the OpenAI-shaped Model fields (216, 230)."
   },
@@ -6990,8 +6983,8 @@
     "match": "text",
     "home": "settings",
     "needs": "settings-helper",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 51,
+    "file": "src/shared/sidecar/row.ts",
+    "line": 100,
     "newHome": "Settings > AI helper",
     "note": "The harness's own state: its bridge's AI helper fails by design (bridge.ts sidecarStatus), and the reason under it is the bridge's words, not the interface's."
   },
@@ -7002,29 +6995,9 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 203,
+    "line": 544,
     "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama provider button and the OLLAMA section header (208)."
-  },
-  {
-    "label": "LM Studio, llama.cpp or another on this computer",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-ai",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 563,
-    "newHome": "Settings > AI models",
-    "note": "The heading over the rows of the server in use, while it is on this computer."
-  },
-  {
-    "label": "Stock photos and clips (Pexels) · coming later",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-ai",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 275,
-    "newHome": "Settings > AI models, its foot",
-    "note": "Greyed, one line, until the part of Narration that writes the lines (UI Round 2, N19)."
   },
   {
     "label": "Running",
@@ -7032,9 +7005,9 @@
     "home": "settings",
     "needs": "sidecar-running",
     "file": "src/shared/sidecar/row.ts",
-    "line": 87,
+    "line": 97,
     "newHome": "Settings > AI helper",
-    "note": "ROW_WORDS.running, green beside \"Python 3.14.8 · pack 2 · 636 MB\" for a whole pack (helperRow)."
+    "note": "ROW_WORDS.running, green beside \"636 MB\" for a whole pack (helperRow); the Python and the pack are its title."
   },
   {
     "label": "Save",
@@ -7042,7 +7015,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 247,
+    "line": 91,
     "newHome": "Settings > AI models",
     "note": "Saves the key: write-only, only hasKey is read back."
   },
@@ -7053,7 +7026,7 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 209,
+    "line": 760,
     "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama and the OpenAI-shaped Server fields (209, 222)."
   },
@@ -7063,19 +7036,9 @@
     "home": "settings",
     "needs": "sidecar-starting",
     "file": "src/shared/sidecar/row.ts",
-    "line": 83,
+    "line": 93,
     "newHome": "Settings > AI helper",
     "note": "Step 6: the AI helper's state before it reports, which the header dot's tooltip \"AI sidecar starting\" said; the gear's dot still shows it in grey."
-  },
-  {
-    "label": "coming later",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-voice",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 63,
-    "newHome": "Settings > Voice models",
-    "note": "Hosted voice's; Pexels says it in its own line on AI models."
   },
   {
     "label": "http://127.0.0.1:1234/v1",
@@ -7083,7 +7046,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 226,
+    "line": 778,
     "newHome": "Settings > AI models"
   },
   {
@@ -7093,7 +7056,7 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 136,
+    "line": 698,
     "newHome": "Settings > AI models",
     "note": "Count 2: both Model fields, while no server has listed its models."
   },
@@ -7103,7 +7066,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 236,
+    "line": 625,
     "newHome": "Settings > AI models"
   },
   {
@@ -7112,7 +7075,7 @@
     "home": "settings",
     "needs": "director-hosted",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 236,
+    "line": 625,
     "newHome": "Settings > AI models"
   },
   {
@@ -7121,7 +7084,7 @@
     "home": "settings",
     "needs": "director-key",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 236,
+    "line": 625,
     "newHome": "Settings > AI models"
   },
   {
@@ -7130,38 +7093,31 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 558,
+    "line": 546,
     "newHome": "Settings > AI models",
     "note": "The fourth choice, always there; the row on director-hosted holds it with a server elsewhere in use."
   },
   {
-    "label": "The Director, Best clips and Find graphics use it. One that runs on this computer costs nothing.",
+    "label": "Not ready",
     "match": "text",
     "home": "settings",
     "needs": "settings-ai",
+    "count": 2,
+    "note": "Count 2: beside Ollama's name and the other server's. On Auto the reason is its title.",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 690,
+    "line": 556,
     "newHome": "Settings > AI models"
   },
   {
-    "label": "Auto uses whichever of these is ready, on this computer first.",
+    "label": "Ready",
     "match": "text",
     "home": "settings",
-    "needs": "settings-ai",
+    "needs": "ai-auto-kept",
+    "count": 2,
+    "note": "Count 2: beside Ollama's name and Hosted's.",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 731,
-    "newHome": "Settings > AI models",
-    "note": "On Auto alone."
-  },
-  {
-    "label": "Hosted: a server elsewhere, with your key",
-    "match": "text",
-    "home": "settings",
-    "needs": "director-hosted",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 564,
-    "newHome": "Settings > AI models",
-    "note": "The heading over the rows of the server in use, while it is not on this computer."
+    "line": 555,
+    "newHome": "Settings > AI models"
   },
   {
     "label": "https://api.example.com/v1",
@@ -7169,7 +7125,7 @@
     "home": "settings",
     "needs": "ai-hosted-new",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 755,
+    "line": 778,
     "newHome": "Settings > AI models",
     "note": "Hosted pressed for the first time: an empty box, and what an address looks like."
   },
@@ -7179,7 +7135,7 @@
     "home": "settings",
     "needs": "ai-hosted-new",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 763,
+    "line": 625,
     "newHome": "Settings > AI models"
   },
   {
@@ -7198,7 +7154,7 @@
     "home": "settings",
     "needs": "ai-key-replaces",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 611,
+    "line": 625,
     "newHome": "Settings > AI models"
   },
   {
@@ -7224,51 +7180,70 @@
   },
   {
     "label": "LM Studio is kept too, and is ready with",
-    "match": "text",
+    "match": "title",
     "home": "settings",
     "needs": "ai-auto-kept",
     "part": true,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 576,
+    "line": 567,
     "newHome": "Settings > AI models",
     "note": "On Auto, with Hosted in use and LM Studio kept beside it: Auto asks both, this computer first."
   },
   {
+    "label": "LM Studio · Ready",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-auto-kept",
+    "note": "On Auto, with Hosted in use and LM Studio kept beside it: Auto asks both, this computer first.",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 567,
+    "newHome": "Settings > AI models"
+  },
+  {
     "label": "LM Studio is kept too, but is not ready. Press LM Studio to see why.",
+    "match": "title",
+    "home": "settings",
+    "needs": "ai-auto-kept-off",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 568,
+    "newHome": "Settings > AI models"
+  },
+  {
+    "label": "LM Studio · Not ready",
     "match": "text",
     "home": "settings",
     "needs": "ai-auto-kept-off",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 577,
+    "line": 568,
     "newHome": "Settings > AI models"
   },
   {
     "label": "Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.",
+    "match": "title",
+    "home": "settings",
+    "needs": "ai-auto-hosted-kept",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 564,
+    "newHome": "Settings > AI models"
+  },
+  {
+    "label": "Hosted · Kept",
     "match": "text",
     "home": "settings",
     "needs": "ai-auto-hosted-kept",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 573,
+    "line": 564,
     "newHome": "Settings > AI models"
   },
   {
-    "label": "Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.",
+    "label": "Hosted · Kept",
     "match": "text",
     "home": "setup",
     "needs": "setup-ai-hosted-kept",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 573,
+    "line": 564,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The card draws the same section: every choice with the same rows."
-  },
-  {
-    "label": "It turns speech into words, finds the beat, splits vocals and music, follows faces and cuts people out for depth. The editor works without it.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-helper",
-    "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 314,
-    "newHome": "Settings > AI helper, under the row"
   },
   {
     "label": "Voice splitter",
@@ -7277,9 +7252,9 @@
     "needs": "settings-helper-parts",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 135,
+    "line": 131,
     "newHome": "Settings > AI helper",
-    "note": "\"Voice splitter · 59 MB · on this computer\", with a helper that can split: the size and whether it is there are main's."
+    "note": "\"Voice splitter · 59 MB · installed\", with a helper that can split: the size and whether it is there are main's."
   },
   {
     "label": "Person finder",
@@ -7288,56 +7263,58 @@
     "needs": "settings-helper-parts",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 139,
+    "line": 131,
     "newHome": "Settings > AI helper",
-    "note": "\"Voice splitter · 59 MB · on this computer\", with a helper that can split: the size and whether it is there are main's."
+    "note": "\"Person finder · 0.2 MB · on first use\"."
   },
   {
-    "label": "comes the first time you follow a face",
+    "label": "on first use",
     "match": "text",
     "home": "settings",
     "needs": "settings-helper-parts",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 136,
+    "line": 116,
     "newHome": "Settings > AI helper",
-    "note": "\"Face finder · 1.1 MB · comes the first time you follow a face\"."
+    "note": "Count 2: the face finder's line, \"Face finder · 1.1 MB · on first use\", and the person finder's.",
+    "count": 2
   },
   {
-    "label": "What leaves this computer",
+    "label": "Privacy",
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/whatLeaves.ts",
-    "line": 22,
-    "newHome": "Settings > Security, updates, logs"
+    "line": 24,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "A fold, shut until pressed."
   },
   {
-    "label": "3dit has no account and does not count what you do. Your projects, videos, recordings, exports and Notepad stay on this computer. Only these things go out. Each place sees your internet address, as any website does.",
+    "label": "No account, no tracking. Your projects and videos stay on this computer. Only these go out, and each place sees your internet address:",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
+    "needs": "settings-security-privacy",
     "file": "src/shared/whatLeaves.ts",
-    "line": 26,
-    "newHome": "Settings > Security, updates, logs"
+    "line": 27,
+    "newHome": "Settings > Security, updates, logs, Privacy opened"
   },
   {
     "label": "Downloads you press",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
+    "needs": "settings-security-privacy",
     "file": "src/shared/whatLeaves.ts",
     "line": 37,
-    "newHome": "Settings > Security, updates, logs"
+    "newHome": "Settings > Security, updates, logs, Privacy opened"
   },
   {
     "label": "Your AI",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
+    "needs": "settings-security-privacy",
     "file": "src/shared/whatLeaves.ts",
-    "line": 69,
-    "newHome": "Settings > Security, updates, logs",
+    "line": 97,
+    "newHome": "Settings > Security, updates, logs, Privacy opened",
     "note": "One line while both servers are on this computer; tests/whatLeaves.test.ts has every other."
   },
   {
@@ -7348,65 +7325,48 @@
     "part": true,
     "count": 2,
     "file": "src/shared/whatLeaves.ts",
-    "line": 73,
-    "newHome": "Settings > Security, updates, logs",
+    "line": 103,
+    "newHome": "Settings > Security, updates, logs, Privacy opened",
     "note": "Count 2: an Ollama at another address, and a hosted server its key goes to."
   },
   {
-    "label": "Made by 3dit",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-about",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 402,
-    "newHome": "Settings > About 3dit"
-  },
-  {
-    "label": "Credits and licences",
+    "label": "Licences",
     "match": "text",
     "home": "settings",
     "needs": "settings-about",
     "file": "src/shared/credits.ts",
-    "line": 30,
-    "newHome": "Settings > About 3dit"
-  },
-  {
-    "label": "3dit is made with the work of these people. Thank you.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-about",
-    "file": "src/shared/credits.ts",
-    "line": 31,
-    "newHome": "Settings > About 3dit"
+    "line": 32,
+    "newHome": "Settings > About 3dit",
+    "note": "A fold, shut until pressed."
   },
   {
     "label": "In the Library",
     "match": "text",
     "home": "settings",
-    "needs": "settings-about",
+    "needs": "settings-about-licences",
     "file": "src/shared/credits.ts",
-    "line": 100,
-    "newHome": "Settings > About 3dit",
+    "line": 103,
+    "newHome": "Settings > About 3dit, Licences opened",
     "note": "The five boxes of the credits: these two by name, every line of all five by tests/renderer/settingsWindow.test.tsx."
   },
   {
     "label": "The AI helper's code",
     "match": "text",
     "home": "settings",
-    "needs": "settings-about",
+    "needs": "settings-about-licences",
     "file": "src/shared/credits.ts",
-    "line": 103,
-    "newHome": "Settings > About 3dit",
+    "line": 106,
+    "newHome": "Settings > About 3dit, Licences opened",
     "note": "The last box: a list cut short is missed here."
   },
   {
     "label": "All emojis designed by OpenMoji. License: CC BY-SA 4.0",
     "match": "text",
     "home": "settings",
-    "needs": "settings-about",
+    "needs": "settings-about-licences",
     "file": "src/shared/credits.ts",
-    "line": 47,
-    "newHome": "Settings > About 3dit",
+    "line": 49,
+    "newHome": "Settings > About 3dit, Licences opened",
     "note": "In the words OpenMoji asks for."
   },
   {
@@ -14006,7 +13966,7 @@
     "home": "settings",
     "needs": "helper-absent",
     "file": "src/shared/sidecar/row.ts",
-    "line": 88,
+    "line": 98,
     "newHome": "Settings > AI helper",
     "note": "Grey, never red: every tester's first state (docs/CLIPS.md §3a.4)."
   },
@@ -14017,20 +13977,20 @@
     "needs": "helper-absent",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 138,
+    "line": 189,
     "newHome": "Settings > AI helper",
     "note": "The one Install, its size from the offer through formatBytes: \"Install the AI helper · 166 MB\" for the Mac's pack 2, \"· 201 MB\" on Windows."
   },
   {
     "label": "on disk. Downloads from",
-    "match": "text",
+    "match": "title",
     "home": "settings",
     "needs": "helper-absent",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 125,
+    "line": 176,
     "newHome": "Settings > AI helper",
-    "note": "The hosts sentence under Install (§16.40): \"Uses about 636 MB on disk. Downloads from github.com (and the host it redirects to, today release-assets.githubusercontent.com) and files.pythonhosted.org. Its own Python; any Python on this machine is left alone.\""
+    "note": "On Install's title (§16.40): \"Uses about 636 MB on disk. Downloads from github.com (and the host it redirects to, today release-assets.githubusercontent.com) and files.pythonhosted.org. Its own Python; any Python on this machine is left alone.\""
   },
   {
     "label": "Install the AI helper ·",
@@ -14039,7 +13999,7 @@
     "needs": "helper-partial",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 138,
+    "line": 189,
     "newHome": "Settings > AI helper",
     "note": "A cancelled install left the interpreter verified in downloads/: \"Install the AI helper · 141 MB left\" on the Mac's pack 2."
   },
@@ -14049,11 +14009,10 @@
     "home": "settings",
     "needs": "helper-partial",
     "part": true,
-    "count": 2,
     "file": "src/shared/sidecar/row.ts",
-    "line": 138,
+    "line": 176,
     "newHome": "Settings > AI helper",
-    "note": "Count 2: the Install's \"· N MB left\" (its only static piece after the size) and the hosts sentence's \"is left alone\". Without the bytesLeft reading the Install loses its \"left\" and the count is 1."
+    "note": "The Install's \"· N MB left\", its only static piece after the size."
   },
   {
     "label": "Installing",
@@ -14061,19 +14020,19 @@
     "home": "settings",
     "needs": "helper-installing",
     "file": "src/shared/sidecar/row.ts",
-    "line": 84,
+    "line": 94,
     "newHome": "Settings > AI helper",
     "note": "The row while the install runs: \"Installing · downloading · 66 of 166 MB · 4.2 MB/s\"."
   },
   {
-    "label": "Its bar and its X are in EXPORT, under this window.",
+    "label": "See EXPORT.",
     "match": "text",
     "home": "settings",
     "needs": "helper-installing",
     "file": "src/shared/sidecar/row.ts",
-    "line": 95,
+    "line": 105,
     "newHome": "Settings > AI helper",
-    "note": "No second cancel in Settings (§3a.4)."
+    "note": "Where the job's bar and its X are: no second cancel in Settings (§3a.4)."
   },
   {
     "label": "Installing the AI helper",
@@ -14091,7 +14050,7 @@
     "home": "settings",
     "needs": "helper-repairing",
     "file": "src/shared/sidecar/row.ts",
-    "line": 85,
+    "line": 95,
     "newHome": "Settings > AI helper",
     "note": "The row while a Repair runs beside the pack (helperRow's job reading): \"Repairing · <its stage>\", every press waiting on it."
   },
@@ -14111,7 +14070,7 @@
     "home": "settings",
     "needs": "helper-updating",
     "file": "src/shared/sidecar/row.ts",
-    "line": 86,
+    "line": 96,
     "newHome": "Settings > AI helper",
     "note": "The row while an Update runs over an older pack."
   },
@@ -14178,14 +14137,15 @@
     "note": "The header's bar, with the strip closed, while an export is prepared and no job is under way: 'Preparing: <file> · <what is being drawn>'."
   },
   {
-    "label": "used instead of FORGE_PYTHON once installed",
-    "match": "text",
+    "label": "Used instead of FORGE_PYTHON once installed.",
+    "match": "title",
     "home": "settings",
     "needs": "helper-env",
     "file": "src/shared/sidecar/row.ts",
-    "line": 98,
+    "line": 108,
     "newHome": "Settings > AI helper",
-    "note": "Under the Install a FORGE_PYTHON helper keeps (§16.42 (b)): in an installed app the pack comes first."
+    "note": "On the title of the Install a FORGE_PYTHON helper keeps (§16.42 (b)): in an installed app the pack comes first.",
+    "part": true
   },
   {
     "label": "the AI helper is starting",
@@ -14234,7 +14194,7 @@
     "needs": "sidecar-running",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 146,
+    "line": 197,
     "newHome": "Settings > AI helper",
     "note": "\"Repair · 166 MB\" on a whole pack: the manifest's bytes (all of them after a success, §16.47)."
   },
@@ -14244,19 +14204,9 @@
     "home": "settings",
     "needs": "sidecar-running",
     "file": "src/shared/sidecar/row.ts",
-    "line": 149,
+    "line": 210,
     "newHome": "Settings > AI helper",
     "note": "Asks first (helper-remove-asked)."
-  },
-  {
-    "label": "Each one downloads only when you press for it, from huggingface.co, storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a school, their network may be blocking it.",
-    "match": "text",
-    "home": "settings",
-    "needs": "speech-model-offered",
-    "file": "src/shared/sidecar/row.ts",
-    "line": 121,
-    "newHome": "Settings > Voice models",
-    "note": "§16.40 (d), the beta's sentence: the model presses go through the helper's own fetchers, which read a proxy only from the environment (§3a.5). Under any running helper, before the model list's closing words."
   },
   {
     "label": "Check again",
@@ -14264,7 +14214,7 @@
     "home": "settings",
     "needs": "helper-short",
     "file": "src/shared/sidecar/row.ts",
-    "line": 150,
+    "line": 211,
     "newHome": "Settings > AI helper",
     "note": "The AI helper row's, which a pack short of a feature offers (§16.45 (a)). The model servers' Check again is on its own page (settings-ai)."
   },
@@ -14275,7 +14225,7 @@
     "needs": "helper-short",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 301,
+    "line": 348,
     "newHome": "Settings > AI helper",
     "note": "\"8 of 9 helper features · beats needs Microsoft's Visual C++ runtime\": N of the manifest's expects (9 since asr.model joined it)."
   },
@@ -14308,7 +14258,7 @@
     "needs": "helper-update",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 142,
+    "line": 193,
     "newHome": "Settings > AI helper",
     "note": "An older pack's receipt (§16.46): \"Update the AI helper · 166 MB\"."
   },
@@ -14318,16 +14268,16 @@
     "home": "settings",
     "needs": "helper-update",
     "file": "src/shared/sidecar/row.ts",
-    "line": 89,
+    "line": 99,
     "newHome": "Settings > AI helper"
   },
   {
-    "label": "The AI helper on this computer is from an older version of the app, and is not used until it is updated.",
+    "label": "Update it to use it.",
     "match": "text",
     "home": "settings",
     "needs": "helper-update",
     "file": "src/shared/sidecar/row.ts",
-    "line": 101,
+    "line": 111,
     "newHome": "Settings > AI helper"
   },
   {
@@ -14336,7 +14286,7 @@
     "home": "settings",
     "needs": "helper-unsupported",
     "file": "src/shared/sidecar/row.ts",
-    "line": 91,
+    "line": 101,
     "newHome": "Settings > AI helper",
     "note": "With the reason after it (\"The AI helper needs macOS 14 or later\") and no press."
   },
@@ -14362,32 +14312,32 @@
   },
   {
     "label": "on disk. Downloads from",
-    "match": "text",
+    "match": "title",
     "home": "settings",
     "needs": "helper-policy",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 136,
+    "line": 176,
     "newHome": "Settings > AI helper",
-    "note": "The hosts sentence under a failed pack's Repair, which downloads (§16.40 (a)), as under a damaged pack's."
+    "note": "On the title of a failed pack's Repair, which downloads (§16.40 (a)), as on a damaged pack's."
   },
   {
-    "label": "Remove the AI helper? It frees about",
+    "label": "Remove the AI helper? Frees",
     "match": "text",
     "home": "settings",
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 212,
+    "line": 288,
     "newHome": "Settings > AI helper",
     "note": "Remove's question, with the pack's size on disk (\"636 MB\" on the Mac's pack 2); the downloaded models' size stands beside the box, \"· 464 MB\" with the speech model on disk, measured by main (helper:modelsBytes, §16.47 \"both sizes shown\")."
   },
   {
-    "label": "also remove the downloaded models",
+    "label": "Downloaded models too",
     "match": "text",
     "home": "settings",
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 220,
+    "line": 295,
     "newHome": "Settings > AI helper",
     "note": "Remove's box, off until ticked (§16.47); its own text node, the models' size in a span after it."
   },
@@ -14397,7 +14347,7 @@
     "home": "settings",
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 224,
+    "line": 305,
     "newHome": "Settings > AI helper"
   },
   {
@@ -14406,18 +14356,8 @@
     "home": "settings",
     "needs": "helper-remove-asked",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 227,
+    "line": 308,
     "newHome": "Settings > AI helper"
-  },
-  {
-    "label": "Speech to words",
-    "match": "text",
-    "home": "settings",
-    "needs": "speech-model-offered",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 301,
-    "newHome": "Settings > Voice models",
-    "note": "The heading over the three lines."
   },
   {
     "label": "Get",
@@ -14426,20 +14366,20 @@
     "needs": "speech-model-offered",
     "part": true,
     "file": "src/shared/asr/speechModel.ts",
-    "line": 50,
+    "line": 178,
     "newHome": "Settings > Voice models",
     "count": 3,
     "note": "Count 3: one sized press on each of the three models' lines while none is on this machine (Small 464 MB, Medium 1.4 GB, Large 2.9 GB; it was one press before the choice of three, 2026-11-20). \"Get the speech model · 464 MB\" on screen: speechModelLabel writes it as `Get ${SPEECH_MODEL_LABEL} · ${size}`, so \"Get\" is its one static piece at a word boundary."
   },
   {
-    "label": "on this machine",
+    "label": "installed",
     "match": "text",
     "home": "settings",
     "needs": "speech-model-present",
     "file": "src/shared/sidecar/row.ts",
-    "line": 429,
+    "line": 114,
     "newHome": "Settings > Voice models",
-    "note": "A speech model's line once it is on disk: \"Small · 464 MB · fastest · on this machine\", ON_THIS_MACHINE its own text after the separator."
+    "note": "A speech model's line once it is on disk: \"Small · 464 MB · fastest · installed\", INSTALLED its own text after the separator."
   },
   {
     "label": "Getting",
@@ -14448,7 +14388,7 @@
     "needs": "speech-model-fetching",
     "part": true,
     "file": "src/shared/sidecar/row.ts",
-    "line": 433,
+    "line": 428,
     "newHome": "Settings > Voice models",
     "note": "The line of the model being fetched: \"Getting the speech model… 42%\" (speechFetchText), on that model's line whatever is chosen."
   },
@@ -14458,7 +14398,7 @@
     "home": "settings",
     "needs": "speech-model-fetching",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 55,
+    "line": 161,
     "newHome": "Settings > Voice models",
     "note": "The fetch's X beside it: main aborts the request, the helper stops at its next chunk (asr:modelCancel)."
   },
@@ -14468,7 +14408,7 @@
     "home": "settings",
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 54,
+    "line": 56,
     "newHome": "Settings > Voice models",
     "note": "The speech model's line for Small in the choice of three (a radio in its label): its size, its hint, and on this machine or its sized press."
   },
@@ -14478,7 +14418,7 @@
     "home": "settings",
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 67,
+    "line": 70,
     "newHome": "Settings > Voice models",
     "note": "The speech model's line for Medium in the choice of three (a radio in its label): its size, its hint, and on this machine or its sized press."
   },
@@ -14488,7 +14428,7 @@
     "home": "settings",
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 80,
+    "line": 84,
     "newHome": "Settings > Voice models",
     "note": "The speech model's line for Large in the choice of three (a radio in its label): its size, its hint, and on this machine or its sized press."
   },
@@ -14498,39 +14438,39 @@
     "home": "settings",
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 55,
+    "line": 57,
     "newHome": "Settings > Voice models",
-    "note": "A speech model's one honest hint, after its size; no claim about any one language."
+    "note": "A speech model's one honest hint, after its size; no claim about any one language. What it means is its title."
   },
   {
-    "label": "more accurate, slower",
+    "label": "balanced",
     "match": "text",
     "home": "settings",
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 68,
+    "line": 71,
     "newHome": "Settings > Voice models",
-    "note": "A speech model's one honest hint, after its size; no claim about any one language."
+    "note": "A speech model's one honest hint, after its size; no claim about any one language. What it means is its title."
   },
   {
-    "label": "most accurate, slowest",
+    "label": "best",
     "match": "text",
     "home": "settings",
     "needs": "speech-models-choice",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 81,
+    "line": 85,
     "newHome": "Settings > Voice models",
-    "note": "A speech model's one honest hint, after its size; no claim about any one language."
+    "note": "A speech model's one honest hint, after its size; no claim about any one language. What it means is its title."
   },
   {
-    "label": "used by Transcribe",
-    "match": "text",
+    "label": "Used by Transcribe",
+    "match": "title",
     "home": "settings",
     "needs": "speech-models-choice",
     "file": "src/shared/sidecar/row.ts",
-    "line": 427,
+    "line": 424,
     "newHome": "Settings > Voice models",
-    "note": "On the chosen speech model's line only (USED_BY_TRANSCRIBE): the one every Transcribe uses. Choosing never downloads."
+    "note": "On the chosen speech model's name only (USED_BY_TRANSCRIBE): the one every Transcribe uses. Choosing never downloads."
   },
   {
     "label": "Another speech model is downloading. Stop it first, or wait for it to finish",
@@ -14538,7 +14478,7 @@
     "home": "settings",
     "needs": "speech-model-busy",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 140,
+    "line": 145,
     "newHome": "Settings > Voice models",
     "note": "Under the three lines while one model is fetched and another has a press: main fetches one model at a time (SPEECH_MODEL_BUSY)."
   },
@@ -14548,7 +14488,7 @@
     "home": "settings",
     "needs": "speech-model-busy-press",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 140,
+    "line": 145,
     "newHome": "Settings > Voice models",
     "note": "The greyed press of a model not being fetched, while another is."
   },
@@ -17440,7 +17380,7 @@
     "needs": "director-key-elsewhere",
     "file": "src/shared/director/keyBinding.ts",
     "line": 34,
-    "newHome": "Settings > AI models, the OpenAI-shaped server's reason line",
+    "newHome": "Settings > AI models, the reason under Hosted's boxes, with Hosted chosen by name",
     "note": "Security review B7 (KEY_FOR_ANOTHER_ADDRESS): a key is saved and the Server box names another address, so the key is kept and not sent; main's status gives it as the reason, under the Key field, so the state adds exactly 1."
   },
   {
@@ -17450,7 +17390,7 @@
     "needs": "director-key-plain-http",
     "file": "src/shared/director/keyBinding.ts",
     "line": 36,
-    "newHome": "Settings > AI models, the OpenAI-shaped server's reason line",
+    "newHome": "Settings > AI models, the reason under Hosted's boxes, with Hosted chosen by name",
     "note": "Security review B7 (KEY_NEEDS_HTTPS): the key was saved for a plain http address that is not this computer, so it is kept and never sent; the reason line under the Key field, so the state adds exactly 1."
   },
   {
@@ -17460,7 +17400,7 @@
     "needs": "director-key-not-sent-on",
     "file": "src/shared/director/keyBinding.ts",
     "line": 39,
-    "newHome": "Settings > AI models, the OpenAI-shaped server's reason line",
+    "newHome": "Settings > AI models, the reason under Hosted's boxes, with Hosted chosen by name",
     "note": "Security review B7 (KEY_NOT_SENT_ON): a keyed request the server sent on to another address is not followed; main's status gives the error as the reason under the Key field (plainError keeps it as written), so the state adds exactly 1. Also a completion's toast."
   },
   {
@@ -17752,11 +17692,20 @@
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
-    "count": 2,
     "file": "src/shared/update.ts",
     "line": 55,
-    "newHome": "Settings > Security, updates, logs",
-    "note": "Count 2: the row's heading, and the line of \"What leaves this computer\" that says what the check reads."
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Updates",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security-privacy",
+    "count": 2,
+    "note": "Count 2: the heading, and the list's line that says what the check reads.",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 31,
+    "newHome": "Settings > Security, updates, logs, Privacy opened"
   },
   {
     "label": "Version",
@@ -17911,22 +17860,12 @@
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)"
   },
   {
-    "label": "Graphics and effects are built in: nothing to download.",
-    "match": "text",
-    "home": "setup",
-    "needs": "setup-first-open",
-    "file": "src/shared/setup.ts",
-    "line": 80,
-    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
-    "note": "The owner listed graphics: said once, with no row and no press. Beta, the nine, item 9 (a), 2026-12-09: \"titles\" taken out, as the 50 title templates come with the asset library (docs/PRODUCT.md 4.4, 4.24)."
-  },
-  {
     "label": "Downloads keep going after you close this.",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 78,
+    "line": 76,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)"
   },
   {
@@ -17935,7 +17874,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/setup.ts",
-    "line": 80,
+    "line": 78,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The foot's one press: closes the card for good (reopened from Help > Set Up… or Settings)."
   },
@@ -17945,7 +17884,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 260,
+    "line": 255,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the card draws Settings' own AI helper section (HelperStatusSection), so dropping the reuse fails here."
   },
@@ -17955,7 +17894,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/shared/sidecar/row.ts",
-    "line": 96,
+    "line": 98,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the helper section's word with nothing installed, its Install press beside it."
   },
@@ -17986,7 +17925,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 578,
+    "line": 559,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the card draws Settings' own model servers section (ModelServersSection), the key's one field with it."
   },
@@ -17996,7 +17935,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 708,
+    "line": 543,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the model servers' first choice."
   },
@@ -18012,24 +17951,14 @@
     "note": "The subject finder's own sized press, \"Get the subject finder · 109 MB\" (subjectModelLabel, from main's bytes): a fetch only on this press."
   },
   {
-    "label": "used by Transcribe",
-    "match": "text",
+    "label": "Used by Transcribe",
+    "match": "title",
     "home": "setup",
     "needs": "setup-helper-ready",
     "file": "src/shared/sidecar/row.ts",
-    "line": 430,
+    "line": 424,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the speech model's lines (SpeechModelSection), Small chosen."
-  },
-  {
-    "label": "Each one downloads only when you press for it, from huggingface.co, storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a school, their network may be blocking it.",
-    "match": "text",
-    "home": "setup",
-    "needs": "setup-helper-ready",
-    "file": "src/shared/sidecar/row.ts",
-    "line": 121,
-    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
-    "note": "Said under a ready helper wherever a model press is: on the card too."
   },
   {
     "label": "Not available on this computer",
@@ -18037,7 +17966,7 @@
     "home": "setup",
     "needs": "setup-helper-unsupported",
     "file": "src/shared/sidecar/row.ts",
-    "line": 99,
+    "line": 101,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The helper section's word on a machine it is not built for, its reason after it, no press."
   },
@@ -18058,7 +17987,7 @@
     "home": "setup",
     "needs": "setup-speech-fetching",
     "file": "src/shared/asr/speechModel.ts",
-    "line": 156,
+    "line": 161,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: a speech model fetch's X, on the card as in Settings."
   },
@@ -18133,12 +18062,12 @@
     "note": "Anchor: the model servers' reason on the card as in Settings (the key bound to its address, docs/SECURITY.md §13 rule 9)."
   },
   {
-    "label": "Show the setup list",
+    "label": "Setup list",
     "match": "text",
     "home": "settings",
     "needs": "settings-about",
     "file": "src/shared/setup.ts",
-    "line": 82,
+    "line": 80,
     "newHome": "Settings > About 3dit",
     "note": "Opens the first-run setup card again and closes Settings."
   },
@@ -18148,7 +18077,7 @@
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 173,
+    "line": 7,
     "newHome": "Settings, its title"
   },
   {
@@ -18161,13 +18090,14 @@
     "newHome": "Settings, the six cards"
   },
   {
-    "label": "Which AI writes and picks",
+    "label": "Writing",
     "match": "text",
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/shared/settingsPages.ts",
     "line": 15,
-    "newHome": "Settings, the six cards"
+    "newHome": "Settings, the six cards",
+    "note": "The one word under the card's name."
   },
   {
     "label": "Voice models",
@@ -18179,13 +18109,14 @@
     "newHome": "Settings, the six cards"
   },
   {
-    "label": "Turns speech into words",
+    "label": "Speech",
     "match": "text",
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/shared/settingsPages.ts",
     "line": 16,
-    "newHome": "Settings, the six cards"
+    "newHome": "Settings, the six cards",
+    "note": "The one word under the card's name."
   },
   {
     "label": "AI helper",
@@ -18197,13 +18128,14 @@
     "newHome": "Settings, the six cards"
   },
   {
-    "label": "Install, repair, remove",
+    "label": "Tools",
     "match": "text",
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/shared/settingsPages.ts",
     "line": 17,
-    "newHome": "Settings, the six cards"
+    "newHome": "Settings, the six cards",
+    "note": "The one word under the card's name."
   },
   {
     "label": "Telegram",
@@ -18215,13 +18147,14 @@
     "newHome": "Settings, the six cards"
   },
   {
-    "label": "Connect your phone",
+    "label": "Phone",
     "match": "text",
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/shared/settingsPages.ts",
     "line": 18,
-    "newHome": "Settings, the six cards"
+    "newHome": "Settings, the six cards",
+    "note": "The one word under the card's name."
   },
   {
     "label": "Security, updates, logs",
@@ -18233,13 +18166,14 @@
     "newHome": "Settings, the six cards"
   },
   {
-    "label": "Privacy, versions, reports",
+    "label": "Privacy",
     "match": "text",
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/shared/settingsPages.ts",
     "line": 19,
-    "newHome": "Settings, the six cards"
+    "newHome": "Settings, the six cards",
+    "note": "The one word under the card's name."
   },
   {
     "label": "About 3dit",
@@ -18251,13 +18185,14 @@
     "newHome": "Settings, the six cards"
   },
   {
-    "label": "Version and credits",
+    "label": "Version",
     "match": "text",
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/shared/settingsPages.ts",
     "line": 20,
-    "newHome": "Settings, the six cards"
+    "newHome": "Settings, the six cards",
+    "note": "The one word under the card's name."
   },
   {
     "label": "Not running",
@@ -18265,9 +18200,64 @@
     "home": "settings",
     "needs": "settings-cards",
     "file": "src/shared/sidecar/row.ts",
-    "line": 98,
+    "line": 100,
     "newHome": "Settings, the six cards",
     "note": "The dot on the AI helper card, the gear's own: the harness's helper has failed by design."
+  },
+  {
+    "label": "Contact",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/contact.ts",
+    "line": 18,
+    "newHome": "Settings, the contact card under the six"
+  },
+  {
+    "label": "hello@3dit.meme",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/contact.ts",
+    "line": 10,
+    "newHome": "Settings, the contact card under the six"
+  },
+  {
+    "label": "Write",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/contact.ts",
+    "line": 19,
+    "newHome": "Settings, the contact card under the six"
+  },
+  {
+    "label": "Copy",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-cards",
+    "file": "src/shared/contact.ts",
+    "line": 20,
+    "newHome": "Settings, the contact card under the six"
+  },
+  {
+    "label": "Copied",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-contact-copied",
+    "note": "For two seconds after Copy.",
+    "file": "src/shared/contact.ts",
+    "line": 21,
+    "newHome": "Settings, the contact card under the six"
+  },
+  {
+    "label": "It could not be copied. Select it instead.",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-contact-failed",
+    "file": "src/shared/contact.ts",
+    "line": 23,
+    "newHome": "Settings, the contact card under the six"
   },
   {
     "label": "Close",
@@ -18275,7 +18265,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 252,
+    "line": 182,
     "newHome": "Settings, the open card in the row",
     "part": true,
     "count": 2,
@@ -18287,7 +18277,7 @@
     "home": "settings",
     "needs": "settings-voice",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 252,
+    "line": 182,
     "newHome": "Settings, the open card in the row",
     "part": true,
     "count": 2,
@@ -18309,7 +18299,7 @@
     "home": "settings",
     "needs": "settings-helper",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 252,
+    "line": 182,
     "newHome": "Settings, the open card in the row",
     "part": true,
     "count": 2,
@@ -18321,7 +18311,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 252,
+    "line": 182,
     "newHome": "Settings, the open card in the row",
     "part": true,
     "count": 2,
@@ -18343,7 +18333,7 @@
     "home": "settings",
     "needs": "settings-about",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 252,
+    "line": 182,
     "newHome": "Settings, the open card in the row",
     "part": true,
     "count": 2,
@@ -18360,42 +18350,32 @@
     "note": "The page's title."
   },
   {
-    "label": "For Transcribe, captions and Best clips from your own videos.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-voice",
-    "file": "src/shared/setup.ts",
-    "line": 62,
-    "newHome": "Settings > Voice models",
-    "note": "Under the heading, as on the setup card."
-  },
-  {
-    "label": "Needs the AI helper, which is not fully working.",
+    "label": "Needs the AI helper.",
     "match": "text",
     "home": "settings",
     "needs": "settings-voice",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 290,
+    "line": 297,
     "newHome": "Settings > Voice models",
     "note": "An installed helper that stopped (the harness's own), is damaged or runs without its transcriber."
   },
   {
-    "label": "Comes after the AI helper.",
+    "label": "Needs the AI helper.",
     "match": "text",
     "home": "settings",
     "needs": "settings-voice-absent",
-    "file": "src/shared/setup.ts",
-    "line": 64,
+    "file": "src/renderer/src/components/SettingsWindow.tsx",
+    "line": 297,
     "newHome": "Settings > Voice models",
     "note": "Only while the helper is not on this computer yet: never an empty page."
   },
   {
-    "label": "The AI helper is starting.",
+    "label": "Starting…",
     "match": "text",
     "home": "settings",
     "needs": "settings-voice-starting",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 288,
+    "line": 294,
     "newHome": "Settings > Voice models",
     "note": "Every launch, for a moment, and nothing to press."
   },
@@ -18405,7 +18385,7 @@
     "home": "settings",
     "needs": "settings-voice",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 311,
+    "line": 299,
     "newHome": "Settings > Voice models",
     "note": "Goes to Settings > AI helper."
   },
@@ -18423,29 +18403,21 @@
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
-    "count": 2,
     "file": "src/shared/report.ts",
     "line": 41,
     "newHome": "Settings > Security, updates, logs",
-    "note": "Opens Help > Report a Problem…'s card over Settings; closing it comes back here. Count 2: the press, and its line of \"What leaves this computer\"."
+    "note": "Opens Help > Report a Problem…'s card over Settings; closing it comes back here."
   },
   {
-    "label": "You see every word before anything is sent.",
+    "label": "Report a problem",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 341,
-    "newHome": "Settings > Security, updates, logs"
-  },
-  {
-    "label": "The log is a file on this computer. Help > Show Logs opens its folder.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-security",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 342,
-    "newHome": "Settings > Security, updates, logs"
+    "needs": "settings-security-privacy",
+    "count": 2,
+    "note": "Count 2: the press, and its line of the list.",
+    "file": "src/shared/whatLeaves.ts",
+    "line": 65,
+    "newHome": "Settings > Security, updates, logs, Privacy opened"
   },
   {
     "label": "3dit",
@@ -18466,63 +18438,53 @@
     "newHome": "Settings > About 3dit"
   },
   {
-    "label": "https://3dit.meme",
+    "label": "3dit.meme",
     "match": "text",
     "home": "settings",
     "needs": "settings-about",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 365,
+    "line": 384,
     "newHome": "Settings > About 3dit",
     "note": "A link, opened in the browser by the window guard."
   },
   {
-    "label": "Files 3dit made",
+    "label": "Contact",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/appFiles.ts",
-    "line": 81,
-    "newHome": "Settings > Security, updates, logs"
+    "needs": "settings-about",
+    "file": "src/shared/contact.ts",
+    "line": 18,
+    "newHome": "Settings > About 3dit"
   },
   {
-    "label": "Working files",
+    "label": "hello@3dit.meme",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/appFiles.ts",
-    "line": 84,
-    "newHome": "Settings > Security, updates, logs"
+    "needs": "settings-about",
+    "file": "src/shared/contact.ts",
+    "line": 10,
+    "newHome": "Settings > About 3dit"
   },
   {
-    "label": "Clear",
+    "label": "Write",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/appFiles.ts",
-    "line": 86,
-    "newHome": "Settings > Security, updates, logs",
-    "note": "The working files only, and it asks first."
+    "needs": "settings-about",
+    "file": "src/shared/contact.ts",
+    "line": 19,
+    "newHome": "Settings > About 3dit"
   },
   {
-    "label": "Made while you work, preview and export. 3dit makes them again when it needs them.",
+    "label": "Copy",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/appFiles.ts",
-    "line": 93,
-    "newHome": "Settings > Security, updates, logs"
+    "needs": "settings-about",
+    "file": "src/shared/contact.ts",
+    "line": 20,
+    "newHome": "Settings > About 3dit"
   },
   {
-    "label": "Downloads from links",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/appFiles.ts",
-    "line": 88,
-    "newHome": "Settings > Security, updates, logs"
-  },
-  {
-    "label": "Split vocals and music",
+    "label": "Files",
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
@@ -18531,12 +18493,59 @@
     "newHome": "Settings > Security, updates, logs"
   },
   {
+    "label": "Working files",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 92,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Clear",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 93,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "The working files only, and it asks first."
+  },
+  {
+    "label": "Made while you work. 3dit makes them again when it needs them.",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 95,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "On Clear."
+  },
+  {
+    "label": "Downloads from links",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 97,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
+    "label": "Split vocals and music",
+    "match": "text",
+    "home": "settings",
+    "needs": "settings-security",
+    "file": "src/shared/appFiles.ts",
+    "line": 98,
+    "newHome": "Settings > Security, updates, logs"
+  },
+  {
     "label": "Voice recordings",
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 90,
+    "line": 99,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18545,7 +18554,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 93,
+    "line": 102,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18554,7 +18563,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 91,
+    "line": 100,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18569,50 +18578,24 @@
     "note": "On Downloads from links and on Split vocals and music: a row with no files, and the one that is several folders, have none. On Windows it reads \"Show in Explorer\" (revealLabel)."
   },
   {
-    "label": "Your projects use these, so 3dit never deletes them.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/appFiles.ts",
-    "line": 94,
-    "newHome": "Settings > Security, updates, logs"
-  },
-  {
-    "label": "The AI helper and its models are removed on its own page.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-security",
-    "file": "src/shared/appFiles.ts",
-    "line": 103,
-    "newHome": "Settings > Security, updates, logs"
-  },
-  {
-    "label": "Open AI helper",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-security",
-    "file": "src/renderer/src/components/settings/FilesSection.tsx",
-    "line": 153,
-    "newHome": "Settings > Security, updates, logs"
-  },
-  {
-    "label": "Reports",
+    "label": "Report",
     "match": "text",
     "home": "settings",
     "needs": "settings-security",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 371,
+    "line": 357,
     "newHome": "Settings > Security, updates, logs"
   },
   {
-    "label": "Clear the working files? It frees about",
+    "label": "? Your projects and videos stay.",
     "match": "text",
     "home": "settings",
     "needs": "settings-files-asked",
     "file": "src/shared/appFiles.ts",
-    "line": 106,
+    "line": 113,
     "newHome": "Settings > Security, updates, logs",
-    "part": true
+    "part": true,
+    "note": "\"Clear 1.1 GB? Your projects and videos stay.\""
   },
   {
     "label": "Clear them",
@@ -18620,7 +18603,7 @@
     "home": "settings",
     "needs": "settings-files-asked",
     "file": "src/shared/appFiles.ts",
-    "line": 95,
+    "line": 103,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18629,7 +18612,7 @@
     "home": "settings",
     "needs": "settings-files-asked",
     "file": "src/shared/appFiles.ts",
-    "line": 96,
+    "line": 104,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18638,7 +18621,7 @@
     "home": "settings",
     "needs": "settings-files-cleared",
     "file": "src/shared/appFiles.ts",
-    "line": 109,
+    "line": 118,
     "newHome": "Settings > Security, updates, logs",
     "part": true,
     "note": "\"Cleared 1.2 GB. 40 MB is in use and stays.\""
@@ -18649,7 +18632,7 @@
     "home": "settings",
     "needs": "settings-files-preview",
     "file": "src/shared/appFiles.ts",
-    "line": 101,
+    "line": 109,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18662,30 +18645,21 @@
     "newHome": "Settings > Security, updates, logs"
   },
   {
-    "label": "Nothing to clear.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-files-nothing",
-    "file": "src/shared/appFiles.ts",
-    "line": 98,
-    "newHome": "Settings > Security, updates, logs"
-  },
-  {
     "label": "An export is running. Clear when it ends.",
     "match": "text",
     "home": "settings",
     "needs": "settings-files-export",
     "file": "src/shared/appFiles.ts",
-    "line": 100,
+    "line": 108,
     "newHome": "Settings > Security, updates, logs"
   },
   {
-    "label": "later",
+    "label": "soon",
     "match": "text",
     "home": "settings",
     "needs": "settings-cards-closed",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 266,
+    "line": 278,
     "newHome": "Settings, the six cards",
     "note": "On the Telegram card in an installed app, until a phone can be connected there."
   },
@@ -18695,7 +18669,7 @@
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 256,
+    "line": 182,
     "newHome": "Settings, the open card in the row",
     "part": true,
     "count": 2,
@@ -18712,34 +18686,14 @@
     "note": "The page's title."
   },
   {
-    "label": "Not ready yet.",
+    "label": "Coming soon.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-closed",
     "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 338,
+    "line": 314,
     "newHome": "Settings > Telegram",
-    "note": "An installed app, for now."
-  },
-  {
-    "label": "The plan: send 3dit a link from your phone, and get clips back.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram-closed",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 339,
-    "newHome": "Settings > Telegram",
-    "note": "An installed app, for now."
-  },
-  {
-    "label": "Nothing is connected now, and nothing is sent.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram-closed",
-    "file": "src/renderer/src/components/SettingsWindow.tsx",
-    "line": 340,
-    "newHome": "Settings > Telegram",
-    "note": "An installed app, for now."
+    "note": "An installed app, for now, and nothing more."
   },
   {
     "label": "Connect your phone",
@@ -18751,41 +18705,15 @@
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "Send 3dit a YouTube link from Telegram on your phone. It sends back the key points, each with its time and the exact words. Then ask it about that video in your own words.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 17,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "For that you make a bot: a chat of your own that 3dit answers in. It is free, and you do it once.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 18,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "Open Telegram on this computer.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 23,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "Use its app if you have it here. If not, go to",
+    "label": "Open Telegram here: its app, or",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/shared/phonePageWords.ts",
     "line": 24,
     "newHome": "Settings > Telegram",
-    "part": true
+    "part": true,
+    "note": "The first of three steps; its link after it."
   },
   {
     "label": "https://web.telegram.org",
@@ -18799,85 +18727,21 @@
     "note": "A link, opened in the browser by the window guard."
   },
   {
-    "label": "and sign in with your phone.",
+    "label": "Search @BotFather (blue tick). Send /newbot then a name and a username that ends in bot.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/shared/phonePageWords.ts",
-    "line": 24,
-    "newHome": "Settings > Telegram",
-    "part": true
-  },
-  {
-    "label": "Make your bot.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 27,
+    "line": 25,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "Search for @BotFather, the one with the blue tick. It is Telegram's own chat for making bots.",
+    "label": "Paste the key it sends you here.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/shared/phonePageWords.ts",
-    "line": 30,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "Press Start, then send it /newbot",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 31,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "It asks for a name. Send any name.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 32,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "It asks for a username. Send one word that ends in bot, like priya_3dit_bot. If that one is taken, send another.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 33,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "Made one before? Its key is still in the BotFather chat.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 34,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "Bring the key here.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 38,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "BotFather now sends you a message with a long key in it. Copy the key, or the whole message, and paste it here.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 39,
+    "line": 26,
     "newHome": "Settings > Telegram"
   },
   {
@@ -18886,7 +18750,7 @@
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/shared/phonePageWords.ts",
-    "line": 43,
+    "line": 29,
     "newHome": "Settings > Telegram"
   },
   {
@@ -18895,7 +18759,7 @@
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/shared/phonePageWords.ts",
-    "line": 44,
+    "line": 30,
     "newHome": "Settings > Telegram"
   },
   {
@@ -18904,25 +18768,16 @@
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/shared/phonePageWords.ts",
-    "line": 45,
+    "line": 15,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "Keep the key to yourself: whoever has it can read what you send. Telegram carries your messages and can read them. After this, a link from your phone is read without a press here.",
+    "label": "Keep the key private. Telegram can read these messages.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram",
     "file": "src/shared/phonePageWords.ts",
-    "line": 48,
-    "newHome": "Settings > Telegram"
-  },
-  {
-    "label": "If the small program that reads links (yt-dlp) is missing or too old, 3dit gets it from github.com.",
-    "match": "text",
-    "home": "settings",
-    "needs": "settings-telegram",
-    "file": "src/shared/phonePageWords.ts",
-    "line": 50,
+    "line": 34,
     "newHome": "Settings > Telegram"
   },
   {
@@ -18931,52 +18786,52 @@
     "home": "settings",
     "needs": "settings-telegram-checking",
     "file": "src/shared/phonePageWords.ts",
-    "line": 46,
+    "line": 32,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "That does not look like a key from BotFather. It is numbers, a colon, then a long row of letters. Copy it and paste it again.",
+    "label": "That is not a key from BotFather. It is numbers, a colon, then a long row of letters. Paste it again.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-not-a-key",
     "file": "src/shared/phonePageWords.ts",
-    "line": 54,
+    "line": 38,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "Telegram did not accept this key. Copy the whole key and paste it again.",
+    "label": "Telegram did not accept this key. Copy all of it and paste it again.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-refused",
     "file": "src/shared/phonePageWords.ts",
-    "line": 55,
+    "line": 39,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "This bot already works for another program. Make a new bot for 3dit.",
+    "label": "This bot works for another program. Make a new one for 3dit.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-webhook",
     "file": "src/shared/phonePageWords.ts",
-    "line": 56,
+    "line": 40,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "Telegram did not answer. Check the internet, then paste the key again. It may also be blocked on this network.",
+    "label": "Telegram did not answer. Check the internet, then paste the key again.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-no-answer",
     "file": "src/shared/phonePageWords.ts",
-    "line": 57,
+    "line": 41,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "3dit could not save the key. Is the disk full? Make some room, then paste it again.",
+    "label": "3dit could not save the key. Make some room on the disk, then paste it again.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-not-saved",
     "file": "src/shared/phonePageWords.ts",
-    "line": 58,
+    "line": 42,
     "newHome": "Settings > Telegram"
   },
   {
@@ -18985,27 +18840,27 @@
     "home": "settings",
     "needs": "settings-telegram-digits",
     "file": "src/shared/phonePageWords.ts",
-    "line": 66,
+    "line": 50,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "On your phone, open Telegram and search for @",
+    "label": "On your phone, search @",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-digits",
     "file": "src/shared/phonePageWords.ts",
-    "line": 81,
+    "line": 65,
     "newHome": "Settings > Telegram",
     "part": true,
     "note": "The bot's own name after it."
   },
   {
-    "label": ". Press Start, then send it these six digits. They work for 10 minutes.",
+    "label": "in Telegram, press Start and send these digits within 10 minutes.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-digits",
     "file": "src/shared/phonePageWords.ts",
-    "line": 81,
+    "line": 65,
     "newHome": "Settings > Telegram",
     "part": true
   },
@@ -19015,7 +18870,7 @@
     "home": "settings",
     "needs": "settings-telegram-digits",
     "file": "src/shared/phonePageWords.ts",
-    "line": 67,
+    "line": 51,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19024,7 +18879,7 @@
     "home": "settings",
     "needs": "settings-telegram-digits",
     "file": "src/shared/phonePageWords.ts",
-    "line": 68,
+    "line": 52,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19033,16 +18888,16 @@
     "home": "settings",
     "needs": "settings-telegram-digits",
     "file": "src/shared/phonePageWords.ts",
-    "line": 69,
+    "line": 53,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "A wrong number came in. Type the six digits exactly. After three wrong ones, press New digits.",
+    "label": "That number was wrong. After three wrong ones, press New digits.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-digits-wrong",
     "file": "src/shared/phonePageWords.ts",
-    "line": 71,
+    "line": 55,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19051,7 +18906,7 @@
     "home": "settings",
     "needs": "settings-telegram-digits-over",
     "file": "src/shared/phonePageWords.ts",
-    "line": 75,
+    "line": 59,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19060,16 +18915,16 @@
     "home": "settings",
     "needs": "settings-telegram-digits-tries",
     "file": "src/shared/phonePageWords.ts",
-    "line": 76,
+    "line": 60,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "Telegram did not answer. Check the internet, then press New digits. It may also be blocked on this network.",
+    "label": "Telegram did not answer. Check the internet, then press New digits.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-digits-unreached",
     "file": "src/shared/phonePageWords.ts",
-    "line": 77,
+    "line": 61,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19078,7 +18933,7 @@
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 88,
+    "line": 72,
     "newHome": "Settings > Telegram",
     "part": true,
     "note": "The name of the person's own chat after it."
@@ -19089,7 +18944,7 @@
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 92,
+    "line": 76,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19098,7 +18953,7 @@
     "home": "settings",
     "needs": "settings-telegram-starting",
     "file": "src/shared/phonePageWords.ts",
-    "line": 91,
+    "line": 75,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19107,38 +18962,38 @@
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 105,
+    "line": 89,
     "newHome": "Settings > Telegram",
     "part": true
   },
   {
-    "label": "The AI it uses:",
+    "label": "AI:",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 117,
+    "line": 100,
     "newHome": "Settings > Telegram",
     "part": true
   },
   {
-    "label": "The words of the video are sent there again with each question.",
+    "label": ". Each question sends it the video's words.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-hosted",
     "file": "src/shared/phonePageWords.ts",
-    "line": 117,
+    "line": 100,
     "newHome": "Settings > Telegram",
     "part": true,
     "note": "Only for an AI that is not on this computer."
   },
   {
-    "label": "No AI answers now, so your phone gets only the video's own chapters.",
+    "label": "No AI answers now: your phone gets only the video's own chapters.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-no-ai",
     "file": "src/shared/phonePageWords.ts",
-    "line": 118,
+    "line": 101,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19147,7 +19002,7 @@
     "home": "settings",
     "needs": "settings-telegram-no-ai",
     "file": "src/shared/phonePageWords.ts",
-    "line": 119,
+    "line": 102,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19156,7 +19011,7 @@
     "home": "settings",
     "needs": "settings-telegram-unreached",
     "file": "src/shared/phonePageWords.ts",
-    "line": 96,
+    "line": 80,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19165,16 +19020,16 @@
     "home": "settings",
     "needs": "settings-telegram-key-ended",
     "file": "src/shared/phonePageWords.ts",
-    "line": 97,
+    "line": 81,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "Another computer or program is using this bot. Disconnect it there.",
+    "label": "Another program is using this bot. Disconnect it there.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-taken",
     "file": "src/shared/phonePageWords.ts",
-    "line": 98,
+    "line": 82,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19183,7 +19038,7 @@
     "home": "settings",
     "needs": "settings-telegram-disk",
     "file": "src/shared/phonePageWords.ts",
-    "line": 99,
+    "line": 83,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19192,7 +19047,7 @@
     "home": "settings",
     "needs": "settings-telegram-unreadable",
     "file": "src/shared/phonePageWords.ts",
-    "line": 100,
+    "line": 84,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19201,16 +19056,16 @@
     "home": "settings",
     "needs": "settings-telegram-blocked",
     "file": "src/shared/phonePageWords.ts",
-    "line": 101,
+    "line": 85,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "3dit is open twice, and the other one is listening. To disconnect your phone, use the other one.",
+    "label": "3dit is open twice. Use the other one.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-twice",
     "file": "src/shared/phonePageWords.ts",
-    "line": 102,
+    "line": 86,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19219,7 +19074,7 @@
     "home": "settings",
     "needs": "settings-telegram-reading",
     "file": "src/shared/phonePageWords.ts",
-    "line": 110,
+    "line": 94,
     "newHome": "Settings > Telegram",
     "part": true
   },
@@ -19229,7 +19084,7 @@
     "home": "settings",
     "needs": "settings-telegram-reading",
     "file": "src/shared/phonePageWords.ts",
-    "line": 109,
+    "line": 93,
     "newHome": "Settings > Telegram",
     "part": true
   },
@@ -19239,7 +19094,7 @@
     "home": "settings",
     "needs": "settings-telegram-waiting",
     "file": "src/shared/phonePageWords.ts",
-    "line": 112,
+    "line": 96,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19248,17 +19103,18 @@
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 121,
+    "line": 104,
     "newHome": "Settings > Telegram"
   },
   {
     "label": "3dit then keeps this computer from falling asleep by itself. The screen still goes dark. A closed lid, Sleep, or closing 3dit still stops it.",
-    "match": "text",
+    "match": "title",
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 123,
-    "newHome": "Settings > Telegram"
+    "line": 107,
+    "newHome": "Settings > Telegram",
+    "note": "On the switch."
   },
   {
     "label": "Stay reachable while plugged in",
@@ -19266,7 +19122,7 @@
     "home": "settings",
     "needs": "settings-telegram-stay",
     "file": "src/shared/phonePageWords.ts",
-    "line": 121,
+    "line": 104,
     "newHome": "Settings > Telegram",
     "note": "On, and this computer held awake: the switch alone says so."
   },
@@ -19276,7 +19132,7 @@
     "home": "settings",
     "needs": "settings-telegram-no-switch",
     "file": "src/shared/phonePageWords.ts",
-    "line": 138,
+    "line": 122,
     "newHome": "Settings > Telegram",
     "note": "Where the switch is not drawn: Windows, until it has been tried there."
   },
@@ -19286,7 +19142,7 @@
     "home": "settings",
     "needs": "settings-telegram-battery",
     "file": "src/shared/phonePageWords.ts",
-    "line": 126,
+    "line": 110,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19295,26 +19151,27 @@
     "home": "settings",
     "needs": "settings-telegram-stay-idle",
     "file": "src/shared/phonePageWords.ts",
-    "line": 127,
+    "line": 111,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "It works while 3dit is open and this computer is awake. If a link gets no answer within a minute, 3dit is not listening. Telegram keeps what you send for one day.",
+    "label": "Works while 3dit is open.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 135,
+    "line": 118,
     "newHome": "Settings > Telegram"
   },
   {
     "label": "3dit keeps the words of the last 20 videos on this computer, until you Disconnect.",
-    "match": "text",
+    "match": "title",
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 136,
-    "newHome": "Settings > Telegram"
+    "line": 120,
+    "newHome": "Settings > Telegram",
+    "note": "On Disconnect."
   },
   {
     "label": "Disconnect",
@@ -19322,7 +19179,7 @@
     "home": "settings",
     "needs": "settings-telegram-on",
     "file": "src/shared/phonePageWords.ts",
-    "line": 138,
+    "line": 122,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19331,18 +19188,18 @@
     "home": "settings",
     "needs": "settings-telegram-disconnect",
     "file": "src/shared/phonePageWords.ts",
-    "line": 138,
+    "line": 122,
     "newHome": "Settings > Telegram",
     "count": 2,
     "note": "Count 2: the press that asked, greyed, and the one that does it."
   },
   {
-    "label": "Disconnect this phone? 3dit forgets the key, the phone and the videos it read for it. The chat and the bot stay in Telegram until you delete them there.",
+    "label": "Disconnect? 3dit forgets the key, the phone and what it read for it. The bot and the chat stay in Telegram.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-disconnect",
     "file": "src/shared/phonePageWords.ts",
-    "line": 140,
+    "line": 123,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19351,7 +19208,7 @@
     "home": "settings",
     "needs": "settings-telegram-disconnect",
     "file": "src/shared/phonePageWords.ts",
-    "line": 141,
+    "line": 124,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19360,16 +19217,16 @@
     "home": "settings",
     "needs": "settings-telegram-left-behind",
     "file": "src/shared/phonePageWords.ts",
-    "line": 145,
+    "line": 128,
     "newHome": "Settings > Telegram"
   },
   {
-    "label": "3dit no longer listens, but it could not delete its file with the key. It tries again when 3dit starts. To end the key yourself, send /revoke to BotFather in Telegram.",
+    "label": "3dit no longer listens, but could not delete its file with the key. Try again, or send /revoke to BotFather in Telegram to end the key.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-left-behind",
     "file": "src/shared/phonePageWords.ts",
-    "line": 147,
+    "line": 130,
     "newHome": "Settings > Telegram"
   },
   {
@@ -19378,35 +19235,35 @@
     "home": "settings",
     "needs": "settings-telegram-left-behind",
     "file": "src/shared/phonePageWords.ts",
-    "line": 148,
+    "line": 131,
     "newHome": "Settings > Telegram"
   },
   {
     "label": "Links you paste or send from your phone",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
+    "needs": "settings-security-privacy",
     "file": "src/shared/whatLeaves.ts",
     "line": 51,
-    "newHome": "Settings > Security, updates, logs"
+    "newHome": "Settings > Security, updates, logs, Privacy opened"
   },
   {
     "label": "Your phone, through Telegram",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security",
+    "needs": "settings-security-privacy",
     "file": "src/shared/whatLeaves.ts",
     "line": 58,
-    "newHome": "Settings > Security, updates, logs"
+    "newHome": "Settings > Security, updates, logs, Privacy opened"
   },
   {
     "label": "Links you paste",
     "match": "text",
     "home": "settings",
-    "needs": "settings-security-closed",
+    "needs": "settings-security-privacy-closed",
     "file": "src/shared/whatLeaves.ts",
     "line": 44,
-    "newHome": "Settings > Security, updates, logs",
+    "newHome": "Settings > Security, updates, logs, Privacy opened",
     "note": "An installed app, for now: nothing on the list names a phone."
   }
 ]
