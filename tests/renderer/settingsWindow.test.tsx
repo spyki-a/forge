@@ -577,6 +577,13 @@ describe('the four AI choices', () => {
     }
   })
 
+  /** Using it gives the person's words and photos away, and no box on the page shows that. */
+  it('says in sight that words and photos go to a hosted server, on Auto too, and says it of no other', () => {
+    const said = (c: PublicDirectorConfig): boolean => show(c).text.includes('Your words and photos go there.')
+    expect([hosted, { ...hosted, provider: 'auto' as const }].map(said)).toEqual([true, true])
+    expect([CONFIG, config({ provider: 'ollama' }), lmStudio, hostedLeft].map(said)).toEqual([false, false, false, false])
+  })
+
   /** The Key is wherever the server's address is, so a sentence that asks for the key never stands on a page without its box (N7). */
   it('each shows its own rows, and the Key wherever the address of its server is', () => {
     const cases: [PublicDirectorConfig, string[], string[], string][] = [

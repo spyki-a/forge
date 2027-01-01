@@ -7150,6 +7150,15 @@
     "note": "Hosted pressed for the first time: an empty box, and what an address looks like."
   },
   {
+    "label": "Your words and photos go there.",
+    "match": "text",
+    "home": "settings",
+    "needs": "ai-hosted-new",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 553,
+    "newHome": "Settings > AI models"
+  },
+  {
     "label": "paste your key",
     "match": "placeholder",
     "home": "settings",

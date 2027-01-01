@@ -549,6 +549,9 @@ const AI_CHOICES: readonly { id: 'auto' | 'ollama' | ServerSide; name: string; t
   { id: 'hosted', name: 'Hosted', title: 'A server elsewhere, with your key. It is sent your words and small copies of your photos.' }
 ]
 
+/** Under the hosted server's rows, on Auto too: shared/whatLeaves.ts has the whole of it. */
+const HOSTED_GETS = 'Your words and photos go there.'
+
 /** What the rows of the server in use stand under. */
 const SERVER_HEADING: Record<ServerSide, string> = {
   lmstudio: 'LM Studio',
@@ -785,6 +788,8 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
           </Field>
           <Field label="Model">{modelPicker('openai', openai?.models, config.openai.model)}</Field>
           <KeyField key={presses} side={side} openai={config.openai} setProvider={setProvider} />
+          {/* The one fact of the page that is not seen from its boxes: what the person gives away by using it. */}
+          {side === 'hosted' && <div className="text-[10px] text-ink-500">{HOSTED_GETS}</div>}
           {chosen !== 'auto' && <WhyNot asked={openai} />}
         </>
       )}
