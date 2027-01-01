@@ -103,6 +103,8 @@ beforeEach(() => {
   vi.stubGlobal('document', page.document)
   vi.stubGlobal('MutationObserver', page.MutationObserver)
   vi.stubGlobal('window', { ...page.window, forge: main })
+  // The census's rows are the Mac's words (Show in Finder); Windows names the same button in its own.
+  vi.stubGlobal('navigator', { platform: 'MacIntel' })
   useEditor.setState({ ...useEditor.getInitialState(), directorConfig: CONFIG })
 })
 afterEach(() => vi.unstubAllGlobals())
