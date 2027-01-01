@@ -338,6 +338,6 @@ describe('the moments’ pre-pass cuts with the same keys, before its trim', () 
     const b = base(followedFootage(two, two.clips[0], FPS))
     const bottom = { ...b.halves!.bottom, x: { base: 0, terms: [] } }
     expect(momentFramesKey({ ...b, halves: { ...b.halves!, bottom } }, file)).not.toBe(momentFramesKey(b, file))
-    expect(PULL_VERSION).toBe(7)
+    expect(PULL_VERSION).toBe(8)
   })
 })
