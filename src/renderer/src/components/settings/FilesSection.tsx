@@ -15,6 +15,7 @@ import {
   KEPT_NAMES,
   KEPT_NONE,
   KEPT_ROWS,
+  SHOW_TITLE,
   WORKING_FILES,
   clearQuestion,
   clearedLine,
@@ -132,7 +133,7 @@ export function FilesSection(): ReactNode {
             return (
               <Row key={row} id={row} name={KEPT_NAMES[row]} size={sizeOf(known?.kept[row].bytes, KEPT_NONE)}>
                 {folder !== null && (
-                  <button type="button" data-files-show={row} className={small} onClick={() => void window.forge.revealPath(folder)}>
+                  <button type="button" data-files-show={row} title={SHOW_TITLE} className={small} onClick={() => void window.forge.revealPath(folder)}>
                     {revealLabel(typeof navigator === 'undefined' ? '' : navigator.platform)}
                   </button>
                 )}

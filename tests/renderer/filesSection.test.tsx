@@ -14,6 +14,7 @@ import {
   FILES_TITLE,
   KEEP_THEM,
   KEPT_ROWS,
+  SHOW_TITLE,
   clearQuestion,
   type AppFilesSizes,
   type ClearAnswer
@@ -132,6 +133,9 @@ describe('the sizes', () => {
     const m = await open()
     const shows = m.all().filter((el) => 'data-files-show' in el.props)
     expect(shows.map((el) => [el.props['data-files-show'], wordsOf(el)])).toEqual([['downloads', 'Show in Explorer'], ['split', 'Show in Explorer']])
+    // The folder opens beside a size: whoever is making room is told, before they press, that these are in use.
+    expect(shows.map((el) => el.props.title)).toEqual([SHOW_TITLE, SHOW_TITLE])
+    expect(SHOW_TITLE).toMatch(/your projects use these/i)
     fire(m, shows[1], 'onClick', { detail: 1 })
     expect(forge.revealPath.mock.calls).toEqual([[answer.kept.split.folder]])
   })

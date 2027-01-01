@@ -93,6 +93,8 @@ export const WORKING_FILES = 'Working files'
 export const CLEAR_FILES = 'Clear'
 /** On its title. */
 export const CLEAR_TITLE = 'Made while you work. 3dit makes them again when it needs them.'
+/** On Show's: the folder opens beside a size, and a person making room would delete there. */
+export const SHOW_TITLE = 'Your projects use these files.'
 export const KEPT_NAMES: Record<KeptRow, string> = {
   downloads: 'Downloads from links',
   split: 'Split vocals and music',
