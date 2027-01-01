@@ -152,6 +152,8 @@ describe('speedVideoFilter', () => {
     expect(speedVideoFilter(0.5, 30, true)).toContain('minterpolate')
     // Speeding up throws frames away; there is nothing to invent.
     expect(speedVideoFilter(2, 30, true)).not.toContain('minterpolate')
+    // `aobmc` reads behind the end of its blocks' list (tests/integration/smoothCrash.int.test.ts).
+    expect(speedVideoFilter(0.5, 30, true)).toMatch(/:mc_mode=obmc(:|$)/)
   })
 })
 

@@ -280,12 +280,16 @@ export function durationAtSpeed(
  * took 0.67s plainly and 27.46s interpolated — **41 times** slower. It is
  * therefore opt-in, and only offered when slowing down, since speeding up
  * discards frames and has nothing to interpolate.
+ *
+ * `mc_mode=obmc`, never `aobmc`: on a picture whose width or height is no multiple of sixteen (1080 is none) that one reads
+ * one block more than there is, behind the end of its list, in both builds the app ships; on Windows it ended exports with
+ * 0xC0000005 (docs/EFFECTS.md §92).
  */
 export function speedVideoFilter(speed: number, fps: number, smooth = false): string | null {
   if (Math.abs(speed - 1) < 0.001) return null
   const retime = `setpts=PTS/${n(speed)}`
   if (smooth && speed < 1) {
-    return `${retime},minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1`
+    return `${retime},minterpolate=fps=${fps}:mi_mode=mci:mc_mode=obmc:vsbmc=1`
   }
   return `${retime},fps=${fps}`
 }

@@ -181,9 +181,9 @@ export function followedFootage(
  * How the frames are pulled; bumped when the arguments change, so folders an
  * older pull left are never mistaken for these. 6: the crop moved ahead of
  * the trim, and a followed crop's keys. 7: the file opened a tenth of a second
- * early, as the render opens it.
+ * early, as the render opens it. 8: smooth slow motion by `obmc`.
  */
-export const PULL_VERSION = 7
+export const PULL_VERSION = 8
 
 /** The name the pulled frames are kept under: the same file, the same frames, the same cut — the same folder. */
 export function momentFramesKey(req: FootageRequest, file: { size: number; mtimeMs: number }): string {

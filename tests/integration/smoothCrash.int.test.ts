@@ -2,55 +2,63 @@ import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { speedVideoFilter } from '@shared/render/speed'
-import { ciNotice } from './helperDiag'
+import { ciWarning } from './helperDiag'
 import { FFMPEG, outputDir, run } from './output'
 
 /*
- * A reading, not a guard. On 2027-01-01 the 2018 Windows build ended twice in one run with 0xC0000005 (it read or wrote where
- * it may not) while it made smooth slow motion, in two tests that had passed in every run before. So the same clip is made over
- * and over here, as the app makes it and without its two finest steps, beside a plain slow motion; the notice says how many
- * ended that way and on which processor.
+ * Smooth slow motion stays inside its own memory (docs/EFFECTS.md §92).
+ *
+ * On 2027-01-01 the 2018 Windows build ended twice in one CI run with 0xC0000005 while it made smooth slow motion, and not
+ * once in the run after it. `minterpolate`'s `mc_mode=aobmc` weighs a block by its neighbours, and on a picture whose width or
+ * height is no multiple of its sixteen-pixel blocks it takes one behind the last column or row: a fault of both builds the app
+ * ships. Whether it ends the program is luck, except under the Mac's Guard Malloc, which puts every piece of memory against a
+ * page nobody may read. So there the app's own filter is made under it, beside the old one, which has to fail (or the check
+ * checks nothing); on Windows both are made over and over, and the app's may not crash once.
  */
 
-const TIMES = process.platform === 'win32' ? 40 : 4
-const AT_ONCE = 4
-const CRASHED = 3221225477
+const WIN = process.platform === 'win32'
+const CRASHED = WIN ? 3221225477 : 'SIGBUS or SIGSEGV'
+const app = speedVideoFilter(0.5, 30, true)!
+const old = app.replace('mc_mode=obmc', 'mc_mode=aobmc')
+/** 64x36 is the clip CI fell over; 1080 is no multiple of 16; 130x98 has two pixels over each way, the fewest that count. */
+const SIZES = ['64x36', '160x120', '130x98', '270x480', '1920x1080', '1080x1920']
 let dir = ''
-let source = ''
+
+/** How one run ended: 0, `CRASHED`, or whatever else ffmpeg said. */
+async function ending(filter: string, size: string, env: NodeJS.ProcessEnv = process.env): Promise<number | string> {
+  const source = join(dir, `${size}.mp4`)
+  return run(FFMPEG, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-i', source, '-vf', `${filter},format=yuv420p`, '-f', 'null', '-'], { env, timeout: 60_000 }).then(
+    () => 0,
+    (err: { code?: number | string; signal?: string | null; message: string }) => (err.signal === 'SIGBUS' || err.signal === 'SIGSEGV' ? CRASHED : err.code ?? err.message)
+  )
+}
 
 beforeAll(async () => {
   dir = await outputDir('smoothCrash')
-  source = join(dir, 'moving.mp4')
-  await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=64x36:rate=30:duration=3', '-c:v', 'libx264', '-qp', '0', '-pix_fmt', 'yuv420p', source])
-}, 60_000)
+  for (const size of SIZES) await run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `mandelbrot=size=${size}:rate=30`, '-frames:v', '8', '-c:v', 'libx264', '-qp', '0', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', join(dir, `${size}.mp4`)])
+}, 120_000)
 
-/** How each of `TIMES` runs ended: 0, or ffmpeg's own code. */
-async function endings(filter: string): Promise<number[]> {
-  const ended: number[] = []
-  let left = TIMES
-  const one = async (): Promise<void> => {
-    while (left-- > 0) {
-      const code = await run(FFMPEG, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-ss', '0.1', '-i', source, '-vf', `trim=start=0:duration=1,${filter},format=yuv420p`, '-f', 'null', '-'])
-        .then(() => 0, (err: { code?: number }) => err.code ?? -1)
-      ended.push(code)
-    }
-  }
-  await Promise.all(Array.from({ length: AT_ONCE }, one))
-  return ended
-}
+describe('smooth slow motion', () => {
+  it.runIf(process.platform === 'darwin')('reads nothing outside its own memory, where the finer way it once used does', async () => {
+    const guarded = { ...process.env, DYLD_INSERT_LIBRARIES: '/usr/lib/libgmalloc.dylib' }
+    for (const size of SIZES) expect(await ending(app, size, guarded), `the app's, ${size}`).toBe(0)
+    // And what stands before a piece of memory.
+    for (const size of SIZES) expect(await ending(app, size, { ...guarded, MALLOC_PROTECT_BEFORE: '1' }), `the app's, ${size}, from the front`).toBe(0)
+    for (const size of SIZES) expect(await ending(old, size, guarded), `the old one, ${size}: the check sees nothing`).toBe(CRASHED)
+  }, 240_000)
 
-describe('smooth slow motion, made over and over', () => {
-  it('says how many runs ended in a crash, and on which processor', async () => {
-    const app = speedVideoFilter(0.5, 30, true)!
-    const ways = { 'as the app makes it': app, 'without vsbmc': app.replace(':vsbmc=1', ''), 'obmc': app.replace('mc_mode=aobmc:vsbmc=1', 'mc_mode=obmc'), 'blend': app.replace(/mi_mode=.*/, 'mi_mode=blend'), plain: speedVideoFilter(0.5, 30)! }
-    expect(new Set(Object.values(ways)).size, 'five different ways').toBe(5)
+  it.runIf(WIN)('ends no run on Windows, made over and over', async () => {
     const said: string[] = []
-    for (const [way, filter] of Object.entries(ways)) {
-      const ended = await endings(filter)
-      expect(ended).toHaveLength(TIMES)
-      const others = ended.filter((code) => code !== 0 && code !== CRASHED)
-      said.push(`${way}: ${ended.filter((code) => code === CRASHED).length} of ${TIMES} crashed${others.length ? `, others ended with ${[...new Set(others)].join(', ')}` : ''}`)
+    for (const [name, filter] of [['the old one', old], ['the app’s', app]] as const) {
+      const ends: (number | string)[] = []
+      for (const size of SIZES) {
+        const big = size.includes('1920')
+        for (let i = 0; i < (big ? 2 : 6); i++) ends.push(...(await Promise.all(Array.from({ length: 3 }, () => ending(filter, size)))))
+      }
+      const crashed = ends.filter((end) => end === CRASHED).length
+      said.push(`${name}: ${crashed} of ${ends.length} crashed`)
+      if (filter === app) expect(ends.filter((end) => end !== 0), 'the app’s').toEqual([])
     }
-    ciNotice('smoothCrash: the reading', `${process.platform}, ${cpus()[0]?.model ?? 'unknown processor'}, ${cpus().length} threads | ${said.join(' | ')}`)
+    ciWarning('smoothCrash: the reading', `${cpus()[0]?.model ?? 'unknown processor'}, ${cpus().length} threads | ${said.join(' | ')}`)
   }, 240_000)
 })
