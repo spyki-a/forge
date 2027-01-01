@@ -11,8 +11,6 @@ import {
   FILES_CHANNELS,
   KEPT_NAMES,
   KEPT_ROWS,
-  KEPT_WORDS,
-  WORKING_WORDS,
   clearQuestion,
   clearedLine,
   type ClearAnswer
@@ -23,7 +21,7 @@ import { HEX24, KEPT_FILES, UUID, WORKING, put, snapshot, touchAll } from './fix
 import { createNotepad, type Notepad } from '../src/main/notepad'
 
 /*
- * Files 3dit made (shared/appFiles.ts, main/appFiles.ts): the sizes, and the
+ * The files 3dit made (shared/appFiles.ts, main/appFiles.ts): the sizes, and the
  * one part Clear takes. It deletes files on a person's computer, so nearly
  * every case here is about what is still there afterwards. The real file
  * system in this test's own folder, which stands in for userData; the hooks
@@ -495,15 +493,11 @@ describe('two Clears', () => {
 describe('the words', () => {
   it('the question names what goes, and the answer what went and what stays', () => {
     const MB = 1024 * 1024
-    expect(clearQuestion(1.2 * 1024 * MB)).toBe(
-      'Clear the working files? It frees about 1.2 GB. Your projects, videos, recordings, downloads and Notepad are not touched. Your next export, and opening a project with printed pictures, may take a little longer.'
-    )
+    expect(clearQuestion(1.2 * 1024 * MB)).toBe('Clear 1.2 GB? Your projects and videos stay.')
     expect(clearedLine(1.1 * 1024 * MB, 40 * MB)).toBe('Cleared 1.1 GB. 40 MB is in use and stays.')
     expect(clearedLine(1.2 * 1024 * MB, 0)).toBe('Cleared 1.2 GB.')
     expect(clearedLine(0, 40 * MB)).toBe('40 MB is in use and stays.')
     expect(clearedLine(0, 0)).toBe(CLEAR_NOTHING)
-    expect(WORKING_WORDS).toBe('Made while you work, preview and export. 3dit makes them again when it needs them.')
-    expect(KEPT_WORDS).toBe('Your projects use these, so 3dit never deletes them.')
     expect(Object.values(KEPT_NAMES)).toEqual(['Downloads from links', 'Split vocals and music', 'Voice recordings', 'Pictures for your projects'])
   })
 })

@@ -12,11 +12,8 @@ import {
   FILES_MEASURING,
   FILES_NOT_MEASURED,
   FILES_TITLE,
-  HELPER_ON_ITS_PAGE,
   KEEP_THEM,
   KEPT_ROWS,
-  KEPT_WORDS,
-  WORKING_WORDS,
   clearQuestion,
   type AppFilesSizes,
   type ClearAnswer
@@ -26,7 +23,7 @@ import { cardPage } from './cardPage'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
 
 /*
- * Files 3dit made (components/settings/FilesSection.tsx) over the real store:
+ * Files (components/settings/FilesSection.tsx) over the real store:
  * the sizes, and the Clear that only a person's two presses can make. What it
  * takes is main's: tests/appFiles.test.ts.
  */
@@ -111,7 +108,7 @@ const asking = (m: Mounted): boolean => {
 const job = (presetId: string, status: JobStatus): Job => ({ id: `${presetId}-${status}`, presetId, input: '', inputName: '', output: '', params: {}, status, progress: 0, speed: null, error: null, startedAt: null, finishedAt: null })
 
 describe('the sizes', () => {
-  it('says it is measuring, then each size, once: the working files, the four kept rows and what each is for', async () => {
+  it('says it is measuring, then each size, once: the working files and the four kept rows, and not a word more', async () => {
     const m = mountTree(createElement(FilesSection))
     for (const id of ['working', ...KEPT_ROWS]) expect(row(m, id)).toContain(FILES_MEASURING)
     expect(button(m, CLEAR_FILES)?.props.disabled).toBe(true)
@@ -120,13 +117,10 @@ describe('the sizes', () => {
       [
         FILES_TITLE,
         'Working files · 1.2 GBClear',
-        WORKING_WORDS,
         'Downloads from links · 4.8 GBShow in Finder',
         'Split vocals and music · 310 MBShow in Finder',
         'Voice recordings · none yet',
-        'Pictures for your projects · 96 MB',
-        KEPT_WORDS,
-        HELPER_ON_ITS_PAGE
+        'Pictures for your projects · 96 MB'
       ].join('\n')
     )
     expect(forge.measureFiles.mock.calls).toEqual([[]])
@@ -142,22 +136,13 @@ describe('the sizes', () => {
     expect(forge.revealPath.mock.calls).toEqual([[answer.kept.split.folder]])
   })
 
-  it('sizes that cannot be read say so, and leave nothing to press but the way to the AI helper', async () => {
+  it('sizes that cannot be read say so, and leave nothing to press', async () => {
     forge.measureFiles.mockImplementationOnce(() => {
       throw new Error('The app bridge did not load')
     })
     const m = await open()
-    expect(words(m)).toBe([FILES_TITLE, FILES_NOT_MEASURED, HELPER_ON_ITS_PAGE].join('\n'))
-    expect(m.all().filter((el) => el.type === 'button').map((el) => wordsOf(el))).toEqual(['Open AI helper'])
-  })
-
-  it('goes to the AI helper’s page for the AI helper’s files', async () => {
-    const m = await open()
-    useEditor.getState().openSettingsAt('security')
-    await press(m, 'Open AI helper')
-    expect(useEditor.getState().settingsPage).toBe('helper')
-    // That page has Remove where this press stood.
-    expect(page.press(2)).toBe(false)
+    expect(words(m)).toBe([FILES_TITLE, FILES_NOT_MEASURED].join('\n'))
+    expect(m.all().filter((el) => el.type === 'button')).toEqual([])
   })
 })
 
@@ -210,10 +195,10 @@ describe('Clear', () => {
     expect(button(m, CLEAR_FILES)?.props.disabled).toBe(true)
   })
 
-  it('is greyed with no working files, and says there are none', async () => {
+  it('is greyed with no working files, whose size says why', async () => {
     answer = sizes(0)
     const m = await open()
-    expect(words(m)).toContain(CLEAR_NOTHING)
+    expect(row(m, 'working')).toBe('Working files · 0 BClear')
     expect(button(m, CLEAR_FILES)?.props.disabled).toBe(true)
   })
 

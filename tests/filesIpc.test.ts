@@ -7,7 +7,7 @@ import { FILES_CHANNELS, type AppFilesSizes, type ClearAnswer } from '@shared/ap
 import { KEPT_FILES, WORKING, put, snapshot, touchAll } from './fixtures/appFolder'
 
 /*
- * Files 3dit made through main's real channels (ipc.ts registerIpc, as
+ * The files 3dit made, through main's real channels (ipc.ts registerIpc, as
  * tests/updateIpc.test.ts runs it): what a page sends with a Clear is not
  * read, and the real render:start and moments:frames hold a Clear off, with
  * the render and the pull stood in so that a case can stand in the middle of

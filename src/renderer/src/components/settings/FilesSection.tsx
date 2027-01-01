@@ -4,21 +4,18 @@ import {
   CLEAR_ALL_IN_USE,
   CLEAR_FAILED,
   CLEAR_FILES,
-  CLEAR_NOTHING,
   CLEAR_THEM,
+  CLEAR_TITLE,
   CLEAR_WAITS_EXPORT,
   CLEAR_WAITS_PREVIEW,
   FILES_MEASURING,
   FILES_NOT_MEASURED,
   FILES_TITLE,
-  HELPER_ON_ITS_PAGE,
   KEEP_THEM,
   KEPT_NAMES,
   KEPT_NONE,
   KEPT_ROWS,
-  KEPT_WORDS,
   WORKING_FILES,
-  WORKING_WORDS,
   clearQuestion,
   clearedLine,
   type AppFilesSizes
@@ -38,7 +35,7 @@ const exportUnderWay = (s: ReturnType<typeof useEditor.getState>): boolean =>
 const intoView = (el: HTMLElement | null): void => el?.scrollIntoView({ block: 'nearest' })
 
 /**
- * Files 3dit made (Settings > Security, updates, logs; shared/appFiles.ts): the
+ * Files (Settings > Security, updates, logs; shared/appFiles.ts): the
  * size of each kind, and Clear for the working ones alone.
  *
  * Measured when the page opens and again at Clear, so that the question names
@@ -48,7 +45,6 @@ const intoView = (el: HTMLElement | null): void => el?.scrollIntoView({ block: '
  */
 export function FilesSection(): ReactNode {
   const exporting = useEditor(exportUnderWay)
-  const openPage = useEditor((s) => s.setSettingsPage)
   const [sizes, setSizes] = useState<AppFilesSizes | 'failed' | null>(null)
   const [step, setStep] = useState<'rest' | 'measuring' | 'asking' | 'clearing'>('rest')
   const [said, setSaid] = useState<string | null>(null)
@@ -99,7 +95,7 @@ export function FilesSection(): ReactNode {
   const known = sizes === 'failed' ? null : sizes
   const empty = known?.working.bytes === 0
   const sizeOf = (bytes: number | undefined, none: string): string => (bytes === undefined ? FILES_MEASURING : bytes === 0 ? none : formatBytes(bytes))
-  const note = exporting ? CLEAR_WAITS_EXPORT : (said ?? (empty ? CLEAR_NOTHING : null))
+  const note = exporting ? CLEAR_WAITS_EXPORT : said
 
   return (
     <section data-files="" className="space-y-1.5">
@@ -109,11 +105,10 @@ export function FilesSection(): ReactNode {
       ) : (
         <>
           <Row id="working" name={WORKING_FILES} size={sizeOf(known?.working.bytes, formatBytes(0))}>
-            <button type="button" data-files-clear="" className={small} disabled={exporting || known === null || empty || step !== 'rest'} onClick={once(() => void ask())}>
+            <button type="button" data-files-clear="" title={CLEAR_TITLE} className={small} disabled={exporting || known === null || empty || step !== 'rest'} onClick={once(() => void ask())}>
               {CLEAR_FILES}
             </button>
           </Row>
-          <p className={line}>{WORKING_WORDS}</p>
           {(step === 'asking' || step === 'clearing') && known && (
             <div ref={intoView} data-files-ask="" className="space-y-1 rounded border border-ink-800 p-2">
               <p className="text-[10.5px] leading-snug text-ink-300">{clearQuestion(known.working.free)}</p>
@@ -144,15 +139,8 @@ export function FilesSection(): ReactNode {
               </Row>
             )
           })}
-          <p className={line}>{KEPT_WORDS}</p>
         </>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <p className={line}>{HELPER_ON_ITS_PAGE}</p>
-        <button type="button" data-settings-open-helper="" onClick={once(() => openPage('helper'))} className={`shrink-0 ${small}`}>
-          Open AI helper
-        </button>
-      </div>
     </section>
   )
 }

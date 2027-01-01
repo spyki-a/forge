@@ -1,7 +1,7 @@
 import { formatBytes } from './assets/pack'
 
 /**
- * Files 3dit made (Settings > Security, updates, logs): what the app keeps in
+ * The files 3dit made (Settings > Security, updates, logs): what the app keeps in
  * its own folder (userData), how big it is, and the one part Clear may take.
  * Main's half is src/main/appFiles.ts, the section
  * components/settings/FilesSection.tsx. Neither call takes anything from the
@@ -86,12 +86,13 @@ export type ClearAnswer = { kind: 'cleared'; freed: number; sizes: AppFilesSizes
 
 /* -------------------------------------------------------------- the words */
 
-export const FILES_TITLE = 'Files 3dit made'
+export const FILES_TITLE = 'Files'
 export const FILES_MEASURING = 'measuring…'
 export const FILES_NOT_MEASURED = 'The sizes could not be read. Close this page and open it again.'
 export const WORKING_FILES = 'Working files'
-export const WORKING_WORDS = 'Made while you work, preview and export. 3dit makes them again when it needs them.'
 export const CLEAR_FILES = 'Clear'
+/** On its title. */
+export const CLEAR_TITLE = 'Made while you work. 3dit makes them again when it needs them.'
 export const KEPT_NAMES: Record<KeptRow, string> = {
   downloads: 'Downloads from links',
   split: 'Split vocals and music',
@@ -99,7 +100,6 @@ export const KEPT_NAMES: Record<KeptRow, string> = {
   pictures: 'Pictures for your projects'
 }
 export const KEPT_NONE = 'none yet'
-export const KEPT_WORDS = 'Your projects use these, so 3dit never deletes them.'
 export const CLEAR_THEM = 'Clear them'
 export const KEEP_THEM = 'Keep them'
 export const CLEARING = 'Clearing…'
@@ -108,10 +108,9 @@ export const CLEAR_ALL_IN_USE = '3dit is using all of them now. Clear them a lit
 export const CLEAR_WAITS_EXPORT = 'An export is running. Clear when it ends.'
 export const CLEAR_WAITS_PREVIEW = '3dit is making a preview. Try again in a moment.'
 export const CLEAR_FAILED = 'The working files could not be cleared. Try again.'
-export const HELPER_ON_ITS_PAGE = 'The AI helper and its models are removed on its own page.'
 
 export function clearQuestion(free: number): string {
-  return `Clear the working files? It frees about ${formatBytes(free)}. Your projects, videos, recordings, downloads and Notepad are not touched. Your next export, and opening a project with printed pictures, may take a little longer.`
+  return `Clear ${formatBytes(free)}? Your projects and videos stay.`
 }
 
 /** "Cleared 1.1 GB. 40 MB is in use and stays." */

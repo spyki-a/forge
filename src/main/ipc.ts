@@ -614,7 +614,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   })
 
   /*
-   * Files 3dit made (appFiles.ts): their sizes, and Clear. What a page sends
+   * The files 3dit made (appFiles.ts): their sizes, and Clear. What a page sends
    * with either is not read. The handlers below that use the folders Clear
    * empties, moments:frames, cutout:films, cutout:print and render:start, are registered
    * through `files`.

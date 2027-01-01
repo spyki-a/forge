@@ -4,7 +4,7 @@ import { APP_FILES, KEPT_ROWS, type AppFilesSizes, type ClearAnswer, type KeptRo
 import { idleWorking, sweepLeftPulls, sweepMoments, sweepPrints, sweepSteady } from './cacheSweep'
 
 /**
- * Files 3dit made, main's half (shared/appFiles.ts): the sizes, and Clear.
+ * The files 3dit made, main's half (shared/appFiles.ts): the sizes, and Clear.
  *
  * CLEAR DELETES NOTHING BY ITSELF. It is the launch's own sweeps of `steady`
  * and `moments` (cacheSweep.ts) at ten minutes in place of thirty days, so what

@@ -127,7 +127,7 @@ export function installFallbackBridge(): void {
     checkUpdate: unavailable,
     updateLater: async () => undefined,
     copyContact: unavailable,
-    // Files 3dit made: the section says its sizes could not be read, and there is nothing to press.
+    // The files 3dit made: the section says its sizes could not be read, and there is nothing to press.
     measureFiles: unavailable,
     clearFiles: unavailable
   } as unknown as Window['forge']
