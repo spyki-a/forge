@@ -52,6 +52,7 @@ import type { CaptionFetch } from '@shared/ingest/captions'
 import type { LinkClip } from '@shared/ingest/linkClip'
 import type { CollectResult } from '@shared/ingest/collect'
 import { LISTEN_CHANNELS, type ListenProgress } from '@shared/ingest/listen'
+import { CONTACT_COPY } from '@shared/contact'
 import { REPORT_CHANNELS, type ReportPreview } from '@shared/report'
 import { UPDATE_CHANNELS, type UpdateCheck, type UpdateState } from '@shared/update'
 import { PAD_CHANNELS, type PadAnswer, type PadChange, type PadProblem } from '@shared/notepad'
@@ -274,6 +275,8 @@ const api = {
     ipcRenderer.invoke(REPORT_CHANNELS.send, input),
   copyReport: (input: { message: string; email: string; includeLog: boolean }): Promise<void> =>
     ipcRenderer.invoke(REPORT_CHANNELS.copy, input),
+  /** 3dit's own address on the clipboard (shared/contact.ts). */
+  copyContact: (): Promise<void> => ipcRenderer.invoke(CONTACT_COPY),
   /** The Notepad (src/main/notepad.ts): what is in it, and each change as it is typed. */
   readPad: (): Promise<PadAnswer> => ipcRenderer.invoke(PAD_CHANNELS.read),
   /** Null once it is on the disk; else why it is not. */

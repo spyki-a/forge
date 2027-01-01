@@ -38,6 +38,7 @@ import { execFile } from 'node:child_process'
 import { release } from 'node:os'
 import { lastLogLines } from './log'
 import { copyReport, reportPreview, sendReport, type ReportDeps } from './report'
+import { CONTACT_ADDRESS, CONTACT_COPY } from '@shared/contact'
 import { REPORT_CHANNELS, systemLabel } from '@shared/report'
 import { PAD_CHANNELS, emptyPad, type PadAnswer } from '@shared/notepad'
 import type { Notepad } from './notepad'
@@ -2279,6 +2280,9 @@ export function registerIpc(getWindow: () => BrowserWindow | null, options: IpcO
   ipcMain.handle(REPORT_CHANNELS.preview, () => reportPreview(reportDeps()))
   ipcMain.handle(REPORT_CHANNELS.send, (_e, input: unknown) => sendReport(input, reportDeps()))
   ipcMain.handle(REPORT_CHANNELS.copy, (_e, input: unknown) => copyReport(input, reportDeps()))
+
+  // The contact card's Copy. Nothing the page sends is read: what is copied is this one address.
+  ipcMain.handle(CONTACT_COPY, () => clipboard.writeText(CONTACT_ADDRESS))
 
   /* ----------------------------------------------------------- the Notepad */
 

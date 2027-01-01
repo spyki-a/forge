@@ -55,7 +55,8 @@ export interface GuardedSession {
 /**
  * One webContents: no navigation away from the app's own pages (the main
  * frame's, a frame's, a redirect's), and a page's request to open a link
- * becomes the system browser for an https link and nothing for anything else.
+ * becomes the system browser for an https link, the mail program for 3dit's own
+ * address, and nothing for anything else.
  * The window itself never opens.
  */
 export function guardWebContents(

@@ -1,3 +1,5 @@
+import { CONTACT_MAILTO } from './contact'
+
 /**
  * What a window of the app may navigate to, open, and be granted: the rules,
  * as pure functions (security review 2026-12-01, B1 and B2).
@@ -115,13 +117,16 @@ export function isAllowedNavigation(address: string, pages: AppPages): boolean {
 }
 
 /**
- * What a page's request to open a link becomes: the link to hand the system's
- * browser, or null for nothing. Only an https address with a host is opened
- * (the Settings panel's links are https; the app has no mail link). file:,
- * smb:, http:, javascript:, a custom app's address: never handed to the
- * system. The window itself never opens either way.
+ * What a page's request to open a link becomes: the link to hand the system,
+ * or null for nothing. An https address with a host goes to the browser, and
+ * one mail link to the mail program: 3dit's own (contact.ts), compared as it
+ * was written and before anything reads it, so no other address, no subject,
+ * no words and no file can ride along. file:, smb:, http:, javascript:, a
+ * custom app's address: never handed to the system. The window itself never
+ * opens either way.
  */
 export function linkToOpen(address: string): string | null {
+  if (address === CONTACT_MAILTO) return CONTACT_MAILTO
   let u: URL
   try {
     u = new URL(address)

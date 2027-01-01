@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pathToFileURL } from 'node:url'
+import { CONTACT_ADDRESS, CONTACT_MAILTO } from '@shared/contact'
 import {
   appPages,
   devRendererUrl,
@@ -107,6 +108,40 @@ describe("a page's request to open a link (the window-open handler)", () => {
       ''
     ]
     for (const url of hostile) expect(linkToOpen(url), url).toBeNull()
+  })
+
+  /*
+   * The contact card's Write. The system's mail program reads more than an
+   * address out of a mail link: a second reader, a subject, words, and with
+   * some of them a file to attach. So it is one string, and no rule that could
+   * be satisfied some other way.
+   */
+  it("opens the contact card's own mail link, letter for letter, and no other mail link", () => {
+    expect(CONTACT_MAILTO).toBe(`mailto:${CONTACT_ADDRESS}`)
+    expect(CONTACT_ADDRESS).toBe('hello@3dit.meme')
+    expect(linkToOpen('mailto:hello@3dit.meme')).toBe('mailto:hello@3dit.meme')
+    const others = [
+      'mailto:someone@example.com',
+      'mailto:hello@3dit.meme?subject=x',
+      'mailto:hello@3dit.meme?bcc=someone@example.com',
+      'mailto:hello@3dit.meme?attach=/Users/someone/Documents/x.pdf',
+      'mailto:hello@3dit.meme,someone@example.com',
+      'mailto:someone@example.com,hello@3dit.meme',
+      'mailto:hello@3dit.meme.example.com',
+      'mailto:hello%403dit.meme',
+      'mailto:hello@3dit.meme#x',
+      'mailto:hello@3dit.meme ',
+      ' mailto:hello@3dit.meme',
+      'mailto:hello@3dit.meme\n',
+      'mailto://hello@3dit.meme',
+      'mailto:Hello@3dit.meme',
+      'MAILTO:hello@3dit.meme',
+      'mailto:hello@3DIT.meme',
+      'mailto:',
+      'mailto:?to=hello@3dit.meme',
+      'sms:hello@3dit.meme'
+    ]
+    for (const url of others) expect(linkToOpen(url), JSON.stringify(url)).toBeNull()
   })
 
   it('opens an https link (the Settings panel says where a model comes from)', () => {

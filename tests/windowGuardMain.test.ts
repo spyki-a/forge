@@ -66,7 +66,7 @@ describe('every window the app makes', () => {
     }
   })
 
-  it('hands the system only an https link, and never opens a window', async () => {
+  it('hands the system only an https link and the one mail link, and never opens a window', async () => {
     const { contents, openExternal } = guardedWindow()
     expect(contents.openHandler).not.toBeNull()
     for (const url of ['file:///C:/Users/someone/Downloads/x.exe', 'smb://attacker.example/share', 'ms-msdt:/id x', 'http://example.com/']) {
@@ -76,6 +76,10 @@ describe('every window the app makes', () => {
     expect(contents.openHandler!({ url: 'https://lmstudio.ai' })).toEqual({ action: 'deny' })
     expect(openExternal).toHaveBeenCalledTimes(1)
     expect(openExternal).toHaveBeenCalledWith('https://lmstudio.ai/')
+    for (const url of ['mailto:someone@example.com', 'mailto:hello@3dit.meme?subject=x']) expect(contents.openHandler!({ url })).toEqual({ action: 'deny' })
+    expect(openExternal).toHaveBeenCalledTimes(1)
+    expect(contents.openHandler!({ url: 'mailto:hello@3dit.meme' })).toEqual({ action: 'deny' })
+    expect(openExternal.mock.calls.map(([url]) => url)).toEqual(['https://lmstudio.ai/', 'mailto:hello@3dit.meme'])
   })
 })
 

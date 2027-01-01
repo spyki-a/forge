@@ -2378,6 +2378,8 @@ export function installHarnessBridge(): void {
     copyReport: async (input: unknown) => {
       harnessReport.copied.push(input)
     },
+    // The contact card's Copy: only the button answers here.
+    copyContact: async () => undefined,
     // The Notepad (`harnessPad`). Monday first, so the page looks the same on every computer.
     readPad: async (): Promise<PadAnswer> => ({ pad: harnessPad.problem === 'unread' ? emptyPad() : harnessPad.pad, problem: harnessPad.problem, firstDay: 1 }),
     putPad: async (sent: unknown) => {

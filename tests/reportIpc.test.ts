@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { CONTACT_COPY } from '@shared/contact'
 import { REPORT_ADDRESS, REPORT_CHANNELS, type ReportBody, type ReportPreview } from '@shared/report'
 
 /*
@@ -126,6 +127,15 @@ describe("the report's channels", () => {
   })
 })
 
+describe("the contact card's Copy", () => {
+  it('puts the one address on the clipboard, whatever a page hands over, and fetches nothing', async () => {
+    const call = await channels()
+    await call(CONTACT_COPY, 'made up by a page')
+    expect(electron.clipboard).toEqual(['hello@3dit.meme'])
+    expect(fetched).toHaveLength(0)
+  })
+})
+
 describe('the preload', () => {
   it('hands main the preview with nothing of the page’s, and Send and Copy with the page’s one object', () => {
     const preload = readFileSync(join(__dirname, '..', 'src', 'preload', 'index.ts'), 'utf8')
@@ -134,5 +144,6 @@ describe('the preload', () => {
     expect([...preload.matchAll(/ipcRenderer\.invoke\(REPORT_CHANNELS\.copy, input\)/g)]).toHaveLength(1)
     // No other mention of the report's channels: no address or log text can be passed another way.
     expect([...preload.matchAll(/REPORT_CHANNELS\./g)]).toHaveLength(3)
+    expect([...preload.matchAll(/copyContact: \(\): Promise<void> => ipcRenderer\.invoke\(CONTACT_COPY\),/g)]).toHaveLength(1)
   })
 })
