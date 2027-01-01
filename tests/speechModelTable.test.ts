@@ -50,10 +50,11 @@ describe('the two tables', () => {
     expect(SPEECH_MODELS.map((m) => m.name)).toEqual([...SPEECH_MODEL_NAMES])
     expect(SPEECH_MODEL_NAMES).toEqual(['small', 'medium', 'large-v3'])
     expect(DEFAULT_SPEECH_MODEL).toBe('small')
-    expect(SPEECH_MODELS.map((m) => [m.label, m.hint])).toEqual([
-      ['Small', 'fastest'],
-      ['Medium', 'more accurate, slower'],
-      ['Large', 'most accurate, slowest']
+    // The one word in sight, and what it means on its title: how exact and how slow both, which the word alone does not say.
+    expect(SPEECH_MODELS.map((m) => [m.label, m.hint, m.about])).toEqual([
+      ['Small', 'fastest', 'The fastest, and the least accurate'],
+      ['Medium', 'balanced', 'More accurate, and slower'],
+      ['Large', 'best', 'The most accurate, and the slowest']
     ])
     expect(readFileSync(ASR_PY, 'utf8').match(/^DEFAULT_MODEL = "([^"]+)"$/m)?.[1]).toBe(DEFAULT_SPEECH_MODEL)
   })
