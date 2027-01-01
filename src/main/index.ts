@@ -465,7 +465,7 @@ function createWindow(): void {
   // Right-click in a text box: Cut, Copy, Paste, Select All (there was no menu at all).
   installTextContextMenu(mainWindow)
 
-  // A page's request to open a link: guardEveryWindow's handler (https only, to the browser; the window never opens).
+  // A page's request to open a link: guardEveryWindow's handler (https to the browser, and the one mail link; the window never opens).
 
   if (devUrl !== null) {
     void mainWindow.loadURL(devUrl)

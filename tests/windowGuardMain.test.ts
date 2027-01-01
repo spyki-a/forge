@@ -178,7 +178,7 @@ describe("main's wiring", () => {
     expect(index).not.toMatch(/loadURL\(process\.env/)
   })
 
-  it('hands the system a link in only one place: the guard (https only)', () => {
+  it('hands the system a link in only one place: the guard', () => {
     const files = sources(join(root, 'src/main'))
     const sites = files.flatMap((file) =>
       [...readFileSync(file, 'utf8').matchAll(/\bopenExternal\b/g)].map((m) => ({ file: repoName(file), index: m.index! }))
