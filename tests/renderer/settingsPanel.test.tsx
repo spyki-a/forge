@@ -176,8 +176,11 @@ describe('the AI helper row, state by state', () => {
     expect(shown).toContain('Not installed')
     expect(shown).toContain(`Install the AI helper · ${formatBytes(213_456_789)}`)
     const from = `Uses about ${formatBytes(731_234_567)} on disk. Downloads from github.com (and the host it redirects to, today release-assets.githubusercontent.com) and files.pythonhosted.org.`
-    expect(String(buttonStarting('Install the AI helper')?.props.title)).toContain(`and check them. ${from}`)
-    expect(shown).not.toContain('Downloads from')
+    // The title says what the helper is for, then where it comes from: neither is in sight, here or on the setup card.
+    const title = String(buttonStarting('Install the AI helper')?.props.title)
+    for (const work of ['speech into words', 'the beat', 'vocals and music', 'follows faces', 'cuts people out', 'The editor works without it.']) expect(title, work).toContain(work)
+    expect(title).toContain(`works without it. ${from}`)
+    expect(shown).not.toMatch(/Downloads from|speech into words/)
     expect(html).toContain(dotClass('grey'))
     expect(html).not.toContain(dotClass('red'))
     expect(shown).not.toContain('Not running')

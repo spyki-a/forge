@@ -308,13 +308,16 @@ describe('what is on each page', () => {
     expect(m.all().filter(has('data-helper-action')).map((el) => el.props['data-helper-action'])).toEqual(['repair', 'remove'])
     inOrder(text, ['Running', 'Repair', 'Remove'])
     expect(text.trim().split('\n').at(-1)).toBe('Remove')
-    expect(text).not.toContain('AI helper (Python)')
+    expect(m.all().filter((el) => el.type === 'h3')).toEqual([])
     expect(m.all().filter(has('data-speech-model'))).toEqual([])
   })
 
   it('and as the setup card draws it, under its own heading, in the same order', () => {
     useEditor.setState({ helperStatus: ready() })
-    inOrder(wordsOfDrawn(mountTree(createElement(HelperStatusSection))), ['AI helper (Python)', 'Running', 'Repair', 'Remove'])
+    const m = mountTree(createElement(HelperStatusSection))
+    inOrder(wordsOfDrawn(m), ['AI helper', 'Running', 'Repair', 'Remove'])
+    // The page's name for it, whole: not what it is made of.
+    expect(m.all().filter((el) => el.type === 'h3').map((el) => wordsOf(el))).toEqual(['AI helper'])
   })
 
   it('Voice models with a ready helper: the three lines and nothing else', () => {

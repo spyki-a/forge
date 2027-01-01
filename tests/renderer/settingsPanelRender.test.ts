@@ -149,6 +149,18 @@ describe('the window, rendered', () => {
     }
   })
 
+  /* The main way a person's words and photos leave the computer: its heading is one word, so the press says it. */
+  it('says on the Hosted press what a server elsewhere is sent, and on Auto which goes first: on the titles, not in sight', () => {
+    fake.state.directorConfig = smuggled(false)
+    const html = render()
+    const titleOf = (id: string): string | undefined => html.match(new RegExp(`<button data-ai-choice="${id}" title="([^"]*)"`))?.[1]
+    expect(titleOf('hosted')).toMatch(/^A server elsewhere, .*your words and small copies of your photos\.$/)
+    expect(titleOf('auto')).toMatch(/on this computer first\.$/)
+    // The other two send nothing away by themselves, and have none.
+    expect(html.match(/<button data-ai-choice="(?:ollama|lmstudio)" aria-pressed/g)).toHaveLength(2)
+    expect(html.replace(/<[^>]+>/g, '\n')).not.toMatch(/server elsewhere|whichever is ready/)
+  })
+
   it('asks for a key on a hosted server without one, and has no Clear', () => {
     fake.state.directorConfig = smuggled(false)
     const html = render()

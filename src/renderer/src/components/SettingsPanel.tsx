@@ -198,9 +198,9 @@ export function HelperPointer({ className = '' }: { className?: string }): React
   )
 }
 
-/** What each press does, on its title, and after it where a download comes from (row.ts `downloads`). */
+/** What each press does, on its title, and after it where a download comes from (row.ts `downloads`). Install's says what it is for: nothing in sight does. */
 const ACTION_TITLE: Record<HelperActionKind, string> = {
-  install: 'Download the AI helper’s own Python and libraries, install them for this app, and check them',
+  install: 'Turns speech into words, finds the beat, splits vocals and music, follows faces and cuts people out. The editor works without it',
   repair: 'Download the AI helper again and replace the one on this computer',
   update: 'Install the AI helper this version of the app needs, in place of the older one',
   remove: 'Delete the AI helper from this computer',
@@ -252,7 +252,7 @@ export function HelperStatusSection({ titled = true }: { titled?: boolean }): Re
 
   return (
     <section data-helper-row="" className="space-y-1">
-      {titled && <h3 className={heading}>AI helper (Python)</h3>}
+      {titled && <h3 className={heading}>AI helper</h3>}
       <div className="flex items-start gap-1.5 text-[11px] text-ink-300">
         <span className={`mt-[5px] size-1.5 shrink-0 rounded-full ${dotClass(row.dot)}`} />
         <span title={row.title} className="min-w-0 leading-snug">
@@ -538,13 +538,16 @@ export function UpdatesSection(): ReactNode {
   )
 }
 
-/** The four choices, as the approved drawing has them. The saved choice is one of three: LM Studio and Hosted are the two sides of one (`serverSide`). */
-const AI_CHOICES = [
-  { id: 'auto', name: 'Auto' },
+/**
+ * The four choices, as the approved drawing has them. The saved choice is one of three: LM Studio and Hosted are the two sides of one (`serverSide`).
+ * The two that may send something away say so on their titles.
+ */
+const AI_CHOICES: readonly { id: 'auto' | 'ollama' | ServerSide; name: string; title?: string }[] = [
+  { id: 'auto', name: 'Auto', title: 'Uses whichever is ready, on this computer first.' },
   { id: 'ollama', name: 'Ollama' },
   { id: 'lmstudio', name: 'LM Studio' },
-  { id: 'hosted', name: 'Hosted' }
-] as const
+  { id: 'hosted', name: 'Hosted', title: 'A server elsewhere, with your key. It is sent your words and small copies of your photos.' }
+]
 
 /** What the rows of the server in use stand under. */
 const SERVER_HEADING: Record<ServerSide, string> = {
@@ -736,10 +739,11 @@ export function ModelServersSection({ titled = true }: { titled?: boolean }): Re
     <section className="space-y-1.5">
       {titled && <h3 className={heading}>AI models</h3>}
       <div className="flex gap-1">
-        {AI_CHOICES.map(({ id, name }) => (
+        {AI_CHOICES.map(({ id, name, title }) => (
           <button
             key={id}
             data-ai-choice={id}
+            title={title}
             aria-pressed={chosen === id}
             onClick={() => {
               setPresses((n) => n + 1)

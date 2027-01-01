@@ -85,7 +85,7 @@ describe('the model servers leave the Director for the settings panel', () => {
     for (const part of [
       'useEditor((s) => s.setDirectorProvider)',
       'useEditor((s) => s.refreshDirector)',
-      '{AI_CHOICES.map(({ id, name }) => (',
+      '{AI_CHOICES.map(',
       "void setProvider(id === 'lmstudio' || id === 'hosted' ? { side: id } : { provider: id })",
       // The two Server boxes save through the same action, when left (AddressBox, security review B7).
       'onSave={(address) => void setProvider({ ollama: { baseUrl: address } })}',

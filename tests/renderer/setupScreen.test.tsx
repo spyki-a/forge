@@ -245,10 +245,12 @@ describe('opening it asks statuses, and nothing else', () => {
     expect(forge.speechModel.mock.calls.length).toBeGreaterThanOrEqual(4)
     // The rows, in their order: the AI helper, the speech model, the library, the model servers, the subject finder.
     const words = text(html)
-    const order = ['AI helper (Python)', SETUP_SPEECH_TITLE, 'Asset library', 'AI models', SETUP_SUBJECT_TITLE]
+    const order = ['AI helper', SETUP_SPEECH_TITLE, 'Asset library', 'AI models', SETUP_SUBJECT_TITLE]
     const at = order.map((w) => words.indexOf(w))
     for (const [i, w] of order.entries()) expect(at[i], w).toBeGreaterThanOrEqual(0)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(html).toContain('>AI helper</h3>')
+    expect(words).not.toContain('Python')
     expect(html).toContain(`>${SETUP_TITLE}<`)
     expect(SETUP_TITLE).toBe(`Set up ${APP_NAME}`)
     expect(html).toContain(`>${SETUP_KEEPS_GOING}<`)
