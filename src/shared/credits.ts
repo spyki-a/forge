@@ -2,8 +2,10 @@ import { fontFamilyFromFilename } from './assets/catalog'
 import { PACK_FONTS, type PackFont } from './assets/packFonts'
 
 /**
- * The credits on Settings > About 3dit: whose work the app is made with, and
- * under which licence.
+ * The licences on Settings > About 3dit, behind that one word: what the app is
+ * made with and under which licence, and nothing of what each does. Two lines
+ * are in their makers' own words: the credit the voice splitter's ask for, and
+ * OpenMoji's.
  *
  * A licence is named here only where it was READ in the package itself
  * (2026-12-25: each npm package's package.json, each Python package's metadata
@@ -16,7 +18,7 @@ import { PACK_FONTS, type PackFont } from './assets/packFonts'
  * NO GITHUB LINKS (tests/noOwnerGitHub.test.ts), so names and no addresses.
  */
 
-/** One line: what is found first, then the rest. */
+/** One line: what is found first, then the rest; '' where the name is all there is to say. */
 export interface CreditLine {
   lead: string
   rest: string
@@ -27,20 +29,19 @@ export interface CreditGroup {
   lines: CreditLine[]
 }
 
-export const CREDITS_TITLE = 'Credits and licences'
-export const CREDITS_THANKS = '3dit is made with the work of these people. Thank you.'
+export const CREDITS_TITLE = 'Licences'
 
-/** What a person meets in the app, by what it does for them. */
+/** What a person meets in the app, by name. */
 const AT_WORK: CreditLine[] = [
-  { lead: 'FFmpeg', rest: 'reads and writes the video files' },
-  { lead: 'Electron, React, three.js', rest: 'the app itself' },
-  { lead: 'Whisper, by OpenAI', rest: 'turns speech into words, in the form SYSTRAN made of it' },
-  { lead: 'UVR-MDX-NET Inst HQ 4', rest: 'splits voice from music, from Ultimate Vocal Remover by Anjok07, aufr33 and its contributors' },
-  { lead: 'BlazeFace, from Google MediaPipe', rest: 'finds faces to follow' },
-  { lead: 'Selfie Segmenter, from Google MediaPipe', rest: 'finds the person in a video' },
-  { lead: 'BiRefNet lite', rest: 'finds the subject of a photo' },
-  { lead: 'Depth Anything V2 Small', rest: 'finds what is near and far in a photo' },
-  { lead: 'yt-dlp', rest: "brings in a link's video" }
+  { lead: 'FFmpeg', rest: '' },
+  { lead: 'Electron, React, three.js', rest: '' },
+  { lead: 'Whisper, by OpenAI', rest: 'in the form SYSTRAN made of it' },
+  { lead: 'UVR-MDX-NET Inst HQ 4', rest: 'from Ultimate Vocal Remover by Anjok07, aufr33 and its contributors' },
+  { lead: 'BlazeFace, from Google MediaPipe', rest: '' },
+  { lead: 'Selfie Segmenter, from Google MediaPipe', rest: '' },
+  { lead: 'BiRefNet lite', rest: '' },
+  { lead: 'Depth Anything V2 Small', rest: '' },
+  { lead: 'yt-dlp', rest: '' }
 ]
 
 /** The emoji line is in the words OpenMoji asks for; every file is in OpenMoji's own wrapper. */

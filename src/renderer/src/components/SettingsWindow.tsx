@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { AudioLines, Info, Send, ShieldCheck, Sparkles, Wrench, X, type LucideIcon } from 'lucide-react'
 import { APP_NAME } from '@shared/appName'
-import { CREDITS, CREDITS_THANKS, CREDITS_TITLE } from '@shared/credits'
+import { CREDITS, CREDITS_TITLE } from '@shared/credits'
 import type { PhoneStatus } from '@shared/phone'
 import { REPORT_TITLE } from '@shared/report'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settingsPages'
-import { SETUP_AFTER_HELPER, SETUP_NOT_HERE, SETUP_REOPEN, SETUP_SPEECH_UNLOCKS, helperDependency } from '@shared/setup'
+import { SETUP_NOT_HERE, SETUP_REOPEN, helperDependency } from '@shared/setup'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
-import type { SidecarStatus } from '@shared/sidecar/status'
 import { UPDATE_VERSION } from '@shared/update'
 import { LEAVES_TITLE, LEAVES_TOP, whatLeaves } from '@shared/whatLeaves'
 import { useEditor } from '../store'
 import { ErrorBoundary } from './ErrorBoundary'
+import { ContactCard } from './settings/ContactCard'
 import { FilesSection } from './settings/FilesSection'
+import { Fold } from './settings/Fold'
 import { TelegramPage } from './settings/TelegramPage'
 import {
-  ComingSoon,
   HelperPartsSection,
   HelperStatusSection,
   ModelServersSection,
@@ -37,7 +37,13 @@ import { stopInside, useCardFocus } from './ui/cardKeys'
  * top, and opens its page under them: the sections SettingsPanel.tsx holds.
  * Another card changes the page; the open one, pressed again, shuts it. There
  * was a page behind each card and a Back until the owner tried it the same day
- * ("make those cards small ... show the card info down there it self").
+ * ("make those cards small ... show the card info down there it self"). Under
+ * the six, while none is open, stands the contact card.
+ *
+ * NAMES, VALUES AND CONTROLS, and no explaining sentence (the owner,
+ * 2027-01-01: "just one words kind of information"). A sentence is here only
+ * when something is wrong, in the question before something goes, and beside a
+ * press that sends something away. What else is worth saying is on a title.
  *
  * WHO LANDS WHERE. The header's gear opens it on the six cards; everything else
  * opens a page (the store's `openSettingsAt`): the Director's gear AI models,
@@ -182,13 +188,19 @@ function SettingsCard({ covered, onReport }: { covered: boolean; onReport: () =>
           </div>
 
           <Cards row={row} open={id} go={go} />
+          {/* Beside the row and not in it: the six move by their places in it (useShrink). */}
+          {!page && (
+            <div className="shrink-0 px-5 pb-5">
+              <ContactCard />
+            </div>
+          )}
 
           {page && (
             <div key={page.id} id="settings-page" role="region" aria-label={page.name} data-settings-body={page.id} className="min-h-[180px] overflow-y-auto border-t border-ink-800 p-5" style={{ scrollbarGutter: 'stable both-edges' }}>
               {/* Its own boundary, as the fold-out panel's: a page that throws leaves the window, its cards and its X. */}
               <ErrorBoundary>
                 <div className="mx-auto w-full max-w-[560px] space-y-5">
-                  {id === 'ai' && <AiModels />}
+                  {id === 'ai' && <ModelServersSection titled={false} />}
                   {id === 'voice' && <VoiceModels openHelper={once(() => show('helper'))} />}
                   {id === 'helper' && (
                     <>
@@ -263,7 +275,7 @@ function Cards({ row, open, go }: { row: RefObject<HTMLDivElement | null>; open:
             <span className={`font-semibold leading-tight ${small ? 'text-[10.5px]' : 'text-[12px]'} ${here ? 'text-accent-400' : 'text-ink-100'}`}>{name}</span>
             {!small && <span className="text-[10.5px] leading-tight text-ink-500">{words}</span>}
             {id === 'helper' && <span title={helper.word} className={`absolute right-2 top-2 size-1.5 rounded-full ${dotClass(helper.dot)}`} />}
-            {id === 'telegram' && !phone && !small && <span className="absolute right-2 top-2 rounded bg-ink-800 px-1.5 py-0.5 text-[10px] text-ink-500">later</span>}
+            {id === 'telegram' && !phone && !small && <span className="absolute right-2 top-2 rounded bg-ink-800 px-1.5 py-0.5 text-[10px] text-ink-500">soon</span>}
           </button>
         )
       })}
@@ -271,55 +283,22 @@ function Cards({ row, open, go }: { row: RefObject<HTMLDivElement | null>; open:
   )
 }
 
-function AiModels(): ReactNode {
-  return (
-    <>
-      <ModelServersSection titled={false} />
-      <p aria-disabled="true" className="text-[10.5px] leading-snug text-ink-600">
-        Stock photos and clips (Pexels) · coming later
-      </p>
-    </>
-  )
-}
-
-/**
- * Why the speech lines are not there, true of this helper: "comes after" is
- * only for one not on this computer yet. An installed one is starting at every
- * launch; one that stopped, waits for its update or runs without its
- * transcriber is here too.
- */
-function speechWaits(status: SidecarStatus | null): string {
-  if (status === null || status.state === 'starting') return 'The AI helper is starting.'
-  if (status.state === 'installing' || (status.state === 'absent' && status.offer.supported && status.offer.kind === 'install')) return SETUP_AFTER_HELPER
-  return 'Needs the AI helper, which is not fully working.'
-}
-
-/** The speech models, or why there are none yet and the press that goes to the AI helper: never an empty page. */
+/** The speech models, or the press that goes to the AI helper they need: never an empty page. */
 function VoiceModels({ openHelper }: { openHelper: (e: MouseEvent) => void }): ReactNode {
   const helperStatus = useEditor((s) => s.helperStatus)
   useSpeechModelsAsked()
   const speech = helperDependency(helperStatus, SIDECAR_METHODS.transcribe)
+  if (speech === 'ready') return <SpeechModelSection />
+  if (speech === 'unavailable') return <p className={line}>{SETUP_NOT_HERE}</p>
+  // Nothing to press while it starts: it is a moment.
+  if (helperStatus === null || helperStatus.state === 'starting') return <p className={line}>Starting…</p>
   return (
-    <>
-      <section className="space-y-1">
-        <h3 className={heading}>Speech to words</h3>
-        <p className={line}>{SETUP_SPEECH_UNLOCKS}</p>
-        {speech === 'ready' && <SpeechModelSection />}
-        {speech === 'unavailable' && <p className={line}>{SETUP_NOT_HERE}</p>}
-        {speech === 'after' && (
-          <>
-            <p className={line}>{speechWaits(helperStatus)}</p>
-            {/* Nothing to press while it starts: it is a moment. */}
-            {helperStatus !== null && helperStatus.state !== 'starting' && (
-              <button type="button" data-settings-open-helper="" onClick={openHelper} className={small}>
-                Open AI helper
-              </button>
-            )}
-          </>
-        )}
-      </section>
-      <ComingSoon name="Hosted voice" what="Narration read by a hosted voice: its server, model and voice, and your key for it." />
-    </>
+    <section className="space-y-1.5">
+      <p className={line}>Needs the AI helper.</p>
+      <button type="button" data-settings-open-helper="" onClick={openHelper} className={small}>
+        Open AI helper
+      </button>
+    </section>
   )
 }
 
@@ -332,20 +311,14 @@ function usePhone(): Exclude<PhoneStatus, { is: 'closed' }> | null {
 /** Without a phone to connect it says so: a page that looked ready would have people wait for clips that never come. */
 function Telegram(): ReactNode {
   const phone = usePhone()
-  if (phone) return <TelegramPage status={phone} />
-  return (
-    <section className="space-y-2">
-      <p className="text-[12px] leading-snug text-ink-200">Not ready yet.</p>
-      <p className="text-[11px] leading-snug text-ink-400">The plan: send 3dit a link from your phone, and get clips back.</p>
-      <p className={line}>Nothing is connected now, and nothing is sent.</p>
-    </section>
-  )
+  return phone ? <TelegramPage status={phone} /> : <p className="text-[12px] leading-snug text-ink-300">Coming soon.</p>
 }
 
 /**
- * Every place 3dit reaches (shared/whatLeaves.ts). It asks main for the saved
- * addresses and no AI for anything: opening the page that says what goes out
- * must not itself send a key to a server.
+ * Every place 3dit reaches (shared/whatLeaves.ts), behind the word Privacy. It
+ * asks main for the saved addresses, when the page opens, and no AI for
+ * anything: the page that says what goes out must not itself send a key to a
+ * server.
  */
 function WhatLeaves(): ReactNode {
   const config = useEditor((s) => s.directorConfig)
@@ -356,23 +329,24 @@ function WhatLeaves(): ReactNode {
     void read()
   }, [read])
   return (
-    <section data-what-leaves="" className="space-y-1.5">
-      <h3 className={heading}>{LEAVES_TITLE}</h3>
-      <p className={line}>{LEAVES_TOP}</p>
-      {/* In a box, as the credits are: its rows' names are not the page's headings, and two of them are called what a part of the page is. */}
-      <ul className="space-y-1.5 rounded border border-ink-800 bg-ink-950 p-2">
-        {whatLeaves(config, status, phone).map(({ lead, words }) => (
-          <li key={words} className={`break-words ${line}`}>
-            <span className="font-medium text-ink-200">{lead}</span>
-            <span className="block">{words}</span>
-          </li>
-        ))}
-      </ul>
+    <section data-what-leaves="">
+      <Fold id="privacy" name={LEAVES_TITLE}>
+        <p className={line}>{LEAVES_TOP}</p>
+        {/* In a box, as the licences are: its rows' names are not the page's headings, and two of them are called what a part of the page is. */}
+        <ul className="space-y-1.5 rounded border border-ink-800 bg-ink-950 p-2">
+          {whatLeaves(config, status, phone).map(({ lead, words }) => (
+            <li key={words} className={`break-words ${line}`}>
+              <span className="font-medium text-ink-200">{lead}</span>
+              <span className="block">{words}</span>
+            </li>
+          ))}
+        </ul>
+      </Fold>
     </section>
   )
 }
 
-/** Four parts in the approved drawing's order: the switch is over the sentence that says "above". */
+/** Four parts, the switch over the list whose first row says it is "above". */
 function Security({ onReport }: { onReport: (e: MouseEvent) => void }): ReactNode {
   return (
     <>
@@ -380,17 +354,16 @@ function Security({ onReport }: { onReport: (e: MouseEvent) => void }): ReactNod
       <WhatLeaves />
       <FilesSection />
       <section className="space-y-1.5">
-        <h3 className={heading}>Reports</h3>
+        <h3 className={heading}>Report</h3>
         <button type="button" data-settings-report="" onClick={onReport} className={small}>
           {REPORT_TITLE}
         </button>
-        <p className={line}>You see every word before anything is sent.</p>
-        <p className={line}>{'The log is a file on this computer. Help > Show Logs opens its folder.'}</p>
       </section>
     </>
   )
 }
 
+/** The name, the version, the site, the address, the setup list, and the licences the app is made under, behind one word. */
 function About(): ReactNode {
   const info = useEditor((s) => s.updateInfo)
   const askMain = useEditor((s) => s.refreshUpdateInfo)
@@ -407,34 +380,31 @@ function About(): ReactNode {
             {UPDATE_VERSION} {info.version}
           </p>
         )}
-        <p>
-          Made by 3dit
-          {' · '}
-          {/* Opened in the browser by the window guard, as every link here is. */}
-          <a href="https://3dit.meme" target="_blank" rel="noreferrer" className="text-accent-400 underline">
-            https://3dit.meme
-          </a>
-        </p>
+        {/* Opened in the browser by the window guard, as every link here is. */}
+        <a href="https://3dit.meme" target="_blank" rel="noreferrer" className="inline-block text-accent-400 underline">
+          3dit.meme
+        </a>
       </section>
+      <ContactCard />
       {/* The first-run setup card again (SetupScreen.tsx): opening it closes this window. */}
       <button type="button" data-setup-reopen="" onClick={once(() => openSetup(true))} className={small}>
         {SETUP_REOPEN}
       </button>
-      <section data-credits="" className="space-y-1.5">
-        <h3 className={heading}>{CREDITS_TITLE}</h3>
-        <p className={line}>{CREDITS_THANKS}</p>
-        {CREDITS.map(({ title, lines }) => (
-          <div key={title} className="space-y-1 rounded border border-ink-800 bg-ink-950 p-2">
-            <h4 className="text-[10.5px] font-medium text-ink-300">{title}</h4>
-            {lines.map(({ lead, rest }) => (
-              <p key={lead} className={`break-words ${line}`}>
-                <span className="text-ink-200">{lead}</span>
-                {' · '}
-                {rest}
-              </p>
-            ))}
-          </div>
-        ))}
+      <section data-credits="">
+        <Fold id="licences" name={CREDITS_TITLE}>
+          {CREDITS.map(({ title, lines }) => (
+            <div key={title} className="space-y-1 rounded border border-ink-800 bg-ink-950 p-2">
+              <h4 className="text-[10.5px] font-medium text-ink-300">{title}</h4>
+              {lines.map(({ lead, rest }) => (
+                <p key={lead} className={`break-words ${line}`}>
+                  <span className="text-ink-200">{lead}</span>
+                  {rest && ' · '}
+                  {rest}
+                </p>
+              ))}
+            </div>
+          ))}
+        </Fold>
       </section>
     </>
   )

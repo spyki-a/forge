@@ -7,7 +7,7 @@ import { PACK_FONTS } from '@shared/assets/packFonts'
 import { APP_PACKAGES, CREDITS, HELPER_PACKAGES, HELPER_UNREAD } from '@shared/credits'
 
 /*
- * Settings > About 3dit, "Credits and licences": whole, and true.
+ * Settings > About 3dit, "Licences": whole, and true.
  *
  * Whole: every package an installer carries, every package the AI helper
  * installs, every font, and every model the helper fetches has its line. A new
@@ -190,12 +190,21 @@ describe('what is at work in it, and what the Library holds', () => {
     ]
     for (const [file, inCode, lead] of models) {
       expect(at(file), lead).toMatch(inCode)
-      expect(lineOf('At work in it', lead).length).toBeGreaterThan(10)
+      lineOf('At work in it', lead)
     }
     // No other: a model is an address, or a repository by its name.
     const code = readdirSync(join(root, 'sidecar/forge_sidecar/capabilities')).filter((f) => f.endsWith('.py')).map(at).join('\n')
     const from = [...code.matchAll(/^(?:\w+_)?(?:REPO|MODEL_URL) = /gm)]
     expect(from).toHaveLength(5)
+  })
+
+  /** What each does was said beside it until 2027-01-01, when the owner took the making out of About. */
+  it('at work in it are names alone, but for the credits two of them are due', () => {
+    const more = CREDITS.find((g) => g.title === 'At work in it')!.lines.filter((l) => l.rest !== '').map((l) => [l.lead, l.rest])
+    expect(more).toEqual([
+      ['Whisper, by OpenAI', 'in the form SYSTRAN made of it'],
+      ['UVR-MDX-NET Inst HQ 4', 'from Ultimate Vocal Remover by Anjok07, aufr33 and its contributors']
+    ])
   })
 
   it('OpenMoji in the words it asks for, the titles\' maker, and every program that comes with the app or is fetched', () => {

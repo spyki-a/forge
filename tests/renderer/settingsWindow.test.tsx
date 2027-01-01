@@ -3,18 +3,17 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { APP_NAME } from '@shared/appName'
-import { CREDITS, CREDITS_THANKS, CREDITS_TITLE } from '@shared/credits'
+import { CONTACT_MAILTO } from '@shared/contact'
+import { CREDITS, CREDITS_TITLE } from '@shared/credits'
 import { KEY_REPLACES, KEY_WAITS_FOR_ADDRESS } from '@shared/director/keyBinding'
 import type { LlmStatus, PublicDirectorConfig } from '@shared/director/provider'
 import type { PhoneStatus } from '@shared/phone'
 import { REPORT_CANCEL, REPORT_CLOSE } from '@shared/report'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settingsPages'
-import { SETUP_AFTER_HELPER, SETUP_NOT_HERE, SETUP_SPEECH_UNLOCKS } from '@shared/setup'
-import { MODEL_PRESSES_NETWORK } from '@shared/sidecar/row'
+import { SETUP_NOT_HERE, SETUP_REOPEN } from '@shared/setup'
 import { SIDECAR_METHODS } from '@shared/sidecar/protocol'
 import { SELFTEST_GROUP_NAMES } from '@shared/sidecar/selftest'
 import type { SidecarStatus } from '@shared/sidecar/status'
-import { FILES_TITLE } from '@shared/appFiles'
 import { LEAVES_TITLE, LEAVES_TOP, whatLeaves } from '@shared/whatLeaves'
 import { cardPage, type Spot } from './cardPage'
 import { fire, mountTree, wordsOf, type El, type Mounted } from './cardRunner'
@@ -160,7 +159,7 @@ const open = (id?: SettingsPageId): Mounted => {
 }
 
 describe('the six cards', () => {
-  it('stand in the approved order, each with its name and its few words, and an icon of its own', () => {
+  it('stand in the approved order, each with its name and one word, and an icon of its own', () => {
     const m = open()
     expect(at(m)).toBe('cards')
     const drawn = m.all().filter(has('data-settings-go'))
@@ -209,17 +208,33 @@ describe('the six cards', () => {
     expect((on.props.children as El[]).includes(dots[0])).toBe(true)
   })
 
-  it('Telegram’s says "later" only where no phone can be connected yet, and nothing else on the six changes', () => {
+  it('Telegram’s says "soon" only where no phone can be connected yet, and nothing else on the six changes', () => {
     const of = (phoneStatus: PhoneStatus | null): string[] => {
       useEditor.setState({ phoneStatus })
       return wordsOfDrawn(open()).split('\n')
     }
     const before = of({ is: 'closed' })
-    expect(before.filter((word) => word === 'later')).toHaveLength(1)
+    expect(before.filter((word) => word === 'soon')).toHaveLength(1)
     expect(of(null)).toEqual(before)
     for (const phoneStatus of [{ is: 'off' }, { is: 'checking' }, { is: 'digits', bot: 'b', digits: '123456', wrong: false }] as const) {
-      expect(of(phoneStatus)).toEqual(before.filter((word) => word !== 'later'))
+      expect(of(phoneStatus)).toEqual(before.filter((word) => word !== 'soon'))
     }
+  })
+
+  it('under the six stands the contact card, outside their row, and only while no page is open', () => {
+    const m = open()
+    const row = one(m, has('data-settings-cards'), 'the six')
+    expect(row.props.children).toHaveLength(6)
+    one(m, has('data-contact'), 'the contact card')
+    for (const { id } of SETTINGS_PAGES.filter((p) => p.id !== 'about')) {
+      go(m, id)
+      expect(m.all().filter(has('data-contact')), id).toEqual([])
+      go(m, id)
+      one(m, has('data-contact'), 'the contact card')
+    }
+    // On About it is the page's own, and not a second one.
+    go(m, 'about')
+    one(m, has('data-contact'), 'the contact card')
   })
 
   it('draws nothing while it is shut', () => {
@@ -248,8 +263,10 @@ describe('who lands where', () => {
   })
 })
 
+/** A press of a fold: what is in it is on the page after the press, and was not before. */
+const unfold = (m: Mounted, id: string): void => void tap(m, one(m, has('data-settings-fold', id), `the fold ${id}`))
+
 describe('what is on each page', () => {
-  const FOOT = 'It turns speech into words, finds the beat'
   /** Each once, and in that order. */
   const inOrder = (text: string, parts: string[]): void => {
     for (const part of parts) expect(text.split(part), part).toHaveLength(2)
@@ -262,56 +279,66 @@ describe('what is on each page', () => {
     return { m, text: words(m) }
   }
 
-  it('AI models: the model servers and the one key box, Pexels last, and no heading that says the page’s name again', () => {
+  /*
+   * The owner, 2027-01-01: "just one words kind of information". What explains
+   * is on a title. A sentence comes back with something wrong, a question, or a
+   * press that sends something away: each has its own test below.
+   */
+  it.each(SETTINGS_PAGES.map((p) => p.id))('%s at rest, all well: names, values and controls, and not one sentence', async (id) => {
+    const well = (name: 'ollama' | 'openai'): LlmStatus => ({ id: name, label: name, kind: 'local', ready: true, reason: null, models: ['g'] })
+    useEditor.setState({ phoneStatus: { is: 'closed' }, directorStatus: [well('ollama'), well('openai')], refreshDirector: async () => undefined, updateInfo: { version: '9.9.9', notice: true } })
+    const { m } = shown(id)
+    await new Promise((done) => setTimeout(done, 0))
+    const said = words(m).split('\n').map((piece) => piece.trim())
+    // The six names at least, and what the page has: a page that drew nothing would pass.
+    expect(said.length).toBeGreaterThan(SETTINGS_PAGES.length)
+    expect(said.filter((piece) => /[.!?]$/.test(piece) || piece.split(/ (?:· )?/).length > 8)).toEqual(id === 'telegram' ? ['Coming soon.'] : [])
+  })
+
+  it('AI models: the model servers and the one key box, and no heading that says the page’s name again', () => {
     const { m, text } = shown('ai')
-    expect(text).toContain('The Director, Best clips and Find graphics use it. One that runs on this computer costs nothing.')
     expect(m.all().filter(has('type', 'password'))).toHaveLength(1)
-    expect(text.trim().split('\n').at(-1)).toBe('Stock photos and clips (Pexels) · coming later')
+    expect(text.trim().split('\n').at(-1)).toBe('Check again')
     expect(m.all().filter((el) => el.type === 'h3')).toEqual([])
   })
 
-  it('AI helper: its row, then its presses, then its foot line, last and once; the speech models are not there', () => {
+  it('AI helper: its row, then its presses, and nothing after them; the speech models are not there', () => {
     const { m, text } = shown('helper')
     expect(m.all().filter(has('data-helper-row'))).toHaveLength(1)
     expect(m.all().filter(has('data-helper-action')).map((el) => el.props['data-helper-action'])).toEqual(['repair', 'remove'])
-    inOrder(text, ['Running', 'Repair', 'Remove', FOOT])
-    expect(text.trim().split('\n').at(-1)).toContain(FOOT)
+    inOrder(text, ['Running', 'Repair', 'Remove'])
+    expect(text.trim().split('\n').at(-1)).toBe('Remove')
     expect(text).not.toContain('AI helper (Python)')
     expect(m.all().filter(has('data-speech-model'))).toEqual([])
   })
 
   it('and as the setup card draws it, under its own heading, in the same order', () => {
     useEditor.setState({ helperStatus: ready() })
-    inOrder(wordsOfDrawn(mountTree(createElement(HelperStatusSection))), ['AI helper (Python)', 'Running', 'Repair', 'Remove', FOOT])
+    inOrder(wordsOfDrawn(mountTree(createElement(HelperStatusSection))), ['AI helper (Python)', 'Running', 'Repair', 'Remove'])
   })
 
-  it('Voice models with a ready helper: the heading, the three lines, where model presses download from, and the hosted voice to come', () => {
+  it('Voice models with a ready helper: the three lines and nothing else', () => {
     const { m, text } = shown('voice')
     expect(m.all().filter(has('data-speech-line')).map((el) => el.props['data-speech-line'])).toEqual(['small', 'medium', 'large-v3'])
-    // The heading is the approved drawing's.
-    inOrder(text, ['Speech to words', SETUP_SPEECH_UNLOCKS, 'Small', 'Medium', 'Large', MODEL_PRESSES_NETWORK, 'Hosted voice', 'coming later'])
+    inOrder(text, ['Small', 'Medium', 'Large'])
+    expect(m.all().filter((el) => el.type === 'h3' || el.type === 'p')).toEqual([])
     expect(m.all().filter(has('data-settings-open-helper'))).toEqual([])
   })
 
-  const STARTING = 'The AI helper is starting.'
-  const NOT_WHOLE = 'Needs the AI helper, which is not fully working.'
+  const STARTING = 'Starting…'
+  const NEEDS = 'Needs the AI helper.'
   const offered = (kind: string): SidecarStatus => ({ ...absent, offer: { ...(absent as { offer: object }).offer, kind } }) as SidecarStatus
 
-  /*
-   * "Comes after the AI helper." stood there for an installed one too: while it
-   * started, at every launch, and once it had stopped, which reads as "not
-   * installed".
-   */
   it.each([
-    ['not installed', absent, SETUP_AFTER_HELPER],
-    ['being installed', { state: 'installing', stage: 'downloading' } as SidecarStatus, SETUP_AFTER_HELPER],
-    ['stopped', failed, NOT_WHOLE],
-    ['damaged', { ...offered('repair'), state: 'damaged', reason: 'x' } as SidecarStatus, NOT_WHOLE],
-    ['an older one, waiting for its update', offered('update'), NOT_WHOLE],
-    ['ready without the transcriber', ready([SIDECAR_METHODS.transcribe]), NOT_WHOLE]
-  ])('Voice models is never empty, the helper %s: it says why, and a press goes there', (_what, helperStatus, why) => {
+    ['not installed', absent],
+    ['being installed', { state: 'installing', stage: 'downloading' } as SidecarStatus],
+    ['stopped', failed],
+    ['damaged', { ...offered('repair'), state: 'damaged', reason: 'x' } as SidecarStatus],
+    ['an older one, waiting for its update', offered('update')],
+    ['ready without the transcriber', ready([SIDECAR_METHODS.transcribe])]
+  ])('Voice models is never empty, the helper %s: it says what it needs, and a press goes there', (_what, helperStatus) => {
     const { m, text } = shown('voice', helperStatus)
-    expect([STARTING, SETUP_AFTER_HELPER, NOT_WHOLE].filter((line) => text.includes(line))).toEqual([why])
+    expect([STARTING, NEEDS].filter((line) => text.includes(line))).toEqual([NEEDS])
     expect(m.all().filter(has('data-speech-line'))).toEqual([])
     const press = one(m, has('data-settings-open-helper'), 'Open AI helper')
     expect(wordsOf(press)).toBe('Open AI helper')
@@ -325,7 +352,7 @@ describe('what is on each page', () => {
     ['not heard from yet', null]
   ])('Voice models with the helper %s: it says so, with nothing to press, and the lines come by themselves', (_what, helperStatus) => {
     const { m, text } = shown('voice', helperStatus)
-    expect([STARTING, SETUP_AFTER_HELPER, NOT_WHOLE].filter((line) => text.includes(line))).toEqual([STARTING])
+    expect([STARTING, NEEDS].filter((line) => text.includes(line))).toEqual([STARTING])
     expect(m.all().filter(has('data-settings-open-helper'))).toEqual([])
     useEditor.setState({ helperStatus: ready() })
     m.render()
@@ -335,15 +362,15 @@ describe('what is on each page', () => {
   it('Voice models on a computer the helper is not built for: it says so, and there is no press to a dead end', () => {
     const { m, text } = shown('voice', unsupported)
     expect(text).toContain(SETUP_NOT_HERE)
-    expect(text).not.toContain(SETUP_AFTER_HELPER)
+    expect(text).not.toContain(NEEDS)
     expect(m.all().filter(has('data-settings-open-helper'))).toEqual([])
   })
 
-  it.each([['an installed app', { is: 'closed' }], ['main not heard from yet', null]] as const)('Telegram, %s: it is not ready, nothing is connected and nothing is sent, and there is nothing to press', (_what, phoneStatus) => {
+  it.each([['an installed app', { is: 'closed' }], ['main not heard from yet', null]] as const)('Telegram, %s: it is coming soon, and there is nothing to press', (_what, phoneStatus) => {
     useEditor.setState({ phoneStatus })
-    const { m, text } = shown('telegram')
-    for (const line of ['Not ready yet.', 'The plan: send 3dit a link from your phone, and get clips back.', 'Nothing is connected now, and nothing is sent.']) expect(text).toContain(line)
+    const { m } = shown('telegram')
     const body = one(m, has('data-settings-body'), 'the body')
+    expect(m.all().filter((el) => el.type === 'p').map((el) => wordsOf(el))).toEqual(['Coming soon.'])
     const pressable = (node: ReactNode): number =>
       Array.isArray(node) ? node.reduce((n: number, child) => n + pressable(child as ReactNode), 0) : typeof node === 'object' && node !== null && 'props' in node ? Number(['button', 'input', 'a', 'select'].includes(String((node as El).type))) + pressable((node as El).props.children) : 0
     expect(pressable(body)).toBe(0)
@@ -357,13 +384,13 @@ describe('what is on each page', () => {
     await new Promise((done) => setTimeout(done, 0))
     const parts = one(m, has('data-helper-parts'), 'the parts')
     expect((parts.props.children as El[]).map((el) => wordsOf(el))).toEqual([
-      'Voice splitter · 59 MB · on this computer',
-      'Face finder · 1.1 MB · comes the first time you follow a face',
-      'Person finder · 0.2 MB · comes with your first video in a poster'
+      'Voice splitter · 59 MB · installed',
+      'Face finder · 1.1 MB · on first use',
+      'Person finder · 0.2 MB · on first use'
     ])
   })
 
-  it('AI helper, ready: the person finder is asked about once, and is named with what brings it', () => {
+  it('AI helper, ready: the person finder is asked about once, and then has its line', () => {
     let asked = 0
     const at = { present: false, bytes: 249_537, label: 'x', host: 'x' }
     useEditor.setState({ helperStatus: ready(), personModel: null, askPersonFinder: async () => void (asked++, useEditor.setState({ personModel: at })) })
@@ -372,10 +399,10 @@ describe('what is on each page', () => {
     m.render()
     expect(asked).toBe(1)
     const parts = one(m, has('data-helper-parts'), 'the parts')
-    expect((parts.props.children as El[]).map((el) => wordsOf(el)).at(-1)).toBe('Person finder · 0.2 MB · comes with your first video in a poster')
+    expect((parts.props.children as El[]).map((el) => wordsOf(el)).at(-1)).toBe('Person finder · 0.2 MB · on first use')
   })
 
-  it('Remove with the models ticked: neither part is still said to be on this computer (N8)', async () => {
+  it('Remove with the models ticked: neither part is still said to be installed (N8)', async () => {
     const here = { present: true, bytes: 59_074_342, label: 'x', host: 'x' }
     useEditor.setState({ splitModel: here, helperStatus: ready() })
     state().setReframeModel({ ...here, bytes: 1_083_786 })
@@ -384,7 +411,7 @@ describe('what is on each page', () => {
       m.render()
       return m.all().filter(has('data-helper-parts')).flatMap((el) => (el.props.children as El[]).map((part) => wordsOf(part)))
     }
-    expect(said()).toEqual(['Voice splitter · 59 MB · on this computer', 'Face finder · 1.1 MB · on this computer'])
+    expect(said()).toEqual(['Voice splitter · 59 MB · installed', 'Face finder · 1.1 MB · installed'])
     ANSWERS.removeHelper = () => undefined
     const answers = [ANSWERS.splitModel, ANSWERS.faceModel]
     ANSWERS.splitModel = () => ({ ...here, present: false })
@@ -394,7 +421,7 @@ describe('what is on each page', () => {
     m.render()
     await new Promise((done) => setTimeout(done, 0))
     expect(askedFor('removeHelper')).toEqual([[{ models: true }]])
-    expect(said()).toEqual(['Voice splitter · 59 MB · comes with your first split', 'Face finder · 1.1 MB · comes the first time you follow a face'])
+    expect(said()).toEqual(['Voice splitter · 59 MB · on first use', 'Face finder · 1.1 MB · on first use'])
     delete ANSWERS.removeHelper
     ;[ANSWERS.splitModel, ANSWERS.faceModel] = answers
   })
@@ -411,23 +438,43 @@ describe('what is on each page', () => {
     expect(text).not.toMatch(/\bin Settings\b/)
   })
 
-  it('What leaves this computer: between the updates and the report, the list for the saved servers, whole', () => {
+  it('Privacy is shut until it is pressed: one word, and nothing under it', () => {
+    const { m, text } = shown('security')
+    const press = (): El => one(m, has('data-settings-fold', 'privacy'), 'Privacy')
+    expect([press().type, wordsOf(press()), press().props['aria-expanded'], press().props['aria-controls']]).toEqual(['button', LEAVES_TITLE, false, undefined])
+    expect(text).not.toContain(LEAVES_TOP)
+    expect(m.all().filter((el) => el.type === 'li')).toEqual([])
+    unfold(m, 'privacy')
+    const list = one(m, has('id', press().props['aria-controls']), 'what it says it opens')
+    expect([press().props['aria-expanded'], wordsOf(list).startsWith(LEAVES_TOP)]).toEqual([true, true])
+    // A double-click opens it: its second press lands on nothing.
+    expect(page.press(2)).toBe(false)
+    page.press(1)
+    unfold(m, 'privacy')
+    expect([press().props['aria-expanded'], m.all().filter((el) => el.type === 'li')]).toEqual([false, []])
+  })
+
+  it('Privacy, opened: between the updates and the files, the list for the saved servers, whole', () => {
     const hosted: PublicDirectorConfig = { ...CONFIG, openai: { baseUrl: 'https://api.example.com/v1/secret-path', model: 'm', hasKey: true, keyGoes: true } }
     for (const config of [CONFIG, hosted]) {
       useEditor.setState({ directorConfig: config })
-      const { m, text } = shown('security')
-      const list = one(m, has('data-what-leaves'), 'the list')
+      const { m } = shown('security')
+      unfold(m, 'privacy')
+      const text = words(m)
       const rows = m.all().filter((el) => el.type === 'li')
       expect(rows.map((el) => (el.props.children as El[]).map((part) => wordsOf(part)))).toEqual(whatLeaves(config, null, false).map(({ lead, words }) => [lead, words]))
-      inOrder(text, ['Tell me when a new version is out', LEAVES_TITLE, LEAVES_TOP, 'You see every word before anything is sent.'])
-      expect(list.type).toBe('section')
+      inOrder(text, ['Tell me when a new version is out', LEAVES_TITLE, LEAVES_TOP, 'Working files'])
       // A server's host, never its path: that may hold a key.
       expect(text).not.toContain('secret-path')
     }
   })
 
-  it('What leaves this computer names the phone as soon as one can be connected here, and not before main has said so', () => {
-    const list = (): unknown[] => shown('security').m.all().filter((el) => el.type === 'li').map((el) => (el.props.children as El[]).map((part) => wordsOf(part)))
+  it('Privacy names the phone as soon as one can be connected here, and not before main has said so', () => {
+    const list = (): unknown[] => {
+      const { m } = shown('security')
+      unfold(m, 'privacy')
+      return m.all().filter((el) => el.type === 'li').map((el) => (el.props.children as El[]).map((part) => wordsOf(part)))
+    }
     const as = (phone: boolean): unknown[] => whatLeaves(CONFIG, null, phone).map(({ lead, words }) => [lead, words])
     expect(as(true)).not.toEqual(as(false))
     for (const [phoneStatus, phone] of [[null, false], [{ is: 'closed' }, false], [{ is: 'off' }, true]] as const) {
@@ -436,13 +483,14 @@ describe('what is on each page', () => {
     }
   })
 
-  it('What leaves this computer is there when the saved addresses cannot be read', async () => {
+  it('Privacy is whole when the saved addresses cannot be read', async () => {
     const settings = ANSWERS.directorSettings
     ANSWERS.directorSettings = () => Promise.reject(new Error('refused'))
     try {
       useEditor.setState({ directorConfig: null })
       const { m } = shown('security')
       await new Promise((done) => setTimeout(done, 0))
+      unfold(m, 'privacy')
       expect(words(m)).toContain('It goes to the AI chosen on AI models.')
       expect(m.all().filter((el) => el.type === 'li')).toHaveLength(whatLeaves(null, null, false).length)
     } finally {
@@ -450,14 +498,12 @@ describe('what is on each page', () => {
     }
   })
 
-  it('Security: its four parts under their own headings, in the drawing’s order, Report a problem, and where the log is', () => {
-    const { m, text } = shown('security')
-    expect(m.all().filter((el) => el.type === 'h3').map((el) => wordsOf(el))).toEqual(['Updates', LEAVES_TITLE, FILES_TITLE, 'Reports'])
+  it('Security: its four parts under their own headings, in the drawing’s order, and Report a problem', () => {
+    const { m } = shown('security')
+    expect(m.all().filter((el) => el.type === 'h3').map((el) => wordsOf(el))).toEqual(['Updates', 'Privacy', 'Files', 'Report'])
     // Each part's own mark, one time (what is in them: whatLeaves.test.ts, filesSection.test.tsx).
     const marks = ['data-updates-row', 'data-what-leaves', 'data-files', 'data-settings-report']
     expect(m.all().flatMap((el) => marks.filter((mark) => mark in el.props))).toEqual(marks)
-    expect(text).toContain('You see every word before anything is sent.')
-    expect(text).toContain('The log is a file on this computer. Help > Show Logs opens its folder.')
     tap(m, one(m, has('data-settings-report'), 'Report a problem'))
     expect(report).toHaveBeenCalledTimes(1)
     // It opens over Settings, which stays where it was.
@@ -465,15 +511,15 @@ describe('what is on each page', () => {
     expect(page.press(2)).toBe(false)
   })
 
-  it('About: the app, its version as main says it, the website through the window guard, and the setup list', () => {
+  it('About: the app, its version as main says it, the website through the window guard, the contact card, the setup list and the licences', () => {
     useEditor.setState({ updateInfo: { version: '9.9.9', notice: true } })
     const { m, text } = shown('about')
-    expect(m.all().filter((el) => el.type === 'h3').map((el) => wordsOf(el))).toEqual([APP_NAME, CREDITS_TITLE])
+    expect(m.all().filter((el) => el.type === 'h3').map((el) => wordsOf(el))).toEqual([APP_NAME, 'Contact', CREDITS_TITLE])
     expect(text).toMatch(/Version\n \n9\.9\.9/)
-    expect(text).toContain('Made by 3dit')
-    const link = one(m, (el) => el.type === 'a', 'the link')
-    expect([link.props.href, link.props.target, link.props.rel, wordsOf(link)]).toEqual(['https://3dit.meme', '_blank', 'noreferrer', 'https://3dit.meme'])
-    tap(m, one(m, has('data-setup-reopen'), 'Show the setup list'))
+    const links = m.all().filter((el) => el.type === 'a').map(({ props }) => [props.href, props.target, props.rel])
+    expect(links).toEqual([['https://3dit.meme', '_blank', 'noreferrer'], [CONTACT_MAILTO, '_blank', 'noreferrer']])
+    inOrder(text, ['\n3dit.meme\n', 'Contact', SETUP_REOPEN, CREDITS_TITLE])
+    tap(m, one(m, has('data-setup-reopen'), 'Setup list'))
     // One card at a time: the setup card is up and this window is gone.
     expect([state().setupOpen, state().settingsOpen]).toEqual([true, false])
     expect(m.all()).toEqual([])
@@ -481,19 +527,21 @@ describe('what is on each page', () => {
   })
 })
 
-describe('the credits, on About', () => {
-  it('are all there under their heading, each name before what it does, and hold no link', () => {
+describe('the licences, on About', () => {
+  it('are behind their one word, all there once it is pressed, and hold no link', () => {
     const m = open('about')
-    const text = words(m)
-    expect(text.indexOf(CREDITS_TITLE)).toBeGreaterThan(0)
-    expect(text.indexOf(CREDITS_THANKS)).toBeGreaterThan(text.indexOf(CREDITS_TITLE))
-    const section = one(m, has('data-credits'), 'the credits')
-    const said = wordsOf(section)
+    const fold = one(m, has('data-settings-fold', 'licences'), 'Licences')
+    expect([wordsOf(fold), fold.props['aria-expanded'], m.all().filter((el) => el.type === 'h4')]).toEqual([CREDITS_TITLE, false, []])
+    const links = m.all().filter((el) => el.type === 'a').length
+    unfold(m, 'licences')
+    const said = wordsOf(one(m, has('id', 'settings-fold-licences'), 'the list'))
     for (const { title, lines } of CREDITS) {
       expect(said, title).toContain(title)
-      for (const { lead, rest } of lines) expect(said, lead).toContain(`${lead} · ${rest}`)
+      for (const { lead, rest } of lines) expect(said, lead).toContain(rest ? `${lead} · ${rest}` : lead)
     }
-    expect(m.all().filter((el) => el.type === 'a')).toHaveLength(1)
+    // A name with nothing to add has no dot after it.
+    expect(said).not.toContain('FFmpeg ·')
+    expect(m.all().filter((el) => el.type === 'a')).toHaveLength(links)
   })
 })
 
@@ -513,8 +561,9 @@ describe('the four AI choices', () => {
   const row = (id: 'ollama' | 'openai', more: Partial<LlmStatus> = {}): LlmStatus => ({ id, label: id, kind: 'local', ready: true, reason: null, ...more })
   const labels = (m: Mounted): string[] => m.all().filter((el) => el.type === 'span' && ['Server', 'Model', 'Key'].includes(wordsOf(el))).map((el) => wordsOf(el))
   const pressed = (m: Mounted): unknown[] => m.all().filter((el) => 'data-ai-choice' in el.props && el.props['aria-pressed'] === true).map((el) => el.props['data-ai-choice'])
-  const LM_HEADING = 'LM Studio, llama.cpp or another on this computer'
-  const HOSTED_HEADING = 'Hosted: a server elsewhere, with your key'
+  /** What stands over each server's boxes, and beside it how that server is. */
+  const heads = (m: Mounted): string[] => m.all().filter((el) => el.type === 'span' && String(el.props.className).includes('uppercase')).map((el) => wordsOf(el))
+  const states = (m: Mounted): unknown[] => m.all().filter(has('data-ai-state')).map((el) => [el.props['data-ai-state'], wordsOf(el), el.props.title])
   const ELSEWHERE = "This model runs on Ollama's own servers, so what it is asked goes there."
 
   it('stand as Auto, Ollama, LM Studio, Hosted, and one is pressed: the saved choice, its side read from the address', () => {
@@ -527,23 +576,45 @@ describe('the four AI choices', () => {
 
   /** The Key is wherever the server's address is, so a sentence that asks for the key never stands on a page without its box (N7). */
   it('each shows its own rows, and the Key wherever the address of its server is', () => {
-    const cases: [PublicDirectorConfig, string[], string[], string[], string][] = [
-      [CONFIG, ['Server', 'Model', 'Server', 'Model', 'Key'], [LM_HEADING, 'Auto uses whichever'], [HOSTED_HEADING], 'not needed locally'],
-      [config({ provider: 'ollama' }), ['Server', 'Model'], [], [LM_HEADING, HOSTED_HEADING, 'Auto uses whichever'], ''],
-      [lmStudio, ['Server', 'Model', 'Key'], [LM_HEADING], [HOSTED_HEADING, 'Auto uses whichever'], 'not needed locally'],
-      [hosted, ['Server', 'Model', 'Key'], [HOSTED_HEADING], [LM_HEADING, 'Auto uses whichever'], '•••••••• (saved)'],
+    const cases: [PublicDirectorConfig, string[], string[], string][] = [
+      [CONFIG, ['Server', 'Model', 'Server', 'Model', 'Key'], ['Ollama', 'LM Studio'], 'not needed locally'],
+      [config({ provider: 'ollama' }), ['Server', 'Model'], ['Ollama'], ''],
+      [lmStudio, ['Server', 'Model', 'Key'], ['LM Studio'], 'not needed locally'],
+      [hosted, ['Server', 'Model', 'Key'], ['Hosted'], '•••••••• (saved)'],
       // The one key is the hosted server's: on LM Studio's rows it is not theirs, and on Auto's neither.
-      [hostedLeft, ['Server', 'Model', 'Key'], [LM_HEADING], [HOSTED_HEADING], 'not needed locally'],
-      [{ ...hostedLeft, provider: 'auto' }, ['Server', 'Model', 'Server', 'Model', 'Key'], [LM_HEADING], [HOSTED_HEADING], 'not needed locally'],
-      [config({ provider: 'openai', openai: { baseUrl: '', model: '', hasKey: false, keyGoes: false }, other: { side: 'lmstudio', baseUrl: LOCAL, model: '' } }), ['Server', 'Model', 'Key'], [HOSTED_HEADING], [LM_HEADING], 'paste your key']
+      [hostedLeft, ['Server', 'Model', 'Key'], ['LM Studio'], 'not needed locally'],
+      [{ ...hostedLeft, provider: 'auto' }, ['Server', 'Model', 'Server', 'Model', 'Key'], ['Ollama', 'LM Studio'], 'not needed locally'],
+      [config({ provider: 'openai', openai: { baseUrl: '', model: '', hasKey: false, keyGoes: false }, other: { side: 'lmstudio', baseUrl: LOCAL, model: '' } }), ['Server', 'Model', 'Key'], ['Hosted'], 'paste your key']
     ]
-    for (const [c, rows, there, notThere, placeholder] of cases) {
-      const { m, text } = show(c)
-      expect(labels(m)).toEqual(rows)
-      for (const line of there) expect(text, line).toContain(line)
-      for (const line of notThere) expect(text, line).not.toContain(line)
+    for (const [c, rows, servers, placeholder] of cases) {
+      const { m } = show(c)
+      expect([labels(m), heads(m)]).toEqual([rows, servers])
       expect(m.all().filter(has('type', 'password')).map((el) => el.props.placeholder)).toEqual(placeholder === '' ? [] : [placeholder])
     }
+  })
+
+  /*
+   * Ready or Not ready beside each name. Why not is in sight only for the
+   * server somebody chose by its name; on Auto nobody chose it, so it waits on
+   * the word's title.
+   */
+  it('each server says how it is in a word, and why not under its boxes only when it was chosen by name', () => {
+    const WHY = 'LM Studio is not running.'
+    const off = [row('ollama', { ready: false, reason: 'Ollama is not running.' }), row('openai', { ready: false, reason: WHY })]
+    const auto = show(CONFIG, off)
+    expect(states(auto.m)).toEqual([['ollama', 'Not ready', 'Ollama is not running.'], ['openai', 'Not ready', WHY]])
+    expect(auto.text).not.toContain('is not running.')
+    const named = show(lmStudio, off)
+    expect(states(named.m)).toEqual([['openai', 'Not ready', undefined]])
+    expect(named.text).toContain(WHY)
+    expect(named.text).not.toContain('Ollama is not running.')
+    const ollama = show(config({ provider: 'ollama' }), off)
+    expect(states(ollama.m)).toEqual([['ollama', 'Not ready', undefined]])
+    expect(ollama.text).toContain('Ollama is not running.')
+    const well = show(CONFIG, [row('ollama'), row('openai')])
+    expect(states(well.m)).toEqual([['ollama', 'Ready', undefined], ['openai', 'Ready', undefined]])
+    // Not asked yet: no word, since neither is known.
+    expect(states(show(CONFIG, null).m)).toEqual([])
   })
 
   it('and the setup card draws the same for each', () => {
@@ -660,17 +731,18 @@ describe('the four AI choices', () => {
     }
   })
 
-  it('Auto says what is true of the kept server: asked and ready, asked and not, or kept and not asked', () => {
+  it('Auto has one short line for the kept server, and on its title what that means: asked and ready, asked and not, or kept and not asked', () => {
     const kept = (other: PublicDirectorConfig['other']): PublicDirectorConfig => ({ ...hosted, provider: 'auto', other })
+    const line = (c: PublicDirectorConfig, asked?: LlmStatus[] | null): unknown[] => show(c, asked).m.all().filter(has('data-ai-kept')).map((el) => [wordsOf(el), el.props.title])
     const on = kept({ side: 'lmstudio', baseUrl: LOCAL, model: 'gemma' })
-    expect(show(on, [row('ollama'), row('openai'), row('openai', { aside: true })]).text).toContain('LM Studio is kept too, and is ready with gemma.')
-    expect(show(on, [row('ollama'), row('openai'), row('openai', { aside: true, ready: false, reason: 'x' })]).text).toContain('LM Studio is kept too, but is not ready. Press LM Studio to see why.')
-    expect(show(on, null).text).not.toContain('is kept')
+    expect(line(on, [row('ollama'), row('openai'), row('openai', { aside: true })])).toEqual([['LM Studio · Ready', 'LM Studio is kept too, and is ready with gemma.']])
+    expect(line(on, [row('ollama'), row('openai'), row('openai', { aside: true, ready: false, reason: 'x' })])).toEqual([['LM Studio · Not ready', 'LM Studio is kept too, but is not ready. Press LM Studio to see why.']])
+    expect(line(on, null)).toEqual([])
     const off = { ...lmStudio, provider: 'auto' as const, other: { side: 'hosted' as const, baseUrl: HOSTED, model: 'm' } }
-    expect(show(off).text).toContain('Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.')
+    expect(line(off)).toEqual([['Hosted · Kept', 'Your hosted server is kept, and Auto does not ask it. Press Hosted to use it.']])
     // Nothing is kept, or the kept box is empty: no line. And none under a choice that asks one server.
-    expect(show({ ...off, other: { side: 'hosted', baseUrl: '', model: '' } }).text).not.toContain('kept')
-    expect(show({ ...off, provider: 'openai' }).text).not.toContain('kept')
+    expect(line({ ...off, other: { side: 'hosted', baseUrl: '', model: '' } })).toEqual([])
+    expect(line({ ...off, provider: 'openai' })).toEqual([])
   })
 
   it('an Ollama model that runs elsewhere says so under its box, by its name or by what the server lists (N23)', () => {
@@ -824,7 +896,7 @@ describe('the frame round the pages', () => {
     one(m, has('title', 'Close settings'), 'the X')
     go(m, 'telegram')
     expect(words(m)).not.toContain('Something in the interface crashed')
-    expect(words(m)).toContain('Not ready yet.')
+    expect(words(m)).toContain('Coming soon.')
   })
 
   it('is a dialog called by its title, and its X says what it does', () => {
@@ -936,5 +1008,131 @@ describe('where the focus goes', () => {
     press.isConnected = false
     m.render(draw(false))
     expect(focus()).toBe('the window')
+  })
+})
+
+/*
+ * The census counts these rows on the harness page, which needs a browser. Here
+ * the same rows are counted against what the window draws as each page opens,
+ * so a word changed without its row, or a row left behind by a word that went,
+ * fails without one. Telegram's are telegramPage.test.tsx's.
+ */
+describe('the census’s rows of this window', () => {
+  interface Row {
+    label: string
+    match: 'text' | 'title' | 'placeholder'
+    home: string
+    needs: string
+    part?: true
+    count?: number
+  }
+  const rows = (JSON.parse(readFileSync(resolve(__dirname, '../fixtures/ui-census.json'), 'utf8')) as Row[]).filter((row) => row.home === 'settings')
+  const WORD = /[\p{L}\p{N}]/u
+  /** As census.ts has it: whole, or inside a longer text at a word's edge. */
+  const fits = (text: string, { label, part }: Row): boolean => {
+    if (text === label) return true
+    if (!part) return false
+    const from = text.indexOf(label)
+    return from >= 0 && !(WORD.test(label[0]) && WORD.test(text[from - 1] ?? '')) && !(WORD.test(label.at(-1)!) && WORD.test(text[from + label.length] ?? ''))
+  }
+
+  const SERVERS: LlmStatus[] = [
+    { id: 'ollama', label: 'Ollama', kind: 'local', ready: false, reason: 'no model server' },
+    { id: 'openai', label: 'Local server', kind: 'local', ready: false, reason: 'no model server' }
+  ]
+  const ELSEWHERE = { baseUrl: 'https://census.invalid/v1', model: 'census', hasKey: true, keyGoes: true }
+  type Given = Partial<ReturnType<typeof state>>
+  const on = (id: SettingsPageId | undefined, given: Given = {}): Mounted => {
+    useEditor.setState({ helperStatus: failed, directorStatus: SERVERS, phoneStatus: { is: 'off' }, ...given })
+    return open(id)
+  }
+  const ai = (config: Partial<PublicDirectorConfig> = {}, status = SERVERS): Mounted => {
+    ANSWERS.directorSettings = () => ({ ...CONFIG, ...config })
+    ANSWERS.directorStatus = () => status
+    return on('ai')
+  }
+  /** Auto, with Hosted in use and LM Studio kept beside it. */
+  const kept = (here: boolean): Mounted =>
+    ai({ openai: ELSEWHERE, other: { side: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1', model: 'census-model' } }, [
+      { ...SERVERS[0], ready: true, reason: null },
+      { ...SERVERS[1], kind: 'hosted', ready: true, reason: null },
+      { ...SERVERS[1], aside: true, ready: here, reason: here ? null : 'no model server' }
+    ])
+  const pressed = (m: Mounted, attribute: string, value?: unknown): Mounted => {
+    tap(m, one(m, has(attribute, value), attribute))
+    return m
+  }
+  const offer = (kind: 'install' | 'update', bytesLeft?: number) => ({ state: 'absent', offer: { supported: true, kind, bytes: 9e6, bytesOnDisk: 9e6, hosts: ['github.com'], ...(bytesLeft ? { bytesLeft } : {}) } }) as unknown as SidecarStatus
+
+  /** The states the pages rest in and the ones a press of theirs opens, as harness/census.ts's recipes of the same names build them. */
+  const SHOWN: Record<string, () => Mounted> = {
+    'settings-cards': () => on(undefined),
+    'settings-cards-closed': () => on(undefined, { phoneStatus: { is: 'closed' } }),
+    'settings-contact-copied': () => pressed(on(undefined), 'data-contact-copy'),
+    'settings-contact-failed': () => {
+      ANSWERS.copyContact = () => Promise.reject(new Error('no clipboard'))
+      return pressed(on(undefined), 'data-contact-copy')
+    },
+    'settings-ai': () => ai(),
+    'director-hosted': () => ai({ openai: { ...CONFIG.openai, baseUrl: 'https://census.invalid/v1' } }),
+    'ai-auto-kept': () => kept(true),
+    'ai-auto-kept-off': () => kept(false),
+    'ai-auto-hosted-kept': () => ai({ other: { side: 'hosted', baseUrl: 'https://census.invalid/v1', model: 'census' } }),
+    'settings-voice': () => on('voice'),
+    'settings-voice-absent': () => on('voice', { helperStatus: absent }),
+    'settings-voice-starting': () => on('voice', { helperStatus: null }),
+    'settings-voice-unsupported': () => on('voice', { helperStatus: unsupported }),
+    'speech-model-offered': () => on('voice', { helperStatus: ready() }),
+    'speech-models-choice': () => on('voice', { helperStatus: ready() }),
+    'settings-helper': () => on('helper', { helperStatus: { state: 'failed', error: 'The AI helper stopped (code 9009)' } as unknown as SidecarStatus }),
+    'settings-helper-parts': () => on('helper', { helperStatus: ready() }),
+    'sidecar-running': () => on('helper', { helperStatus: ready() }),
+    'sidecar-starting': () => on('helper', { helperStatus: null }),
+    'helper-absent': () => on('helper', { helperStatus: offer('install') }),
+    'helper-partial': () => on('helper', { helperStatus: offer('install', 2e6) }),
+    'helper-update': () => on('helper', { helperStatus: offer('update') }),
+    'helper-env': () => on('helper', { helperStatus: { ...(ready() as Extract<SidecarStatus, { state: 'ready' }>), source: { kind: 'env', python: 'python3' } } }),
+    'helper-remove-asked': () => on('helper', { helperStatus: ready(), helperUi: { busy: null, error: null, removing: { models: false } } }),
+    'settings-security': () => on('security'),
+    'settings-security-privacy': () => pressed(on('security'), 'data-settings-fold', 'privacy'),
+    'settings-security-privacy-closed': () => pressed(on('security', { phoneStatus: { is: 'closed' } }), 'data-settings-fold', 'privacy'),
+    'settings-files-asked': () => on('security'),
+    'settings-about': () => on('about'),
+    'settings-about-licences': () => pressed(on('about'), 'data-settings-fold', 'licences')
+  }
+  const before = { ...ANSWERS }
+  beforeEach(() => {
+    ANSWERS.copyContact = () => undefined
+    ANSWERS.measureFiles = () => ({
+      working: { bytes: 1.2e9, free: 1.1e9 },
+      kept: { downloads: { bytes: 4e9, folder: '/d' }, split: { bytes: 3e8, folder: '/s' }, recordings: { bytes: 0, folder: null }, pictures: { bytes: 9e7, folder: null } }
+    })
+  })
+  afterEach(() => {
+    for (const name of Object.keys(ANSWERS)) delete ANSWERS[name]
+    Object.assign(ANSWERS, before)
+  })
+  const answered = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
+
+  it.each(Object.keys(SHOWN))('%s: each is drawn, as often as it says', async (needs) => {
+    const own = rows.filter((row) => row.needs === needs)
+    expect(own.length, 'no row: no such state').toBeGreaterThan(0)
+    const m = SHOWN[needs]()
+    await answered()
+    m.render()
+    if (needs === 'settings-files-asked') {
+      tap(m, one(m, (el) => el.type === 'button' && wordsOf(el) === 'Clear', 'Clear'))
+      await answered()
+      m.render()
+    }
+    const pieces = (node: ReactNode): string[] => (Array.isArray(node) ? node.flatMap((n) => pieces(n as ReactNode)) : typeof node === 'string' || typeof node === 'number' ? [String(node)] : [])
+    const norm = (text: unknown): string => String(text ?? '').replace(/\s+/g, ' ').trim()
+    const carriers = { text: m.all().flatMap((el) => pieces(el.props.children)).map(norm), title: m.all().map((el) => norm(el.props.title)), placeholder: m.all().map((el) => norm(el.props.placeholder)) }
+    const wrong = own.flatMap((row) => {
+      const seen = carriers[row.match].filter((text) => fits(text, row)).length
+      return seen === (row.count ?? 1) ? [] : [`${row.label}: ${seen}, not ${row.count ?? 1}`]
+    })
+    expect(wrong).toEqual([])
+    m.unmount()
   })
 })

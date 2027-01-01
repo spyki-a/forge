@@ -12,7 +12,7 @@ import { DOWNLOAD_PAGE, UPDATE_FILE_ADDRESS, UPDATE_LAUNCH_DELAY_MS } from '@sha
 import { LEAVES_TOP, whatLeaves, type LeavesRow } from '@shared/whatLeaves'
 
 /*
- * Settings > Security, updates, logs: "What leaves this computer" is whole.
+ * Settings > Security, updates, logs: the list behind Privacy is whole.
  *
  * The list promises that nothing else goes out, so it is held to the source:
  * every place that can reach the network (main, the page, the AI helper), every
@@ -247,10 +247,10 @@ describe('the AI helper', () => {
     expect(hostsNamed(row('downloads'))).toEqual([...new Set([...pack, ...modelHosts(), ...library])].sort())
   })
 
-  it('and says of the one that comes without a press of its own that it does, and how large it is', () => {
+  it('and says of the two that come without a press of their own that they do, and how large the one nobody was told about is', () => {
     expect(read('src/renderer/src/posters.ts')).toMatch(/async function finderFor\([\s\S]{0,600}?void get\(\)\.getPersonFinder\(\)/)
-    expect(Number(/^MODEL_BYTES = ([\d_]+)$/m.exec(read('sidecar/forge_sidecar/capabilities/people.py'))![1].replace(/_/g, '')) / 1e6).toBeCloseTo(0.25, 2)
-    expect(row('downloads')).toContain('The person finder, a quarter of a megabyte, comes by itself with the first video in a poster.')
+    const bytes = Number(/^MODEL_BYTES = ([\d_]+)$/m.exec(read('sidecar/forge_sidecar/capabilities/people.py'))![1].replace(/_/g, ''))
+    expect(row('downloads')).toContain(`Two things come by themselves: what the first depth move on a photo needs, and the person finder (${Math.round(bytes / 1e4) * 10} KB) with the first video in a poster.`)
   })
 
   it('has its libraries\' own reports switched off, and no library that downloads by itself', () => {
@@ -266,6 +266,8 @@ describe('the rows, as the app is', () => {
   it('Updates: the file, the host, the wait, and the switch that is above it on the page', () => {
     expect(row('updates')).toContain(hostOf(UPDATE_FILE_ADDRESS))
     expect(row('updates')).toContain(`About ${UPDATE_LAUNCH_DELAY_MS / 1000} seconds after it starts`)
+    // Nobody presses for it.
+    expect(row('updates')).toContain('without a press. You can turn this off above.')
     const page = read('src/renderer/src/components/SettingsWindow.tsx')
     expect([page.split('<UpdatesSection />').length, page.split('<WhatLeaves />').length]).toEqual([2, 2])
     expect(page.indexOf('<UpdatesSection />')).toBeLessThan(page.indexOf('<WhatLeaves />'))
@@ -281,10 +283,10 @@ describe('the rows, as the app is', () => {
 
   it('the phone: its host, from which press to which, what goes there, and who can read it', () => {
     expect(hostsNamed(row('phone'))).toEqual(['api.telegram.org'])
-    for (const part of ['Only after you press Connect on Telegram, and until you Disconnect', 'with the key you gave it', "the video's title, the key points, the times and the words said in it", 'Telegram keeps your messages and the answers, and can read them']) expect(row('phone')).toContain(part)
+    for (const part of ['From Connect until Disconnect', 'for your messages with the key you gave it', "the answers there: the video's title, key points, times and words", 'Telegram keeps both and can read them']) expect(row('phone')).toContain(part)
     expect(row('links')).toMatch(/^Links you paste or send from your phone\./)
     // A download with nobody at the computer: the one this app makes without a press, and only when a link has come.
-    expect(row('links')).toMatch(/yt-dlp, comes from github\.com, and 3dit gets a newer one when a link needs it\. For a link from your phone it does so without a press here\.$/)
+    expect(row('links')).toMatch(/yt-dlp, comes from github\.com, and a newer one when a link needs it\. With a link from your phone, all of it happens without a press here\.$/)
   })
 
   it('an app that can connect no phone names none, and is otherwise the same list', () => {
@@ -303,10 +305,10 @@ describe('the rows, as the app is', () => {
 
   it('the top line keeps nothing back that a row under it sends: a hosted AI is sent copies of photos', () => {
     const [stays] = LEAVES_TOP.split(' stay on this computer.')
-    expect(stays).toContain('Your projects, videos, recordings, exports and Notepad')
+    expect(stays).toBe('No account, no tracking. Your projects and videos')
     // Nor "notes": the AI is sent "your notes on them", a file's.
     expect(stays).not.toMatch(/photo|picture|file|\bnotes?\b/i)
-    expect(LEAVES_TOP).toContain('Each place sees your internet address, as any website does.')
+    expect(LEAVES_TOP).toMatch(/Only these go out, and each place sees your internet address:$/)
   })
 })
 
@@ -397,7 +399,7 @@ describe('the AI\'s lines', () => {
    * its name, and on Auto the ask goes to this computer or to no AI at all.
    */
   it('the words of a phone\'s video: said wherever they may go, and that they do not on Auto', () => {
-    const PHONE = 'For your phone it gets the title and the words of the video you sent, again with each question, and what you ask.'
+    const PHONE = 'For your phone: what you ask, and with each question the title and the words of the video again.'
     const NOT = 'On Auto it gets nothing from your phone.'
     const said = (config: PublicDirectorConfig | null, status: LlmStatus[] | null = answered()): [string, boolean, boolean][] => ai(config, status, true).map((r) => [r.lead, r.words.includes(PHONE), r.words.includes(NOT)])
     const far = { baseUrl: 'http://192.168.1.50:11434', model: 'x' }
@@ -412,6 +414,16 @@ describe('the AI\'s lines', () => {
     expect(said(base({ ollama: cloud }))).toEqual([['Your AI, gpt-oss:120b-cloud', false, true]])
   })
 
+  /** The owner's rule of 2027-01-01 for every page; here it must not cost a row what it has to say. */
+  it('every row is short: four sentences at the most, and none about how a thing works', () => {
+    for (const config of [null, base(), base({ openai: hosted })]) {
+      for (const r of whatLeaves(config, answered(), false)) {
+        expect(r.words.split(/(?<=[.:]) /).length, r.words).toBeLessThanOrEqual(4)
+        expect(r.words.length, r.words).toBeLessThanOrEqual(330)
+      }
+    }
+  })
+
   it('no sentence anywhere says that nothing goes out for an AI', () => {
     const claims: string[] = []
     for (const path of SOURCE) {
@@ -419,11 +431,9 @@ describe('the AI\'s lines', () => {
         if ((ts.isStringLiteralLike(node) || ts.isJsxText(node)) && /\bnothing (goes|is sent|leaves|is uploaded)\b|\bnever leaves\b/i.test(node.text)) claims.push(`${path}: ${node.text.trim().replace(/\s+/g, ' ')}`)
       })
     }
-    // Telegram's page in an app that can connect no phone, and the Report card, before its Send. Between them My video, under the
-    // press for the speech model: a talk is heard and looked at by two models on this computer, and which of its lines get
+    // The Report card, before its Send, and My video, under the press for the speech model: a talk is heard and looked at by two models on this computer, and which of its lines get
     // something is a rule in the code. Asking an AI model about it, one day, takes that sentence away.
     expect(claims).toEqual([
-      'src/renderer/src/components/SettingsWindow.tsx: Nothing is connected now, and nothing is sent.',
       'src/renderer/src/components/tools/MyVideo.tsx: Your video never leaves this computer.',
       'src/shared/report.ts: This is what will be sent. Nothing is sent until you press Send.'
     ])

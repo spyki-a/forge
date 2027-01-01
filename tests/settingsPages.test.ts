@@ -5,8 +5,8 @@ import { APP_NAME } from '@shared/appName'
 import { SETTINGS_PAGES } from '@shared/settingsPages'
 
 /*
- * Settings' six pages (src/shared/settingsPages.ts): the names and few words
- * the owner approved on 2026-12-25, and every sentence in the app that sends a
+ * Settings' six pages (src/shared/settingsPages.ts): the names the owner
+ * approved on 2026-12-25, the one word under each since 2027-01-01, and every sentence in the app that sends a
  * person to one of them. "Settings > Model servers" stood in nine sentences
  * for a place no card is called; a card renamed without its sentences would do
  * that again. docs/TESTERS.md and the website keep the published app's names
@@ -22,14 +22,14 @@ const walk = (dir: string): string[] =>
   })
 
 describe('the six pages', () => {
-  it('are the approved ones, in the approved order, with the approved words', () => {
+  it('are the approved ones, in the approved order, each with one word', () => {
     expect(SETTINGS_PAGES.map((page) => [page.id, page.name, page.words])).toEqual([
-      ['ai', 'AI models', 'Which AI writes and picks'],
-      ['voice', 'Voice models', 'Turns speech into words'],
-      ['helper', 'AI helper', 'Install, repair, remove'],
-      ['telegram', 'Telegram', 'Connect your phone'],
-      ['security', 'Security, updates, logs', 'Privacy, versions, reports'],
-      ['about', `About ${APP_NAME}`, 'Version and credits']
+      ['ai', 'AI models', 'Writing'],
+      ['voice', 'Voice models', 'Speech'],
+      ['helper', 'AI helper', 'Tools'],
+      ['telegram', 'Telegram', 'Phone'],
+      ['security', 'Security, updates, logs', 'Privacy'],
+      ['about', `About ${APP_NAME}`, 'Version']
     ])
   })
 
@@ -56,11 +56,5 @@ describe('every "Settings > X" in the source', () => {
     expect(count('src/main/director.ts', 'AI models')).toBeGreaterThanOrEqual(6)
     expect(count('src/shared/errorText.ts', 'AI models')).toBeGreaterThanOrEqual(3)
     expect(count('src/renderer/src/components/tools/LinkTranscript.tsx', 'Voice models')).toBeGreaterThanOrEqual(5)
-  })
-
-  it('has the keys that come later on their pages: the hosted voice’s on Voice models, Pexels’ on AI models (N19)', () => {
-    const window = readFileSync(resolve(root, 'src/renderer/src/components/SettingsWindow.tsx'), 'utf8')
-    const page = (name: string): string => window.slice(window.indexOf(`function ${name}(`), window.indexOf('\n}\n', window.indexOf(`function ${name}(`)))
-    expect([page('VoiceModels').includes('Hosted voice'), page('AiModels').includes('(Pexels)')]).toEqual([true, true])
   })
 })
