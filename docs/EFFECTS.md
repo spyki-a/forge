@@ -366,6 +366,8 @@ at 1080x1920, eight seconds of output:
 | plain `setpts` | **0.67s** |
 | `minterpolate` | **27.46s** |
 
+*(Since 2027-01-01 by `mc_mode=obmc`; `aobmc` reads outside its memory, §92.)*
+
 So it is opt-in, never the default, and only offered below 1× — speeding up
 discards frames and has nothing to interpolate.
 
@@ -13931,3 +13933,26 @@ than 0.05 s the film is opened before the picture that is on, and that one is pu
 **Left.** A film whose length no part of the file says is read front to back once before the
 export. A moment or a print made from behind a film's end, or cut in a still stretch. Smooth slow-motion with fewer than three pictures left has
 nothing to blend. The sound of an export in parts is made in one go, with every heard clip open.
+
+
+## 92. Smooth slow motion read outside its own memory (2027-01-01)
+
+CI's Windows ffmpeg ended twice in one run with 0xC0000005, in two tests of smooth slow motion that had always passed, and
+not once in the next run. The cause is in `minterpolate` and in both builds the app ships (read in the source at n4.1 and
+n4.4; mended since in ffmpeg's own master): `mc_mode=aobmc` weighs a block by its eight neighbours, and where a side of the
+picture is no multiple of 16 its loop goes one past the last column or row. What it reads there is another block's, or
+whatever lies behind the list. **1080 is no multiple of 16**, so this was nearly every film.
+
+| the filter under Guard Malloc, 4.4 on the Mac | pictures that failed |
+| --- | --- |
+| `aobmc` with and without `vsbmc` | every size with a side not in sixteens: 64x36, 130x98, 606x1080, 1080x1920, 1920x1080 … |
+| the same, 96x64, 128x128, 256x144, 1280x720 | none |
+| `obmc:vsbmc=1`, `obmc`, `me_mode=bidir`, `blend` | none of 17; the first also at six full sizes, watched at both ends |
+
+So it is `mc_mode=obmc:vsbmc=1`. Against real footage (every second frame taken out, made again, and laid over the real
+one; three films, 540x960 to 1080x1920) its SSIM is the same or higher in the fourth place, and it is a little faster.
+
+**How to look for such a fault on the Mac.** `DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib` before the bundled ffmpeg: every
+piece of memory ends at a page nobody may read, and a run that strays ends there with SIGBUS instead of by luck.
+`MALLOC_PROTECT_BEFORE=1` watches the front instead. It costs little at these sizes. `tests/integration/smoothCrash.int.test.ts`
+holds the filter that way on the Mac, with the old one beside it, which has to fail; on Windows it makes both over and over.

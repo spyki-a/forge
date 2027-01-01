@@ -2894,6 +2894,14 @@
 >
 > `docs/EFFECTS.md` §91, `docs/CHECKLIST.md` rows 15zzp and 15zzq.
 
+> **2027-01-01: Settings in short words, and a crash of smooth slow motion** (built for `0.1.0-beta.2`, not released).
+> The owner's wish after the new website: Settings' six pages are names, values and buttons, with a contact card
+> (`docs/WINDOW.md` §9.6, `docs/SECURITY.md` §37). Its first run on CI was red on Windows for a test that read the Mac's
+> name of a button, and for ffmpeg itself, which ended twice making smooth slow motion: a fault in both builds we ship on
+> nearly every picture size, 1080 included (`docs/EFFECTS.md` §92). Mended by another mode of the same filter; the picture is
+> the same to the eye. `0.1.0-beta.1` has the fault, so a person there can lose an export with Smooth on.
+> **The test installers of run 53002887770 are out of date**: they have the old words and the fault.
+
 ## 0. What "beta" means
 
 A tester can **install, open, edit, direct an ad and export a playable file
