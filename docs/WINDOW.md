@@ -3181,3 +3181,22 @@ Looked at:
 The owner connected a real bot and their own phone the same night, by the page's own
 three steps. **Not tried**: Windows. The whole list is in `BETA.md`'s block of the
 same date.
+
+### 9.6 Settings in short words (2027-01-01)
+
+The owner, after doing the same to the website: "in the app please dont tell about our whole making in the about people
+dont need that and also cut donw the all flags in the app like in the setting section all the matter in the AI models,
+logs, about, telegaram, all the 6 sections just one words kind of information and a contact card to hello 3dit mail".
+
+- **The rule.** At rest a page shows a name, a value and a control. A sentence stands there only when something is wrong,
+  in the question before something is deleted, or where something of the person's leaves the computer. What was taken
+  from sight and is still useful is on the control's title.
+- **Two words that open**, closed each time (`settings/Fold.tsx`): **Privacy** and **Licences**. Free licences ask to be
+  named, so that list stays in the app; it says what and which licence, and no more.
+- **The contact card** (`settings/ContactCard.tsx`) under the six cards, and on About.
+- At rest About went from about 375 words to 11, Security from 469 to 45, Telegram from 234 to 48 (two in an installed app).
+- Looked at in the built app in real Electron on this Mac, by the mouse: every page, both words that open, **Write** (the one
+  mail link, once for a double-click, and by Enter), **Copy**, and six links the guard must refuse. The window's top edge did not move.
+- `tests/renderer/settingsWindow.test.tsx` counts the census's rows against what each state of Settings draws, so a
+  sentence put back is seen.
+- The rest of the app has about 150 such notes. They were listed the same day and wait for the owner's word.

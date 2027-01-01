@@ -98,10 +98,9 @@ The first time 3dit opens it shows **Set up 3dit**: **All of this is
 optional, and nothing downloads until you press it. Help > Set Up… brings
 this list back.**
 
-It lists **AI helper (Python)**, **Speech model**, **Asset library**, **AI
+It lists **AI helper**, **Speech model**, **Asset library**, **AI
 models** and **Subject finder**; those that download show their size on
-their button. **Graphics and effects are built in:
-nothing to download.**
+their button.
 
 Press **Later** to do it from **Settings** (the gear at the top right)
 whenever you like. **Downloads keep going after you close this.**
@@ -121,8 +120,8 @@ editor works without it.
 
 1. Open **Settings** (the gear) and press **AI helper**.
 2. Press **Install the AI helper · 166 MB** (on Windows **Install the AI
-   helper · 201 MB**). **Its bar and its X are in EXPORT, under this
-   window.** EXPORT is the strip at the bottom of the left column.
+   helper · 201 MB**). **See EXPORT.** That is the strip at the bottom of
+   the left column: the bar and its X are there.
 3. When it is done, the row says **Running**.
 
 It downloads from github.com (which hands the file over from
@@ -142,20 +141,20 @@ and Best clips from your own videos.** Choose one of three in
 **Settings > Voice models**:
 
 - **Small · 464 MB · fastest** (start with this one)
-- **Medium · 1.4 GB · more accurate, slower**
-- **Large · 2.9 GB · most accurate, slowest**
+- **Medium · 1.4 GB · balanced**
+- **Large · 2.9 GB · best** (and the slowest)
 
-Press its button, for example **Get the speech model · 464 MB**. The one
-you choose says **used by Transcribe**. Until you have one, Transcribe says
+Press its button, for example **Get the speech model · 464 MB**. Transcribe
+uses the one you choose. Until you have one, Transcribe says
 it **needs the speech model**.
 
 **The subject finder**: **Cuts people and things out of photos, for
 Narration and for depth moves.** Its button is **Get the subject finder ·
 109 MB**, in the setup list.
 
-**Each one downloads only when you press for it, from huggingface.co,
+Each one downloads only when you press for it, from huggingface.co,
 storage.googleapis.com or downloads.3dit.meme. If it fails at an office or a
-school, their network may be blocking it.** (huggingface.co hands files over
+school, their network may be blocking it. (huggingface.co hands files over
 from \*.hf.co. A proxy has to be set in HTTPS_PROXY.) Three small ones (voice
 splitter, face finder, person finder) come with the first press that needs
 them.
@@ -183,8 +182,7 @@ with the model google/gemma-4-e2b:
 4. In LM Studio's **Developer** tab, start the server. It listens on port
    1234.
 5. In 3dit, open **Settings > AI models** and leave it on **Auto** (or press
-   **LM Studio**). Under **LM Studio, llama.cpp or another on this computer**
-   the **Server** box already reads http://127.0.0.1:1234/v1. With one model
+   **LM Studio**). Under **LM Studio** the **Server** box already reads http://127.0.0.1:1234/v1. With one model
    loaded the app picks it; with more, pick google/gemma-4-e2b from **choose
    a model…** and press **Check again**.
 6. The Director's model line, beside its gear, now names **Local server (LM
@@ -240,7 +238,8 @@ them.
 
 Press **Send**. If it says **The report could not be sent. Press Copy to
 keep it, and send it another way.**, press **Copy** (it leaves your email
-out) and send it to us another way.
+out) and send it to hello@3dit.meme: **Contact**, under the six cards in
+**Settings**, has **Write** and **Copy** for that address.
 
 **Help > Show Logs** opens the folder that holds main.log, the app's log.
 A screenshot helps.

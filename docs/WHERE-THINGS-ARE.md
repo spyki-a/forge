@@ -131,10 +131,10 @@ a GitHub page.
 **The setup card** (`SetupScreen.tsx`; `src/shared/setup.ts`), "Set up
 3dit", over the whole window. It opens by itself once, at a window's first
 start (when the window's settings have no `setupSeen`), and again from
-Help › Set Up… or the line **Show the setup list** in Settings (About 3dit); opening it closes Settings, and opening Settings closes it.
+Help › Set Up… or **Setup list** in Settings (About 3dit); opening it closes Settings, and opening Settings closes it.
 Under the title: "All of this is optional, and nothing downloads until
 you press it. Help > Set Up… brings this list back." Then five rows, each
-the same one Settings or the Library draws: **AI helper (Python)**
+the same one Settings or the Library draws: **AI helper**
 (Install, Repair, Update, Remove, as in Settings); **Speech model** ("For
 Transcribe, captions and Best clips from your own videos."; the three
 models and their presses once the helper can transcribe, else "Comes
@@ -2994,11 +2994,18 @@ app a link opens there only when it starts with https, and the editor stays
 as it is. The other link that opens your browser is the update bar's and
 the Updates row's **Download**; the Report card has none.
 
-**Pexels** stands last on this page, marked "coming later".
+*(Since 2027-01-01 each server's name has **Ready** or **Not ready** beside it. Why not is drawn only
+under a server chosen by name; on **Auto** it is on the word's title. Under a hosted server's boxes:
+"Your words and photos go there." The Pexels row is gone.)*
 
 ### AI helper
 
-**AI helper (Python)** — the one place it is installed (`HelperSection`; the
+*(Since 2027-01-01 in short words: **Running · 636 MB**, with the Python version and the pack on its title;
+"See EXPORT." while a job runs; what the helper does, its size on disk and the hosts on the title of **Install**;
+Remove asks "Remove the AI helper? Frees 636 MB." with the box **Downloaded models too**; the parts are a line
+each, "Voice splitter · 59 MB · on first use" or "· installed".)*
+
+**AI helper** — the one place it is installed (`HelperSection`; the
 reading is `shared/sidecar/row.ts`, the same one the gear's dot shows). Every
 "needs the AI helper" elsewhere in the window is a small underlined button
 that opens this page. A dot, a word, what follows it,
@@ -3051,11 +3058,11 @@ Under a helper that can transcribe: **Speech model**, a choice of three
 before each, in this order:
 
 - **Small** · 464 MB · fastest
-- **Medium** · 1.4 GB · more accurate, slower
-- **Large** · 2.9 GB · most accurate, slowest
+- **Medium** · 1.4 GB · balanced
+- **Large** · 2.9 GB · best
 
-A line adds "· on this machine" when its model's files are here, and the
-chosen line "· used by Transcribe". **Choosing downloads nothing.** It sets
+A line adds "· installed" when its model's files are here; the chosen one
+says "Used by Transcribe" on its title, and each hint what it means. **Choosing downloads nothing.** It sets
 the one model every Transcribe uses — the Media pool's, the Transcript
 tile's, and every "needs the speech model" follows it — an app-wide setting
 kept in the app's settings file, not in the project; Small until you choose.
@@ -3072,10 +3079,8 @@ its own line. The choice is not shown, and cannot be set, until the AI
 helper can transcribe. One model cannot be removed alone: Remove, with its
 box, takes them all.
 
-Then a line saying each one downloads only on its press and from where
-(huggingface.co, storage.googleapis.com or downloads.3dit.meme), and that an
-office's or a school's network may block it (0.1.0-beta.1 names `HTTPS_PROXY`
-there). **Hosted voice** stands under it, marked "coming later".
+Where each comes from is on its press's title. Without a helper: "Needs the AI
+helper." and **Open AI helper**. (The sentence about networks and the Hosted voice row went on 2027-01-01.)
 In 0.1.0-beta.1, last, what the helper does on this machine — transcription, beat finding,
 depth, stem splitting, the local voice and the Director's look at your
 photos — and that the editor works without it. (Beat finding is also what
@@ -3085,8 +3090,7 @@ your blends: that needs the AI helper.")
 
 ### Telegram
 
-**In an installed app**: "Not ready yet.", the plan, and that nothing is
-connected and nothing is sent. Its card carries the mark "later". Telegram is
+**In an installed app**: "Coming soon." Its card carries the mark "soon". Telegram is
 asked nothing there, whatever is on the disk.
 
 **In the development app** (2026-12-25/26, in no release; `open:
@@ -3141,7 +3145,7 @@ and keeps it in the store as `phoneStatus` (`renderer/src/phone.ts`).
 answer yet; readable by this user alone), `talks/` (the words of the last 20 videos
 asked about, each gone after 30 days without a question), `.lock` (one copy of 3dit
 listens at a time), and `reading-…` while captions are read. Disconnect removes all
-of it. **Files 3dit made** does not list it (`shared/appFiles.ts`). What guards the
+of it. **Files** does not list it (`shared/appFiles.ts`). What guards the
 key is in `docs/SECURITY.md` §29.
 
 To see every face without a phone: `npm run harness`, then
@@ -3165,15 +3169,15 @@ internet could not be reached. Check the connection, then try again.".
 The development app never checks by itself; Check now works there too.
 The version reads `Version 0.1.0-beta.1`.
 
-**What leaves this computer** (`shared/whatLeaves.ts`, from 0.1.0-beta.2): five
+**Privacy** (`shared/whatLeaves.ts`, from 0.1.0-beta.2), one word that opens (`settings/Fold.tsx`): five
 rows, the update check, the downloads you press, the links you paste, your AI
 and a report, each with what goes and to which address. The AI's row follows the
-addresses on AI models: "3dit sends this only to the AI program on this
-computer", or the host it goes to and whether your key goes with it. (2026-12-26:
+addresses on AI models: the AI program on this
+computer, or the host it goes to and whether your key goes with it. (2026-12-26:
 six in the development app, where **Your phone, through Telegram** has its own, and
 the rows for links and for the AI speak of the phone too.)
 
-**Files 3dit made** (`FilesSection.tsx`, from 0.1.0-beta.2): how big the working
+**Files** (`FilesSection.tsx`, from 0.1.0-beta.2): how big the working
 files are, the downloads from links, the split vocals and music, the voice
 recordings and the pictures made for projects. **Clear** takes the working files
 alone (a steadied clip's motion, a moment's frames), asks first and says how much
@@ -3181,14 +3185,14 @@ it frees. Nothing used in the last ten minutes goes, and it waits while an expor
 or a preview is made. The others only show their size and **Show in Finder** (or
 Explorer), because projects use them.
 
-**Reports**: **Report a problem** opens the Report card over Settings.
+**Report**: **Report a problem** opens the Report card over Settings.
 
 ### About 3dit
 
-The version, "Made by 3dit" with the site's address, **Show the setup list** (it
-closes Settings and opens the setup card, above, under the Help menu), and from
-0.1.0-beta.2 **Credits and licences** (`shared/credits.ts`): the programs, the
-models, the Library's emoji and title cards, every font and every package.
+The version, the site's address, **the contact card** (`settings/ContactCard.tsx`, `shared/contact.ts`):
+hello@3dit.meme with **Write**, which opens the person's mail program, and **Copy**. It stands under the six
+cards too, while no page is open. Then **Setup list** (it closes Settings and opens the setup card, above, under the
+Help menu), and **Licences** (`shared/credits.ts`), one word that opens: names and licences, and nothing of what each does.
 
 ---
 

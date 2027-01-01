@@ -233,7 +233,8 @@ without it opens a visible window.
 of 2026-12-03 (`docs/SECURITY.md`): a path that came from a project file or
 from the page goes through `isLocalAbsolutePath` (`src/shared/localPath.ts`)
 before main touches it; a link is opened only by the window guard
-(`src/main/windowGuard.ts`, https only), never by a new `shell.openExternal`;
+(`src/main/windowGuard.ts`: https, and the one mail link of `src/shared/contact.ts`,
+compared whole), never by a new `shell.openExternal`;
 a request to the network is main's alone (the page's own policy refuses it);
 a request to Telegram is made only in `src/main/phone/telegram.ts`, because the
 bot's key stands in the address of every one: it hands on a result or a short

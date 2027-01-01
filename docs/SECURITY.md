@@ -189,7 +189,7 @@ the page had an unused "open any path" method: `'shell:open'` →
 `openPath` (`src/preload/index.ts:584`, `src/shared/types.ts:136`, the stubs
 `fallbackBridge.ts:38` and `harness/bridge.ts:1833`). No caller used it.
 
-**What closes it** (`679786b`, `0b359be`). `linkToOpen(address)`
+**What closes it** (`679786b`, `0b359be`; *since 2027-01-01 one mail link passes too, §37*). `linkToOpen(address)`
 (`src/shared/windowGuard.ts`) answers the link for an `https:` address with
 a host and null for anything else (`file:`, `smb:`, `http:`, `mailto:`,
 `javascript:`, a custom app's). The one window-open handler is the guard's
@@ -1016,7 +1016,8 @@ Electron). After pulling it: if `node_modules/electron/dist` is empty, run
    *(2026-12-08: the Help menu's address is gone; the test now allows
    `src/main/windowGuard.ts` and `src/main/index.ts`'s hand-over to it
    only, and no `shell[` or `Reflect.get(shell` anywhere in main, §16
-   (b).)*
+   (b).)* *(2027-01-01: and one mail link, `CONTACT_MAILTO`, §37. A second
+   address is not a change of that constant: it needs its own look.)*
 6. **A new read of the development address**: `devRendererUrl(app.isPackaged,
    process.env.ELECTRON_RENDERER_URL)`; the test checks every mention.
 7. **A new window or page**: it is guarded by `web-contents-created`
@@ -1132,8 +1133,8 @@ Added 2026-12-25 (§27):
 Added 2026-12-26 (§28):
 
 20. **A new host, a new `fetch` or a new program started in `src/main` gets a
-    line in "What leaves this computer"** (`src/shared/whatLeaves.ts`), which
-    is what the app tells a person it sends. `tests/whatLeaves.test.ts` fails
+    line in "What leaves this computer"** (`src/shared/whatLeaves.ts`; on screen
+    **Privacy** since 2027-01-01), which is what the app tells a person it sends. `tests/whatLeaves.test.ts` fails
     until it has one. And what a person writes in the Notepad goes nowhere but
     its own file.
 
@@ -3015,3 +3016,19 @@ line in the log**, `export`: how many parts, how much memory was reckoned and ho
 
 One new project field, `Project.beatReel`: three lists of asset ids, a pace out of three, and whether the whole
 picture is shown (`savedReelChoice` in `sanitize.ts`); what is wrong is left out.
+
+## 37. Settings in short words, and the one mail link (2027-01-01)
+
+**The one mail link.** `linkToOpen` opens https links, and now one thing more: the whole string
+`mailto:hello@3dit.meme` (`CONTACT_MAILTO`, `src/shared/contact.ts`, which imports nothing), compared as it stands. Another
+address, another case, a query (`?body=`, `?attach=`), a space before or after it: null, as before. **Write** on the
+contact card is an ordinary `target="_blank"` link, so it comes to the guard's one window-open handler.
+`tests/windowGuard.test.ts` holds both halves.
+
+**One new channel**, `contact:copy`. It takes nothing and puts that one address on the clipboard. What a page sends with it is
+not read. The page itself still may not write to the clipboard.
+
+**What the app says it sends is behind one word, Privacy, on Settings > Security, updates, logs**, and its rows are
+shorter. The list is as whole as it was (`tests/whatLeaves.test.ts`): every host, what goes, and what goes without a
+press. That a hosted AI gets the person's words and photos stands in sight on AI models, under that server's boxes,
+because no box there shows it. No new host, no new log line.
