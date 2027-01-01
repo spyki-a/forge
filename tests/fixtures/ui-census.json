@@ -6887,7 +6887,7 @@
     "file": "src/shared/settingsPages.ts",
     "line": 17,
     "newHome": "Settings > AI helper",
-    "note": "The page's title in the window's head. The section's own \"AI helper (Python)\" is on the setup card only since UI Round 2."
+    "note": "The page's title in the window's head. The section's own heading, the same two words, is on the setup card only since UI Round 2."
   },
   {
     "label": "Auto",
@@ -6899,12 +6899,22 @@
     "newHome": "Settings > AI models"
   },
   {
+    "label": "Uses whichever is ready, on this computer first.",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-ai",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 546,
+    "newHome": "Settings > AI models",
+    "note": "On Auto."
+  },
+  {
     "label": "Check again",
     "match": "text",
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 794,
+    "line": 798,
     "newHome": "Settings > AI models"
   },
   {
@@ -6913,7 +6923,7 @@
     "home": "settings",
     "needs": "director-key",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 640,
+    "line": 643,
     "newHome": "Settings > AI models",
     "note": "Clears the saved key. Director's own Clear (412) shows only after a direction."
   },
@@ -6932,7 +6942,7 @@
     "home": "settings",
     "needs": "director-hosted",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 546,
+    "line": 549,
     "newHome": "Settings > AI models",
     "count": 2,
     "note": "Count 2: the fourth choice, and the name over the rows of the server in use."
@@ -6943,7 +6953,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 620,
+    "line": 623,
     "newHome": "Settings > AI models"
   },
   {
@@ -6952,7 +6962,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 545,
+    "line": 548,
     "newHome": "Settings > AI models",
     "note": "Count 2: the third of the four choices, for a server on this computer, and the name over the rows of the server in use. It was 'LM Studio / Hosted', one button for both, until UI Round 2 kept the two apart.",
     "count": 2
@@ -6964,7 +6974,7 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 766,
+    "line": 770,
     "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama and the OpenAI-shaped Model fields (216, 230)."
   },
@@ -6995,7 +7005,7 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 544,
+    "line": 547,
     "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama provider button and the OLLAMA section header (208)."
   },
@@ -7026,7 +7036,7 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 760,
+    "line": 764,
     "newHome": "Settings > AI models",
     "note": "Count 2: the Ollama and the OpenAI-shaped Server fields (209, 222)."
   },
@@ -7046,7 +7056,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 778,
+    "line": 782,
     "newHome": "Settings > AI models"
   },
   {
@@ -7056,7 +7066,7 @@
     "needs": "settings-ai",
     "count": 2,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 698,
+    "line": 701,
     "newHome": "Settings > AI models",
     "note": "Count 2: both Model fields, while no server has listed its models."
   },
@@ -7066,7 +7076,7 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 625,
+    "line": 628,
     "newHome": "Settings > AI models"
   },
   {
@@ -7075,7 +7085,7 @@
     "home": "settings",
     "needs": "director-hosted",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 625,
+    "line": 628,
     "newHome": "Settings > AI models"
   },
   {
@@ -7084,7 +7094,7 @@
     "home": "settings",
     "needs": "director-key",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 625,
+    "line": 628,
     "newHome": "Settings > AI models"
   },
   {
@@ -7093,9 +7103,19 @@
     "home": "settings",
     "needs": "settings-ai",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 546,
+    "line": 549,
     "newHome": "Settings > AI models",
     "note": "The fourth choice, always there; the row on director-hosted holds it with a server elsewhere in use."
+  },
+  {
+    "label": "A server elsewhere, with your key. It is sent your words and small copies of your photos.",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-ai",
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 549,
+    "newHome": "Settings > AI models",
+    "note": "On Hosted: where the words and photos of a person who chooses it go."
   },
   {
     "label": "Not ready",
@@ -7105,7 +7125,7 @@
     "count": 2,
     "note": "Count 2: beside Ollama's name and the other server's. On Auto the reason is its title.",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 556,
+    "line": 559,
     "newHome": "Settings > AI models"
   },
   {
@@ -7116,7 +7136,7 @@
     "count": 2,
     "note": "Count 2: beside Ollama's name and Hosted's.",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 555,
+    "line": 558,
     "newHome": "Settings > AI models"
   },
   {
@@ -7125,7 +7145,7 @@
     "home": "settings",
     "needs": "ai-hosted-new",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 778,
+    "line": 782,
     "newHome": "Settings > AI models",
     "note": "Hosted pressed for the first time: an empty box, and what an address looks like."
   },
@@ -7135,7 +7155,7 @@
     "home": "settings",
     "needs": "ai-hosted-new",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 625,
+    "line": 628,
     "newHome": "Settings > AI models"
   },
   {
@@ -7154,7 +7174,7 @@
     "home": "settings",
     "needs": "ai-key-replaces",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 625,
+    "line": 628,
     "newHome": "Settings > AI models"
   },
   {
@@ -7185,7 +7205,7 @@
     "needs": "ai-auto-kept",
     "part": true,
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 567,
+    "line": 570,
     "newHome": "Settings > AI models",
     "note": "On Auto, with Hosted in use and LM Studio kept beside it: Auto asks both, this computer first."
   },
@@ -7196,7 +7216,7 @@
     "needs": "ai-auto-kept",
     "note": "On Auto, with Hosted in use and LM Studio kept beside it: Auto asks both, this computer first.",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 567,
+    "line": 570,
     "newHome": "Settings > AI models"
   },
   {
@@ -7205,7 +7225,7 @@
     "home": "settings",
     "needs": "ai-auto-kept-off",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 568,
+    "line": 571,
     "newHome": "Settings > AI models"
   },
   {
@@ -7214,7 +7234,7 @@
     "home": "settings",
     "needs": "ai-auto-kept-off",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 568,
+    "line": 571,
     "newHome": "Settings > AI models"
   },
   {
@@ -7223,7 +7243,7 @@
     "home": "settings",
     "needs": "ai-auto-hosted-kept",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 564,
+    "line": 567,
     "newHome": "Settings > AI models"
   },
   {
@@ -7232,7 +7252,7 @@
     "home": "settings",
     "needs": "ai-auto-hosted-kept",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 564,
+    "line": 567,
     "newHome": "Settings > AI models"
   },
   {
@@ -7241,7 +7261,7 @@
     "home": "setup",
     "needs": "setup-ai-hosted-kept",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 564,
+    "line": 567,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "The card draws the same section: every choice with the same rows."
   },
@@ -13993,6 +14013,17 @@
     "note": "On Install's title (§16.40): \"Uses about 636 MB on disk. Downloads from github.com (and the host it redirects to, today release-assets.githubusercontent.com) and files.pythonhosted.org. Its own Python; any Python on this machine is left alone.\""
   },
   {
+    "label": "Turns speech into words, finds the beat, splits vocals and music, follows faces and cuts people out. The editor works without it",
+    "match": "title",
+    "home": "settings",
+    "needs": "helper-absent",
+    "part": true,
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 203,
+    "newHome": "Settings > AI helper",
+    "note": "On Install's title, before its size on disk and its hosts: the one place that says what the helper is for."
+  },
+  {
     "label": "Install the AI helper ·",
     "match": "text",
     "home": "settings",
@@ -17879,7 +17910,7 @@
     "note": "The foot's one press: closes the card for good (reopened from Help > Set Up… or Settings)."
   },
   {
-    "label": "AI helper (Python)",
+    "label": "AI helper",
     "match": "text",
     "home": "setup",
     "needs": "setup-first-open",
@@ -17887,6 +17918,17 @@
     "line": 255,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the card draws Settings' own AI helper section (HelperStatusSection), so dropping the reuse fails here."
+  },
+  {
+    "label": "Turns speech into words, finds the beat, splits vocals and music, follows faces and cuts people out. The editor works without it",
+    "match": "title",
+    "home": "setup",
+    "needs": "setup-first-open",
+    "part": true,
+    "file": "src/renderer/src/components/SettingsPanel.tsx",
+    "line": 203,
+    "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
+    "note": "On Install's title, as in Settings."
   },
   {
     "label": "Not installed",
@@ -17925,7 +17967,7 @@
     "home": "setup",
     "needs": "setup-first-open",
     "file": "src/renderer/src/components/SettingsPanel.tsx",
-    "line": 559,
+    "line": 562,
     "newHome": "first launch, and Help > Set Up… or Settings > About 3dit: the setup card over the window (SetupScreen.tsx)",
     "note": "Anchor: the card draws Settings' own model servers section (ModelServersSection), the key's one field with it."
   },
@@ -18527,7 +18569,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 97,
+    "line": 99,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18536,7 +18578,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 98,
+    "line": 100,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18545,7 +18587,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 99,
+    "line": 101,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18554,7 +18596,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 102,
+    "line": 104,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18563,7 +18605,7 @@
     "home": "settings",
     "needs": "settings-security",
     "file": "src/shared/appFiles.ts",
-    "line": 100,
+    "line": 102,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18576,6 +18618,17 @@
     "newHome": "Settings > Security, updates, logs",
     "count": 2,
     "note": "On Downloads from links and on Split vocals and music: a row with no files, and the one that is several folders, have none. On Windows it reads \"Show in Explorer\" (revealLabel)."
+  },
+  {
+    "label": "Your projects use these files.",
+    "match": "title",
+    "home": "settings",
+    "needs": "settings-security",
+    "count": 2,
+    "file": "src/shared/appFiles.ts",
+    "line": 97,
+    "newHome": "Settings > Security, updates, logs",
+    "note": "On both."
   },
   {
     "label": "Report",
@@ -18592,7 +18645,7 @@
     "home": "settings",
     "needs": "settings-files-asked",
     "file": "src/shared/appFiles.ts",
-    "line": 113,
+    "line": 115,
     "newHome": "Settings > Security, updates, logs",
     "part": true,
     "note": "\"Clear 1.1 GB? Your projects and videos stay.\""
@@ -18603,7 +18656,7 @@
     "home": "settings",
     "needs": "settings-files-asked",
     "file": "src/shared/appFiles.ts",
-    "line": 103,
+    "line": 105,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18612,7 +18665,7 @@
     "home": "settings",
     "needs": "settings-files-asked",
     "file": "src/shared/appFiles.ts",
-    "line": 104,
+    "line": 106,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18621,7 +18674,7 @@
     "home": "settings",
     "needs": "settings-files-cleared",
     "file": "src/shared/appFiles.ts",
-    "line": 118,
+    "line": 120,
     "newHome": "Settings > Security, updates, logs",
     "part": true,
     "note": "\"Cleared 1.2 GB. 40 MB is in use and stays.\""
@@ -18632,7 +18685,7 @@
     "home": "settings",
     "needs": "settings-files-preview",
     "file": "src/shared/appFiles.ts",
-    "line": 109,
+    "line": 111,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18641,7 +18694,7 @@
     "home": "settings",
     "needs": "settings-files-in-use",
     "file": "src/shared/appFiles.ts",
-    "line": 107,
+    "line": 109,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18650,7 +18703,7 @@
     "home": "settings",
     "needs": "settings-files-export",
     "file": "src/shared/appFiles.ts",
-    "line": 108,
+    "line": 110,
     "newHome": "Settings > Security, updates, logs"
   },
   {
@@ -18977,7 +19030,7 @@
     "part": true
   },
   {
-    "label": ". Each question sends it the video's words.",
+    "label": ". Each link and each question sends it the video's words.",
     "match": "text",
     "home": "settings",
     "needs": "settings-telegram-hosted",
