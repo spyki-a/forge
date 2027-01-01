@@ -3,7 +3,6 @@ import type { PhoneStatus } from '@shared/phone'
 import {
   BEFORE_CONNECT,
   BOT_STEPS,
-  BOT_WHAT,
   CANCEL,
   CANCEL_TITLE,
   CHECKING_KEY,
@@ -15,7 +14,6 @@ import {
   DISCONNECT,
   DISCONNECTING,
   DISCONNECT_ASK,
-  FETCHES_READER,
   KEPT_UNTIL,
   KEY_LABEL,
   KEY_PLACE,
@@ -29,7 +27,6 @@ import {
   OPEN_AI_MODELS,
   PHONE_FAILED,
   PHONE_TITLE,
-  PHONE_WHAT,
   STAY,
   STAY_CONNECTED,
   STAY_NOT_HELD,
@@ -58,8 +55,8 @@ const intoView = (el: HTMLElement | null): void => el?.scrollIntoView({ block: '
 const lookAgain = (): void => void window.forge.phoneStatus().catch(() => undefined)
 
 /**
- * Settings > Telegram, while a phone can be connected (an installed app keeps
- * the page in SettingsWindow.tsx that says it is not ready): make a bot and
+ * Settings > Telegram, while a phone can be connected (in an installed app
+ * SettingsWindow.tsx says it is coming soon): make a bot and
  * paste its key, send six digits from the phone, connected.
  *
  * What main says of the phone comes by itself, to the store (phone.ts), and each
@@ -109,29 +106,19 @@ function MakeABot({ status }: { status: Of<'off'> | Of<'checking'> }): ReactNode
 
   return (
     <>
-      <section className="space-y-1.5">
-        <h3 className={heading}>{PHONE_TITLE}</h3>
-        <p className={text}>{PHONE_WHAT}</p>
-        <p className={text}>{BOT_WHAT}</p>
-      </section>
-      <ol data-phone-steps="" className="space-y-2.5">
-        {BOT_STEPS.map(({ lead, lines }, i) => (
-          <li key={lead} className="flex gap-2.5">
+      <h3 className={heading}>{PHONE_TITLE}</h3>
+      <ol data-phone-steps="" className="space-y-2">
+        {BOT_STEPS.map((words, i) => (
+          <li key={words} className="flex gap-2.5">
             <span aria-hidden className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-ink-800 text-[10.5px] font-semibold text-ink-300">
               {i + 1}
             </span>
-            <div className="min-w-0 space-y-0.5 pt-px">
-              <p className="text-[11.5px] font-medium leading-snug text-ink-200">{lead}</p>
-              {lines.map((words) => (
-                <p key={words} className={`break-words ${text}`}>
-                  {linked(words)}
-                </p>
-              ))}
-            </div>
+            <p className={`min-w-0 break-words pt-0.5 ${text}`}>{linked(words)}</p>
           </li>
         ))}
       </ol>
       <section className="space-y-1.5">
+        <p className={line}>{BEFORE_CONNECT}</p>
         <Field label={KEY_LABEL}>
           <input
             ref={box}
@@ -155,8 +142,6 @@ function MakeABot({ status }: { status: Of<'off'> | Of<'checking'> }): ReactNode
             {problem}
           </p>
         )}
-        <p className={line}>{BEFORE_CONNECT}</p>
-        <p className={line}>{FETCHES_READER}</p>
       </section>
     </>
   )
@@ -286,6 +271,7 @@ function Connected({ status }: { status: Of<'on'> }): ReactNode {
             role="switch"
             aria-checked={stay.on}
             data-phone-stay=""
+            title={STAY_WORDS}
             onClick={() => ask(window.forge.phoneStay(!stay.on))}
             className="flex w-full items-center justify-between gap-2 rounded bg-ink-800 px-2 py-1 text-left text-[10.5px] text-ink-300 hover:bg-ink-700 hover:text-ink-100"
           >
@@ -299,13 +285,11 @@ function Connected({ status }: { status: Of<'on'> }): ReactNode {
               {STAY_NOT_HELD[stay.held]}
             </p>
           )}
-          <p className={line}>{STAY_WORDS}</p>
         </section>
       )}
       <section className="space-y-1.5">
         <p className={line}>{WORKS_WHILE}</p>
-        <p className={line}>{KEPT_UNTIL}</p>
-        <button type="button" data-phone-disconnect="" className={small} disabled={asking} onClick={once(() => setAsking(true))}>
+        <button type="button" data-phone-disconnect="" title={KEPT_UNTIL} className={small} disabled={asking} onClick={once(() => setAsking(true))}>
           {DISCONNECT}
         </button>
         {asking && (

@@ -154,17 +154,15 @@ describe('the states', () => {
     }
   })
 
-  it('off: what it is for, three steps, the key, and what must be known before the press', () => {
+  it('off: three steps of a line each, then what leaves with the press, over the key and the press', () => {
     const m = open(PHONE_STATES.off)
     expect(lines(m)).toEqual([
       WORDS.PHONE_TITLE,
-      WORDS.PHONE_WHAT,
-      WORDS.BOT_WHAT,
-      ...WORDS.BOT_STEPS.flatMap(({ lead, lines: each }) => [lead, ...each]),
-      WORDS.CONNECT,
+      ...WORDS.BOT_STEPS,
       WORDS.BEFORE_CONNECT,
-      WORDS.FETCHES_READER
+      WORDS.CONNECT
     ])
+    expect(WORDS.BEFORE_CONNECT).toBe('Keep the key private. Telegram can read these messages.')
     expect(drawn(m).filter((el) => el.type === 'li').map((el) => wordsOf(el)[0])).toEqual(['1', '2', '3'])
     expect(buttons(m)).toEqual([[WORDS.CONNECT, false]])
     expect(the(m, 'data-phone-key').props).toMatchObject({ type: 'password', placeholder: WORDS.KEY_PLACE })
@@ -208,7 +206,7 @@ describe('the states', () => {
     expect(lines(m)).toEqual([
       WORDS.DIGITS_TITLE,
       '482 913',
-      'On your phone, open Telegram and search for @priya_3dit_bot. Press Start, then send it these six digits. They work for 10 minutes.',
+      'On your phone, search @priya_3dit_bot in Telegram, press Start and send these digits within 10 minutes.',
       WORDS.NEW_DIGITS,
       WORDS.CANCEL
     ])
@@ -223,18 +221,19 @@ describe('the states', () => {
     }
   })
 
-  it('connected: with whom, that it listens, where to send, who answers, the switch, what is kept, Disconnect', () => {
-    expect(lines(open(PHONE_STATES.on))).toEqual([
+  it('connected: with whom, that it listens, where to send, who answers, the switch, when it works, Disconnect', () => {
+    const m = open(PHONE_STATES.on)
+    expect(lines(m)).toEqual([
       'Connected with Priya',
       'Listening',
       'Send a YouTube link to @priya_3dit_bot.',
-      'The AI it uses: LM Studio on this computer.',
+      'AI: LM Studio on this computer',
       WORDS.STAY,
-      WORDS.STAY_WORDS,
       WORDS.WORKS_WHILE,
-      WORDS.KEPT_UNTIL,
       WORDS.DISCONNECT
     ])
+    // What the switch does, and what stays on this computer until Disconnect, are on their titles.
+    expect([the(m, 'data-phone-stay').props.title, the(m, 'data-phone-disconnect').props.title]).toEqual([WORDS.STAY_WORDS, WORDS.KEPT_UNTIL])
   })
 
   it('a line that is not listening is never called so, says why, and asks for no link', () => {
@@ -266,8 +265,8 @@ describe('the states', () => {
   })
 
   it('who answers: an AI elsewhere is named with what goes there each time, and none is said with the way to one', () => {
-    expect(wordsOf(the(open(PHONE_STATES.hosted), 'data-phone-ai'))).toBe('The AI it uses: api.example.com. The words of the video are sent there again with each question.')
-    expect(wordsOf(the(open(PHONE_STATES.on), 'data-phone-ai'))).not.toContain('sent there')
+    expect(wordsOf(the(open(PHONE_STATES.hosted), 'data-phone-ai'))).toBe("AI: api.example.com. Each question sends it the video's words.")
+    expect(wordsOf(the(open(PHONE_STATES.on), 'data-phone-ai'))).not.toContain('Each question')
     const m = open(PHONE_STATES['no-ai'])
     expect(lines(m)).toContain(WORDS.NO_AI)
     press(m, button(m, WORDS.OPEN_AI_MODELS))
@@ -277,7 +276,7 @@ describe('the states', () => {
   })
 
   it('who answers is looked at again as the page opens, and each time somebody comes back to 3dit while it is open', async () => {
-    // Main finds out only when it is asked: LM Studio started a minute ago would stay "No AI answers now", and one closed a minute ago "The AI it uses".
+    // Main finds out only when it is asked: LM Studio started a minute ago would stay "No AI answers now", and one closed a minute ago "AI: LM Studio".
     const m = open(PHONE_STATES['no-ai'])
     expect([asked, back.size]).toEqual([[['phoneStatus']], 1])
     m.render()
@@ -330,20 +329,17 @@ describe('the steps', () => {
   })
 
   it('name no button of t.me/BotFather, whose one button opens an app that may not be there: the chat is searched for, with its @ and its tick', () => {
-    const steps = WORDS.BOT_STEPS.flatMap(({ lines: each }) => each).join('\n')
-    expect(steps).toMatch(/Search for @BotFather, the one with the blue tick\./)
+    const steps = WORDS.BOT_STEPS.join('\n')
+    expect(steps).toMatch(/Search @BotFather \(blue tick\)\./)
     expect(steps).not.toMatch(/t\.me|Open in Web/)
   })
 
-  it('say what BotFather asks for, in its order, with a username it would take', () => {
-    const steps = WORDS.BOT_STEPS.flatMap(({ lead, lines: each }) => [lead, ...each]).join('\n')
-    const order = ['web.telegram.org', 'BotFather', 'Press Start', '/newbot', 'a name', 'a username', 'ends in bot', 'taken', 'long key', 'paste it here'].map((part) => steps.indexOf(part))
+  it('say what BotFather asks for, in its order, and the one rule of a username', () => {
+    const steps = WORDS.BOT_STEPS.join('\n')
+    const order = ['web.telegram.org', 'BotFather', '/newbot', 'a name', 'a username', 'ends in bot', 'the key'].map((part) => steps.indexOf(part))
     expect(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1]))).toBe(true)
-    // Telegram's own rule (core.telegram.org/bots/features): 5 to 32 of a-z, 0-9 and _, ending in bot.
-    const [, example] = /like (\w+)\./.exec(steps)!
-    expect(example).toMatch(/^(?=.{5,32}$)[a-z][a-z0-9_]*bot$/i)
     // What is sent is typed as it stands there: nothing may stand straight after it.
-    expect(steps).toMatch(/\/newbot$/m)
+    expect(steps).toMatch(/\/newbot(?: |$)/m)
   })
 })
 
@@ -353,21 +349,20 @@ describe('every word on it', () => {
   const spoken = [...texts({ ...WORDS }), WORDS.digitsWords('b_bot'), WORDS.sendTo('b_bot'), WORDS.answersWords({ label: 'x', here: false })]
 
   it('is one a person knows: no word of the code’s, of Telegram’s makers’ or of the helper’s name in it', () => {
-    expect(spoken.length).toBeGreaterThan(50)
-    // By its name once, beside what it is: what is fetched from the internet can be looked up.
-    expect(spoken.filter((words) => words.includes('yt-dlp'))).toEqual([WORDS.FETCHES_READER])
-    expect(WORDS.FETCHES_READER).toContain('the small program that reads links (yt-dlp)')
+    expect(spoken.length).toBeGreaterThan(40)
+    // What reads a link is fetched without a press for a phone's: that is said in the Privacy list (tests/whatLeaves.test.ts).
+    expect(spoken.filter((words) => words.includes('yt-dlp'))).toEqual([])
     for (const words of spoken) expect(words).not.toMatch(/\b(tokens?|API|JSON|webhook|userData|null|undefined|errors?|sidecar|Python|poll\w*|process|folder)\b/i)
   })
 
   it('promises nothing about a closed window, which nobody has tried for hours yet, and no answer for sure', () => {
     for (const words of spoken) expect(words).not.toMatch(/close the window|closed window|always|never lost/i)
-    expect(WORDS.WORKS_WHILE).toContain('It works while 3dit is open and this computer is awake.')
+    expect(WORDS.WORKS_WHILE).toBe('Works while 3dit is open.')
   })
 
-  it('is short: no paragraph over 200 letters, no step over 120', () => {
-    for (const words of spoken) expect(words.length, words).toBeLessThanOrEqual(200)
-    for (const { lines: each } of WORDS.BOT_STEPS) for (const words of each) expect(words.length, words).toBeLessThanOrEqual(120)
+  it('is short: no step over 100 letters, nothing else over 160', () => {
+    for (const words of spoken) expect(words.length, words).toBeLessThanOrEqual(160)
+    for (const words of WORDS.BOT_STEPS) expect(words.length, words).toBeLessThanOrEqual(100)
   })
 })
 
