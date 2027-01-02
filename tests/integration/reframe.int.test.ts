@@ -853,5 +853,6 @@ describe('a sum past FLAT_GROUP terms renders in its groups', () => {
     }
     say(`- 30 fps, a synthetic sum of ${terms.length} terms in ${expr.split('+(').length - 1} groups (x ${expr.length} chars): ${clip.duration} frames read, the worst |read − model| ${worst} px`)
     expect(misses).toEqual([])
-  })
+    // One 1080p export with a long sum in it: five seconds here, and past two minutes once on a busy Windows runner.
+  }, 300_000)
 })

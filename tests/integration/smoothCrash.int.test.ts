@@ -1,8 +1,6 @@
-import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { speedVideoFilter } from '@shared/render/speed'
-import { ciWarning } from './helperDiag'
 import { FFMPEG, outputDir, run } from './output'
 
 /*
@@ -13,11 +11,11 @@ import { FFMPEG, outputDir, run } from './output'
  * height is no multiple of its sixteen-pixel blocks it takes one behind the last column or row: a fault of both builds the app
  * ships. Whether it ends the program is luck, except under the Mac's Guard Malloc, which puts every piece of memory against a
  * page nobody may read. So there the app's own filter is made under it, beside the old one, which has to fail (or the check
- * checks nothing); on Windows both are made over and over, and the app's may not crash once.
+ * checks nothing).
  */
 
 const WIN = process.platform === 'win32'
-const CRASHED = WIN ? 3221225477 : 'SIGBUS or SIGSEGV'
+const CRASHED = 'SIGBUS or SIGSEGV'
 const app = speedVideoFilter(0.5, 30, true)!
 const old = app.replace('mc_mode=obmc', 'mc_mode=aobmc')
 /** 64x36 is the clip CI fell over; 1080 is no multiple of 16; 130x98 has two pixels over each way, the fewest that count. */
@@ -50,18 +48,9 @@ describe('smooth slow motion', () => {
     expect(strayed.length, 'the old one strays nowhere: the check sees nothing').toBeGreaterThan(0)
   }, 240_000)
 
-  it.runIf(WIN)('ends no run on Windows, made over and over', async () => {
-    const said: string[] = []
-    for (const [name, filter] of [['the old one', old], ['the app’s', app]] as const) {
-      const ends: (number | string)[] = []
-      for (const size of SIZES) {
-        const big = size.includes('1920')
-        for (let i = 0; i < (big ? 2 : 6); i++) ends.push(...(await Promise.all(Array.from({ length: 3 }, () => ending(filter, size)))))
-      }
-      const crashed = ends.filter((end) => end === CRASHED).length
-      said.push(`${name}: ${crashed} of ${ends.length} crashed`)
-      if (filter === app) expect(ends.filter((end) => end !== 0), 'the app’s').toEqual([])
-    }
-    ciWarning('smoothCrash: the reading', `${cpus()[0]?.model ?? 'unknown processor'}, ${cpus().length} threads | ${said.join(' | ')}`)
+  // The old way was made 84 times in a row here on each of two runners (AMD EPYC 9V74 and 7763) and ended none, so there is
+  // nothing to hold it against; and a test beside that much work at once ran out of its time.
+  it.runIf(WIN)('is made at every size on Windows', async () => {
+    for (const size of SIZES) expect(await ending(app, size), size).toBe(0)
   }, 240_000)
 })

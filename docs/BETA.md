@@ -2900,7 +2900,7 @@
 > name of a button, and for ffmpeg itself, which ended twice making smooth slow motion: a fault in both builds we ship on
 > nearly every picture size, 1080 included (`docs/EFFECTS.md` §92). Mended by another mode of the same filter; the picture is
 > the same to the eye. `0.1.0-beta.1` has the fault, so a person there could lose an export with Smooth on (the crash itself
-> was not had again: 84 tries on CI's Windows).
+> was not had again: 168 tries on CI's Windows).
 > **The test installers of run 53002887770 are out of date**: they have the old words and the fault.
 
 ## 0. What "beta" means
