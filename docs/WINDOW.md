@@ -3199,4 +3199,5 @@ logs, about, telegaram, all the 6 sections just one words kind of information an
   mail link, once for a double-click, and by Enter), **Copy**, and six links the guard must refuse. The window's top edge did not move.
 - `tests/renderer/settingsWindow.test.tsx` counts the census's rows against what each state of Settings draws, so a
   sentence put back is seen.
-- The rest of the app has about 150 such notes. They were listed the same day and wait for the owner's word.
+- The rest of the app has about 150 such notes (tiles, Trimmer, OUTPUT, EXPORT). They were listed the same day; the owner's
+  word is to keep them for now and refine them in an update after beta.2.

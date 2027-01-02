@@ -20,7 +20,7 @@ is its longer version below. A problem goes back to the session in your own word
 | S8 | Narration, **My video**: a minute of you talking, **Hear what I say**, **Build**, then **Cut them**. (15zy to 15zzg) | Posters on some lines, captions under your chin, no long pauses. |
 | S9 | Library > **Props**: drag two onto the edit. Play. (15z, 15zs) | Each comes with its own sound. |
 | S10 | Right-click a clip with singing and press **Split vocals and music**. (27c) | The voice on one track, the music on another. |
-| S11 | Five clips from your phone one behind the other, each used to its very end; one of them trimmed on the phone first. Export and step through the cuts. (15zzp) | No black frame at any cut. The export ends well. |
+| S11 | Five clips from your phone one behind the other, each used to its very end; one of them trimmed on the phone first, and one slowed to half with **Smooth slow motion** on. Export and step through the cuts. (15zzp) | No black frame at any cut. The slow one is smooth. The export ends well (on the Surface above all). |
 | S12 | A screen recording cut where nothing moves, the front deleted. Export. (15zzq) | The file begins with what was on the screen at the cut. |
 | S13 | Export S7 and S8 and play the files on your phone. | The same pictures at the same moments, and the sound. |
 | S14 | Quit during an export, press **Cancel**, then quit again. (11a) | It asks before it stops the export. |
