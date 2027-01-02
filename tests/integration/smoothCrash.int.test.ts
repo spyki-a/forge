@@ -44,7 +44,10 @@ describe('smooth slow motion', () => {
     for (const size of SIZES) expect(await ending(app, size, guarded), `the app's, ${size}`).toBe(0)
     // And what stands before a piece of memory.
     for (const size of SIZES) expect(await ending(app, size, { ...guarded, MALLOC_PROTECT_BEFORE: '1' }), `the app's, ${size}, from the front`).toBe(0)
-    for (const size of SIZES) expect(await ending(old, size, guarded), `the old one, ${size}: the check sees nothing`).toBe(CRASHED)
+    // Whether the old one strays hangs on what moves in the last blocks too: all six sizes on one Mac, five on CI's.
+    const strayed: string[] = []
+    for (const size of SIZES) if ((await ending(old, size, guarded)) === CRASHED) strayed.push(size)
+    expect(strayed.length, 'the old one strays nowhere: the check sees nothing').toBeGreaterThan(0)
   }, 240_000)
 
   it.runIf(WIN)('ends no run on Windows, made over and over', async () => {
