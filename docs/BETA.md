@@ -2903,6 +2903,19 @@
 > was not had again: 168 tries on CI's Windows).
 > **The test installers of run 53002887770 are out of date**: they have the old words and the fault.
 
+> **2027-01-01, evening: `0.1.0-beta.2` IS PUBLIC.** The owner put both test installers on, on the Mac and the Surface, and
+> said: "everything on both machines sounds good to go, even on the windows slow motoin fix worked no black i tried exporting
+> and narration and video editing with export worked well lets make it live now".
+> **The pair that is public is the pair they tried**, byte for byte: manual run 53227065348 at `051bf9b`, green on both.
+> `3dit-0.1.0-beta.2-mac-arm64.dmg` 177,616,437 bytes, sha256
+> `0d4c945035be75a88f89965f6fa3df7956b672a565084b929ca3608508ffb2ae`; `3dit-0.1.0-beta.2-windows-x64.exe` 170,487,704 bytes,
+> sha256 `ca37b0fbecde99ce2dbc995b976fd22c67a154eb333c3897ea9b82531fb5debc`. Order of the day: the website (links, sizes, sums,
+> no more "Coming soon" on what is in it, the sticker packs' offer taken off), then `publish-downloads.mjs` (dry, then
+> real; `latest.json` last), then the tag `v0.1.0-beta.2` on the commit they tried. The tag's run 53236662308 builds its own pair
+> for the draft, the archive; it is not put up. Each address was read back: the same bytes, and `latest.json` names beta.2.
+> No announcement, on the owner's word: people get it by the app's own bar.
+> **Not seen by the session:** the bar in an installed 0.1.0-beta.1, and which of S1 to S15 were done beyond those words.
+
 ## 0. What "beta" means
 
 A tester can **install, open, edit, direct an ad and export a playable file

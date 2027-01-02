@@ -490,6 +490,9 @@ the app needs (`528cbea..aeaff11`). The repository stays public for now.
   from beta.2 on; this order, or a split later, is the owner's to decide.
   *(2026-12-09: these seven steps are release day from beta.2 on; beta.1
   goes the other way, the next bullet.)*
+  *(2027-01-01: beta.2 went as beta.1 did: a manual run, its pair put up with no page linking to it and no
+  `latest.json`, the owner's check of that pair on both computers, then the page, the script on the SAME folder, and
+  the tag last. It is the better order: what is public is what was tried. Keep it for the next one.)*
 - **beta.1's installers (2026-12-09, decided by the session, a design of
   the session's and not the owner's words)**: (1) the installers the owner
   checks come from a MANUAL CI run at the commit after the nine fixes

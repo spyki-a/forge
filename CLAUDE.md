@@ -10,6 +10,10 @@ Electron 44 + electron-vite + React 19 + TypeScript + Zustand + Tailwind v4.
 
 ## Read these before planning anything
 
+**`0.1.0-beta.2` is PUBLIC since 2027-01-01** (`docs/BETA.md`, the last dated block before its §0; tag
+`v0.1.0-beta.2` on `051bf9b`). So whatever the table and the files below call "built for `0.1.0-beta.2`, not
+released" is released; only the phone (Telegram) stays in the development app.
+
 The important knowledge in this project is written down, because it came from
 measurements and paper sketches that do not survive a new session.
 
@@ -356,7 +360,8 @@ Get the Windows installer from CI, or build it on the Surface.
 The Mac build is signed ad hoc (no Apple Developer ID, not notarised), and
 the Windows build is unsigned. On screen the app is `3dit` (`APP_NAME`,
 `src/shared/appName.ts`), version `0.1.0-beta.2` since 2026-12-31 (the public
-one is `0.1.0-beta.1` until it is released), app id `meme.threedit.app`;
+one too since 2027-01-01; the next update needs a higher number in
+`package.json` first), app id `meme.threedit.app`;
 the repository, `package.json`'s name and the code still say forge. An
 installed app keeps its data in a `3dit` folder, the development app in
 `forge`.
